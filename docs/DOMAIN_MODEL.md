@@ -1,6 +1,8 @@
 # HARNS — Domain Model
 
-**Status:** Draft
+**Status:** Reconciled planning baseline; ready for ADR review
+
+Owns canonical terminology and conceptual entities. Wire/data contracts belong to [DATA_AND_PROVENANCE](DATA_AND_PROVENANCE.md); control behavior belongs to [AI_AND_HARNESS](AI_AND_HARNESS.md).
 
 ## 1. Purpose
 
@@ -11,6 +13,29 @@ The goal is to keep the financial research core independent from specific provid
 This document describes conceptual models. Exact Python classes and database tables may differ.
 
 ---
+
+## Canonical Terminology
+
+These definitions are authoritative throughout HARNS.
+
+| Term | Definition |
+|---|---|
+| Scenario | A structured financial research question. |
+| Strategy | An explicit reusable set of trading/decision rules including entry, exit and risk behavior where applicable. |
+| Event Study | Historical measurement of what happened after defined events. |
+| Backtest | Historical simulation/evaluation of an explicit strategy/rule set under stated assumptions. |
+| Provider | Acquires external data and maps it into canonical contracts, using the acquisition/normalization boundary. |
+| Tool | A bounded deterministic retrieval/calculation/application operation. Live acquisition is versioned on capture; repeated external calls are not promised identical data. |
+| Agent | A reasoning/interpretation role over approved structured inputs. |
+| Harness | The workflow/state/permission/gate/control layer. |
+| MCP | An external protocol adapter exposing approved HARNS capabilities. |
+| Observed Context | Everything relevant the system inspected for the run. |
+| Committed Evidence | Explicit evidence selected for the final research assessment, including material contradictions. |
+| ResearchRun | The auditable record of one research execution, with pinned inputs and separately recorded assessment and human review. |
+| HumanDecision / HumanReview | HumanDecision is the general concept; HumanReview records disposition of a research result. Acceptance does not imply investment intent or a transaction. |
+| ExecutionRecord | A future record of an actual transaction. Tool execution and simulated fills are separate concepts. |
+
+The entity sections below refine identity and relationships; they do not select Python classes or database tables.
 
 ## 2. Domain Principles
 
@@ -29,35 +54,13 @@ This document describes conceptual models. Exact Python classes and database tab
 
 ## 3. Instrument
 
-An `Instrument` is the primary tradable/researchable asset identity.
+An `Instrument` is a venue-specific research/tradable listing or pair represented by a stable internal HARNS `instrument_id`.
 
-Conceptual fields:
+Conceptual identity includes a display symbol, venue, asset class/type, optional issuer, quote currency/asset, and base currency/asset where relevant. Market/timezone policy and active interval are references, not provider identifiers.
 
-```text
-Instrument
-  instrument_id
-  symbol
-  issuer_id?
-  venue
-  market
-  asset_class
-  instrument_type
-  quote_currency
-  timezone
-  active_from?
-  active_to?
-```
+Examples: THYAO on BIST; NVDA on NASDAQ; BTC/USDT on Binance. The same economic asset on another venue is a distinct listing/pair identity. An issuer or underlying asset may link related instruments later without a universal inheritance hierarchy.
 
-Examples:
-
-```text
-THYAO
-NVDA
-BTCUSDT
-XAUUSD
-```
-
-Provider-specific symbols are mappings, not the primary identity.
+Provider symbols are effective-dated aliases. A symbol change alone does not change the stable ID; a merger/replacement must not be assumed to preserve identity. Mapping and ambiguity rules are owned by [data policy](DATA_AND_PROVENANCE.md#6-canonical-instrument-identity).
 
 ---
 
@@ -150,82 +153,21 @@ This becomes important for:
 
 ## 8. Provider Symbol Mapping
 
-Different providers may identify the same instrument differently.
-
-Conceptual model:
-
-```text
-ProviderSymbol
-  instrument_id
-  provider_id
-  provider_symbol
-  effective_from?
-  effective_to?
-```
-
-Example:
-
-```text
-THYAO
-  yahoo -> THYAO.IS
-```
+A `ProviderSymbol` maps an instrument to a provider alias over an effective interval, with source/availability metadata. The [mapping contract](DATA_AND_PROVENANCE.md#6-canonical-instrument-identity) owns uniqueness and temporal resolution. A provider alias such as `THYAO.IS` is not a HARNS ID.
 
 ---
 
 ## 9. Universe
 
-A `Universe` is a named versioned group of instruments used in research.
+A `Universe` is a named versioned group of instruments used in research. Membership belongs to an exact universe version and records effective intervals; historical index membership also needs availability/provenance.
 
-Examples:
-
-- BIST 100 at a specific date,
-- BIST banking peer group,
-- custom 30-stock course universe,
-- S&P 500 at a specific date,
-- personal watchlist.
-
-Conceptual model:
-
-```text
-Universe
-  universe_id
-  name
-  version
-  effective_from
-  effective_to?
-  source
-```
-
-Membership is separate:
-
-```text
-UniverseMembership
-  universe_id
-  instrument_id
-  effective_from
-  effective_to?
-```
+Examples include the frozen course cohort, historical BIST 100 constituents, and a future personal watchlist. These are different selection policies. The [course universe policy](DATA_AND_PROVENANCE.md#8-universe) owns the instructor list, sector map, versioning and survivorship limitations.
 
 ---
 
 ## 10. Classification
 
-Classification describes sector/industry membership.
-
-Conceptual model:
-
-```text
-Classification
-  instrument_id
-  taxonomy
-  sector
-  industry?
-  effective_from
-  effective_to?
-  source
-```
-
-The course may initially use simplified sector labels.
+A `Classification` assigns an instrument to a named taxonomy/version and sector/industry over an effective interval. The [data policy](DATA_AND_PROVENANCE.md#9-classification) owns source, availability and course-map rules. Classification is input data, not a condition hard-coded into financial formulas.
 
 ---
 
@@ -256,152 +198,43 @@ MarketProfile
 
 ---
 
-## 12. Capability
+## 12. Capability and Coverage
 
-Capabilities prevent invalid cross-asset assumptions.
+A capability states what an instrument/market conceptually supports: price history, corporate fundamentals, disclosures, dividends or sector classification, for example. Session behavior such as 24/7 trading belongs to the market profile.
 
-Examples:
+Provider coverage states whether configured sources supply usable data for a particular instrument, interval, period and schema/basis.
 
-```text
-PRICE_HISTORY
-FUNDAMENTALS
-DISCLOSURES
-DIVIDENDS
-SECTOR_CLASSIFICATION
-ORDER_BOOK
-FUNDING_RATE
-24_7_TRADING
-```
-
-A scenario should declare required capabilities.
+An equity may support fundamentals while its configured provider lacks historical filings. Return a coverage failure, not "equities do not support fundamentals." Scenarios declare conceptual capabilities and independently check actual input coverage.
 
 ---
 
 ## 13. Price Bar
 
-Canonical OHLCV representation:
-
-```text
-PriceBar
-  instrument_id
-  timestamp
-  interval
-  open
-  high
-  low
-  close
-  volume
-  currency
-  adjustment_basis
-  source_ref
-```
+A canonical OHLCV observation for a listing/pair and interval. The authoritative fields, uniqueness, timezone/session and adjustment semantics are in [Canonical Market Bar](DATA_AND_PROVENANCE.md#10-canonical-market-bar).
 
 ---
 
 ## 14. Corporate Action
 
-Conceptual model:
-
-```text
-CorporateAction
-  action_id
-  instrument_id
-  action_type
-  event_date
-  ex_date?
-  payment_date?
-  ratio_or_amount?
-  currency?
-  source_ref
-```
-
-Potential types:
-
-- dividend,
-- split,
-- rights issue,
-- bonus issue,
-- merger,
-- symbol change.
+An instrument-linked event that can change prices, share quantities or identity, with effective/ex/payment dates as applicable, source and availability/revision metadata. Supported treatment and exclusions are owned by [Corporate Actions and Return Policy](DATA_AND_PROVENANCE.md#11-corporate-actions-and-return-policy).
 
 ---
 
 ## 15. Fundamental Fact
 
-Conceptual model:
-
-```text
-FundamentalFact
-  fact_id
-  instrument_id
-  metric
-  value
-  unit
-  currency
-  fiscal_period
-  period_end
-  published_at
-  known_at
-  revision_id?
-  source_ref
-```
+A sourced financial observation about an issuer or an instrument-specific metric, with period, accounting basis and revision identity. See the [fundamental data contract](DATA_AND_PROVENANCE.md#12-fundamental-data).
 
 ---
 
 ## 16. Macro Observation
 
-Conceptual model:
-
-```text
-MacroObservation
-  observation_id
-  series_id
-  observation_date
-  value
-  unit
-  published_at
-  known_at
-  revision_id?
-  source_ref
-```
-
-Examples:
-
-- USD/TRY,
-- policy rate,
-- CPI,
-- Fed rate.
+A sourced value for a macro series/observation period and release revision. See [Macro Data](DATA_AND_PROVENANCE.md#13-macro-data) and [Time Semantics](DATA_AND_PROVENANCE.md#15-time-semantics).
 
 ---
 
 ## 17. Context Item
 
-Contextual evidence source:
-
-```text
-ContextItem
-  context_id
-  source_type
-  source_id
-  title
-  content_ref
-  event_time?
-  published_at
-  known_at
-  ingested_at
-  related_instruments
-  reliability
-  metadata
-```
-
-Possible `source_type` values:
-
-- disclosure,
-- news,
-- transcript,
-- commentary,
-- social,
-- company IR.
+A timestamped disclosure, news, transcript or commentary item linked to its original source and related instruments. See the [context contract](DATA_AND_PROVENANCE.md#14-context-item).
 
 ---
 
@@ -426,52 +259,13 @@ SourceReference
 
 ## 19. Raw Artifact
 
-A raw artifact preserves original retrieved content.
-
-Conceptual:
-
-```text
-RawArtifact
-  artifact_id
-  media_type
-  path
-  content_hash
-  retrieved_at
-  source_ref
-```
-
-Examples:
-
-- JSON payload,
-- CSV,
-- HTML,
-- PDF,
-- transcript.
+An immutable original artifact or accurately labeled source capture. See [capture policy](DATA_AND_PROVENANCE.md#17-raw-artifacts-and-source-capture); a normalized export must not masquerade as original content.
 
 ---
 
 ## 20. Dataset Snapshot
 
-A `DatasetSnapshot` is an immutable versioned analytical input.
-
-Conceptual:
-
-```text
-DatasetSnapshot
-  dataset_id
-  dataset_type
-  version
-  schema_version
-  universe_version?
-  coverage
-  provider_refs
-  raw_artifact_refs
-  content_hash
-  created_at
-  warnings
-```
-
-Research should reference snapshots rather than "whatever the provider currently returns."
+A published immutable analytical input identified by `snapshot_id`, distinct from its logical `dataset_id`. Runs reference exact snapshot IDs. The [manifest and publication contract](DATA_AND_PROVENANCE.md#24-dataset-snapshot-and-manifest) owns version, provenance, hash, coverage and integrity rules.
 
 ---
 
@@ -504,23 +298,29 @@ ResearchRun
   target
   as_of
   created_at
-  state
-  dataset_snapshot_ids
+  lifecycle_state
+  snapshot_ids
+  visibility_policy_version
+  universe_version
+  classification_version
+  parameters
+  market_policy_version
   tool_versions
   scenario_version
   strategy_version?
   evidence_bundle_id?
-  backtest_result_id?
+  historical_evaluation_refs
   AI_explanation_id?
-  human_review_id?
-  final_status
+  human_review_ids
+  research_assessment?
+  parent_run_id?
 ```
 
 ---
 
 ## 23. Scenario Definition
 
-A `ScenarioDefinition` describes a research question template.
+A `ScenarioDefinition` supplies the versioned inputs and evaluation configuration for a Scenario from the [canonical terminology](#canonical-terminology).
 
 Conceptual:
 
@@ -565,7 +365,7 @@ A scenario result is not an AI explanation.
 
 ## 25. Strategy Definition
 
-A `StrategyDefinition` represents an explicit rule set.
+A `StrategyDefinition` supplies the versioned rule contract for a Strategy from the [canonical terminology](#canonical-terminology).
 
 Conceptual:
 
@@ -599,6 +399,7 @@ Conceptual:
 StrategyVariant
   variant_id
   strategy_id
+  strategy_version
   parameters
   version
   created_at
@@ -608,6 +409,12 @@ StrategyVariant
 This prevents silent parameter mutation.
 
 ---
+
+## Historical Evaluation Record
+
+Event studies and strategy backtests both preserve an evaluation ID/type, run/question reference, rule/parameter version, snapshot IDs, decision period, outcome coverage/horizons, benchmark/basis, eligibility/exclusion counts and result artifact references.
+
+An event study does not require a `strategy_variant_id` or simulated trades. Strategy BacktestRequest/Result below specialize this record. [Research policy](RESEARCH_AND_BACKTESTING.md#minimum-research-protocol) owns calculation and statistical semantics.
 
 ## 27. Backtest Request
 
@@ -622,7 +429,7 @@ BacktestRequest
   benchmark
   cost_model
   market_policy_version
-  dataset_snapshot_ids
+  snapshot_ids
 ```
 
 ---
@@ -654,28 +461,31 @@ A backtest result does not prove future profitability.
 
 ## 29. Evidence Item
 
-An `EvidenceItem` is one inspectable claim-supporting or claim-contradicting piece of evidence.
+An `EvidenceItem` links an inspectable observation to the hypothesis or claim it supports or contradicts.
 
-Conceptual:
+Conceptual fields:
 
 ```text
 EvidenceItem
   evidence_id
   run_id
-  evidence_type
+  hypothesis_or_claim_id
+  role (supporting / contradicting)
   statement
   structured_value?
+  unit?
+  period?
   source_refs
   artifact_refs
-  supports_or_contradicts
-  confidence_or_quality?
+  artifact_locator?
+  quality?
 ```
+
+Where a value exists, preserve its unit and period as applicable. Links must resolve to stored inputs/results. Confidence in a source is not a calibrated probability that a strategy succeeds. [Evidence workflow](AI_AND_HARNESS.md#12-evidence-model) owns selection and approval.
 
 ---
 
 ## 30. Evidence Bundle
-
-Conceptual:
 
 ```text
 EvidenceBundle
@@ -683,11 +493,15 @@ EvidenceBundle
   run_id
   observed_context_refs
   committed_evidence_ids
-  contradicting_evidence_ids
+  selection_policy_id
+  selection_policy_version
+  selected_by
+  selected_at
+  selection_reasons
   warnings
 ```
 
-The final AI explanation should rely primarily on committed evidence.
+Committed evidence includes supporting and material contradicting items; contradiction is a role on the linked claim, not a separate hidden collection. Factual/numerical claims in final AI explanations must reference approved evidence. See [verification](AI_AND_HARNESS.md#14-claim-verification).
 
 ---
 
@@ -716,29 +530,11 @@ Examples:
 
 ---
 
-## 32. Harness State
+## 32. Run Lifecycle State
 
-Possible reference states:
+`ResearchRun.lifecycle_state` tracks workflow progress only. [AI_AND_HARNESS](AI_AND_HARNESS.md#5-harness-state-machine) owns the state vocabulary and transition behavior.
 
-```text
-CREATED
-QUESTION_VALIDATED
-PLAN_APPROVED
-DATA_ACQUIRED
-DATA_QUALITY_CHECKED
-ANALYSIS_EXECUTED
-BACKTEST_EXECUTED
-EVIDENCE_ASSEMBLED
-RISK_REVIEWED
-AI_EXPLANATION_GENERATED
-HUMAN_REVIEW_PENDING
-ACCEPTED
-REJECTED
-INCONCLUSIVE
-CLOSED
-```
-
-Not every run requires every state.
+It is independent of [research assessment](#37-final-research-status) and [human review](#36-human-review). A human rejection does not change measured research findings.
 
 ---
 
@@ -758,6 +554,7 @@ RunEvent
   actor
   timestamp
   payload
+  attempt_id?
 ```
 
 This provides an audit trail without requiring full event sourcing.
@@ -806,6 +603,10 @@ AIExplanation
   model_name
   prompt_version
   schema_version
+  model_configuration
+  approved_input_artifact_ref
+  original_output_artifact_ref
+  verification_result_ref
   created_at
 ```
 
@@ -813,33 +614,17 @@ AIExplanation
 
 ## 36. Human Review
 
-Conceptual:
+A `HumanReview` records review ID, run ID, reviewer, disposition, reason/notes and review time. Reviews are append-only; subsequent reviews may supersede earlier dispositions by reference without rewriting history.
 
-```text
-HumanReview
-  review_id
-  run_id
-  decision
-  reason?
-  notes?
-  reviewed_at
-```
+Initial concepts include `ACCEPT`, `REJECT` and `REQUEST_MORE_ANALYSIS`; final vocabulary and optional modify/ignore actions remain a [course-MVP decision](OPEN_QUESTIONS.md#course-mvp). Requests for changed analysis create linked runs under [harness policy](AI_AND_HARNESS.md#19-human-review).
 
-Possible decisions may include:
-
-- accept,
-- reject,
-- modify,
-- ignore,
-- request_more_analysis.
-
-Exact values are still open.
+Research assessment, personal investment intent and actual transactions remain distinct. No transaction is inferred from review.
 
 ---
 
 ## 37. Final Research Status
 
-Reference statuses:
+The authoritative research-assessment values are:
 
 ```text
 SUPPORTED
@@ -849,7 +634,9 @@ INCONCLUSIVE
 BLOCKED_BY_DATA_QUALITY
 ```
 
-These are research statuses, not trading actions.
+These evaluate evidence against the question; they are not lifecycle states, gate outputs, review dispositions or trading actions. The field may be absent until an assessment exists. A technical failure must not be relabeled as a financial contradiction.
+
+Scenario-specific criteria govern strength; see [research protocol](RESEARCH_AND_BACKTESTING.md#minimum-research-protocol).
 
 ---
 
@@ -877,99 +664,27 @@ It must not overwrite the original run.
 
 ## 39. Human Decision vs Execution
 
-HARNS must preserve the distinction:
+Research results, human review/intent and actual transactions are separate records. Accepting a report does not establish a trade.
 
-```text
-ResearchRun
-   |
-HumanReview
-   |
-Possible ExecutionRecord
-```
-
-A future `ExecutionRecord` may represent an actual transaction.
-
-The exact implementation is unresolved and should not be part of the course core yet.
-
-Potential conceptual fields, if later adopted:
-
-```text
-ExecutionRecord
-  execution_id
-  instrument_id
-  side
-  quantity
-  fill_price
-  executed_at
-  account_ref?
-  source
-```
-
-This model is intentionally provisional.
+Future transaction import/synchronization belongs to a separate portfolio/account context, may link actual transactions to research or decisions, and must not become a prerequisite of research. The transaction schema and workflow are deliberately deferred.
 
 ---
 
 ## 40. Portfolio
 
-Portfolio is future scope.
-
-Potential conceptual model:
-
-```text
-Portfolio
-  portfolio_id
-  base_currency
-```
-
-Potential owned concepts:
-
-- holdings,
-- cash,
-- cost basis,
-- exposure,
-- valuation,
-- allocation,
-- performance.
-
-Portfolio state must remain separate from historical research/backtest state.
+Future portfolio/accounting owns holdings, cash, cost basis, valuation, exposure and performance. Its state must remain separate from historical research and simulated positions. No portfolio schema is required for the course.
 
 ---
 
 ## 41. Alert
 
-Future concept:
-
-```text
-Alert
-  alert_id
-  trigger_type
-  instrument_or_universe
-  condition
-  research_required
-  status
-```
-
-Alerts should not bypass the research harness.
+A future notification may reference a validated research run or a declared factual trigger. It must not bypass the controls required for its claim. Trigger/channel schemas are deferred.
 
 ---
 
 ## 42. Model Signal
 
-Future ML concept:
-
-```text
-ModelSignal
-  model_id
-  model_version
-  target
-  score_or_probability
-  feature_set_version
-  training_dataset_version
-  evaluation_summary
-  generated_at
-```
-
-A model signal is evidence, not authority.
+A future ML signal is versioned analytical evidence, not authority. It will identify its target, feature/training dataset versions, model version and evaluation context. Its exact schema/framework is deferred; the existing evidence/evaluation/harness boundaries remain mandatory.
 
 ---
 

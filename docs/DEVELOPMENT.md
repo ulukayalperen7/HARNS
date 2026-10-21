@@ -1,6 +1,8 @@
 # HARNS — Development
 
-**Status:** Draft
+**Status:** Reconciled planning baseline; ready for ADR review
+
+Owns contributor, Git, testing, review and documentation-maintenance workflow.
 
 ## 1. Purpose
 
@@ -55,6 +57,31 @@ docs/
 ```
 
 ---
+
+## Documentation Ownership
+
+Each contract has one authoritative owner. Elsewhere, summarize its purpose and link to that owner instead of maintaining another schema/state list.
+
+| Document | Owns |
+|---|---|
+| [VISION_SCOPE](VISION_SCOPE.md) | Goals, course/personal scope, non-goals and course-source alignment |
+| [ARCHITECTURE](ARCHITECTURE.md) | Module ownership and inward dependencies |
+| [DOMAIN_MODEL](DOMAIN_MODEL.md) | Canonical terminology and conceptual entities |
+| [DATA_AND_PROVENANCE](DATA_AND_PROVENANCE.md) | Data contracts, time, provenance, snapshots and storage policy |
+| [RESEARCH_AND_BACKTESTING](RESEARCH_AND_BACKTESTING.md) | Scenario/strategy/evaluation methodology |
+| [AI_AND_HARNESS](AI_AND_HARNESS.md) | States, agents, evidence workflow, verification, memory and replay |
+| [ROADMAP](ROADMAP.md) | Dependencies, milestones and deferred capability backlog |
+| [DEVELOPMENT](DEVELOPMENT.md) | Contributor, Git, review, verification and maintenance workflow |
+| [OPEN_QUESTIONS](OPEN_QUESTIONS.md) | Unresolved decisions and their decision deadlines |
+| [ADR process](adr/README.md) | Accepted decision records and their consequences |
+
+README is the entry point, not a second specification. ADRs explain why a significant decision was accepted; the owning document describes the current contract.
+
+### Local course references
+
+`/local_reference/` is Git-ignored. Treat all course originals/scripts as read-only supporting material: do not edit, move, execute as project code, stage or commit them. Record source filename and section/page in documentation where useful. The portable scope summary is in [course alignment](VISION_SCOPE.md#course-reference-alignment).
+
+Reference scripts and slides are educational examples, not verified production contracts. Review their timing, adjustment, missingness and statistical assumptions before any approved reuse. Do not select dependencies merely because a slide installs them.
 
 ## 4. Collaboration Model
 
@@ -166,14 +193,7 @@ Important accepted architectural decisions belong in:
 docs/adr/
 ```
 
-An ADR should record:
-
-- context,
-- options considered,
-- decision,
-- rationale,
-- consequences,
-- status.
+Follow the authoritative [ADR process](adr/README.md) for status, content and review. Do not duplicate the record template here.
 
 Example names:
 
@@ -203,7 +223,7 @@ Examples:
 - broker synchronization,
 - ML framework,
 - UI technology,
-- event bus / Kafka,
+- background/event processing,
 - final data provider for live use.
 
 When a question is resolved:
@@ -309,13 +329,7 @@ Examples:
 
 ### Single Responsibility
 
-A provider acquires/normalizes external data.
-
-A scenario defines a research question.
-
-A backtest evaluates historical rules.
-
-An agent explains evidence.
+Use the [canonical terminology](DOMAIN_MODEL.md#canonical-terminology) and [module ownership](ARCHITECTURE.md#5-recommended-module-boundaries), rather than introducing competing definitions here.
 
 ### Open/Closed
 
@@ -442,7 +456,11 @@ HARNS should explicitly test for:
 - correct universe version,
 - correct missing-data behavior,
 - sufficient sample-size enforcement,
-- stable replay from stored artifacts.
+- stored view replay versus deterministic recomputation guarantees,
+- post-generation evidence/value/unit/period verification,
+- snapshot publication interruption/retry behavior,
+- independent lifecycle, research assessment and human review,
+- confirmation-time events, overlapping outcomes and OOS boundary leakage.
 
 ---
 
@@ -599,7 +617,7 @@ AI-generated code must not be merged because it "looks correct".
 
 The course requires materially used AI assistance to be documented.
 
-Important prompts or generated analysis used in the final project should be preserved where appropriate for reporting and reproducibility.
+Important prompts or generated analysis used in the final project should be preserved where permitted for reporting and reproducibility. Week 1's AI-use policy places materially used prompts/outputs in the course appendix. Preserve original approved runtime AI inputs/outputs under [replay policy](AI_AND_HARNESS.md#18-decision-log-and-replay); do not include secrets or restricted source content.
 
 This does not mean every casual AI interaction must become a repository artifact.
 
@@ -629,8 +647,7 @@ Examples currently deferred:
 - CrewAI,
 - AutoGen,
 - Google ADK,
-- Kafka,
-- PostgreSQL,
+- database migration infrastructure,
 - complex ML frameworks,
 - full web UI frameworks.
 
@@ -715,20 +732,7 @@ Risks / bias concerns
 
 ## 34. Suggested Milestone Discipline
 
-Use milestones aligned with the roadmap.
-
-Example:
-
-```text
-M0 — Planning and Architecture
-M1 — Data Foundation
-M2 — First End-to-End Scenario
-M3 — Four Course Scenarios
-M4 — Harness + Evidence + Replay
-M5 — MCP + Final Course Demo
-```
-
-Exact milestone names may change in `ROADMAP.md`.
+[ROADMAP](ROADMAP.md) is the single owner of milestone names, dependency order and acceptance criteria. Implement each milestone as small reviewed parts. Do not turn the future capability backlog into current tickets without a concrete requirement.
 
 ---
 

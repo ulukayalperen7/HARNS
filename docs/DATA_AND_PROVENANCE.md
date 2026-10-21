@@ -1,6 +1,8 @@
 # HARNS — Data and Provenance
 
-**Status:** Draft
+**Status:** Reconciled planning baseline; ready for ADR review
+
+Owns data contracts, time semantics, provenance, snapshots and storage policy. Entity meanings are owned by [DOMAIN_MODEL](DOMAIN_MODEL.md); research use is governed by [RESEARCH_AND_BACKTESTING](RESEARCH_AND_BACKTESTING.md).
 
 ## 1. Purpose
 
@@ -31,32 +33,18 @@ HARNS data handling should follow these principles:
 
 ```text
 External Source
-     |
-     v
-Provider Adapter
-     |
-     v
-Raw Artifact
-     |
-     v
-Normalization
-     |
-     v
-Canonical Dataset
-     |
-     v
-Quality Checks
-     |
-     v
-Versioned Snapshot
-     |
-     +--------> Analytics
-     +--------> Scenarios
-     +--------> Backtest
-     +--------> Evidence
+  -> Provider Acquisition
+  -> Raw Artifact / Source Capture
+  -> Normalization
+  -> Canonical Data
+  -> Quality Validation
+  -> Immutable / Versioned Dataset Snapshot
+  -> Analytics / Scenario / Backtest / Evidence
 ```
 
-Analytics should read normalized/versioned datasets rather than calling external providers directly.
+Providers acquire and map external data into canonical contracts through the normalization boundary. Original source capture precedes conversion. A captured library response must be labeled as such; a normalized export is never original source data.
+
+Analytics and scenarios consume published snapshots; application orchestration requests acquisition separately. See [module ownership](ARCHITECTURE.md#5-recommended-module-boundaries).
 
 ---
 
@@ -120,40 +108,9 @@ Adding a provider should not require rewriting analytics.
 
 ## 6. Canonical Instrument Identity
 
-Provider symbols are not stable domain identities.
+Use the [Instrument definition](DOMAIN_MODEL.md#3-instrument): one venue-specific listing or pair has a stable internal `instrument_id`. Provider symbols are dated aliases, never primary keys.
 
-HARNS should maintain an internal instrument identity.
-
-Conceptually:
-
-```text
-Instrument
-  internal_id
-  symbol
-  issuer_id
-  venue
-  market
-  asset_class
-  quote_currency
-  timezone
-  instrument_type
-```
-
-Provider mappings are separate.
-
-Example:
-
-```text
-Instrument:
-  internal_id = ...
-  symbol = THYAO
-  venue = BIST
-
-Provider Symbol Mapping:
-  yahoo = THYAO.IS
-```
-
-This prevents provider-specific naming from leaking into the core.
+Mapping records preserve provider, alias, effective interval, source and availability metadata. Within a provider and effective interval, an alias must resolve unambiguously; ambiguous or missing mappings block acquisition for the affected instrument. Symbol changes preserve identity only when they describe the same listing; mergers or replacements require explicit mapping decisions.
 
 ---
 
@@ -176,125 +133,128 @@ The course MVP may implement only the subset required for BIST equities.
 
 ## 8. Universe
 
-A universe is a versioned set of instruments.
+The course uses the instructor's fixed 30-stock cohort and simplified sector map, transcribed below from the project specification §5. This is a course reference list, not a claim about current index membership. Its Yahoo aliases are the listed ticker plus `.IS`, subject to identity validation at acquisition.
 
-Conceptually:
+| Ticker | Simplified sector |
+|---|---|
+| ASELS | Technology / Defense |
+| TUPRS | Petroleum / Refining |
+| BIMAS | Retail Trade |
+| THYAO | Transportation / Airlines |
+| AKBNK | Banking |
+| KCHOL | Holding / Investment |
+| EREGL | Basic Metals / Steel |
+| TCELL | Telecommunications |
+| CCOLA | Food & Beverage |
+| MGROS | Retail Trade |
+| SASA | Chemicals / Plastics |
+| TRALT | Mining |
+| FROTO | Automotive |
+| ENKAI | Construction |
+| PGSUS | Transportation / Airlines |
+| MPARK | Healthcare |
+| EKGYO | Real Estate Investment Trust |
+| GUBRF | Chemicals / Fertilizer |
+| TURSG | Insurance |
+| ENJSA | Electric Utilities |
+| TTKOM | Telecommunications |
+| OYAKC | Cement |
+| AKSEN | Electric Utilities |
+| ISMEN | Brokerage / Capital Markets |
+| ARCLK | Durables / Machinery |
+| ECILC | Healthcare / Pharmaceuticals |
+| MAVI | Retail / Apparel |
+| PETKM | Petrochemicals |
+| TOASO | Automotive |
+| KRDMD | Basic Metals / Steel |
 
-```text
-Universe
-  universe_id
-  name
-  version
-  effective_from
-  effective_to
-  membership
-  inclusion_rules
-  source
-```
+Before an experiment, freeze a universe version and sector-map version with the selected experiment period, source, inclusion rules and exclusions. Membership references that exact universe version; it does not float to the latest version.
 
-Example:
+The specification §5 asks for membership rechecks, while §34 requires a frozen experiment cohort. Record the recheck source, time and discrepancies for each run without silently changing the frozen cohort. For historical dates, use date-appropriate membership evidence where available; today's check cannot establish past membership. An unavailable check is recorded as unverified.
 
-```text
-BIST 100
-as of 2026-10-18
-```
+If historical BIST 100 membership cannot be reconstructed, label results as research on the fixed course cohort with survivorship/selection limitations, not a survivorship-free historical BIST 100 backtest. Do not silently replace missing/delisted instruments with surviving ones.
 
-Universe history matters because index membership changes.
-
-Using today's BIST 100 constituents for all historical periods may introduce survivorship bias.
+Long-term membership history uses effective intervals and availability/provenance under [time policy](#15-time-semantics). The first slice may use a declared subset of the course cohort; full course completion requires the defined cohort and explicit coverage/exclusion reporting.
 
 ---
 
 ## 9. Classification
 
-Sector and industry membership should not be permanently hard-coded into analytical code.
+Use versioned sector/taxonomy mappings outside generic formulas. Each mapping identifies the instrument, taxonomy/version, sector/industry, effective interval and source; historical knowledge follows [time policy](#15-time-semantics).
 
-Conceptually:
-
-```text
-Classification
-  instrument_id
-  taxonomy
-  sector
-  industry
-  effective_from
-  effective_to
-  source
-```
-
-Historical classification may matter for long-running research.
+The initial labels are the simplified course labels in [Universe](#8-universe), not an inferred international taxonomy. Several labels have only one instrument. Do not merge sectors or import extra banking peers from illustrative course examples silently. An approved peer extension needs a new documented research configuration. Insufficient peers produce a warning or an inconclusive result under the scenario policy.
 
 ---
 
 ## 10. Canonical Market Bar
 
-A provider-independent market bar may contain:
+The minimum `PriceBar` contract is:
 
-```text
-PriceBar
-  instrument_id
-  timestamp
-  interval
-  open
-  high
-  low
-  close
-  volume
-  currency
-  adjustment_basis
-  source
-```
+| Field | Meaning |
+|---|---|
+| `instrument_id` | Stable HARNS listing/pair identity |
+| `interval` | Declared interval; the first course slice uses daily session bars |
+| `timestamp` | Timezone-aware UTC bar-end instant; not a date-only provider label |
+| `session_date` | Local market session date; daily bars are identified by this date |
+| `timezone` | Market timezone identifier used to interpret the session |
+| `open/high/low/close` | Consistently based prices for the declared interval |
+| `volume`, `volume_unit` | Nonnegative activity and its explicit unit; missing is not zero |
+| `currency` | Quote currency/asset for prices |
+| `adjustment_basis` | Declared basis under the corporate-action policy |
+| `known_at` | Earliest safe availability, at or after completion of the bar |
+| `source_ref`, `snapshot_id` | Source lineage and immutable published snapshot reference |
 
-Additional fields may be added when justified.
+Timezone, interval, basis and snapshot metadata may be stored once in a manifest if they apply to every row and are unambiguously recoverable.
 
-The core should not require Yahoo-specific column names.
+Daily timestamps derive from the actual session close, including half-days, under a versioned calendar. Preserve provider date labels separately in source capture. For future intraday bars, use half-open intervals `[start, end)`, labeled by end; a still-open bar is not a completed input.
+
+Within one snapshot/basis, a daily bar is unique by `(instrument_id, interval, session_date)`; intraday uniqueness uses the bar-end timestamp. Conflicting duplicates fail validation; source-selection policy must be explicit before combining providers.
+
+Reject invalid OHLC relationships, unresolvable currency/unit/basis and ambiguous session alignment. Preserve gaps; do not manufacture bars or silently forward-fill missing prices. Adjustment must be consistent across OHLC, and volume adjustment conventions must be recorded separately.
+
+### Initial market time policy
+
+BIST session dates use `Europe/Istanbul`; instants are stored in UTC and retain their market interpretation. Market policy owns the versioned calendar, holidays, half-days, closures and availability lag. Generic calculations consume that policy rather than assuming every Monday–Friday is a session or hard-coding trading hours.
+
+Use official Borsa İstanbul session/holiday notices as the initial authority, with a captured/versioned schedule for the chosen period. The acquisition mechanism/library remains open. If a session close cannot be established, the affected bar is unusable for precise point-in-time decisions until resolved. A future 24/7 market supplies a different policy, including its daily boundary.
 
 ---
 
-## 11. Corporate Actions
+## 11. Corporate Actions and Return Policy
 
-Corporate actions may affect historical prices and backtests.
+Initial supported baseline: **price returns excluding cash dividends**, on consistently split/bonus-adjusted prices where the adjustment factors and event treatment can be verified. This is not total return.
 
-Examples:
+- Raw prices represent prices as quoted/traded in the source, before HARNS adjustments. Adjusted prices are transformed values; record action coverage, method, factor/version and anchor date.
+- For supported splits/bonus issues, put prices on a consistent share basis. Never interpret a mechanical share-count change as a loss/gain. If action treatment cannot be established, exclude affected windows and report why.
+- The initial baseline does not add cash dividends. Label it dividend-exclusive, including ex-dividend effects; do not present it as investor total return.
+- A later dividend-inclusive mode must explicitly define reinvestment and benchmark treatment. If a provider series already includes dividends, never add them again. Do not use a dividend-adjusted series in the initial price-only baseline.
+- Stock, buy-and-hold, XU100 and sector comparisons must share compatible price/total-return basis, currency, timestamps and horizon. Record the actual index variant; no silent price-index versus total-return comparison.
+- Rights issues, mergers, spin-offs and other unsupported cases produce warnings and exclusions or a hard block when they invalidate required inputs. Symbol changes require identity resolution. Missing/delisting outcomes must be reported, never replaced with zero or silently dropped.
+- Do not infer adjustment semantics from a column name or library default. Provider-specific support must be verified before publishing research-ready snapshots.
 
-- dividends,
-- stock splits,
-- rights issues,
-- bonus issues,
-- symbol changes,
-- mergers.
+Signal inputs at T may use only adjustments known at T. Current back-adjusted series can embed later actions; if their timing cannot be reconstructed, they are not valid point-in-time signal inputs. Outcome measurement may account for actions after T, isolated from signal generation. A latest-vintage descriptive comparison must be labeled separately and cannot support a point-in-time strategy claim.
 
-HARNS must have an explicit policy for adjusted and unadjusted price usage.
-
-The exact provider-specific implementation is still to be defined.
-
-This policy must be documented before strategy results depend on it.
+This deliberately limited policy permits honest initial research without implementing a universal corporate-action engine.
 
 ---
 
 ## 12. Fundamental Data
 
-A fundamental fact should preserve more than only a value.
-
-Conceptually:
+A canonical fundamental fact preserves:
 
 ```text
-FundamentalFact
-  instrument_id
-  metric
-  value
-  unit
-  currency
-  fiscal_period
-  period_end
-  published_at
-  known_at
-  source
-  revision
-  schema_version
+fact_id, issuer_id, applicable_instrument_ids
+metric, value, unit, scale, currency
+fiscal_period, period_start, period_end
+period_basis (quarter / year-to-date / annual / instant)
+statement_scope (for example consolidated), accounting_basis
+published_at, known_at, ingested_at, revision_id
+source_ref, schema_version
 ```
 
-This enables point-in-time research.
+Issuer-level statements are not duplicated as unrelated facts for every listing. Instrument-specific valuation facts identify the relevant listing and price/share-count inputs.
+
+Before calculating changes, establish compatible periods, scaling, consolidation and nominal/inflation-adjusted basis. Preserve restatements as revisions; do not mix them into earlier decisions. Bank-specific metrics must not blindly reuse industrial-company ratios. Unknown comparability produces an exclusion/warning, not a fabricated growth rate.
 
 ---
 
@@ -312,11 +272,12 @@ MacroObservation
   unit
   published_at
   known_at
+  ingested_at
   revision_id
-  source
+  source_ref
 ```
 
-Historical research should use the value available at the relevant `as_of` time where possible.
+Historical research must follow [revision and visibility policy](#15-time-semantics); unavailable historical vintages are excluded from strict point-in-time use rather than silently substituted.
 
 ---
 
@@ -350,31 +311,35 @@ A transcript should remain distinguishable from a regulatory disclosure.
 
 ## 15. Time Semantics
 
-Financial systems require multiple concepts of time.
+| Time | Meaning |
+|---|---|
+| `event_time` | When an event occurred |
+| `period_end` | End of the reporting/measurement period, not availability |
+| `published_at` | Source publication time, with actual known precision |
+| `known_at` | Earliest time policy safely allows this version to inform a decision |
+| `ingested_at` | When HARNS acquired this version |
+| `as_of` | Historical research/decision cutoff |
+| `revision_id/version` | Identity of the particular fact or artifact version |
 
-At minimum, HARNS should distinguish where applicable:
+**Public-information replay is the primary course semantic:** reconstruct information publicly available at the historical decision time using evidenced publication/availability. Later ingestion is allowed when the original historical version and its availability can be established.
 
-### `event_time`
+**HARNS possession replay** additionally requires that HARNS had ingested the particular version by the decision time. It cannot claim HARNS possessed data before the system acquired it.
 
-When the underlying event happened.
+For every simulated decision T, signal generation may use only information with `known_at <= T`; possession replay also requires `ingested_at <= T`. Apply this per decision, not just once at the end of a backtest. Pin the selected visibility policy/version in the run.
 
-### `published_at`
+Outcome evaluation may read later prices/actions after T to measure a declared horizon, subject to the evaluation dataset cutoff. Those values and derived outcome labels must never be exposed to signal generation, feature selection at T, or historical agent memory. A run distinguishes decision cutoff(s) from outcome-evaluation coverage.
 
-When the source published the information.
+### Unknown publication time
 
-### `known_at`
+Never invent an exact timestamp. If only a reliable publication date and source timezone are known, retain date precision and conservatively allow use no earlier than the next market session opening after that entire local publication date. Record that this is a policy-derived lower bound, not the observed publication time. If even the date/timezone is unreliable, exclude the observation from point-in-time research. Quarter end is never a substitute.
 
-The earliest time HARNS considers the information safely available for a decision.
+### Revisions
 
-### `ingested_at`
+Retain earlier versions; do not overwrite them. For a fact at T, select the latest version evidenced as available by T, recording its source and revision identity. Publication/availability of a correction belongs to the correction, not to the original release.
 
-When HARNS actually acquired the data.
+A newly downloaded revised value with only the original release date is not an original vintage. Exclude it from strict historical use unless a defensible version/availability record exists; disclose the coverage gap. No full vintage-data platform is required initially.
 
-### `as_of`
-
-The research cutoff time.
-
-A backtest must not use information with `known_at > as_of`.
+Apply these rules where relevant to fundamentals, macro, context, corporate actions, instrument mappings, universe membership and classifications. Distinguish the fixed course-cohort selection assumption from evidence of historical index membership.
 
 ---
 
@@ -399,22 +364,13 @@ This is a critical protection against look-ahead bias.
 
 ---
 
-## 17. Raw Artifacts
+## 17. Raw Artifacts and Source Capture
 
-HARNS should preserve original source artifacts when practical.
+Preserve received JSON, CSV, HTML, PDF, transcript or provider/library payloads where permitted. Record artifact ID, capture kind, media type, hash, acquisition time, source reference and relative artifact location.
 
-Examples:
+Capture kind distinguishes original source bytes from a third-party library response that may already have transformed data. Normalized exports are derived artifacts, never original raw evidence. When retention is not permitted or raw bytes are unavailable, preserve permitted source metadata, explicitly record the limitation and do not promise byte-level source replay.
 
-- downloaded JSON,
-- CSV,
-- HTML snapshots,
-- PDFs,
-- transcript files,
-- provider payloads.
-
-Raw artifacts should be treated as immutable evidence of what was received.
-
-They may be referenced by hash or artifact ID.
+Captured artifacts are immutable. Secrets and authentication headers are excluded. Source retention must respect access/usage terms; original course files remain read-only outside version control.
 
 ---
 
@@ -452,7 +408,7 @@ Derived data includes:
 
 Derived artifacts should record:
 
-- source dataset versions,
+- source snapshot IDs,
 - calculation/tool version,
 - parameters,
 - creation timestamp.
@@ -465,7 +421,7 @@ The initial storage strategy is:
 
 ### Raw Files
 
-For original source material.
+For immutable original material or accurately labeled source captures under [capture policy](#17-raw-artifacts-and-source-capture).
 
 ### Parquet
 
@@ -524,51 +480,45 @@ Repository interfaces should reduce migration cost, but migration should not be 
 
 ---
 
-## 23. Why Not MongoDB Initially
+## 23. Storage Scope
 
-The primary HARNS data problems are:
-
-- time series,
-- tabular analytics,
-- reproducible historical datasets,
-- relational metadata,
-- research-run history,
-- evidence links,
-- versioning.
-
-These fit SQLite + Parquet well.
-
-MongoDB may be reconsidered only if a concrete document-oriented requirement later justifies it.
-
-It is not part of the initial architecture.
+SQLite metadata, Parquet analytical data and immutable source captures are the initial storage decision. No additional database is needed for the course. Future storage changes require a measured requirement; see [deferred decisions](OPEN_QUESTIONS.md#post-mvp).
 
 ---
 
-## 24. Dataset Manifest
+## 24. Dataset Snapshot and Manifest
 
-Each versioned dataset should be traceable.
+A logical dataset may have many snapshots. `snapshot_id` identifies exactly one immutable published snapshot; `dataset_id` identifies the logical series/collection. A ResearchRun pins `snapshot_id` values, never a floating "latest" dataset reference.
 
-Conceptually:
+Each manifest contains:
 
-```text
-DatasetManifest
-  dataset_id
-  version
-  dataset_type
-  universe_version
-  provider_id
-  provider_version
-  retrieved_at
-  coverage_start
-  coverage_end
-  row_count
-  schema_version
-  raw_artifact_ids
-  content_hash
-  warnings
-```
+- snapshot ID, logical dataset ID, dataset type and version;
+- schema and normalization/calculation versions, parameters and market-policy version;
+- universe/sector-map versions where applicable;
+- provider/source versions, capture references and retrieval times;
+- artifact relative locations, content hashes and row counts;
+- instrument/time coverage, price/volume units and adjustment basis;
+- visibility policy and availability/revision limitations;
+- quality results, warnings and publication time.
 
-This enables reproduction and replay.
+A refetch produces a new snapshot identity even if its bytes match; immutable content may be deduplicated. Existing completed runs retain their original references. Corrections publish new snapshots with lineage to the superseded snapshot. Do not silently mutate published files or manifests.
+
+### Publication protocol
+
+1. Acquire source data for a recorded acquisition attempt.
+2. Save/source-reference the immutable raw artifact or accurately labeled source capture.
+3. Normalize into canonical contracts.
+4. Validate schema, identity, time, basis, coverage and quality.
+5. Write and finalize the immutable analytical artifact.
+6. Compute/verify hashes and manifest metadata.
+7. Publish the DatasetSnapshot manifest in SQLite only after referenced artifacts are complete.
+8. Make only published snapshots passing hard validation available to research; warnings remain attached and scenario-specific gates still apply.
+
+A failed/incomplete write is not a valid snapshot. Missing or hash-mismatched artifacts make the snapshot unavailable for execution; never silently refetch to repair the input of an old run.
+
+Use an attempt/publication identity so retrying the same interrupted operation cannot duplicate a committed manifest. A deliberate refetch is a new attempt/snapshot. Persist state changes atomically within SQLite; finalized orphan files can be reconciled after a crash. This is a local publication protocol, not a distributed transaction.
+
+Retention and backups must preserve the manifests and artifacts referenced by completed runs together. A content hash verifies bytes, not financial correctness.
 
 ---
 
@@ -659,7 +609,7 @@ Exact scoring rules are not yet finalized.
 
 ## 29. News and Transcript Ingestion
 
-Future ingestion may follow:
+Course context ingestion follows this conceptual path:
 
 ```text
 source
@@ -679,7 +629,7 @@ event/topic extraction
 ContextItem
 ```
 
-The LLM may assist with extraction, but the original text and source metadata must remain available.
+An approved LLM call may assist with extraction. Preserve permitted source text/excerpts and metadata under [capture policy](#17-raw-artifacts-and-source-capture), including video URL, speaker/channel, publication time and segment time ranges. Record any retention/replay limitation; do not claim unavailable original text can be replayed.
 
 ---
 
@@ -715,7 +665,7 @@ A research run should record enough information to rebuild or closely reproduce 
 
 - `as_of`,
 - instrument/universe,
-- dataset versions,
+- immutable snapshot IDs,
 - source/provider versions,
 - tool versions,
 - scenario version,

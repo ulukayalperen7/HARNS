@@ -1,6 +1,8 @@
 # HARNS — Research and Backtesting
 
-**Status:** Draft
+**Status:** Reconciled planning baseline; ready for ADR review
+
+Owns scenario/strategy/evaluation research rules. Meanings come from [canonical terminology](DOMAIN_MODEL.md#canonical-terminology); inputs obey [data policy](DATA_AND_PROVENANCE.md). [Course alignment](VISION_SCOPE.md#course-reference-alignment) identifies the inspected sources.
 
 ## 1. Purpose
 
@@ -14,7 +16,9 @@ The goal is to create reproducible financial research that can be challenged, re
 
 ## 2. Research Principle
 
-> **A strategy is not a magic formula. It is a structured question asked to the market.**
+> **Treat financial ideas as hypotheses to test, not assumed profitable rules.**
+
+Week 3's question metaphor explains motivation. HARNS reserves Scenario for the research question and Strategy for the explicit rules under the [canonical terminology](DOMAIN_MODEL.md#canonical-terminology).
 
 HARNS should first ask:
 
@@ -31,7 +35,7 @@ HARNS should first ask:
 
 ## 3. Research Lifecycle
 
-Reference lifecycle:
+Research responsibility overview; [AI_AND_HARNESS](AI_AND_HARNESS.md#5-harness-state-machine) owns the actual lifecycle, optional stages and failures:
 
 ```text
 Question
@@ -55,13 +59,16 @@ Historical Events
 Backtest / Event Study
   |
   v
-Risk + Statistical Checks
-  |
-  v
 Evidence Bundle
   |
   v
+Risk + Statistical Checks
+  |
+  v
 AI Explanation
+  |
+  v
+Deterministic Claim Verification
   |
   v
 Human Review
@@ -74,29 +81,37 @@ Later Outcome Evaluation
 
 ## 4. Scenario vs Strategy
 
-These concepts are related but different.
+Use the [authoritative definitions](DOMAIN_MODEL.md#canonical-terminology).
 
-### Scenario
+A sector catch-up Scenario can produce descriptive evidence without an entry/exit rule. A Strategy can consume that evidence through explicit filters, entry, risk and exit behavior. Evaluate a defined event with an Event Study; evaluate an explicit strategy under stated assumptions with a Backtest.
 
-A structured research question.
-
-Example:
-
-> Do stocks that lag a strong sector later catch up?
-
-A scenario may be descriptive/statistical and may not immediately define a trade.
-
-### Strategy
-
-An explicit set of entry/exit/risk-management rules.
-
-Example:
-
-> Enter a lagging stock only when sector strength, technical confirmation, and liquidity conditions satisfy defined rules.
-
-A scenario can produce evidence used by one or more strategies.
+A scenario can inform multiple strategy variants. Neither an observed pattern nor a profitable simulation automatically warrants a strong conclusion.
 
 ---
+
+## Minimum Research Protocol
+
+Before the first scenario evaluation, record a versioned research specification with these rules:
+
+| Concern | Minimum policy |
+|---|---|
+| Event identity/time | Record instrument, rule/version, underlying event time and actual detection/confirmation time T. Use only inputs known by T. |
+| Horizon | Declare forward horizons in market trading sessions, reference price/time, benchmark and return basis before evaluating outcomes. |
+| Incomplete outcomes | Keep the detected event, mark unavailable horizons incomplete and report excluded counts separately. Do not treat missing/delisted outcomes as zero or wins. |
+| Overlap | Initial inferential summaries retain the earliest eligible event per instrument/rule and suppress later events until its longest declared horizon completes. Preserve all candidates and suppression counts. Exploratory all-event summaries must disclose overlap; do not claim observations across instruments/dates are independent. |
+| OOS | Predeclare chronological research/validation/test boundaries. Remove training/validation events whose outcome horizon crosses the next partition. Historical warm-up inputs are allowed if known at the decision time; future outcomes are not. |
+| Sample | Report detected, eligible, excluded, complete and OOS counts per horizon, plus peer coverage. Strength thresholds are scenario-specific, versioned and justified; no universal event-count cutoff. |
+| Benchmark | Align currency, session/horizon and price/total-return basis. Initial peer comparison uses the median of eligible same-sector peers from the frozen map, excluding the target. Record peer IDs and exclusion reasons; no silent sector merging or synthetic peer invention. |
+| Trials | Record all tested configurations, versions, periods, results and selection reasons, including failures. Once a holdout influences changes, label it as used research data rather than fresh OOS evidence. |
+| Uncertainty | Report mean/median, dispersion, sample dependence, missingness and selection limitations. Any interval/significance method must state its assumptions; without a defensible method, restrict claims rather than invent certainty. |
+
+For sector catch-up, measure the target's forward return minus its declared peer-median return over the same horizon; XU100 comparison is separate. A peer median is a descriptive comparator, not automatically an investable portfolio. If a simulated benchmark portfolio is used, specify weights, rebalancing and costs separately.
+
+A close-based signal is available only after that completed bar and any confirmation delay. Event returns from the detection close are descriptive measurements; do not present them as achievable fills. Initial daily strategy simulation uses the next eligible session open plus stated costs/slippage, subject to tradability. No same-close fill from a signal first computed after that close.
+
+Before a position-based backtest, specify initial capital, sizing, long/short permissions, concurrent-position limits, cash handling, entry/exit timing, stop/gap handling, ambiguous intrabar ordering, suspensions/untradable bars, and end-of-period liquidation policy. Unknown intrabar sequence uses a declared conservative rule or exclusion, not whichever ordering improves returns.
+
+All decisions obey [point-in-time visibility](DATA_AND_PROVENANCE.md#15-time-semantics). Outcome columns remain confined to evaluation and cannot enter event filters, feature construction or agent selection at T.
 
 ## 5. Mandatory Course Scenarios
 
@@ -150,7 +165,10 @@ Required discipline:
 - split in-sample and out-of-sample,
 - test multiple stocks,
 - test different periods/regimes,
-- warn about data snooping.
+- warn about data snooping,
+- compare conditional behavior with unconditional or appropriately defined null behavior.
+
+Distinguish retrospective full-week sequence counts from predictive research. To evaluate a Wednesday-known condition, select on Monday–Wednesday only, then measure all Thursday–Friday outcomes. Requiring Thursday/Friday to be positive in the event filter would select on the outcome.
 
 A visible pattern may be random.
 
@@ -162,21 +180,21 @@ Question:
 
 > Under which technical conditions do reversals repeat, how often, and with what forward-return distribution?
 
-Potential evidence:
+Required course event families (project specification §§8 and 13):
 
-- Bollinger lower-band events,
-- RSI local extrema,
-- KAMA slope/turn,
+- lower Bollinger touches/upward reversals, middle-band continuation/rejection, and upper-band touches/downward reversals,
+- RSI local troughs/peaks; divergence candidates are optional,
+- KAMA slope changes, price crosses and trend persistence,
 - Supertrend flip,
-- Ichimoku context,
-- support/resistance,
-- volume confirmation.
+- Ichimoku breakout, rejection and return into the cloud,
+- support/resistance touches and subsequent reversal strength,
+- volume confirmation and single-versus-combined-event comparisons.
 
 Important principle:
 
 > A detected event is not automatically a BUY signal.
 
-It is a historical event that must be measured.
+It is a historical event that must be measured. A trough/pivot confirmed using later bars is available only at confirmation time; do not backdate detection to the visual extremum. Reversal strength is an outcome, not a contemporaneous input.
 
 ---
 
@@ -196,20 +214,23 @@ Potential features:
 - leverage,
 - liquidity,
 - valuation,
-- Net Debt / EBITDA.
+- Net Debt / EBITDA,
+- operating cash flow and cash conversion.
 
 Required discipline:
 
 - use publication/known time,
 - never expose future financial statements to earlier dates,
 - compare subsequent returns against XU100 and sector peers,
-- preserve point-in-time data.
+- preserve point-in-time data,
+- compare quarter-over-quarter and year-over-year facts only on compatible accounting/period bases,
+- use sector-appropriate metrics rather than forcing industrial ratios onto banks.
 
 ---
 
 ## 9. Technical Research Inputs
 
-Course-relevant indicators include:
+Required course indicator groups include:
 
 - SMA,
 - EMA,
@@ -221,7 +242,7 @@ Course-relevant indicators include:
 - Supertrend,
 - Ichimoku,
 - support/resistance,
-- volume.
+- volume/turnover.
 
 These are features, not truths.
 
@@ -231,7 +252,7 @@ No indicator should be treated as a guaranteed signal.
 
 ## 10. Fundamental Research Inputs
 
-Potential categories:
+Course fundamental categories, where applicable to the issuer/sector:
 
 ### Growth
 
@@ -256,6 +277,11 @@ Potential categories:
 - Current Ratio,
 - Quick Ratio.
 
+### Cash Flow
+
+- operating cash flow,
+- cash conversion.
+
 ### Valuation
 
 - P/E,
@@ -268,14 +294,15 @@ The system should interpret metrics together rather than treat one ratio as deci
 
 ## 11. Macro Context
 
-Potential inputs:
+Required course macro inputs:
 
 - USD/TRY,
 - EUR/TRY,
-- TCMB policy rate,
-- Fed policy rate,
-- inflation,
-- macro regime labels.
+- TCMB policy context,
+- Fed policy context,
+- TÜİK inflation.
+
+Macro regime labels and additional series are optional derived context.
 
 Macro data adds context.
 
@@ -319,19 +346,7 @@ A reusable strategy should answer eight questions:
 7. When does it exit?
 8. How is performance measured?
 
-Conceptual:
-
-```text
-StrategyDefinition
-  input_data
-  signal_detection
-  filters
-  entry
-  initial_stop
-  trade_management
-  exit
-  evaluation
-```
+The [StrategyDefinition entity](DOMAIN_MODEL.md#25-strategy-definition) identifies these versioned rules. This section owns their research responsibilities; implementation schemas must not introduce competing rule names.
 
 ---
 
@@ -376,7 +391,7 @@ Example:
 
 ```text
 strategy_id = breakout_v1
-instrument_id = ASELS
+instrument_id = <stable HARNS ID for ASELS on BIST>
 lookback = 20
 volume_multiplier = 1.5
 stop_atr = 2.0
@@ -435,7 +450,7 @@ Potential costs:
 - slippage,
 - exchange/market fees where relevant.
 
-The exact cost model should be explicit and versioned.
+The exact cost model should be explicit and versioned. Specify whether each cost is per side or round trip, charge actual simulated entries/exits, and do not treat subtracting one arbitrary constant from a descriptive event mean as a complete trading backtest.
 
 ---
 
@@ -599,9 +614,7 @@ It means the scope of validity should be known.
 
 ## 28. Course Strategy Variants
 
-The course specification suggests comparing progressively richer evidence sets.
-
-Example:
+The full course comparison uses progressively richer evidence sets (project specification §29):
 
 ```text
 A — Technical Only
@@ -611,7 +624,7 @@ D — Full Structured + Macro
 E — Full Contextual + Verified News/Speech
 ```
 
-HARNS should be able to evaluate variants using consistent backtest and quality rules.
+Evaluate these variants using consistent backtest and quality rules; freeze each rule/configuration and preserve unsuccessful results.
 
 ---
 
@@ -683,78 +696,38 @@ Assumptions, sampling frequency, and risk-free-rate treatment should be explicit
 
 ## 33. Event Study vs Full Trading Backtest
 
-Not every scenario requires a position-based trading simulation.
+Use the [canonical definitions](DOMAIN_MODEL.md#canonical-terminology). Event studies measure outcomes after defined events; position-based strategy evaluations additionally require tradable entry, sizing, risk, exit and cost assumptions.
 
-### Event Study
-
-Useful for:
-
-- reversal events,
-- earnings/fundamental disclosures,
-- sector catch-up.
-
-Measures:
-
-```text
-event detected
--> forward return after N days
-```
-
-### Trading Backtest
-
-Useful when the rule defines:
-
-- entry,
-- position,
-- stop,
-- exit,
-- costs.
-
-HARNS should choose the appropriate evaluation method rather than force every scenario into a trading engine.
+Reversal, disclosure and catch-up scenarios may begin as event studies. The full course also requires reusable rule-based strategies and A–E variants, evaluated with consistent metrics and quality rules. An event-study-only first milestone does not satisfy the entire course deliverable.
 
 ---
 
 ## 34. Research Result
 
-The research layer should produce states such as:
+Measured research assessment uses the values owned by [DOMAIN_MODEL §37](DOMAIN_MODEL.md#37-final-research-status), independent of lifecycle and human review.
+
+The course also uses a finite educational analytical-label vocabulary:
 
 ```text
-SUPPORTED
-WEAKLY_SUPPORTED
-CONTRADICTED
-INCONCLUSIVE
-BLOCKED_BY_DATA_QUALITY
-```
-
-Course-friendly analytical labels may additionally include:
-
-```text
+HOLD
 WATCH
 INVESTIGATE
 POTENTIAL_CATCH_UP_CANDIDATE
 TECHNICAL_REVERSAL_CANDIDATE
+FUNDAMENTAL_IMPROVEMENT_CANDIDATE
+REJECT_SIGNAL
 ANALYSIS_UNSAFE
 ```
 
-These are not guaranteed trading instructions.
+Labels summarize an assessed result; they do not override gates or authorize an order. Optional BUY/SELL labels are confined to educational simulation. Map unsafe/investigation labels to recorded gate reasons and assessment limitations; never substitute them for the separate state axes.
 
 ---
 
 ## 35. Evidence
 
-Backtest outputs should become inspectable evidence.
+Deterministic scenario/evaluation outputs provide addressable evidence candidates, with values, units, periods and artifact references. Supporting and contradictory findings are both preserved.
 
-Example:
-
-```text
-E1: instrument lagged sector median by 8%
-E2: KAMA slope turned positive
-E3: 17 similar historical events found
-E4: median 5-day relative return was +2.4%
-E5: result weakened during sideways regimes
-```
-
-Contradicting evidence should be preserved.
+[DOMAIN_MODEL](DOMAIN_MODEL.md#29-evidence-item) owns the entities; [AI_AND_HARNESS](AI_AND_HARNESS.md#12-evidence-model) owns commitment, selection versions and post-generation verification. Research cannot silently discard failed configurations or unfavorable outcomes to improve the narrative.
 
 ---
 
@@ -764,7 +737,7 @@ Each experiment should record:
 
 - instrument/universe,
 - time period,
-- dataset version,
+- immutable snapshot IDs,
 - scenario version,
 - strategy version,
 - parameters,
@@ -776,18 +749,20 @@ Each experiment should record:
 
 ---
 
-## 37. Quiz Lessons Incorporated
+## 37. Course Examples and Their Limits
 
-The earlier parameter-search exercise demonstrated several important rules:
+The local six-stock *BIST Algorithmic Trading Challenge* is a separate assignment reference, not the integrated project's 30-stock universe or a universal statistical acceptance rule. It specifies a shared strategy, per-stock benchmarks, at least three completed trades per stock and a trade-level notebook/report. Its passing threshold does not establish a research edge.
 
-- passing one stock does not imply generalization,
-- minimum trade count matters,
-- one parameter set may fail across different stocks,
-- parameter search can easily become overfitting,
-- failed configurations are useful results,
-- a strategy should be evaluated across multiple assets/regimes.
+Week 3 supplies the common eight-part strategy framework, regime comparisons and examples of Volume Bubbles, Liquidity Swings, Support & Resistance Channels, and Dual-Phase Reversal. Those examples do not mandate implementing all four in HARNS. Do not fabricate buy/sell volume delta from daily OHLCV if the required inputs are absent.
 
-These principles should become explicit test and reporting rules in HARNS.
+Read-only teaching examples illustrate methodology but require review before reuse:
+
+- Week 1's centered pivot window confirms a historical pivot using later bars. HARNS must delay detection to confirmation.
+- `scenario2_thyao_weekday_patterns.py` filters for positive Thursday and Friday while summarizing those returns. That is a retrospective sequence description, not evidence of predictive Wednesday-time profitability.
+- `scenario3_technical_reversal_events_3_periods.py` illustrates delayed RSI-trough confirmation, incomplete forward returns and overlapping full/recent windows. Those windows are not independent OOS tests.
+- Example thresholds, cost constants, latest-data downloads and adjustment defaults are teaching choices, not verified HARNS contracts.
+
+Do not execute or modify reference scripts as part of documentation reconciliation. [Course alignment](VISION_SCOPE.md#course-reference-alignment) records source precedence and limitations.
 
 ---
 

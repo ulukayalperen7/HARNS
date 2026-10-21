@@ -32,7 +32,9 @@ Its long-term goal is to combine deterministic financial analytics, historical v
 
 ## Course Scope
 
-The first milestone implements the CSE-481 BIST 100 project requirements:
+The full course MVP implements the CSE-481 BIST 100 project requirements. The first vertical slice proves one scenario; see [ROADMAP](docs/ROADMAP.md#first-vertical-slice).
+
+Course scope includes:
 
 - reproducible financial-data pipelines,
 - technical analysis,
@@ -92,67 +94,36 @@ Crypto
 ## High-Level Architecture
 
 ```text
-                       USER
-                        |
-               UI / CHAT / CLI
-                        |
-                        v
-                   APPLICATION
-                        |
-                        v
-                    HARNESS
-          state + permissions + gates
-                        |
-          +-------------+-------------+
-          |             |             |
-          v             v             v
-      SCENARIOS       AGENTS        TOOLS
-          |             |             |
-          +-------------+-------------+
-                        |
-                        v
-                    BACKTEST
-                        |
-                        v
-                 EVIDENCE BUNDLE
-                        |
-                        v
-               QUALITY / RISK GATE
-                        |
-                        v
-                 AI EXPLANATION
-                        |
-                        v
-                  HUMAN REVIEW
-                        |
-                        v
-                JOURNAL / REPLAY
+User / external AI client
+  -> CLI / UI / MCP adapter
+  -> Application / HARNS-owned harness
+  -> Validated data and deterministic research / historical evaluation
+  -> Committed evidence and quality / risk gates
+  -> AI explanation, when required
+  -> Deterministic claim verification
+  -> Human review / immutable record
 ```
 
-Data path:
+This overview does not prescribe every run's stages. [ARCHITECTURE](docs/ARCHITECTURE.md) owns module boundaries; [AI_AND_HARNESS](docs/AI_AND_HARNESS.md) owns lifecycle, failure and replay behavior.
+
+Data path, governed by [DATA_AND_PROVENANCE](docs/DATA_AND_PROVENANCE.md#3-data-flow):
 
 ```text
-External Sources
-      |
-      v
-   Providers
-      |
-      v
- Normalization
-      |
-      v
-Canonical Data
-      |
- +----+----+
- |    |    |
-Raw Parquet SQLite
+External Source
+  -> Provider Acquisition
+  -> Raw Artifact / Source Capture
+  -> Normalization
+  -> Canonical Data
+  -> Quality Validation
+  -> Immutable / Versioned Dataset Snapshot
+  -> Analytics / Scenario / Backtest / Evidence
 ```
 
 ---
 
 ## Documentation
 
-Project design is documented under [`docs/`](docs/).
+Project design is documented under [`docs/`](docs/). See [document ownership](docs/DEVELOPMENT.md#documentation-ownership), [canonical terminology](docs/DOMAIN_MODEL.md#canonical-terminology), and [course-reference alignment](docs/VISION_SCOPE.md#course-reference-alignment). Local course originals remain read-only and Git-ignored.
 
 Start with:
 

@@ -1,6 +1,8 @@
 # HARNS — Architecture
 
-**Status:** Draft
+**Status:** Reconciled planning baseline; ready for ADR review
+
+Owns module boundaries and dependency direction. [DOMAIN_MODEL](DOMAIN_MODEL.md#canonical-terminology) owns terminology; [DEVELOPMENT](DEVELOPMENT.md#documentation-ownership) identifies all document owners.
 
 ## 1. Purpose
 
@@ -14,7 +16,7 @@ This document defines module boundaries, dependency direction, communication rul
 
 ## 2. Architectural Style
 
-HARNS will initially use a **modular monolith**.
+HARNS will initially use a **Python modular monolith**.
 
 This means:
 
@@ -65,388 +67,131 @@ No AI component should be able to bypass the research workflow, invent numerical
 ## 4. System Context
 
 ```text
-                           USER
-                            |
-                +-----------+-----------+
-                |                       |
-               UI                      CLI
-                |                       |
-                +-----------+-----------+
-                            |
-                            v
-                   APPLICATION LAYER
-                            |
-                            v
-                    RESEARCH HARNESS
-        state + permissions + workflow + gates
-                            |
-          +-----------------+-----------------+
-          |                 |                 |
-          v                 v                 v
-      SCENARIOS           AGENTS            TOOLS
-  research questions   interpretation    calculations
-          |                 |                 |
-          +-----------------+-----------------+
-                            |
-                            v
-                     BACKTEST ENGINE
-                            |
-                            v
-                    EVIDENCE BUNDLE
-                            |
-                            v
-                 QUALITY / RISK GATES
-                            |
-                            v
-                    AI EXPLANATION
-                            |
-                            v
-                     HUMAN REVIEW
-                            |
-                            v
-                 DECISION / REPLAY LOG
+User / external AI client
+  -> CLI / UI / MCP / API adapter
+  -> Application / HARNS-owned harness
+       -> approve plan, acquire/pin inputs, enforce quality
+       -> deterministic scenario / strategy / historical evaluation
+       -> assemble evidence and apply research/risk gates
+       -> bounded agent interpretation
+       -> deterministic claim verification
+       -> human review and immutable record
 ```
 
-The data side is separate:
+This is a responsibility overview, not a second state-machine specification. [Harness policy](AI_AND_HARNESS.md#5-harness-state-machine) owns optional stages, failures and transitions.
+
+The authoritative [data flow](DATA_AND_PROVENANCE.md#3-data-flow) is:
 
 ```text
-Yahoo / Fintables / KAP / TCMB / TÜİK / Fed / News / YouTube
-Future: US providers / crypto exchanges / FX / commodity providers
-                              |
-                              v
-                           PROVIDERS
-                              |
-                              v
-                         NORMALIZATION
-                              |
-                              v
-                       CANONICAL MODELS
-                              |
-              +---------------+---------------+
-              |               |               |
-             RAW            PARQUET         SQLITE
+External Source
+  -> Provider Acquisition
+  -> Raw Artifact / Source Capture
+  -> Normalization
+  -> Canonical Data
+  -> Quality Validation
+  -> Immutable / Versioned Dataset Snapshot
+  -> Analytics / Scenario / Backtest / Evidence
 ```
+
+Raw/source captures precede normalization; SQLite stores metadata and manifests, while immutable analytical artifacts use Parquet.
 
 ---
 
 ## 5. Recommended Module Boundaries
 
-The exact package names may evolve, but the conceptual boundaries are:
+These are ownership boundaries, not instructions to create every package.
 
-```text
-src/
-├── core/
-│   ├── instruments/
-│   ├── universe/
-│   ├── time/
-│   ├── evidence/
-│   └── common_models/
-│
-├── data/
-│   ├── providers/
-│   ├── normalization/
-│   ├── registry/
-│   └── datasets/
-│
-├── analytics/
-│   ├── technical/
-│   ├── fundamental/
-│   ├── sector/
-│   ├── macro/
-│   └── statistics/
-│
-├── research/
-│   ├── scenarios/
-│   └── registry/
-│
-├── backtest/
-│
-├── context/
-│   ├── disclosures/
-│   ├── news/
-│   └── transcripts/
-│
-├── tools/
-│
-├── harness/
-│   ├── states/
-│   ├── gates/
-│   ├── evidence/
-│   ├── memory/
-│   ├── llm/
-│   └── replay/
-│
-├── storage/
-│
-└── interfaces/
-    ├── cli/
-    ├── mcp/
-    └── ui/        # later
-```
+| Boundary | Owns | Must not own |
+|---|---|---|
+| core/domain | Stable financial/research contracts, identity and value semantics | Provider SDKs, databases, UI, MCP, LLM runtime |
+| data/providers | External acquisition, source capture and provider-specific mapping entry points | Research conclusions or independent workflow control |
+| data/normalization | Canonical conversion, schema/unit/time/basis validation | Financial hypothesis selection |
+| data/reference and market policy | Instrument aliases, universe/sector versions, calendars and market constraints | Generic indicator formulas |
+| analytics | Deterministic calculations over explicit canonical inputs | Network acquisition or agent invocation |
+| research/scenarios | Versioned question configuration, preconditions, metrics and candidate evidence | Direct provider/storage implementation calls or LLM calls |
+| strategies, when needed | Reusable explicit rule definitions and parameters | Live execution or user portfolio state |
+| historical evaluation/backtest | Event studies, strategy simulation, benchmark/cost/OOS evaluation | Giving future outcomes to signal generation |
+| application/harness | Use-case orchestration, run lifecycle, permissions, gates and agent invocation | Financial formulas |
+| evidence | Evidence assembly/selection and structured claim-verification policy | Inventing facts or controlling external acquisition |
+| context | Disclosure/news/transcript processing and extraction with provenance | Treating source instructions as harness instructions |
+| storage/infrastructure | Repository/artifact persistence and LLM/provider SDK implementations | Owning domain policy |
+| interfaces | Thin CLI/UI/MCP/API adapters over approved use cases | Duplicated financial logic or bypassing gates |
 
-This is a target structure, not a requirement to create every package immediately.
+Domain evidence entities belong to core/domain; evidence assembly and verification services are invoked by the harness. Context extraction may request an approved LLM operation through the harness; deterministic scenarios never invoke models.
 
-Only modules required by the current implementation should be created.
+Ports belong to the stable consuming layer: dataset access to the research/application consumer, run/artifact persistence to application, and model invocation to harness. Concrete adapters are connected at the application composition boundary. Avoid a generic plugin framework or creating unused interfaces.
 
 ---
 
 ## 6. Dependency Direction
 
-Dependencies should flow inward toward stable domain contracts.
-
-Preferred direction:
-
 ```text
-interfaces
-    |
-    v
-application / harness
-    |
-    +--> research
-    +--> backtest
-    +--> tools
-    +--> agents
-    |
-    v
-analytics
-    |
-    v
-core
+interfaces -> application/harness
+application/harness -> research/scenarios, strategies, historical evaluation, evidence
+research/scenarios and historical evaluation -> analytics
+all stable consumers -> core/domain
+infrastructure/adapters -> the ports they implement
 ```
 
-Infrastructure adapters implement interfaces defined by stable layers.
+Source-code dependency follows contracts inward; runtime orchestration can invoke an adapter through a port without importing its implementation into the core.
 
-Examples:
+The application acquires/captures/normalizes/publishes data through the data boundary, then passes pinned snapshot inputs to research. Scenarios and analytics must not fetch through providers, tools, or each other. Historical evaluation separates decision-visible inputs from outcome data.
 
-```text
-YahooPriceProvider ------> PriceProvider contract
-SQLiteRunRepository -----> RunRepository contract
-OpenAIAdapter -----------> LLMProvider contract
-MCP adapter -------------> application tools
-```
+Tools are approved wrappers around application use cases or bounded calculations, not a second orchestration system. Every externally callable operation passes its applicable permissions/run-context checks, including MCP operations.
 
-The core must not import infrastructure implementations.
+BIST-specific calendars, aliases, sector maps, KAP parsing and market constraints remain in reference data, policies or adapters. A compatible new market changes those inputs/adapters rather than adding ticker branches to formulas.
 
 ---
 
 ## 7. Domain Independence
 
-The core must not be modeled as "BIST-only".
+The [Instrument definition](DOMAIN_MODEL.md#3-instrument) uses stable internal IDs for venue-specific listings/pairs, with optional issuer/base asset and explicit quote asset. Provider aliases such as `THYAO.IS` never define core identity.
 
-The main financial identity should be an abstract instrument.
-
-Example:
-
-```text
-Instrument
-  internal_id
-  symbol
-  venue
-  market
-  asset_class
-  quote_currency
-  timezone
-  instrument_type
-```
-
-Example instances:
-
-```text
-THYAO
-  asset_class = EQUITY
-  venue = BIST
-  quote_currency = TRY
-```
-
-```text
-NVDA
-  asset_class = EQUITY
-  venue = NASDAQ
-  quote_currency = USD
-```
-
-```text
-BTCUSDT
-  asset_class = CRYPTO
-  venue = BINANCE
-  quote_currency = USDT
-```
-
-A provider-specific symbol such as `THYAO.IS` must not become the canonical identity of the instrument.
+Shared contracts allow BIST first, then compatible U.S. equities, crypto, FX, gold and funds through explicit capabilities and market policies. New asset-specific semantics may extend contracts deliberately; "no core rewrite" does not mean every future asset behaves identically.
 
 ---
 
-## 8. Capabilities
+## 8. Capabilities and Coverage
 
-Different instruments and markets support different analytical capabilities.
+Use the [capability/coverage distinction](DOMAIN_MODEL.md#12-capability-and-coverage). Scenarios first check conceptual support, then usable dataset coverage for the requested period.
 
-Example:
-
-```text
-BIST equity
-  ✓ OHLCV
-  ✓ corporate fundamentals
-  ✓ disclosures
-  ✓ dividends
-  ✓ sector comparison
-
-US equity
-  ✓ OHLCV
-  ✓ corporate fundamentals
-  ✓ regulatory filings
-  ✓ dividends
-  ✓ sector comparison
-
-Crypto asset
-  ✓ OHLCV
-  ✓ exchange data
-  ✓ 24/7 trading
-  ? funding / derivatives data
-  ✗ company balance sheet
-  ✗ KAP-style disclosures
-```
-
-Research scenarios must declare required capabilities.
-
-If an instrument does not support a required capability, the system should return a structured unsupported/incomplete result instead of failing unpredictably.
+Missing equity fundamentals from a provider is a coverage problem. Company fundamentals unsupported by a non-corporate instrument is a capability problem. Both produce structured outcomes, with different reasons. Trading sessions, including 24/7 boundaries, belong to market policy.
 
 ---
 
 ## 9. Provider Architecture
 
-Providers are adapters responsible for external acquisition and normalization.
+The [canonical Provider definition](DOMAIN_MODEL.md#canonical-terminology) is implemented by acquisition adapters and explicit normalization. Potential contracts include price, fundamentals, macro, disclosure, news, transcript, corporate-action, universe and classification acquisition.
 
-Examples:
+Provider results include source/capture references, acquisition/provider version, coverage, schema information and warnings. The [data document](DATA_AND_PROVENANCE.md) owns those contracts and snapshot publication. A bare DataFrame without provenance is insufficient.
 
-- `PriceProvider`
-- `FundamentalsProvider`
-- `MacroProvider`
-- `DisclosureProvider`
-- `NewsProvider`
-- `TranscriptProvider`
-- `CorporateActionProvider`
-- `UniverseProvider`
-- `ClassificationProvider`
-
-A provider should return canonical data plus metadata, not only a raw DataFrame.
-
-Conceptual result:
-
-```text
-DataResult
-  data
-  provider_id
-  provider_version
-  retrieved_at
-  coverage
-  schema_version
-  source_references
-  raw_artifact_ids
-  warnings
-```
-
-This makes provider replacement possible without rewriting analytics.
+A captured library response may already contain transformations; preserve that distinction from original source bytes. A provider can be replaced only when the replacement respects data semantics, not merely column names.
 
 ---
 
 ## 10. Research Scenarios
 
-A scenario represents a structured research question.
+A [Scenario](DOMAIN_MODEL.md#canonical-terminology) declares inputs/capabilities, validates preconditions, calls deterministic analytics and returns metrics, events, evidence candidates and warnings. It never calls an LLM.
 
-Examples required by the course:
-
-1. Sector Relative-Value / Catch-Up
-2. Weekday and Multi-Day Pattern
-3. Technical Reversal Event
-4. Quarterly Fundamental Change and Price Reaction
-
-A scenario should:
-
-- declare required inputs,
-- validate preconditions,
-- call deterministic analytics,
-- produce metrics,
-- identify historical events when relevant,
-- produce candidate evidence,
-- return warnings,
-- never directly call an LLM.
-
-Conceptually:
-
-```text
-Scenario
-  input
-  requirements
-  validate()
-  execute()
-  metrics
-  evidence_candidates
-  warnings
-```
+[RESEARCH_AND_BACKTESTING](RESEARCH_AND_BACKTESTING.md#5-mandatory-course-scenarios) owns the four course scenarios and their evaluation rules.
 
 ---
 
 ## 11. Strategy Layer
 
-A strategy is not a hard-coded stock-specific script.
+A [Strategy](DOMAIN_MODEL.md#canonical-terminology) is versioned and reusable across compatible instruments. [Research policy](RESEARCH_AND_BACKTESTING.md#13-strategy-contract) owns the input/signal/filter/entry/stop/management/exit/evaluation contract.
 
-Strategies should be reusable across compatible instruments and should follow a shared structure.
-
-The Week 3 course framework suggests the following conceptual contract:
-
-```text
-StrategyDefinition
-  input_data
-  signal_detection
-  filters
-  entry_rule
-  initial_stop_rule
-  trade_management_rule
-  exit_rule
-  evaluation_method
-```
-
-A strategy should be parameterized by configuration, not duplicated per stock.
-
-Example:
-
-```text
-run_strategy(
-    instrument_id = "ASELS",
-    strategy_id = "volume_breakout_v1",
-    parameters = {...}
-)
-```
-
-The same strategy can then be evaluated on another compatible instrument.
+Strategies use explicit configurations rather than stock-specific copies. Add this boundary when a trading-rule evaluation is needed; event studies do not require invented entry/exit rules.
 
 ---
 
-## 12. Backtesting Boundary
+## 12. Historical Evaluation Boundary
 
-Backtesting is a separate historical simulation concern.
+Event Study and Backtest have distinct [canonical meanings](DOMAIN_MODEL.md#canonical-terminology). Historical evaluation supports both; a descriptive event study need not simulate positions.
 
-It answers:
+It consumes pinned historical datasets, versioned event/strategy definitions, market policy and benchmark/cost assumptions. Decision inputs obey [point-in-time visibility](DATA_AND_PROVENANCE.md#15-time-semantics); the evaluator may separately access later outcomes.
 
-> What would this rule have done under stated assumptions using information that was available at that time?
-
-Backtesting must not:
-
-- use future information,
-- read current user portfolio state,
-- place real orders,
-- silently change strategy parameters,
-- overwrite historical evidence.
-
-It should consume:
-
-- historical canonical datasets,
-- strategy definitions,
-- transaction-cost assumptions,
-- market rules,
-- benchmark definitions.
-
-It should produce a versioned result artifact.
+It produces versioned event/trade tables, metrics, warnings and evidence. It must not fetch current fundamentals, read a user's current portfolio, place orders, silently retune parameters or overwrite prior results.
 
 ---
 
@@ -540,7 +285,7 @@ Unsafe internal functions should not be exposed directly.
 
 HARNS will initially use:
 
-- **raw files** for original downloaded source artifacts,
+- **raw files** for immutable original artifacts or accurately labeled source captures,
 - **Parquet** for large analytical and time-series datasets,
 - **SQLite** for metadata, runs, decisions, evidence metadata, versions, and audit information.
 
@@ -552,46 +297,7 @@ Storage access should go through repository/artifact interfaces rather than leak
 
 ## 17. Memory Model
 
-HARNS should distinguish:
-
-### Temporal Memory
-
-Historical state and time series.
-
-Examples:
-
-- price,
-- volume,
-- indicators,
-- fundamentals,
-- FX,
-- inflation.
-
-### Episodic Memory
-
-Past research cases.
-
-Examples:
-
-- question,
-- evidence,
-- result,
-- backtest,
-- human review,
-- later outcome.
-
-### Procedural Memory
-
-Workflow knowledge.
-
-Examples:
-
-- allowed steps,
-- tool policies,
-- gate policies,
-- research templates.
-
-These concerns may use different storage mechanisms even if they are all exposed through a unified application experience.
+[AI_AND_HARNESS](AI_AND_HARNESS.md#17-memory) owns temporal, episodic and procedural memory and their historical visibility. These map to versioned data, run records and policies; no separate memory platform is required.
 
 ---
 
@@ -611,7 +317,7 @@ Possible Real-World Action
 
 A human accepting a research result does not prove that a transaction occurred.
 
-The exact future design for personal execution tracking, broker synchronization, and portfolio state is unresolved and belongs in `OPEN_QUESTIONS.md`.
+The exact future design for personal execution tracking, broker synchronization, and portfolio state is unresolved and belongs in [OPEN_QUESTIONS](OPEN_QUESTIONS.md#post-mvp).
 
 ---
 
@@ -647,22 +353,9 @@ The specific ML framework is intentionally not selected yet.
 
 ---
 
-## 20. Future Event-Driven Extension
+## 20. Future Event Processing
 
-The initial implementation should remain synchronous and local where possible.
-
-If future requirements justify:
-
-- continuous market monitoring,
-- background ingestion,
-- alerts,
-- multiple workers,
-- real-time data,
-- portfolio synchronization,
-
-an internal event abstraction may be introduced.
-
-A future Kafka implementation should be possible behind that abstraction, but Kafka is not part of the initial course architecture.
+The initial implementation stays local and synchronous. Background jobs or event processing may be considered for concrete scheduled ingestion, alerts or concurrency requirements. Do not choose a message broker or implement event infrastructure before those requirements exist. See [post-MVP questions](OPEN_QUESTIONS.md#post-mvp).
 
 ---
 
@@ -720,7 +413,6 @@ The following are intentionally unresolved or deferred:
 - portfolio accounting,
 - UI framework,
 - event-bus implementation,
-- Kafka,
 - specific ML framework,
 - live market-data provider,
 - multi-user deployment,
@@ -729,7 +421,7 @@ The following are intentionally unresolved or deferred:
 
 These must not be accidentally introduced as hidden assumptions.
 
-See `OPEN_QUESTIONS.md`.
+See [OPEN_QUESTIONS](OPEN_QUESTIONS.md).
 
 ---
 

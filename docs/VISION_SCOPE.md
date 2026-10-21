@@ -1,6 +1,8 @@
 # HARNS — Vision and Scope
 
-**Status:** Draft
+**Status:** Reconciled planning baseline; ready for ADR review
+
+Owns project goals, course/personal scope and non-goals. Implementation order belongs to [ROADMAP](ROADMAP.md), and terminology to [DOMAIN_MODEL](DOMAIN_MODEL.md#canonical-terminology).
 
 ## 1. Purpose
 
@@ -57,9 +59,9 @@ The LLM must not invent financial facts or silently perform calculations that sh
 
 ## 4. Course Project Scope
 
-The first HARNS milestone must satisfy the requirements of the CSE-481 Engineering Economics project.
+The **full course MVP** must satisfy the CSE-481 Engineering Economics project. The **first vertical slice** proves one reproducible scenario and is not course completion; see [milestones](ROADMAP.md#first-vertical-slice).
 
-The course version focuses on a selected BIST 100 research universe and includes:
+The course version uses the instructor's frozen 30-stock study cohort and simplified sector map under the [universe policy](DATA_AND_PROVENANCE.md#8-universe), with explicit membership/coverage limitations. It includes:
 
 - reproducible market-data pipelines,
 - technical analysis,
@@ -67,7 +69,8 @@ The course version focuses on a selected BIST 100 research universe and includes
 - fundamental analysis,
 - macroeconomic context,
 - news and speech context,
-- historical testing and backtesting,
+- historical event studies and reusable rule-based strategy backtests,
+- strategy variants A–E and harness experiments A–E,
 - evidence generation,
 - data-quality and risk gates,
 - a stateful agent harness,
@@ -90,7 +93,7 @@ It must not:
 - connect to a broker for real trading,
 - automatically place real orders,
 - manage real money,
-- or present its output as guaranteed investment advice.
+- or present personalized investment advice.
 
 ## 5. Long-Term Personal Scope
 
@@ -197,80 +200,19 @@ A failed hypothesis is still a valid research result.
 
 ## 9. Evidence-Driven Reasoning
 
-The system may observe a large number of features, but the final explanation should rely on a smaller explicit evidence set.
+HARNS preserves inspected context and an explicit committed evidence set supporting or contradicting the research assessment. Final factual/numerical claims must reference approved evidence and pass applicable deterministic verification.
 
-Example:
+[DOMAIN_MODEL](DOMAIN_MODEL.md#29-evidence-item) owns evidence entities; [AI_AND_HARNESS](AI_AND_HARNESS.md#12-evidence-model) owns selection and verification. The purpose is to prevent an unsupported narrative assembled from unrelated features.
 
-```text
-Observed Context
-├── RSI
-├── MACD
-├── SMA
-├── sector returns
-├── revenue growth
-├── leverage
-├── FX
-├── interest rates
-├── KAP events
-├── news
-└── historical events
-
-Committed Evidence
-├── E1: stock is 7.8% behind its sector median
-├── E2: KAMA slope has turned positive
-├── E3: revenue growth improved
-├── E4: 14 of 22 comparable events produced a positive 5-day return
-└── E5: the result became unstable during sideways regimes
-```
-
-The purpose is to prevent the AI from turning dozens of unrelated features into an unsupported narrative.
-
-Supporting evidence and contradicting evidence must both be preserved.
+---
 
 ## 10. Memory and Historical Accountability
 
-HARNS should eventually maintain three distinct forms of memory.
+The full course MVP includes temporal data history, episodic research history and procedural workflow rules. [AI_AND_HARNESS](AI_AND_HARNESS.md#17-memory) owns these meanings and their temporal restrictions.
 
-### Temporal Memory
+Stored historical results remain inspectable. [Replay policy](AI_AND_HARNESS.md#18-decision-log-and-replay) distinguishes view replay, deterministic recomputation and new AI reinterpretation. Automated later outcome/postmortem evaluation can follow post-course.
 
-What changed over time?
-
-Examples:
-
-- prices,
-- volume,
-- indicators,
-- fundamentals,
-- interest rates,
-- FX,
-- inflation.
-
-### Episodic Memory
-
-What happened during previous research runs?
-
-Examples:
-
-- research question,
-- evidence,
-- system conclusion,
-- backtest result,
-- human review,
-- later outcome.
-
-### Procedural Memory
-
-How should the system operate?
-
-Examples:
-
-- workflow order,
-- tool permissions,
-- quality rules,
-- research templates,
-- risk gates.
-
-Historical records should be replayable rather than silently overwritten.
+---
 
 ## 11. Human Decision Boundary
 
@@ -292,7 +234,7 @@ Possible Real-World Action
 
 The exact future design for personal transaction tracking and broker/account synchronization remains unresolved and must not be assumed by the initial architecture.
 
-This topic is tracked separately in `OPEN_QUESTIONS.md`.
+This topic is tracked in [post-MVP open questions](OPEN_QUESTIONS.md#post-mvp).
 
 ## 12. AI and Machine Learning
 
@@ -418,3 +360,26 @@ A successful course version means:
 - and the architecture can later accept new markets without a core rewrite.
 
 The long-term success criterion is that HARNS becomes a financial research system that remains useful and understandable years after its initial university project.
+
+## Course Reference Alignment
+
+Reviewed on 2026-10-21 using local read-only material under `local_reference/course/`. These files are supporting sources, ignored by Git; they are not dependencies of HARNS and are not redistributed with the repository. Filenames and section/page locators below allow contributors with the local material to check the interpretation.
+
+The detailed integrated project specification defines HARNS course scope. Week 1/2/3 materials explain concepts and examples; earlier narrower/optional slide examples do not remove requirements explicitly present in the integrated specification. The six-stock challenge is a separate assignment reference. Any actual instructor change should be recorded before changing scope.
+
+| Local source | Verified relevance |
+|---|---|
+| `Engineering Economics Project_2026_CSE-481.pdf` | §§5/34: 30-stock cohort, simplified sector map, membership checks and experiment freeze. §§7–18: technical families, four scenarios, fundamentals, macro, contextual evidence and historical verification. §§20–30: specialized roles, deterministic services, MCP, harness, three memory types, evidence, gates, review, replay, strategy variants and harness experiments. §§36–37: deliverables and quality. |
+| `week_1_BIST_Python_MCP.pdf` | OHLCV, support/resistance/pivots, indicators, signal shifting, fundamentals, reusable trading rules and MCP; AI-use slide requires materially used prompts/outputs in the appendix. |
+| `week_2 -BIST_Agentic_Harness_Lecture_Slides.pdf` | Result + Why + Risks + Human Review; state/tool permissions, specialized reasoning roles, deterministic workers, committed evidence, memory and safe failure. |
+| `week_3 -BIST_Strategy_Lecture_Slides.pdf` | Common eight-part rule framework, market-regime behavior and cross-stock comparison. Strategy examples are teaching options, not additional mandatory HARNS scenarios. |
+| `BIST_Algorithmic_Trading_Challenge_Revised.pdf` | Separate six-stock strategy assignment and per-stock comparison requirements; not a replacement course universe or universal sample-size threshold. |
+| `scenario2_thyao_weekday_patterns.py`, `scenario3_technical_reversal_events_3_periods.py` | Read-only illustrations of calendar/event statistics and multiple time windows, not validated reusable implementation. [Research safeguards](RESEARCH_AND_BACKTESTING.md#37-course-examples-and-their-limits) identify interpretation risks. |
+
+Course technical coverage includes SMA, EMA, KAMA, RSI, MACD, Bollinger Bands, ATR, Supertrend, Ichimoku, support/resistance and volume/turnover. The research document owns event families and evaluation detail.
+
+The fundamental layer includes growth, profitability, leverage, liquidity, valuation and operating cash flow. Required macro context includes USD/TRY, EUR/TRY, domestic policy, Fed policy and TÜİK inflation. News and instructor-approved public speech remain timestamped context; numerical commentary claims require deterministic verification.
+
+The full course output includes four scenario reports, rule-based strategy comparisons, benchmark/cost/OOS backtesting, MCP definitions, controlled specialized reasoning roles, stateful harness, evidence and gates, memory/replay, human review, harness experiments, a data dictionary, environment instructions, technical report and classroom demo.
+
+No source access, historical coverage, instructor-approved video list, experiment dates or strategy profitability is claimed verified by reading these documents. These remain concrete [course-MVP decisions](OPEN_QUESTIONS.md#course-mvp).

@@ -1,778 +1,93 @@
 # HARNS — Roadmap
 
-**Status:** Draft
+**Status:** Reconciled planning baseline; ready for ADR review
 
-## 1. Purpose
+Owns sequencing and milestones. [VISION_SCOPE](VISION_SCOPE.md) owns requirements; later capability ideas are not current implementation commitments.
 
-This roadmap defines the order in which HARNS should evolve.
+## Planning Exit
 
-The immediate objective is to satisfy the CSE-481 course project with a strong research core.
+Review this reconciled baseline and the mature [ADR candidates](adr/README.md). Resolve the concrete prerequisites for the next slice from [OPEN_QUESTIONS](OPEN_QUESTIONS.md#course-mvp), then obtain implementation approval.
 
-The long-term objective is to grow the same core into a personal multi-asset financial research and decision-support system without requiring a rewrite.
+Accepted direction remains Python, modular monolith, provider-independent canonical data, deterministic research, SQLite/Parquet/source captures, HARNS-owned controls, evidence, review and replay. No application implementation is authorized by this documentation update.
 
-The roadmap intentionally separates:
+## First Vertical Slice
 
-- what must be designed now,
-- what must be implemented for the course,
-- what should be enabled for later,
-- and what should not be built yet.
+**M1 — One reproducible sector catch-up event study from captured data to an inspectable deterministic report.**
 
----
+This is a price/sector baseline, not completion of the full fundamental/macro/context-enhanced course scenario.
 
-## 2. Guiding Rule
+Work in this dependency order:
 
-> **Build the smallest complete vertical slice first, then expand.**
+1. **Minimal repository/Python foundation, when approved:** select environment/dependency tools, establish a minimal package and verification workflow. Create only boundaries used in this slice.
+2. **Reference/time/storage foundation:** instrument IDs, aliases, frozen cohort/sector versions, bar/session policy, snapshot manifest/publication and artifact references.
+3. **Market-data acquisition:** one verified provider path, source capture, normalization, validation and published immutable daily data plus XU100 benchmark. Begin with a declared subset of the instructor cohort containing usable peer groups.
+4. **Minimal research prerequisites:** returns/relative performance, event detection contract, isolated forward-outcome evaluation, benchmark alignment, overlap/OOS/sample reporting, evidence IDs and basic quality/research gates.
+5. **One scenario end-to-end:** frozen question/parameters -> snapshot inputs -> eligible sector peers -> lag events -> historical relative-return measurements -> supporting/contradicting evidence -> report and stored run metadata.
 
-Do not implement every future idea before the core research workflow works end-to-end.
+Do not build every technical indicator before this scenario. A trading simulation or AI explanation is not required for the first slice.
 
----
+### M1 acceptance
 
-## 3. Phase 0 — Planning and Architecture
+- Stored inputs reload offline; view replay displays the original artifacts.
+- Deterministic recomputation uses pinned inputs/configuration and reports reproducibility limits.
+- Later bars cannot change an earlier event's detection.
+- Return and benchmark calculations agree with small independently specified examples.
+- Missing data, uncertain adjustment treatment and insufficient peers produce visible exclusions/blocked or inconclusive outcomes.
+- Snapshot retry/integrity behavior prevents incomplete inputs appearing valid.
+- Refetch produces a new snapshot; the old run retains its original references.
+- Fixed-cohort and historical-coverage limitations appear in the report.
 
-**Goal:** freeze the first justified architecture before application code.
+## Course MVP Expansion
 
-Deliverables:
+Only start each part after its input contracts and prerequisites are verified.
 
-- `VISION_SCOPE.md`
-- `ARCHITECTURE.md`
-- `DOMAIN_MODEL.md`
-- `DATA_AND_PROVENANCE.md`
-- `RESEARCH_AND_BACKTESTING.md`
-- `AI_AND_HARNESS.md`
-- `DEVELOPMENT.md`
-- `OPEN_QUESTIONS.md`
-- ADR process
-- first implementation roadmap
+| Milestone | Prerequisites and implementation scope | Completion evidence |
+|---|---|---|
+| M2 — Technical and calendar research | M1 data/evaluation/evidence path; add required indicators/event families incrementally, then Scenario 2 weekday/multi-day and Scenario 3 reversals, with detection-time safeguards and OOS/regime comparisons | Reproducible reports and temporal regression checks; no future-confirmed pivots masquerading as contemporaneous signals |
+| M3 — Fundamentals, macro and context | Verify permitted source access and historical release coverage; add canonical statements/revisions, publication calendars and period/accounting comparability before Scenario 4. Add FX/rates/inflation, official disclosures, selected news and instructor-approved speech with source/time verification. Enrich Scenario 1 with these inputs | Scenario 4 post-disclosure report and the complete four-scenario coverage; contextual claims remain distinguishable from measured facts |
+| M4 — Reusable strategies and expanded historical verification | Existing data layers and event studies; define explicit rule variants A–E, sizing/fill/risk/cost assumptions and shared benchmark/OOS metrics | Comparable variant previews, event/trade logs, costs, risk and failure reporting; no claim of guaranteed profitability |
+| M5 — Controlled harness and course integration | Existing deterministic use cases and minimal gates; expand evidence selection/verification, implement the independent state axes and append-only run events, then one LLM gateway with specialized reasoning roles, original-input/output capture, review and replay. Expose approved operations through MCP; add the minimum demo interface | Invalid calls/stage skips blocked; factual AI claims verified; review cannot change measured assessment; replay guarantees demonstrated |
+| M6 — Course completion and experiments | Complete M1–M5; run isolated harness experiments A–E on fixed inputs; document limitations, AI assistance and source permissions | Deliverables below plus reproducibility/safety comparisons and classroom demonstration |
 
-Key decisions:
+These milestones group work, not large single changes. Minimal evidence, data gates and run metadata begin in M1; M5 expands them rather than retrofitting correctness after research is finished. The full course uses the instructor's 30-stock cohort with recorded coverage/exclusions, not only the initial subset.
 
-- modular monolith,
-- provider-independent core,
-- canonical instrument identity,
-- versioned universe,
-- SQLite + Parquet + raw artifacts,
-- scenarios as first-class research concepts,
-- deterministic tools,
-- controlled harness,
-- evidence and replay,
-- MCP as adapter,
-- no broker/live trading in course MVP.
+Rule variants A–E belong to [research policy](RESEARCH_AND_BACKTESTING.md#28-course-strategy-variants). Harness experiments A–E are a different comparison, owned by [AI_AND_HARNESS](AI_AND_HARNESS.md#28-course-harness-experiments).
 
-Exit condition:
+## Full Course MVP
 
-> Both contributors understand the target system and unresolved questions are explicitly documented.
+The [course specification alignment](VISION_SCOPE.md#course-reference-alignment) establishes the completion scope:
 
----
+- Python source/notebooks and environment instructions;
+- fixed study universe, sector map and data dictionary;
+- four scenario reports covering the required technical, fundamental and historical analysis;
+- macro/news/speech integration with timestamps and provenance;
+- reusable rule-based strategy variants, benchmark/cost/OOS results and risk metrics;
+- approved MCP tools and a HARNS-owned stateful harness;
+- specialized interpretation roles over deterministic services;
+- observed/committed evidence, quality/risk gates and safe outcomes;
+- temporal/episodic/procedural memory, human review and decision-log/replay demonstration;
+- isolated harness experiments, technical report and classroom demo.
 
-## 4. Phase 1 — Repository and Python Foundation
+A weak or failed hypothesis is a valid research result. Missing required source coverage must be disclosed and resolved through an approved course scope/source decision; it cannot be hidden behind "MVP complete."
 
-**Goal:** create a clean implementation base.
+## Post-Course Capability Backlog
 
-Tasks:
+This is an unordered capability backlog. Start a capability only when usage and data access justify it; do not prebuild its infrastructure.
 
-- choose Python version,
-- choose dependency-management approach,
-- create `src/` structure,
-- configure formatting/lint/type/test tools,
-- configure test structure,
-- define base configuration system,
-- create initial logging,
-- create core error types,
-- create CI after local workflow is stable.
+| Capability area | Possibilities |
+|---|---|
+| Broader research coverage | Wider BIST coverage/history; U.S. equities such as NVDA/AAPL; crypto; FX; gold/commodities; ETFs/funds |
+| Personal research workspace | Watchlists, company/asset pages, richer charts, comparison views and natural-language financial assistant |
+| Ongoing research | Scheduled research, alerts, richer context ingestion and outcome/postmortem journal |
+| Personal finance context | Portfolio tracking, accounting, exposure and rebalancing analysis; manual/imported transactions or read-only account synchronization |
+| Simulation | Paper trading after explicit account/simulation boundaries are understood |
+| Optional analytics | ML ranking/regime/probability models evaluated against deterministic baselines |
+| Delivery/runtime | Hosted/API mode, background processing or an agent runtime only when concrete needs justify them |
 
-Do not yet implement every module.
+Market additions supply providers, mappings, capabilities and market policies. Portfolio/account state stays outside research/backtest state. Real execution has no current implementation plan and requires a separate deliberate scope/security decision.
 
-Exit condition:
+No microservices, Kafka, PostgreSQL migration, advanced UI, agent framework or vector database is implied by this backlog.
 
-> A minimal typed/tested Python package can run locally and in CI.
+## Roadmap Maintenance
 
----
-
-## 5. Phase 2 — Core Domain and Storage Contracts
-
-**Goal:** implement the minimum stable domain needed by every future feature.
-
-Implement:
-
-- `InstrumentId`
-- `Instrument`
-- provider symbol mapping,
-- `Universe`,
-- basic classification/sector mapping,
-- time semantics,
-- dataset manifest,
-- raw artifact reference,
-- repository interfaces,
-- artifact-store interface.
-
-Storage:
-
-- SQLite metadata,
-- Parquet analytical artifacts,
-- raw source directory.
-
-Exit condition:
-
-> HARNS can identify an instrument/universe and persist/reload versioned dataset metadata without analysis logic.
-
----
-
-## 6. Phase 3 — Market Data Vertical Slice
-
-**Goal:** first real end-to-end data pipeline.
-
-Scope:
-
-- 5–10 BIST equities initially,
-- XU100 benchmark,
-- Yahoo/yfinance price provider,
-- normalization,
-- OHLCV validation,
-- Parquet storage,
-- dataset manifest,
-- replayable load.
-
-Pipeline:
-
-```text
-Yahoo
--> provider
--> raw response
--> normalize
--> quality check
--> versioned Parquet
--> manifest
-```
-
-Exit condition:
-
-> The same stored dataset can be loaded repeatedly and produces the same canonical bars.
-
----
-
-## 7. Phase 4 — Deterministic Analytics Foundation
-
-**Goal:** reusable calculations independent from provider code.
-
-Implement course-relevant analytics:
-
-- returns,
-- SMA,
-- EMA,
-- RSI,
-- MACD,
-- Bollinger,
-- ATR,
-- KAMA,
-- Supertrend,
-- Ichimoku,
-- support/resistance,
-- volume features,
-- sector-relative metrics.
-
-Add unit tests and deterministic fixtures.
-
-Exit condition:
-
-> Analytics accepts canonical data and does not know where the data came from.
-
----
-
-## 8. Phase 5 — First End-to-End Research Scenario
-
-**Goal:** prove the architecture with one complete scenario.
-
-Recommended first vertical scenario:
-
-**Sector Relative-Value / Catch-Up**
-
-Why:
-
-- uses price data,
-- requires universe and sector concepts,
-- demonstrates multi-stock comparison,
-- produces historical events,
-- naturally creates evidence,
-- tests generic design.
-
-Pipeline:
-
-```text
-question
--> dataset snapshot
--> sector peers
--> lag metric
--> historical events
--> forward relative returns
--> evidence
--> report
-```
-
-No LLM required yet.
-
-Exit condition:
-
-> One scenario runs reproducibly from stored data to evidence output.
-
----
-
-## 9. Phase 6 — Backtesting / Event Evaluation Engine
-
-**Goal:** establish historical verification before AI.
-
-Implement:
-
-- benchmark alignment,
-- transaction-cost model,
-- event-study support,
-- position-based backtest support where needed,
-- max drawdown,
-- cumulative return,
-- trade/event count,
-- hit rate,
-- OOS split,
-- warnings for insufficient sample.
-
-Add hard tests for look-ahead leakage.
-
-Exit condition:
-
-> Historical rules can be evaluated using explicit assumptions and versioned results.
-
----
-
-## 10. Phase 7 — Remaining Course Scenarios
-
-Implement:
-
-### Weekday and Multi-Day Pattern
-
-- occurrence counts,
-- mean/median,
-- cost-adjusted result,
-- OOS stability.
-
-### Technical Reversal Event
-
-- Bollinger,
-- RSI extrema,
-- KAMA,
-- Supertrend,
-- Ichimoku,
-- support/resistance,
-- forward-return event analysis.
-
-### Quarterly Fundamental Change and Price Reaction
-
-Requires fundamentals + publication-time semantics.
-
-Exit condition:
-
-> All four mandatory scenarios run through shared contracts.
-
----
-
-## 11. Phase 8 — Fundamentals
-
-**Goal:** add point-in-time company data.
-
-Implement:
-
-- Fintables adapter or approved alternative,
-- canonical fundamental facts,
-- publication/known timestamps,
-- financial period handling,
-- revenue/EBITDA/net-profit growth,
-- profitability,
-- leverage,
-- liquidity,
-- valuation metrics,
-- simple score/ranking where justified.
-
-Exit condition:
-
-> Historical research cannot see fundamentals before they were public.
-
----
-
-## 12. Phase 9 — Macro Context
-
-Implement selected:
-
-- USD/TRY,
-- EUR/TRY,
-- TCMB rate,
-- TÜİK inflation,
-- Fed rate.
-
-Preserve:
-
-- source,
-- publication time,
-- revisions where relevant.
-
-Exit condition:
-
-> Macro context can be joined to research runs without future-data leakage.
-
----
-
-## 13. Phase 10 — Disclosures, News, and Speech Context
-
-Priority order:
-
-1. KAP / official disclosures,
-2. company IR where useful,
-3. selected financial news,
-4. selected YouTube/public commentary.
-
-Pipeline:
-
-```text
-source
--> raw artifact
--> timestamp
--> deduplication
--> entity/instrument mapping
--> extraction
--> ContextItem
-```
-
-Exit condition:
-
-> Context is timestamped, traceable, and clearly distinguished from deterministic facts.
-
----
-
-## 14. Phase 11 — Evidence and Quality/Risk Gates
-
-Implement:
-
-- observed context,
-- committed evidence,
-- supporting evidence,
-- contradicting evidence,
-- evidence IDs,
-- deterministic numeric verifier,
-- data-quality gates,
-- sample-size gates,
-- leakage gates,
-- capability gates,
-- research warnings.
-
-Exit condition:
-
-> A weak/invalid run can safely return `INCONCLUSIVE` or `BLOCKED_BY_DATA_QUALITY`.
-
----
-
-## 15. Phase 12 — Stateful Harness
-
-Implement explicit workflow states.
-
-Reference:
-
-```text
-CREATED
--> QUESTION_VALIDATED
--> PLAN_APPROVED
--> DATA_ACQUIRED
--> DATA_QUALITY_CHECKED
--> ANALYSIS_EXECUTED
--> BACKTEST_EXECUTED
--> EVIDENCE_ASSEMBLED
--> RISK_REVIEWED
--> AI_EXPLANATION_GENERATED
--> HUMAN_REVIEW_PENDING
--> ACCEPTED / REJECTED / INCONCLUSIVE
--> CLOSED
-```
-
-Implement:
-
-- allowed transitions,
-- required artifacts,
-- run events,
-- retries where safe,
-- failed-gate behavior,
-- replay metadata.
-
-Exit condition:
-
-> A run cannot skip required controls.
-
----
-
-## 16. Phase 13 — AI Explanation Layer
-
-Add:
-
-- `LLMProvider` abstraction,
-- first model adapter,
-- structured outputs,
-- evidence-grounded explanation,
-- contradiction handling,
-- uncertainty reporting,
-- model/prompt versioning.
-
-Start with one controlled orchestrator/reasoning path.
-
-Do not begin with autonomous multi-agent swarms.
-
-Exit condition:
-
-> AI can explain approved evidence without calculating or inventing the underlying facts.
-
----
-
-## 17. Phase 14 — Human Review and Replay
-
-Implement:
-
-- accept/reject/modify/ignore or final selected review actions,
-- human notes,
-- immutable completed runs,
-- run replay,
-- comparison between historical runs.
-
-Exit condition:
-
-> The system can answer "Why did HARNS conclude this at that time?"
-
----
-
-## 18. Phase 15 — MCP
-
-Expose a small approved tool/resource surface.
-
-Potential tools:
-
-- resolve instrument,
-- get price history,
-- calculate indicators,
-- run scenario,
-- run backtest,
-- get evidence,
-- get research run,
-- compare runs.
-
-MCP must go through application/harness rules.
-
-Exit condition:
-
-> A compatible AI client can use HARNS tools without bypassing controls.
-
----
-
-## 19. Phase 16 — Course UI / Demo Interface
-
-Only after the core works.
-
-Possible first interface:
-
-- CLI + minimal local web UI.
-
-Potential pages:
-
-- market overview,
-- asset/company page,
-- research-run page,
-- backtest page,
-- evidence page,
-- human-review page.
-
-Exit condition:
-
-> Course demo can show the complete workflow clearly without exposing internal complexity.
-
----
-
-## 20. Phase 17 — Course Completion
-
-Required final outputs include:
-
-- source code / notebooks,
-- environment instructions,
-- fixed study universe,
-- data dictionary,
-- four scenario reports,
-- macro/context integration,
-- MCP definitions,
-- stateful harness,
-- decision/replay demo,
-- backtests and benchmarks,
-- harness experiment comparison,
-- final technical report,
-- classroom demo.
-
----
-
-# Post-Course Roadmap
-
-## 21. Phase 18 — Broader BIST Research
-
-Add:
-
-- larger BIST coverage,
-- stronger universe history,
-- richer sector taxonomy,
-- more KAP history,
-- more robust news context,
-- scheduled ingestion,
-- stronger evidence verification.
-
----
-
-## 22. Phase 19 — Outcome Evaluation and Learning Journal
-
-Implement:
-
-- evaluation horizons,
-- postmortems,
-- run outcome linkage,
-- strategy-version comparison,
-- failure taxonomy.
-
-The system may suggest improvements, but changes must be versioned and re-tested.
-
----
-
-## 23. Phase 20 — Personal Watchlists and Alerts
-
-Add:
-
-- personal watchlists,
-- scheduled research,
-- event-triggered research,
-- alert throttling,
-- notification channels.
-
-An alert should normally summarize a validated research run rather than emit an unsupported BUY/SELL message.
-
----
-
-## 24. Phase 21 — U.S. Equities
-
-Add:
-
-- U.S. instrument/provider mappings,
-- market calendar,
-- USD handling,
-- fundamentals/regulatory source,
-- sector taxonomy,
-- benchmark policy.
-
-Target examples:
-
-- NVDA,
-- AAPL,
-- MSFT.
-
-The research core should remain unchanged wherever capabilities match.
-
----
-
-## 25. Phase 22 — Crypto
-
-Add:
-
-- exchange provider,
-- 24/7 market profile,
-- crypto-specific instruments,
-- optional funding/derivatives data,
-- crypto-specific risk rules,
-- crypto benchmark policy.
-
-Do not force company-fundamental scenarios onto crypto.
-
----
-
-## 26. Phase 23 — FX / Gold / Commodities
-
-Add:
-
-- FX instruments,
-- commodity instruments,
-- provider mappings,
-- market-specific calendars,
-- appropriate research scenarios,
-- multi-currency comparison.
-
----
-
-## 27. Phase 24 — Local Research Dashboard
-
-Expand UI into a personal research workspace.
-
-Potential features:
-
-- charts,
-- historical evidence overlay,
-- company/asset pages,
-- comparison views,
-- scenario explorer,
-- decision journal,
-- historical replay,
-- AI chat.
-
----
-
-## 28. Phase 25 — Portfolio Tracking
-
-Only after research core is mature.
-
-Potential features:
-
-- holdings,
-- cost basis,
-- cash,
-- allocation,
-- diversification,
-- sector exposure,
-- currency exposure,
-- performance attribution,
-- rebalance analysis.
-
-Keep portfolio state separate from research/backtest state.
-
----
-
-## 29. Phase 26 — Transaction Synchronization
-
-Decision still open.
-
-Possible progression:
-
-1. manual entry,
-2. statement import,
-3. read-only broker/exchange sync,
-4. paper trading,
-5. real execution only if ever deliberately approved.
-
-No automatic real-money execution is planned in the current architecture.
-
----
-
-## 30. Phase 27 — Machine Learning
-
-Possible uses:
-
-- event ranking,
-- regime classification,
-- anomaly detection,
-- probabilistic signals,
-- feature interaction discovery.
-
-Requirements before adoption:
-
-- clean point-in-time datasets,
-- baseline strategies,
-- experiment tracking,
-- OOS evaluation,
-- leakage tests,
-- model registry/versioning.
-
----
-
-## 31. Phase 28 — Agent Framework Evaluation
-
-Evaluate whether the native harness should optionally integrate:
-
-- LangGraph,
-- OpenAI Agents SDK,
-- Google ADK,
-- AutoGen,
-- or another runtime.
-
-Decision criterion:
-
-> Does the framework improve capability while preserving HARNS-owned state, evidence, gates, and reproducibility?
-
----
-
-## 32. Phase 29 — Event-Driven / Background Processing
-
-Only if needed for:
-
-- continuous monitoring,
-- scheduled refresh,
-- large ingestion,
-- alerts,
-- multiple workers.
-
-Possible progression:
-
-```text
-synchronous
--> background jobs
--> in-process events
--> durable queue
--> Kafka only if justified
-```
-
----
-
-## 33. Phase 30 — PostgreSQL / Hosted Deployment
-
-Consider only when local SQLite metadata is no longer appropriate.
-
-Potential triggers:
-
-- multiple users,
-- concurrent workers,
-- hosted service,
-- stronger access controls,
-- large persistent workload.
-
----
-
-## 34. Explicitly Not Planned for Early Phases
-
-Do not prioritize:
-
-- Kubernetes,
-- microservices,
-- generic plugin marketplace,
-- autonomous agent swarm,
-- high-frequency trading,
-- real broker execution,
-- large deep-learning models,
-- generic crawler,
-- vector database without a real need.
-
----
-
-## 35. Immediate Next Milestone
-
-After planning documents are reviewed:
-
-```text
-M1:
-Repository + Python foundation
-        ↓
-Canonical instrument/universe
-        ↓
-Yahoo BIST market-data pipeline
-        ↓
-Stored reproducible dataset
-        ↓
-First scenario end-to-end
-```
-
-The first implementation milestone should prove the architecture rather than maximize features.
-
----
-
-## 36. Roadmap Review Rule
-
-This roadmap is directional.
-
-It should be updated when:
-
-- the course requirements change,
-- a major open question is resolved,
-- a technical constraint is discovered,
-- real usage proves a different priority,
-- or a future feature becomes concrete.
-
-Do not treat speculative later phases as current implementation requirements.
+Update sequencing when a prerequisite fails, a course requirement changes or a deferred capability becomes concrete. Link the decision and affected contract. Do not replace missing data with invented assumptions to keep a milestone on schedule.
