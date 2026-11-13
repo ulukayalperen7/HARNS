@@ -1,14 +1,31 @@
 # HARNS — Roadmap
 
-**Status:** Reconciled planning baseline; ready for ADR review
+**Status:** Reconciled milestone plan; implementation and feasibility checks remain pending
 
 Owns sequencing and milestones. [VISION_SCOPE](VISION_SCOPE.md) owns requirements; later capability ideas are not current implementation commitments.
 
 ## Planning Exit
 
-Review this reconciled baseline and the mature [ADR candidates](adr/README.md). Resolve the concrete prerequisites for the next slice from [OPEN_QUESTIONS](OPEN_QUESTIONS.md#course-mvp), then obtain implementation approval.
+Use the reconciled documentation and accepted [ADR records](adr/README.md) as the implementation baseline. Resolve the relevant [OPEN_QUESTIONS](OPEN_QUESTIONS.md#course-mvp) before dependent work and obtain implementation approval before starting application code. Documentation reconciliation does not imply that the planned infrastructure or model is already deployed.
 
-Accepted direction remains Python, modular monolith, provider-independent canonical data, deterministic research, SQLite/Parquet/source captures, HARNS-owned controls, evidence, review and replay. No application implementation is authorized by this documentation update.
+Accepted implementation direction: Python modular monolith; provider-independent canonical data; deterministic research; shared PostgreSQL metadata and private immutable raw/Parquet artifacts; HARNS-owned harness, evidence, review and replay; and a replaceable LLM endpoint. Supabase is the preferred managed-storage option, contingent on free-tier capacity, access control and backup feasibility. [ADR 0003](adr/0003-local-storage-and-immutable-dataset-publication.md) already records this storage direction; no replacement ADR is required.
+
+The **group-developed LLM** is in course scope based on the user-reported announcement under [course-source alignment](VISION_SCOPE.md#course-reference-alignment). The planned compliance path is fine-tuning an open-weight model for financial interpretation and evaluating it against its unchanged base model. This is distinct from optional future numerical prediction models.
+
+Begin Scenario 4 source/publication-history feasibility and course-policy clarification alongside M1 and M-LLM, not after technical research is complete. Define experiment inputs and acceptance checks early; implement only the contracts and fixtures needed by each slice. Minimal run state, evidence and gates start in M1 and expand in M5. These prerequisites remain unverified.
+
+## Parallel Course LLM Track
+
+**M-LLM — Produce a reproducible, testable group-developed financial LLM.** Begin this work alongside M1 rather than waiting for M1–M4 to finish. Training is an offline experiment; ordinary HARNS research runs call only a selected, versioned inference model.
+
+1. Define bounded tasks: financial text/disclosure understanding, interpretation of supplied structured evidence, and handling missing/contradictory claims. Do not train the model to memorize live prices or substitute for Python calculations.
+2. Inspect candidate datasets (for example, FinGPT, FinQA and Turkish KAP examples) for task fit, provenance, rights, annotation quality and duplicates. Create source-document-aware, where relevant time-aware, train/validation/held-out test splits **before** tuning.
+3. Run an unchanged base-model baseline on a frozen evaluation set. Qwen3-4B-Instruct is the primary model candidate; continued tuning of BIST-Financial-Qwen-7B is an alternative only if weights, permissions, compute and baseline results justify it.
+4. Fine-tune using a documented SFT + LoRA/QLoRA workflow if feasible on available GPU resources; record source model revision, training code/configuration, split manifests, adapter/checkpoint and failures. Do not assume free, persistent GPU access.
+5. Compare base and fine-tuned outputs on the **same held-out tasks**, including factual support, numerical claim discipline, structured-output validity and uncertainty handling. Report regressions as well as improvements.
+6. Expose the chosen version through the `LLMProvider` boundary for course integration. Prefer authenticated shared remote inference for both contributors when feasible, with a documented local fallback; do not commit model weights or secrets to Git.
+
+**Completion evidence:** a runnable model/adapter with reproducible training metadata, a frozen evaluation set, baseline-versus-tuned results and an endpoint or local serving procedure. [MODEL_TRAINING_AND_EVALUATION](MODEL_TRAINING_AND_EVALUATION.md) owns the proposed training protocol; [AI_AND_HARNESS](AI_AND_HARNESS.md#22-course-llm-development-and-future-machine-learning) owns runtime control.
 
 ## First Vertical Slice
 
@@ -18,9 +35,9 @@ This is a price/sector baseline, not completion of the full fundamental/macro/co
 
 Work in this dependency order:
 
-1. **Minimal repository/Python foundation, when approved:** select environment/dependency tools, establish a minimal package and verification workflow. Create only boundaries used in this slice.
-2. **Reference/time/storage foundation:** instrument IDs, aliases, frozen cohort/sector versions, bar/session policy, snapshot manifest/publication and artifact references.
-3. **Market-data acquisition:** one verified provider path, source capture, normalization, validation and published immutable daily data plus XU100 benchmark. Begin with a declared subset of the instructor cohort containing usable peer groups.
+1. **Minimal repository/Python foundation, when approved:** select environment/dependency tools, establish a minimal package and verification workflow. Configure isolated tests and shared-development credentials without committing secrets. Create only boundaries used in this slice.
+2. **Reference/time/storage foundation:** instrument IDs, aliases, frozen cohort/sector versions, bar/session policy, PostgreSQL repository contract, private artifact-store contract and immutable snapshot publication. Test interrupted uploads and concurrent metadata access without assuming distributed transactions.
+3. **Market-data acquisition:** verify permitted Yahoo/yfinance access for historical BIST data, then implement source capture, normalization, validation and immutable published daily data plus XU100 benchmark. Begin with a declared subset of the instructor cohort containing usable peer groups.
 4. **Minimal research prerequisites:** returns/relative performance, event detection contract, isolated forward-outcome evaluation, benchmark alignment, overlap/OOS/sample reporting, evidence IDs and basic quality/research gates.
 5. **One scenario end-to-end:** frozen question/parameters -> snapshot inputs -> eligible sector peers -> lag events -> historical relative-return measurements -> supporting/contradicting evidence -> report and stored run metadata.
 
@@ -28,45 +45,46 @@ Do not build every technical indicator before this scenario. A trading simulatio
 
 ### M1 acceptance
 
-- Stored inputs reload offline; view replay displays the original artifacts.
+- Published inputs reload without refetching the provider; view replay shows the original artifacts when accessible. Cached/exported copies enable offline inspection, while inaccessible remote artifacts produce an explicit failure.
 - Deterministic recomputation uses pinned inputs/configuration and reports reproducibility limits.
 - Later bars cannot change an earlier event's detection.
 - Return and benchmark calculations agree with small independently specified examples.
 - Missing data, uncertain adjustment treatment and insufficient peers produce visible exclusions/blocked or inconclusive outcomes.
-- Snapshot retry/integrity behavior prevents incomplete inputs appearing valid.
+- PostgreSQL/remote-artifact publication, retry and integrity checks prevent incomplete inputs appearing valid; use isolated test resources.
 - Refetch produces a new snapshot; the old run retains its original references.
 - Fixed-cohort and historical-coverage limitations appear in the report.
 
 ## Course MVP Expansion
 
-Only start each part after its input contracts and prerequisites are verified.
+Only start each dependent part after its input contracts and prerequisites are verified. **M-LLM progresses in parallel**; its inference adapter is integrated into the harness after the first working deterministic research path.
 
 | Milestone | Prerequisites and implementation scope | Completion evidence |
 |---|---|---|
 | M2 — Technical and calendar research | M1 data/evaluation/evidence path; add required indicators/event families incrementally, then Scenario 2 weekday/multi-day and Scenario 3 reversals, with detection-time safeguards and OOS/regime comparisons | Reproducible reports and temporal regression checks; no future-confirmed pivots masquerading as contemporaneous signals |
-| M3 — Fundamentals, macro and context | Verify permitted source access and historical release coverage; add canonical statements/revisions, publication calendars and period/accounting comparability before Scenario 4. Add FX/rates/inflation, official disclosures, selected news and instructor-approved speech with source/time verification. Enrich Scenario 1 with these inputs | Scenario 4 post-disclosure report and the complete four-scenario coverage; contextual claims remain distinguishable from measured facts |
-| M4 — Reusable strategies and expanded historical verification | Existing data layers and event studies; define explicit rule variants A–E, sizing/fill/risk/cost assumptions and shared benchmark/OOS metrics | Comparable variant previews, event/trade logs, costs, risk and failure reporting; no claim of guaranteed profitability |
-| M5 — Controlled harness and course integration | Existing deterministic use cases and minimal gates; expand evidence selection/verification, implement the independent state axes and append-only run events, then one LLM gateway with specialized reasoning roles, original-input/output capture, review and replay. Expose approved operations through MCP; add the minimum demo interface | Invalid calls/stage skips blocked; factual AI claims verified; review cannot change measured assessment; replay guarantees demonstrated |
-| M6 — Course completion and experiments | Complete M1–M5; run isolated harness experiments A–E on fixed inputs; document limitations, AI assistance and source permissions | Deliverables below plus reproducibility/safety comparisons and classroom demonstration |
+| M3 — Fundamentals, macro and context | Build on early source/publication checks and resolve [C4](OPEN_QUESTIONS.md#course-mvp); prefer KAP and official/free sources where feasible. Add canonical statements/revisions, publication calendars and accounting comparability before Scenario 4. Add TCMB/EVDS, TÜİK and Fed context, selected news and a small genuine, instructor-approved transcript/speech ingestion example with source/time verification. Enrich Scenario 1 | Scenario 4 post-disclosure report and complete four-scenario coverage; original source claims are distinct from verified financial facts |
+| M4 — Reusable strategies and expanded historical verification | Existing data layers and event studies; define explicit rule variants A–E, sizing/fill/risk/cost assumptions and shared benchmark/OOS metrics. Evaluate a bounded vectorbt adapter subject to licensing, compatibility and [independent validation](RESEARCH_AND_BACKTESTING.md#backtest-implementation); keep descriptive event studies deterministic | Comparable variant previews, event/trade logs, costs, risk and failure reporting; no claim of guaranteed profitability |
+| M5 — Controlled harness and course integration | Existing deterministic use cases and minimal gates plus the M-LLM model artifact; expand evidence selection/verification, independent state axes and append-only run events. Integrate a model-independent gateway for both base and group-tuned versions, with pinned model IDs, original-input/output capture, review and replay. Expose approved operations through MCP; add only the necessary demo interface | Invalid calls/stage skips blocked; factual AI claims verified; model identity and failures are recorded; review cannot change measured assessment; replay guarantees demonstrated |
+| M6 — Course completion and experiments | Complete M1–M5 and M-LLM; report **two separate comparisons**: base versus fine-tuned model on held-out tasks, and isolated harness experiments A–E on fixed inputs. Document limitations, training provenance, AI-assisted development and source permissions | Deliverables below, training/evaluation evidence, reproducibility/safety comparisons and classroom demonstration |
 
-These milestones group work, not large single changes. Minimal evidence, data gates and run metadata begin in M1; M5 expands them rather than retrofitting correctness after research is finished. The full course uses the instructor's 30-stock cohort with recorded coverage/exclusions, not only the initial subset.
+These milestones group work, not large single changes. Minimal evidence, data gates and run metadata begin in M1; M5 expands them rather than retrofitting correctness after research is finished. The full course uses the instructor's 30-stock cohort with recorded coverage/exclusions, not only the initial subset. The shared database and artifact store are infrastructure choices, not a multi-user SaaS commitment.
 
-Rule variants A–E belong to [research policy](RESEARCH_AND_BACKTESTING.md#28-course-strategy-variants). Harness experiments A–E are a different comparison, owned by [AI_AND_HARNESS](AI_AND_HARNESS.md#28-course-harness-experiments).
+Rule variants A–E belong to [research policy](RESEARCH_AND_BACKTESTING.md#28-course-strategy-variants). Harness experiments A–E are a different comparison, owned by [AI_AND_HARNESS](AI_AND_HARNESS.md#28-course-harness-experiments). Base-versus-fine-tuned LLM evaluation is a **third, separate** comparison and must not be used to claim a harness improvement.
 
 ## Full Course MVP
 
-The [course specification alignment](VISION_SCOPE.md#course-reference-alignment) establishes the completion scope:
+The [course specification alignment](VISION_SCOPE.md#course-reference-alignment) establishes the completion scope. The course submission target is **November 30, 2026**, as supplied by the user. Institutional confirmation, submission time and format remain open in [C21](OPEN_QUESTIONS.md#course-mvp). Required deliverables:
 
-- Python source/notebooks and environment instructions;
+- Python source/notebooks, dependency/environment instructions and collaborative setup;
 - fixed study universe, sector map and data dictionary;
 - four scenario reports covering the required technical, fundamental and historical analysis;
 - macro/news/speech integration with timestamps and provenance;
 - reusable rule-based strategy variants, benchmark/cost/OOS results and risk metrics;
+- an independently developed/evaluated fine-tuned open-weight LLM, preserved dataset/training metadata and base-model baseline;
 - approved MCP tools and a HARNS-owned stateful harness;
 - specialized interpretation roles over deterministic services;
 - observed/committed evidence, quality/risk gates and safe outcomes;
 - temporal/episodic/procedural memory, human review and decision-log/replay demonstration;
-- isolated harness experiments, technical report and classroom demo.
+- isolated harness experiments, separate model-evaluation results, technical report and classroom demo.
 
 A weak or failed hypothesis is a valid research result. Missing required source coverage must be disclosed and resolved through an approved course scope/source decision; it cannot be hidden behind "MVP complete."
 
@@ -78,16 +96,16 @@ This is an unordered capability backlog. Start a capability only when usage and 
 |---|---|
 | Broader research coverage | Wider BIST coverage/history; U.S. equities such as NVDA/AAPL; crypto; FX; gold/commodities; ETFs/funds |
 | Personal research workspace | Watchlists, company/asset pages, richer charts, comparison views and natural-language financial assistant |
-| Ongoing research | Scheduled research, alerts, richer context ingestion and outcome/postmortem journal |
+| Ongoing research | Scheduled research, alerts, automated approved-channel YouTube/video discovery and lawful transcript processing, source-aware RAG, richer context ingestion and outcome/postmortem journal |
 | Personal finance context | Portfolio tracking, accounting, exposure and rebalancing analysis; manual/imported transactions or read-only account synchronization |
 | Simulation | Paper trading after explicit account/simulation boundaries are understood |
 | Optional analytics | ML ranking/regime/probability models evaluated against deterministic baselines |
-| Delivery/runtime | Hosted/API mode, background processing or an agent runtime only when concrete needs justify them |
+| Delivery/runtime | Optional centralized HARNS API/UI, additional model adapters (GPT/Claude for personal use), background processing or an agent runtime only when concrete needs justify them |
 
 Market additions supply providers, mappings, capabilities and market policies. Portfolio/account state stays outside research/backtest state. Real execution has no current implementation plan and requires a separate deliberate scope/security decision.
 
-No microservices, Kafka, PostgreSQL migration, advanced UI, agent framework or vector database is implied by this backlog.
+Shared PostgreSQL and private object storage are part of the near-term collaboration direction; this does not imply microservices, Kafka, a production SaaS deployment, a complex agent framework or a vector database. No OpenBB/FinRobot/TradingAgents dependency is required by the roadmap.
 
 ## Roadmap Maintenance
 
-Update sequencing when a prerequisite fails, a course requirement changes or a deferred capability becomes concrete. Link the decision and affected contract. Do not replace missing data with invented assumptions to keep a milestone on schedule.
+Update sequencing when a prerequisite fails, a course requirement changes or a deferred capability becomes concrete. Link the decision and affected contract, preserving the accepted ADRs and dataset-publication guarantees. Do not replace missing data with invented assumptions to keep a milestone on schedule.

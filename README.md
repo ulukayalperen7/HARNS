@@ -2,20 +2,11 @@
 
 > **Harnessed Analysis, Research & Navigation System**
 
-HARNS is a modular, evidence-driven financial research and decision-support system.
+HARNS is a modular, evidence-driven financial research and decision-support system. Its first milestone targets the **CSE-481 Engineering Economics** course and the instructor-defined BIST 100 study universe. The same research core is intended to grow into a long-term personal, multi-asset research platform.
 
-It is being developed first for the **CSE-481 Engineering Economics** course with a BIST 100 research scope, while the core is intentionally designed to grow into a long-term personal multi-asset research platform.
+HARNS is **not** a black-box BUY/SELL generator or an automated trading bot. It combines deterministic financial analysis, historical evaluation, traceable evidence, controlled AI interpretation, human review, and reproducible research history.
 
-HARNS is not intended to be a one-semester disposable notebook or a black-box "BUY/SELL" generator.
-
-Its long-term goal is to combine deterministic financial analytics, historical validation, evidence-backed AI reasoning, memory, replay, and human review across markets such as:
-
-- BIST equities,
-- U.S. equities,
-- crypto,
-- FX,
-- gold and commodities,
-- ETFs and funds.
+**Current status:** Documentation reconciled for implementation planning. The components below describe the intended system, **not an already implemented or deployed product**. Feasibility and course-policy questions remain in [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md).
 
 ---
 
@@ -28,172 +19,159 @@ Its long-term goal is to combine deterministic financial analytics, historical v
 > **Evidence supports claims.**  
 > **The human makes the final decision.**
 
+The LLM must not invent market figures, calculate authoritative financial metrics in place of deterministic tools, or bypass data-quality, evidence, and risk checks.
+
 ---
 
 ## Course Scope
 
-The full course MVP implements the CSE-481 BIST 100 project requirements. The first vertical slice proves one scenario; see [ROADMAP](docs/ROADMAP.md#first-vertical-slice).
+The full course MVP covers the instructor's **fixed 30-stock BIST study cohort**, with a versioned sector map and explicit historical-coverage limitations. A first, smaller vertical slice is only an implementation milestone; it is not completion of the course requirements.
 
-Course scope includes:
+The course work includes:
 
-- reproducible financial-data pipelines,
-- technical analysis,
-- sector-relative analysis,
-- fundamental analysis,
-- macro context,
-- news and speech context,
-- historical testing and backtesting,
-- evidence bundles,
-- data-quality and risk gates,
-- a stateful AI harness,
-- MCP-exposed tools,
-- memory and replay,
-- human review.
+- reproducible data acquisition, normalization, immutable snapshots, and source provenance;
+- technical, sector-relative, fundamental, and macroeconomic research;
+- selected, timestamped news, disclosures, and instructor-approved speech/transcript context;
+- event studies, reusable rule-based strategies, benchmarks, costs, and out-of-sample testing;
+- strategy variants A–E and, separately, harness experiments A–E;
+- data-quality and risk gates, committed supporting/contradicting evidence, and claim verification;
+- a HARNS-owned stateful AI harness, approved Model Context Protocol (MCP) tools, memory, human review, and replay;
+- a **group-developed financial LLM**, with a documented adaptation/training process and evaluation against an unchanged base model.
 
-Required research scenarios:
+### Four Required Research Scenarios
 
-1. Sector Relative-Value / Catch-Up
-2. Weekday and Multi-Day Pattern
-3. Technical Reversal Events
-4. Quarterly Fundamental Change and Price Reaction
+1. **Sector Relative-Value / Catch-Up** — whether lagging stocks subsequently catch up with comparable sector peers.
+2. **Weekday and Multi-Day Pattern** — whether calendar/return sequences remain stable outside the sample used to discover them.
+3. **Technical Reversal Events** — how defined technical events behave over subsequent horizons.
+4. **Quarterly Fundamental Change and Price Reaction** — how reported financial changes relate to returns **after** the information becomes public.
 
-The course version is an educational research system.
+Based on the user-reported **October 27, 2026** announcement, a group-developed, fine-tuned LLM is part of the course scope. The original announcement and exact testing/development restrictions remain unverified; see [course-source alignment](docs/VISION_SCOPE.md#course-reference-alignment). HARNS plans to fine-tune and evaluate an open-weight model rather than present an unmodified third-party model as its own work.
 
-It does **not** connect to a broker, place real orders, or manage real money.
+This is an **educational research system**. The course MVP does not connect to a broker, place real orders, manage real money, or provide guaranteed financial advice.
 
 ---
 
 ## Long-Term Direction
 
-HARNS is designed so that future markets can be added through explicit providers, canonical data contracts, market profiles, and capabilities instead of rewriting the core.
+The same domain and research contracts should support compatible new markets without embedding BIST-specific assumptions in generic formulas:
 
-Example:
+| Market | Illustrative data and research context |
+|---|---|
+| BIST equities | Prices, corporate disclosures through KAP, fundamentals, sector comparisons |
+| U.S. equities | Prices, U.S. filings, fundamentals, sector research |
+| Crypto | Exchange data, 24/7 calendars, crypto-specific research |
+| FX, gold, commodities, ETFs and funds | Market-specific providers, instruments, capabilities, and policies |
 
-```text
-BIST Equity
-  -> price
-  -> fundamentals
-  -> KAP
-  -> sector research
+Additional longer-term capabilities may include personal watchlists, richer research interfaces, curated finance-channel monitoring, permitted video transcripts, source-aware retrieval, and comparisons between historical commentary and subsequent outcomes.
 
-US Equity
-  -> price
-  -> fundamentals
-  -> regulatory filings
-  -> sector research
-
-Crypto
-  -> price
-  -> exchange data
-  -> 24/7 market rules
-  -> crypto-specific research
-```
+These are **future possibilities**, not completed course features. Financial facts such as current prices and disclosures must come from retrieved, timestamped sources, not assumed model memory.
 
 ---
 
 ## High-Level Architecture
 
 ```text
-User / external AI client
-  -> CLI / UI / MCP adapter
-  -> Application / HARNS-owned harness
-  -> Validated data and deterministic research / historical evaluation
-  -> Committed evidence and quality / risk gates
-  -> AI explanation, when required
-  -> Deterministic claim verification
-  -> Human review / immutable record
+User / External AI Client
+          |
+  CLI / Web UI / API / MCP
+          |
+  Application + HARNS-Owned Harness
+          |
+  +-------+------------------------+
+  |                                |
+  v                                v
+Approved Data & Research       Versioned LLM Provider
+  |                                |
+  v                                |
+Deterministic Analytics             |
+Scenarios / Historical Tests        |
+  |                                |
+  v                                |
+Evidence + Quality / Risk Gates ----+
+          |
+          v
+AI Explanation (when applicable)
+          |
+Deterministic Claim Verification
+          |
+Human Review + Immutable Research History
 ```
 
-This overview does not prescribe every run's stages. [ARCHITECTURE](docs/ARCHITECTURE.md) owns module boundaries; [AI_AND_HARNESS](docs/AI_AND_HARNESS.md) owns lifecycle, failure and replay behavior.
+This is a responsibility overview, **not** an alternative lifecycle definition. [ARCHITECTURE](docs/ARCHITECTURE.md) owns module boundaries; [AI_AND_HARNESS](docs/AI_AND_HARNESS.md) owns states, model invocation, evidence verification, and replay.
 
-Data path, governed by [DATA_AND_PROVENANCE](docs/DATA_AND_PROVENANCE.md#3-data-flow):
+### Data Path
 
 ```text
 External Source
-  -> Provider Acquisition
-  -> Raw Artifact / Source Capture
-  -> Normalization
-  -> Canonical Data
+  -> Provider Acquisition / Source Capture
+  -> Normalization into Canonical Data
   -> Quality Validation
-  -> Immutable / Versioned Dataset Snapshot
-  -> Analytics / Scenario / Backtest / Evidence
+  -> Finalized Immutable Raw / Parquet Artifacts
+  -> Integrity-Checked DatasetSnapshot Manifest
+  -> Scenario / Event Study / Backtest / Evidence
 ```
+
+A research run references specific published snapshots rather than a mutable `latest` dataset. Historical decisions use only information demonstrably available at the decision time. See [DATA_AND_PROVENANCE](docs/DATA_AND_PROVENANCE.md).
+
+---
+
+## Technology Direction
+
+These are **architecture choices and candidates**, not claims that the services or models are already operational.
+
+| Area | Planned direction |
+|---|---|
+| Application | Python modular monolith with inward dependencies and provider-independent domain contracts |
+| Shared metadata | **PostgreSQL** for manifests, research runs, evidence references, reviews, and audit history |
+| Artifact persistence | **Private object storage** for permitted source captures and immutable data/model-related artifacts; **Parquet** for analytical/time-series datasets |
+| Managed storage candidate | **Supabase** PostgreSQL + private storage, subject to access, free-tier, capacity, and backup checks; adapters must remain replaceable |
+| Financial computation | Deterministic Python analytics and scenario/event-study logic; **vectorbt** is a bounded strategy-simulation candidate, conditional on licensing, compatibility and validation |
+| Financial context | KAP and other permitted sources, Yahoo/yfinance price-history candidate, official macro sources, selected news/speech; actual coverage and usage rights must be verified |
+| AI | Replaceable `LLMProvider` interface, versioned structured outputs, harness-controlled access, and evidence verification |
+| Course LLM | **Qwen3-4B-Instruct candidate** for documented LoRA/QLoRA fine-tuning; **BIST-Financial-Qwen-7B** remains an alternative pending suitability checks |
+| Shared model access | Authenticated remote inference preferred if feasible for both contributors; deployment and GPU availability are not assumed |
+| External AI integration | MCP as an approved application adapter, not the internal communication mechanism |
+
+**Model adaptation is different from live-data access:** fine-tuning teaches bounded financial-language and evidence-assessment behavior; retrieval and deterministic tools provide current, source-traceable facts. Model-only base-versus-tuned evaluation is separate from tool/harness experiments. Predictive ML signals are optional future work, not a substitute for the course's generative LLM requirement.
 
 ---
 
 ## Documentation
 
-Project design is documented under [`docs/`](docs/). See [document ownership](docs/DEVELOPMENT.md#documentation-ownership), [canonical terminology](docs/DOMAIN_MODEL.md#canonical-terminology), and [course-reference alignment](docs/VISION_SCOPE.md#course-reference-alignment). Local course originals remain read-only and Git-ignored.
+The Markdown files under [`docs/`](docs/) are the source of truth for their respective topics; this README is only the project entry point.
 
-Start with:
+- [Vision and course scope](docs/VISION_SCOPE.md)
+- [System architecture](docs/ARCHITECTURE.md)
+- [Canonical domain model](docs/DOMAIN_MODEL.md)
+- [Data and provenance](docs/DATA_AND_PROVENANCE.md)
+- [Research and backtesting](docs/RESEARCH_AND_BACKTESTING.md)
+- [AI and harness](docs/AI_AND_HARNESS.md)
+- [Model training and evaluation](docs/MODEL_TRAINING_AND_EVALUATION.md)
+- [Development and collaboration](docs/DEVELOPMENT.md)
+- [Implementation roadmap](docs/ROADMAP.md)
+- [Open questions](docs/OPEN_QUESTIONS.md)
+- [Architecture Decision Records (ADRs)](docs/adr/README.md)
 
-- [`VISION_SCOPE.md`](docs/VISION_SCOPE.md)
-- [`ARCHITECTURE.md`](docs/ARCHITECTURE.md)
-- [`DOMAIN_MODEL.md`](docs/DOMAIN_MODEL.md)
-- [`DATA_AND_PROVENANCE.md`](docs/DATA_AND_PROVENANCE.md)
-- [`RESEARCH_AND_BACKTESTING.md`](docs/RESEARCH_AND_BACKTESTING.md)
-- [`AI_AND_HARNESS.md`](docs/AI_AND_HARNESS.md)
-- [`DEVELOPMENT.md`](docs/DEVELOPMENT.md)
-- [`ROADMAP.md`](docs/ROADMAP.md)
-- [`OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md)
-
-Architecture decisions are tracked under:
-
-```text
-docs/adr/
-```
+Instructor PDFs, slides, and reference scripts are kept locally under `local_reference/`, intended to be Git-ignored and treated as read-only course references. Do not redistribute them through the repository. Confirm the ignore state with Git before committing.
 
 ---
 
-## Current Status
+## Current Development Status
 
-HARNS is currently in the **planning / architecture phase**.
+HARNS is in the **planning-to-implementation transition**. The documentation is reconciled for two-contributor collaboration; concrete implementation prerequisites remain. The user-provided course deadline is **November 30, 2026**; institutional confirmation and submission details remain open in [ROADMAP](docs/ROADMAP.md#full-course-mvp) and [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md#course-mvp).
 
-Application implementation should begin only after the initial architecture, domain model, data policy, and research workflow are reviewed by the project contributors.
+The planned order is documented in [ROADMAP](docs/ROADMAP.md): start with a reproducible deterministic research slice, progress through the four course scenarios and their historical evaluation, and integrate the harness/MCP/demo. **LLM data preparation, baseline evaluation, and fine-tuning should run in parallel** rather than wait until all deterministic modules are complete.
 
----
-
-## Initial Technology Direction
-
-Current planned direction:
-
-- Python
-- modular monolith
-- provider adapters
-- canonical typed domain models
-- SQLite for metadata
-- Parquet for analytical/time-series data
-- raw immutable source artifacts
-- deterministic analytics
-- scenario-based research
-- historical testing/backtesting
-- controlled AI harness
-- MCP as an external adapter
-
-Exact implementation dependencies are intentionally not finalized yet.
+Do not assume that market-data coverage, managed storage, GPU access, fine-tuning quality, inference hosting, or a working course demonstration have been verified. Record real implementation results when they exist.
 
 ---
 
 ## Development Rule
 
-Do not allow implementation convenience to silently redefine the architecture.
-
-When a major decision is unresolved:
-
-```text
-docs/OPEN_QUESTIONS.md
-```
-
-When a major decision is accepted:
-
-```text
-docs/adr/
-```
+Do not let implementation shortcuts silently redefine the architecture. Keep canonical definitions in their owning documents, track unresolved decisions in [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md), and record major accepted architectural decisions in [ADRs](docs/adr/README.md). Avoid adding dependencies or infrastructure before a concrete requirement justifies them.
 
 ---
 
 ## Disclaimer
 
-HARNS is initially an educational and research project.
-
-Historical performance does not guarantee future performance, and analytical outputs should not be treated as guaranteed financial advice.
+HARNS is initially an educational financial research system. Backtested performance does not guarantee future returns, and HARNS outputs are not guaranteed or personalized investment advice.

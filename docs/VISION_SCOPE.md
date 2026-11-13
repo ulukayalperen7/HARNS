@@ -1,6 +1,6 @@
 # HARNS — Vision and Scope
 
-**Status:** Reconciled planning baseline; ready for ADR review
+**Status:** Reconciled planning baseline; implementation and external verification remain pending
 
 Owns project goals, course/personal scope and non-goals. Implementation order belongs to [ROADMAP](ROADMAP.md), and terminology to [DOMAIN_MODEL](DOMAIN_MODEL.md#canonical-terminology).
 
@@ -10,7 +10,7 @@ HARNS is a modular, evidence-driven financial research and decision-support syst
 
 Its first implementation is being developed for the CSE-481 Engineering Economics course using BIST 100 data. However, the core architecture is intentionally designed so that the system can later support additional asset classes such as U.S. equities, cryptocurrencies, foreign exchange, gold, commodities, and ETFs without redesigning the research engine.
 
-HARNS is intended to become a long-lived personal financial research system rather than a one-semester disposable prototype.
+HARNS is intended to become a long-lived personal financial research system rather than a one-semester disposable prototype. It is being developed collaboratively by two contributors, with a shared research core rather than separate implementations.
 
 ## 2. Core Vision
 
@@ -24,6 +24,7 @@ The long-term vision is to build a personal financial research agent that can:
 - remember previous analyses and human decisions,
 - evaluate how past conclusions performed,
 - support natural-language interaction,
+- relate timestamped public financial commentary to verifiable facts and later outcomes,
 - and gradually evolve into a multi-asset personal research environment.
 
 The system should help answer questions such as:
@@ -55,7 +56,7 @@ HARNS follows the principle:
 > **Evidence supports claims.**  
 > **The human makes the final decision.**
 
-The LLM must not invent financial facts or silently perform calculations that should be produced by deterministic tools.
+The LLM must not invent financial facts or silently perform calculations that should be produced by deterministic tools. Training or fine-tuning a model does not replace fresh source acquisition, deterministic analytics, evidence checks, or backtests.
 
 ## 4. Course Project Scope
 
@@ -74,10 +75,13 @@ The course version uses the instructor's frozen 30-stock study cohort and simpli
 - evidence generation,
 - data-quality and risk gates,
 - a stateful agent harness,
+- a group-developed financial LLM, with documented adaptation/training and held-out evaluation against its base model,
 - MCP-exposed analytical tools,
 - memory and replay,
 - human review,
 - and explainable research outputs.
+
+The user reports that an instructor announcement dated **2026-10-27** requires a group-developed LLM, permits fine-tuning an open-source model and includes testing the resulting model. HARNS treats a demonstrably group-developed, fine-tuned and evaluated model as **required course scope**, not an optional future enhancement. The original announcement is not available in the reviewed local references; exact testing procedures and any AI-assisted development restrictions remain unverified. See [course-source alignment](#course-reference-alignment) and [C19](OPEN_QUESTIONS.md#course-mvp).
 
 The four mandatory research scenarios are:
 
@@ -97,7 +101,7 @@ It must not:
 
 ## 5. Long-Term Personal Scope
 
-After the course milestone, HARNS may gradually evolve into a personal multi-asset financial research platform.
+After the course milestone, HARNS may gradually evolve into a personal multi-asset financial research platform. Wider news coverage, curated finance-channel monitoring, permitted video transcript processing, retrieval-based contextual research, and later claim-outcome comparisons are future capabilities. The course MVP needs a limited, working, source-traceable news/speech path; full automated channel monitoring is not a course prerequisite.
 
 Potential future asset classes include:
 
@@ -122,7 +126,7 @@ The shared research core should continue to operate wherever the required capabi
 
 ## 6. Primary User
 
-The initial primary user is the project developer.
+The initial development team has two contributors who need a consistent shared research environment. The intended primary end user remains the project developer using HARNS for personal financial research; this does not imply a public multi-user product.
 
 HARNS is therefore optimized first for:
 
@@ -133,7 +137,9 @@ HARNS is therefore optimized first for:
 - extensibility,
 - and long-term maintainability.
 
-Multi-user SaaS concerns are not an initial priority.
+Multi-user SaaS concerns are not an initial priority. The collaborators should be able to use the same versioned research data, recorded runs and selected group-developed LLM through appropriately controlled interfaces.
+
+The initial shared-infrastructure direction is PostgreSQL for relational metadata and run records, private object storage for immutable raw/Parquet/model artifacts, and a replaceable LLM inference adapter. Local development/testing must remain possible; neither a particular cloud vendor nor continuously available free GPU hosting is assumed. Storage and service boundaries are owned by [ARCHITECTURE](ARCHITECTURE.md) and [DATA_AND_PROVENANCE](DATA_AND_PROVENANCE.md).
 
 The architecture should nevertheless avoid design choices that unnecessarily prevent future API or UI development.
 
@@ -151,6 +157,8 @@ Its main value should come from combining:
 - decision history,
 - outcome evaluation,
 - and replayable analysis.
+
+Its AI layer should also be independently measurable: changing the model must not silently change data, backtest results or the verification rules.
 
 A chart answers:
 
@@ -238,13 +246,15 @@ This topic is tracked in [post-MVP open questions](OPEN_QUESTIONS.md#post-mvp).
 
 ## 12. AI and Machine Learning
 
-AI agents are part of the architecture, but they do not replace deterministic financial tools.
+A **group-developed financial LLM is required for the course milestone** based on the user-reported announcement under [course-source alignment](#course-reference-alignment). The current candidate direction is to adapt an open-weight instruction model through supervised fine-tuning (for example, LoRA/QLoRA), rather than train a foundation model from scratch. Qwen3-4B-Instruct is the primary candidate; BIST-Financial-Qwen-7B remains an alternative subject to trainability, licensing, data quality and independent tests in [MODEL_TRAINING_AND_EVALUATION](MODEL_TRAINING_AND_EVALUATION.md#3-model-candidates-and-selection).
+
+The model's intended role is to understand financial questions and source material, select or request approved analyses, compare supporting and contradictory evidence, communicate uncertainty, and produce structured explanations. It is **not** a replacement for the Python calculation and historical-evaluation layers.
 
 Agents may:
 
 - interpret a research question,
-- select approved research workflows,
-- compare evidence,
+- propose approved research workflows,
+- compare committed evidence,
 - identify contradictions,
 - explain results,
 - summarize uncertainty,
@@ -259,9 +269,11 @@ Agents must not:
 - silently use future information,
 - or declare unsupported statistical conclusions.
 
-Machine learning is not required for the initial implementation.
+The training and evaluation approach must keep data rights, source attribution, training/validation/test separation, temporal leakage, model versions and evaluation prompts inspectable. A fixed held-out evaluation should compare the selected base model with the group's adapted model; end-to-end tool/harness benefits should be reported separately from model-only improvements. Training success must be measured, not assumed.
 
-However, the architecture should allow future ML models to be added as independent signal or research components without replacing the existing scenario, evidence, backtest, and risk layers.
+Fresh KAP disclosures, prices, macro observations, news and permitted transcripts remain **retrieved context** with provenance, not facts presumed to be memorized by model weights. Retrieval-augmented generation (RAG), when used, must observe historical visibility and evidence-verification rules. The model remains replaceable through the [AI and harness boundary](AI_AND_HARNESS.md#23-llm-provider-abstraction), allowing future providers without changing financial calculations.
+
+Separate predictive ML models for event ranking, regime classification or price-related signals are **optional future additions**. They are distinct from the course-required generative LLM and must not replace existing scenario, evidence, backtest and risk layers.
 
 ## 13. Interface Vision
 
@@ -287,7 +299,7 @@ A future asset page may include:
 - sector comparison,
 - fundamentals,
 - macro context,
-- disclosures and news,
+- disclosures, news and source-linked commentary,
 - historical scenario results,
 - past research runs,
 - past decisions,
@@ -304,8 +316,8 @@ The initial course implementation will not attempt to build:
 - a multi-user SaaS platform,
 - microservices,
 - Kafka-based distributed infrastructure,
-- complex deep-learning prediction models,
-- a generic web crawler,
+- complex price-prediction deep-learning models (distinct from the required adapted financial LLM),
+- unrestricted automatic video-channel monitoring or a generic web crawler,
 - unrestricted autonomous agents,
 - or a full production brokerage application.
 
@@ -324,6 +336,7 @@ Important engineering goals include:
 - SOLID principles where appropriate,
 - DRY without premature abstraction,
 - reproducible research,
+- reproducible, separately evaluated LLM training and inference,
 - deterministic calculations,
 - typed domain contracts,
 - clear dependency direction,
@@ -355,6 +368,7 @@ A successful course version means:
 - backtests include realistic constraints,
 - evidence supports the generated conclusions,
 - the harness prevents invalid workflows,
+- the group-developed LLM is versioned, independently tested against a base model and safely integrated with approved evidence,
 - human review is recorded,
 - previous research can be replayed,
 - and the architecture can later accept new markets without a core rewrite.
@@ -363,9 +377,9 @@ The long-term success criterion is that HARNS becomes a financial research syste
 
 ## Course Reference Alignment
 
-Reviewed on 2026-10-21 using local read-only material under `local_reference/course/`. These files are supporting sources, ignored by Git; they are not dependencies of HARNS and are not redistributed with the repository. Filenames and section/page locators below allow contributors with the local material to check the interpretation.
+The integrated course PDF and local teaching references below were reviewed on 2026-10-21 using read-only material under `local_reference/course/`. These files are supporting sources, ignored by Git; they are not dependencies of HARNS and are not redistributed with the repository. Filenames and section/page locators below allow contributors with the local material to check the interpretation. The later LLM announcement is recorded separately because it is not established by these reference files.
 
-The detailed integrated project specification defines HARNS course scope. Week 1/2/3 materials explain concepts and examples; earlier narrower/optional slide examples do not remove requirements explicitly present in the integrated specification. The six-stock challenge is a separate assignment reference. Any actual instructor change should be recorded before changing scope.
+The detailed integrated project specification defines HARNS course scope. Week 1/2/3 materials explain concepts and examples; earlier narrower/optional slide examples do not remove requirements explicitly present in the integrated specification. The six-stock challenge is a separate assignment reference; whether it is an additional integrated deliverable remains open in [C15](OPEN_QUESTIONS.md#course-mvp). The 2026-10-27 LLM announcement is user-reported, not independently verified or part of the earlier PDF. Its original wording, testing format and development-policy implications remain open in [C19](OPEN_QUESTIONS.md#course-mvp).
 
 | Local source | Verified relevance |
 |---|---|
@@ -380,6 +394,6 @@ Course technical coverage includes SMA, EMA, KAMA, RSI, MACD, Bollinger Bands, A
 
 The fundamental layer includes growth, profitability, leverage, liquidity, valuation and operating cash flow. Required macro context includes USD/TRY, EUR/TRY, domestic policy, Fed policy and TÜİK inflation. News and instructor-approved public speech remain timestamped context; numerical commentary claims require deterministic verification.
 
-The full course output includes four scenario reports, rule-based strategy comparisons, benchmark/cost/OOS backtesting, MCP definitions, controlled specialized reasoning roles, stateful harness, evidence and gates, memory/replay, human review, harness experiments, a data dictionary, environment instructions, technical report and classroom demo.
+The full course output includes four scenario reports, rule-based strategy comparisons, benchmark/cost/OOS backtesting, MCP definitions, controlled specialized reasoning roles, stateful harness, evidence and gates, memory/replay, human review, harness experiments, a group-developed LLM with documented training/evaluation and a base-model comparison, a data dictionary, environment instructions, technical report and classroom demo.
 
-No source access, historical coverage, instructor-approved video list, experiment dates or strategy profitability is claimed verified by reading these documents. These remain concrete [course-MVP decisions](OPEN_QUESTIONS.md#course-mvp).
+No source access, historical coverage, instructor-approved video list, experiment dates, available training hardware, model improvement or strategy profitability is claimed verified by reading these documents. These remain concrete [course-MVP decisions](OPEN_QUESTIONS.md#course-mvp).

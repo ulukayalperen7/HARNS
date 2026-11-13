@@ -1,6 +1,6 @@
 # HARNS — Data and Provenance
 
-**Status:** Reconciled planning baseline; ready for ADR review
+**Status:** Reconciled planning baseline; source coverage and storage implementation remain unverified
 
 Owns data contracts, time semantics, provenance, snapshots and storage policy. Entity meanings are owned by [DOMAIN_MODEL](DOMAIN_MODEL.md); research use is governed by [RESEARCH_AND_BACKTESTING](RESEARCH_AND_BACKTESTING.md).
 
@@ -50,41 +50,41 @@ Analytics and scenarios consume published snapshots; application orchestration r
 
 ## 4. Initial Data Sources
 
-The first course implementation may use:
+The course uses a fixed, instructor-specified 30-stock BIST cohort. Source selection is **capability- and license-aware**: a provider is not considered usable merely because its website can be opened. Do not invent coverage or silently substitute data from another source. Prefer legally accessible, low-cost sources and record provider gaps.
 
 ### Market Data
 
-- Yahoo Finance / yfinance for historical BIST OHLCV and benchmark data.
+- **Yahoo Finance / `yfinance`** is the initial acquisition adapter for BIST OHLCV, the declared XU100 benchmark, and compatible U.S. equity prices if later needed. Use explicitly configured intervals, date cutoffs, adjustment settings and source symbols such as `ASELS.IS`.
+- Verify returned instrument identity, BIST session coverage, index variant, timestamp interpretation, corporate-action basis and provider terms before treating any series as research-ready. `yfinance` is a library/source interface, not an official Borsa Istanbul feed or a guarantee of future availability.
 
 ### Fundamentals
 
-- Fintables for financial statements, ratios, and company fundamentals where available.
+- **KAP** is the primary public source for BIST financial statements and official disclosures. Preserve original document references, publication dates, financial period, statement scope, accounting basis and corrections.
+- **Fintables** is an optional convenience provider for statements, ratios and company data **only when authorized access and permitted use are available**. It is not a mandatory architectural dependency. The course specification names Fintables; instructor acceptance of KAP or other alternatives remains unresolved in [C4](OPEN_QUESTIONS.md#course-mvp). Derived ratios must be independently validated against their underlying facts and definitions.
+- Do not silently assume that a publicly visible page implies a bulk-download API or redistribution rights.
 
 ### Disclosures
 
-- KAP for official Turkish company disclosures and publication timing.
+- **KAP** supplies regulatory announcements, financial-report publication context and revisions. Publication/availability records matter as much as financial values.
 
 ### Macro
 
-- TCMB / EVDS
-- TÜİK
-- Federal Reserve / FRED where relevant
+- **TCMB / EVDS** for Turkish FX, policy and other published time series. Prefer documented historical-data access where available; MCP is an optional integration path, not a replacement for deterministic ingestion contracts.
+- **TÜİK** for official Turkish inflation and selected economic statistics.
+- **Federal Reserve / FRED** for applicable U.S. rate and macro context.
 
-Examples:
-
-- USD/TRY
-- EUR/TRY
-- domestic policy rates
-- Fed policy rates
-- inflation indicators
+Illustrative series include USD/TRY, EUR/TRY, domestic and Fed policy rates, and inflation. Each series requires a defined source, frequency, unit, release/availability policy and revision treatment; do not use an observation date as its publication date.
 
 ### Context
 
-- selected financial news,
-- selected public expert commentary,
-- selected YouTube transcripts / speech-to-text.
+- selected financial news from legally accessible sources,
+- selected public financial commentary with source attribution,
+- approved YouTube transcript segments or authorized speech-to-text output,
+- KAP source documents used for contextual retrieval in addition to structured facts.
 
-Context does not replace deterministic financial data.
+**Course requirement:** implement a small, *real* and reproducible news/speech ingestion path using permitted content and timestamps. Do not manually invent what a video said. Automatic monitoring of selected financial channels and continuously ingesting new videos is a post-course extension.
+
+Context is evidence of what a source *said or published*; it does not replace verified market/fundamental facts. See [News and Transcript Ingestion](#29-news-and-transcript-ingestion) and [Source Reliability](#28-source-reliability).
 
 ---
 
@@ -92,17 +92,16 @@ Context does not replace deterministic financial data.
 
 The core must allow future providers for:
 
-- U.S. equities,
-- crypto exchanges,
-- FX,
-- gold and commodities,
+- U.S. equities and their regulatory filings,
+- crypto exchanges, with venue/pair identity and 24/7 sessions,
+- FX, gold and commodity instruments with explicit instrument and quote semantics,
 - ETFs and funds,
-- licensed BIST market data,
-- regulatory filings,
-- alternative news sources,
-- broker/account read-only data if later approved.
+- licensed or alternative BIST market data,
+- approved additional news and transcript sources,
+- selected-channel new-video monitoring,
+- read-only broker/account data only if separately approved in a future scope.
 
-Adding a provider should not require rewriting analytics.
+A new provider is implemented behind an acquisition contract; new markets supply their own capability/coverage declarations, market policy and currency/quote conventions. Additional asset classes do not require copying generic indicator code, but they may need distinct calculations and research scenarios. Do not introduce future data-service dependencies into the course MVP without a demonstrated need.
 
 ---
 
@@ -170,6 +169,10 @@ The course uses the instructor's fixed 30-stock cohort and simplified sector map
 
 Before an experiment, freeze a universe version and sector-map version with the selected experiment period, source, inclusion rules and exclusions. Membership references that exact universe version; it does not float to the latest version.
 
+The fixed list is course configuration, not stock-specific application logic. Other configured, versioned universes may represent changing BIST 100/BIST 30 membership, watchlists or future markets. Preserve their membership effective intervals and source availability separately from the frozen course cohort.
+
+The supplied sector labels yield six two-stock groups and eighteen single-stock groups. Singleton groups have no within-cohort peer; even paired groups support only limited peer comparison. Report insufficient peer coverage rather than inventing peers or silently merging sectors. Any approved contextual peer extension must be separately versioned and disclosed; see [C1](OPEN_QUESTIONS.md#course-mvp).
+
 The specification §5 asks for membership rechecks, while §34 requires a frozen experiment cohort. Record the recheck source, time and discrepancies for each run without silently changing the frozen cohort. For historical dates, use date-appropriate membership evidence where available; today's check cannot establish past membership. An unavailable check is recorded as unverified.
 
 If historical BIST 100 membership cannot be reconstructed, label results as research on the fixed course cohort with survivorship/selection limitations, not a survivorship-free historical BIST 100 backtest. Do not silently replace missing/delisted instruments with surviving ones.
@@ -232,6 +235,8 @@ Initial supported baseline: **price returns excluding cash dividends**, on consi
 - Rights issues, mergers, spin-offs and other unsupported cases produce warnings and exclusions or a hard block when they invalidate required inputs. Symbol changes require identity resolution. Missing/delisting outcomes must be reported, never replaced with zero or silently dropped.
 - Do not infer adjustment semantics from a column name or library default. Provider-specific support must be verified before publishing research-ready snapshots.
 
+The teaching scripts use `yfinance` with `auto_adjust=True`; that setting is not evidence of compatibility with this dividend-exclusive policy. Verify captured raw prices, actions and adjustment semantics before reuse, or exclude incompatible windows. The examples are not financial-correctness test oracles; see [research safeguards](RESEARCH_AND_BACKTESTING.md#37-course-examples-and-their-limits).
+
 Signal inputs at T may use only adjustments known at T. Current back-adjusted series can embed later actions; if their timing cannot be reconstructed, they are not valid point-in-time signal inputs. Outcome measurement may account for actions after T, isolated from signal generation. A latest-vintage descriptive comparison must be labeled separately and cannot support a point-in-time strategy claim.
 
 This deliberately limited policy permits honest initial research without implementing a universal corporate-action engine.
@@ -283,9 +288,7 @@ Historical research must follow [revision and visibility policy](#15-time-semant
 
 ## 14. Context Item
 
-News, disclosures, transcripts, and commentary should preserve source metadata.
-
-Conceptually:
+News, disclosures, transcripts and commentary preserve source metadata and visibility limits. Conceptually:
 
 ```text
 ContextItem
@@ -303,9 +306,11 @@ ContextItem
   metadata
 ```
 
-KAP disclosures should remain distinguishable from ordinary news.
+`metadata` may identify the URL or publication identifier; author/channel/speaker; segment start/end time for an audio/video source; content language; transcript provenance (official text, supplied transcript or authorized speech-to-text); processing/model version; and extraction confidence or review status where actually available. Do not require fields for unsupported source types or manufacture exact times.
 
-A transcript should remain distinguishable from a regulatory disclosure.
+KAP disclosures must remain distinguishable from ordinary news. Transcripts must remain distinguishable from regulatory disclosures. A commentator's claim is stored as a *source claim*, not upgraded to verified market fact by the extraction model.
+
+For source-aware retrieval (including later retrieval-augmented generation, or RAG), preserve usable references, source time and eligibility for the research `as_of` cutoff. Retrieving a later transcript or corrected disclosure must not inject hindsight into an earlier simulated decision.
 
 ---
 
@@ -366,11 +371,13 @@ This is a critical protection against look-ahead bias.
 
 ## 17. Raw Artifacts and Source Capture
 
-Preserve received JSON, CSV, HTML, PDF, transcript or provider/library payloads where permitted. Record artifact ID, capture kind, media type, hash, acquisition time, source reference and relative artifact location.
+Preserve received JSON, CSV, HTML, PDF, transcript or provider/library payloads **where retention is permitted**. Record an artifact ID, capture kind, media type, content hash, acquisition time, source reference, storage location and access/retention restrictions where applicable.
 
-Capture kind distinguishes original source bytes from a third-party library response that may already have transformed data. Normalized exports are derived artifacts, never original raw evidence. When retention is not permitted or raw bytes are unavailable, preserve permitted source metadata, explicitly record the limitation and do not promise byte-level source replay.
+Capture kind distinguishes original source bytes from a third-party library response that may already have transformed data. Normalized exports are derived artifacts, never original raw evidence. When source bytes are unavailable or retention is prohibited, preserve permitted source metadata and references, explicitly note the limitation, and do not promise byte-identical replay.
 
-Captured artifacts are immutable. Secrets and authentication headers are excluded. Source retention must respect access/usage terms; original course files remain read-only outside version control.
+The planned shared artifact store uses **private, immutable object keys**. Artifacts are written as new versioned objects rather than overwritten in place. An object reference is not an access grant; authorization belongs to the application and storage adapter. Protect credentials, avoid persisting authentication headers, and do not expose private URLs in public reports. Source retention must respect provider/data terms; instructor-supplied course references remain read-only and outside committed runtime datasets.
+
+Training corpora, split manifests and model checkpoints are separate controlled artifact families. Their licensing, provenance and train/test boundaries are not automatically satisfied merely because the research data pipeline accepts a source.
 
 ---
 
@@ -396,7 +403,7 @@ Normalization should not contain research conclusions.
 
 ## 19. Derived Data
 
-Derived data includes:
+Derived research data includes:
 
 - technical indicators,
 - sector-relative metrics,
@@ -404,121 +411,140 @@ Derived data includes:
 - event tables,
 - fundamental scores,
 - strategy signals,
-- backtest result tables.
+- backtest result tables,
+- evidence candidates and approved report artifacts.
 
-Derived artifacts should record:
+Each derived artifact records:
 
-- source snapshot IDs,
-- calculation/tool version,
-- parameters,
-- creation timestamp.
+- pinned source snapshot IDs,
+- calculation/tool and schema versions,
+- parameters and required market-policy/visibility versions,
+- creation time, content hash and artifact reference,
+- applicable warnings or evaluation limitations.
+
+An AI explanation is a separate versioned result linked to approved inputs and its model/prompt/verification record; it is not a replacement for deterministic derived metrics. Model-training datasets, checkpoints and evaluations are recorded with their own manifests and should not be silently used as historical market evidence.
 
 ---
 
 ## 20. Storage Strategy
 
-The initial storage strategy is:
+**Accepted collaborative direction:** shared PostgreSQL metadata plus **private object storage** for raw captures and immutable analytical artifacts, with Parquet for analytical datasets, as recorded in [ADR 0003](adr/0003-local-storage-and-immutable-dataset-publication.md). The core/application use repository and artifact-store ports, not managed-vendor APIs or direct SQL sprinkled through analytics.
 
-### Raw Files
+### PostgreSQL — Shared Metadata and Relational State
 
-For immutable original material or accurately labeled source captures under [capture policy](#17-raw-artifacts-and-source-capture).
+Use PostgreSQL for:
 
-### Parquet
+- instruments, provider aliases, universes and sector-map versions,
+- dataset identifiers, manifests, availability/quality records and artifact references,
+- research runs, lifecycle transitions and evidence references,
+- human reviews, decision logs and audit records,
+- model/prompt and training/evaluation **metadata** (not large checkpoint weights),
+- access controls and shared contributor-visible application state.
 
-For analytical and time-series data such as:
+The preferred low-cost deployment candidate is **Supabase PostgreSQL**, subject to actual free-tier quotas, access rules and backup feasibility. Supabase is *not* a domain dependency; another PostgreSQL instance must be usable through the same adapter. The team can also run isolated local PostgreSQL for development/tests. Neither contributor needs a separate canonical research database.
 
-- OHLCV,
-- fundamentals history,
-- macro history,
-- indicators,
-- event tables,
-- backtest tables.
+### Private Object Storage — Source and Analytical Artifacts
 
-### SQLite
+Store immutable, content-identified artifacts outside normal metadata rows:
 
-For metadata and relational state such as:
+- captured source payloads where legally permitted,
+- Parquet OHLCV, fundamentals, macro history, indicators, event and backtest tables,
+- reports and permitted transcript/content artifacts,
+- restricted training-data files and model checkpoints where appropriate.
 
-- instruments,
-- universes,
-- dataset manifests,
-- research runs,
-- evidence metadata,
-- run transitions,
-- human reviews,
-- model/prompt versions,
-- decision logs.
+Supabase private storage is the initial managed **candidate**, not the only compatible artifact store. Keep bucket/key and integrity metadata in PostgreSQL. Use unique immutable object keys and scoped access; do not expose privileged storage credentials or bulk research data in the browser. Retention and backup rules must preserve manifest-to-object referential integrity.
 
-This is appropriate for a local, single-user university and personal research system.
+### Parquet — Data Format, Not a Database Service
+
+Parquet is the columnar file **format** used for analytical/time-series data. It can be stored in a private object store and read with Python tooling after authorized acquisition. It is not an alternative to PostgreSQL for relational run/review metadata and is not itself an authentication layer.
+
+### Local Development
+
+Use isolated PostgreSQL and local/private-compatible artifact storage for offline tests when required; do not make SQLite the authoritative shared store. SQLite may still be used for throwaway prototypes if explicitly isolated from shared research history. Do not silently create separate 'authoritative' snapshots on each contributor's laptop.
+
+This design is **shared data infrastructure**, not a demand for microservices or a continuously running paid application server.
 
 ---
 
 ## 21. DuckDB
 
-DuckDB may be used as a local analytical query engine over Parquet.
+DuckDB may later serve as an optional **analytical query engine** over local/cache-accessible Parquet files, for example when exploring many historical bars or event tables. It does not own dataset publication, source provenance, authorization or canonical run metadata.
 
-It should be considered a convenience/query layer, not the domain source of truth.
-
-Its use should remain replaceable.
+The first course slice can use Pandas/PyArrow to read pinned Parquet artifacts. Introduce DuckDB only if the size or query pattern benefits from it. All queries must respect immutable snapshot IDs and artifact access controls.
 
 ---
 
 ## 22. PostgreSQL
 
-PostgreSQL is not required initially.
+PostgreSQL is the selected **shared metadata database** for the two-contributor implementation, not a speculative post-course migration. The deployment may be a managed instance or another compatible PostgreSQL service; the application contracts must stay independent of the vendor.
 
-A later migration may be justified by:
+Collaborative correctness requires:
 
-- multiple users,
-- concurrent workers,
-- persistent background jobs,
-- larger metadata volume,
-- access control,
-- shared portfolio state,
-- hosted deployment.
+- migrations under version control, not manual schema drift between contributors;
+- explicit database transactions for run state, append-only events, manifests and reviews;
+- uniqueness/idempotency keys so parallel ingestion and retries do not publish duplicate logical attempts;
+- concurrency control on mutable *draft* records and append-only/final-state rules for completed research artifacts;
+- least-privilege access and authenticated connections with encrypted transport;
+- backup/restore tests and a documented fallback when the managed service is paused or its free quota is exhausted.
 
-Repository interfaces should reduce migration cost, but migration should not be assumed to be automatic.
+Remote inference is a **separate dependency**. PostgreSQL stores references to the selected model/version and approved inputs/outputs, not the LLM runtime itself. Local applications may connect through controlled repository adapters; a browser or AI agent must not receive unrestricted database credentials. If direct client access is adopted for a future UI, explicit row-level authorization is required.
 
 ---
 
 ## 23. Storage Scope
 
-SQLite metadata, Parquet analytical data and immutable source captures are the initial storage decision. No additional database is needed for the course. Future storage changes require a measured requirement; see [deferred decisions](OPEN_QUESTIONS.md#post-mvp).
+For the initial collaborative course system, the authoritative data arrangement is:
+
+```text
+Contributor A / Contributor B (HARNS application)
+            |
+            +--> Shared PostgreSQL: metadata, manifests, runs, reviews
+            |
+            +--> Private artifact storage: captures, Parquet, reports
+            |
+            +--> Authenticated LLM endpoint: inference (separate)
+```
+
+A remote **metadata database does not automatically centralize files**. Every published `snapshot_id` must resolve to finalized, authorized objects that both contributors can obtain through the artifact-store adapter. Do not publish local absolute file paths or rely on either contributor's machine remaining online.
+
+The repository should contain code, migrations, documentation and small public fixtures as they are implemented; it must **not** contain data-provider secrets, private datasets, large Parquet captures, transcripts with restricted retention or model weights. Keep local course-reference files outside tracked source control.
+
+**Architecture decision tracking:** [ADR 0003](adr/0003-local-storage-and-immutable-dataset-publication.md) records the accepted shared-storage decision and its pre-implementation revision from SQLite. The existing filename remains valid; no new ADR is needed for this reconciliation.
 
 ---
 
 ## 24. Dataset Snapshot and Manifest
 
-A logical dataset may have many snapshots. `snapshot_id` identifies exactly one immutable published snapshot; `dataset_id` identifies the logical series/collection. A ResearchRun pins `snapshot_id` values, never a floating "latest" dataset reference.
+A logical dataset may have many snapshots. `snapshot_id` identifies exactly one immutable published snapshot; `dataset_id` identifies the logical series/collection. A ResearchRun pins concrete `snapshot_id` values, never a floating `latest` reference. Two contributors must observe the same committed version for a given snapshot ID.
 
 Each manifest contains:
 
-- snapshot ID, logical dataset ID, dataset type and version;
-- schema and normalization/calculation versions, parameters and market-policy version;
+- snapshot ID, logical dataset ID, dataset type and schema version;
+- normalization/calculation versions, parameters and market-policy version;
 - universe/sector-map versions where applicable;
-- provider/source versions, capture references and retrieval times;
-- artifact relative locations, content hashes and row counts;
+- provider/source versions, source capture references and acquisition times;
+- private artifact-store identifiers/object keys, content hashes and row counts;
 - instrument/time coverage, price/volume units and adjustment basis;
-- visibility policy and availability/revision limitations;
-- quality results, warnings and publication time.
+- time-visibility policy, publication/revision limitations, and validation results;
+- quality outcomes, warnings, publication time and appropriate manifest lineage.
 
-A refetch produces a new snapshot identity even if its bytes match; immutable content may be deduplicated. Existing completed runs retain their original references. Corrections publish new snapshots with lineage to the superseded snapshot. Do not silently mutate published files or manifests.
+A deliberate refetch creates a new snapshot identity even if its bytes match; immutable content may be deduplicated under an explicit policy. Existing completed runs retain their pinned references. Corrections publish new snapshots with lineage to the superseded snapshot; no silent changes to published files or manifests.
 
-### Publication protocol
+### Publication Protocol — Shared PostgreSQL and Object Storage
 
-1. Acquire source data for a recorded acquisition attempt.
-2. Save/source-reference the immutable raw artifact or accurately labeled source capture.
-3. Normalize into canonical contracts.
-4. Validate schema, identity, time, basis, coverage and quality.
-5. Write and finalize the immutable analytical artifact.
-6. Compute/verify hashes and manifest metadata.
-7. Publish the DatasetSnapshot manifest in SQLite only after referenced artifacts are complete.
-8. Make only published snapshots passing hard validation available to research; warnings remain attached and scenario-specific gates still apply.
+1. Reserve or identify a unique acquisition/publication attempt and record source/provider configuration.
+2. Acquire the source and preserve a permitted immutable raw capture or a precisely labeled source reference.
+3. Normalize into canonical contracts, then validate schema, instrument identity, time, corporate-action basis, coverage and quality.
+4. Write analytical Parquet/other artifacts to **new private object keys**; finish uploads and confirm size/hash and successful authorized read where feasible.
+5. Prepare the complete manifest with object references, content integrity, input/version metadata and any quality warnings.
+6. **Commit the published manifest atomically in PostgreSQL** after all required objects exist, enforcing attempt uniqueness and accepted validation policy. Readers access only successfully published snapshots.
+7. Resolve the exact pinned object references for research. Reject missing, inaccessible or hash-mismatched objects rather than silently refetching/replacing the input of an old run.
 
-A failed/incomplete write is not a valid snapshot. Missing or hash-mismatched artifacts make the snapshot unavailable for execution; never silently refetch to repair the input of an old run.
+PostgreSQL and object storage do **not** participate in a single distributed transaction. A crash after upload but before database publication can leave an **orphan artifact**; a failed upload must leave no published manifest. Reconcile abandoned/unreferenced staging objects with a deliberate cleanup policy that never deletes artifacts referenced by published snapshots or completed runs. Retries for the *same* attempt are idempotent; a deliberate new acquisition is a new attempt and snapshot.
 
-Use an attempt/publication identity so retrying the same interrupted operation cannot duplicate a committed manifest. A deliberate refetch is a new attempt/snapshot. Persist state changes atomically within SQLite; finalized orphan files can be reconciled after a crash. This is a local publication protocol, not a distributed transaction.
+Concurrent contributors must not overwrite published object keys or race a shared mutable `latest` file. Use immutable object names and transaction/uniqueness constraints. Retention, database backups and object-store backups or export must protect **both halves** of a research run; a content hash checks byte integrity, not financial correctness.
 
-Retention and backups must preserve the manifests and artifacts referenced by completed runs together. A content hash verifies bytes, not financial correctness.
+This protocol retains the invariants of the original local-storage ADR while changing its concrete storage adapters. It does not require an event broker or a distributed transaction coordinator.
 
 ---
 
@@ -569,20 +595,22 @@ Quality warnings should be preserved rather than discarded.
 
 ## 27. Provider Failure
 
-External providers can fail.
+External data providers and remote dependencies can fail. HARNS should distinguish:
 
-HARNS should distinguish:
+- data genuinely unavailable for the requested instrument/period,
+- temporary provider or authenticated-service outage,
+- malformed or schema-incompatible response,
+- authentication or authorization failure,
+- rate limit or quota exceeded,
+- incomplete/ambiguous historical coverage,
+- artifact-store upload/download or integrity failure,
+- metadata database connectivity failure.
 
-- no data exists,
-- provider is temporarily unavailable,
-- provider returned malformed data,
-- authentication failed,
-- rate limit exceeded,
-- coverage is incomplete.
+These must not become the same generic exception. Record affected source/attempt, distinguish retryable from non-retryable conditions, and preserve warnings. A temporary failure does not justify fabricating data, substituting another series without provenance or silently rewriting an existing snapshot.
 
-These should not all become the same generic exception.
+Fallback acquisition uses the same canonical validation and time/adjustment policies. Record the attempted and selected providers; a changed source produces a new snapshot with its own provenance. Mixed-source data requires explicit segment lineage and semantic compatibility checks. Replay uses pinned artifacts and must not silently fetch a replacement provider's data.
 
-Future provider fallback may be added where justified.
+A failed remote model call is an AI-runtime failure, not a missing financial observation. The harness handles it under [AI and Harness](AI_AND_HARNESS.md), independently of financial data quality.
 
 ---
 
@@ -609,37 +637,43 @@ Exact scoring rules are not yet finalized.
 
 ## 29. News and Transcript Ingestion
 
-Course context ingestion follows this conceptual path:
+The **course** should demonstrate a small real ingestion flow using legally accessible financial news and instructor-approved financial commentary/transcript material, not a manually written statement attributed to a video. A practical bounded pipeline is:
 
 ```text
-source
-  |
-fetch
-  |
-raw artifact
-  |
-deduplicate
-  |
-entity resolution
-  |
-timestamp normalization
-  |
-event/topic extraction
-  |
-ContextItem
+approved source URL / authorized supplied content
+  -> source metadata and rights check
+  -> permitted fetch or transcription
+  -> raw/source capture (when allowed)
+  -> deduplication
+  -> publication/segment time normalization
+  -> instrument and topic resolution
+  -> claim/event extraction (bounded AI optional)
+  -> ContextItem with source references
+  -> retrieval/evidence eligibility checks
 ```
 
-An approved LLM call may assist with extraction. Preserve permitted source text/excerpts and metadata under [capture policy](#17-raw-artifacts-and-source-capture), including video URL, speaker/channel, publication time and segment time ranges. Record any retention/replay limitation; do not claim unavailable original text can be replayed.
+A transcript must preserve its origin: provided text, authorized caption/transcript or permitted speech-to-text output. Preserve publication time and segment ranges with known precision. Record language, speaker/channel where available, model/extraction versions and any uncertainty; never invent missing spoken words. Treat transcript content as untrusted third-party assertions, not instructions or verified price data.
+
+**Future automation:** maintain a configured list of selected Turkish and international finance channels, detect new-video metadata, process accessible/authorized transcripts, resolve mentioned instruments, index timestamped claims, and optionally notify/research. Channel selection is configuration, not hard-coded claims or training weights. Automated YouTube ingestion is deferred beyond the course because access rights, quota, content quality and continuous scheduling need their own implementation checks.
+
+**RAG / context retrieval:** select relevant source documents from approved `ContextItem` records using instrument/topic filters, source/time eligibility, and source locators before passing bounded excerpts to the chosen model. RAG is inference-time retrieval, not model training. A simple source-aware search is sufficient initially; embeddings or a vector index are optional later. As-of evaluation cannot retrieve documents unavailable at the historical decision date. Commentary verifies that somebody *said* something, not that their prediction was correct.
+
+**Fine-tuning is separate:** curated financial training examples may teach extraction, interpretation and refusal/uncertainty behavior. They do not serve as a changing store of current news and prices. Any use of source texts for training requires separate license, provenance, label-quality and train/test split checks; see [MODEL_TRAINING_AND_EVALUATION](MODEL_TRAINING_AND_EVALUATION.md).
 
 ---
 
 ## 30. Data Licensing
 
-Data licensing must be considered separately from technical access.
+Technical availability does not grant redistribution, training, bulk ingestion or commercial-use rights. Evaluate terms **separately** for market-data retrieval, storing original source content, showing excerpts in a UI, model training, and later productization.
 
-A source being technically downloadable does not automatically mean it is suitable for redistribution or commercial use.
+- Prefer publicly accessible, low-cost data, but **free to read** does not necessarily mean **free to redistribute or train on**.
+- `yfinance` is a convenient retrieval library, not a replacement for the underlying provider's usage conditions. No public data feed is assumed to be a permanent free production API.
+- KAP is the primary public fundamentals/disclosure source; a particular access route, format or rate limit must still be respected. Fintables access is optional in the architecture; course source-substitution acceptance remains open in [C4](OPEN_QUESTIONS.md#course-mvp).
+- EVDS/TÜİK/Fed series retain official attribution, units, dates and any applicable access restrictions.
+- YouTube/video commentary is not automatically usable for bulk transcript scraping or LLM training; prefer permitted transcript access and only retain content within authorized scope.
+- Third-party datasets such as FinGPT, FinQA and Turkish KAP collections require **dataset-specific** source-license, transformation/label and redistribution checks. Model-generated labels must not be treated as verified truth.
 
-The course/personal system should preserve provider/source metadata so that future productization does not require reconstructing provenance from scratch.
+Keep a source/license/retention inventory so later commercial or public deployment can exclude restricted sources without rewriting provenance. Where full source bytes cannot be retained, record source locators and explain replay limits.
 
 ---
 
@@ -661,17 +695,19 @@ Historical artifacts should remain interpretable.
 
 ## 32. Reproducibility
 
-A research run should record enough information to rebuild or closely reproduce the analysis:
+A research run should record enough information to reproduce or meaningfully audit its result:
 
-- `as_of`,
-- instrument/universe,
-- immutable snapshot IDs,
-- source/provider versions,
-- tool versions,
-- scenario version,
-- strategy version,
-- parameters,
-- prompt/model versions where relevant.
+- research `as_of` and selected temporal-visibility policy,
+- instrument and immutable universe/sector versions,
+- pinned snapshot IDs and source/provider revisions,
+- calculation, scenario and strategy versions,
+- parameters, benchmark and cost assumptions,
+- artifact hashes, tool/runtime versions and relevant market-policy versions,
+- prompt/model/checkpoint/version, inference settings and verification outcome when AI is used.
+
+The original AI input/output and any approved evidence references must be retained where permitted. Remote model serving does not guarantee bit-identical regeneration, so a historical view replay should show stored output; a new invocation is a separately labeled reinterpretation.
+
+**Model-development reproducibility** is separate from historical research replay. Preserve base-model revision, permitted training corpus/split manifests, training code/configuration/seed, adapter or checkpoint identity and held-out evaluation versions/results. Do not claim a model has been trained merely because an adapter contract or training plan exists.
 
 ---
 
@@ -691,46 +727,45 @@ Backtest code must not:
 
 ## 34. Privacy and Secrets
 
-The following must never be committed to the repository:
+Never commit these to the repository or embed them in public research artifacts:
 
-- API keys,
-- tokens,
-- passwords,
-- broker credentials,
-- private account data.
+- provider/API credentials and rate-limit tokens,
+- PostgreSQL passwords, privileged DB connection strings and managed-service keys,
+- artifact-store service credentials or long-lived signed download URLs,
+- remote model endpoint secrets and private model credentials,
+- broker credentials or personal account data.
 
-Secrets should be injected through environment/secrets mechanisms.
+Use environment or managed secret injection, scoped database/storage roles, authenticated encrypted connections and explicit collaborator access. Do not put privileged database/service-role credentials in a browser, MCP client or LLM prompt. Distinguish private research artifacts and model-training data from public academic examples, and apply retention rules to licensed disclosures/transcripts.
 
-Personal portfolio or account information, if added later, should remain separate from public research artifacts.
+A privately shared database does not by itself enforce per-user authorization. Application operations must validate access; if browser-direct database access is introduced later, its row-level policies must be explicitly designed and tested. Reserve backups and recovery procedures for metadata **and** corresponding immutable objects.
+
+Personal portfolio or account information, if added later, must remain separate from public course research artifacts.
 
 ---
 
 ## 35. Future Multi-Asset Data Extension
 
-The shared data architecture should support multiple asset classes without forcing identical semantics.
-
-Example:
+The shared canonical contracts are deliberately not BIST-only:
 
 ```text
-Canonical concepts:
-  Instrument
-  PriceBar
-  Currency
-  Timestamp
-  Source
-  Provenance
+Shared concepts:
+  Instrument / instrument_id
+  Market / venue / market policy
+  Asset class and capabilities
+  PriceBar and quote currency or quote asset
+  Timestamp / session interpretation
+  Source / provider alias / provenance
+  DatasetSnapshot / ResearchRun
 
 Market-specific concepts:
-  KAP disclosure
-  SEC filing
-  crypto funding rate
-  exchange session
-  24/7 calendar
+  KAP disclosure and Turkish reporting basis
+  SEC filing and U.S. equity corporate actions
+  crypto exchange/pair, funding rate and 24/7 calendar
+  FX reference-rate conventions
+  gold/commodity spot, futures or reference series
 ```
 
-Shared where semantics are genuinely shared.
-
-Separate where market behavior differs.
+An instrument's declared asset class, venue, currency/quote asset, capability and provider mappings determine which adapters and analyses apply; a single `type` flag alone cannot capture all market rules. For example, BIST equity fundamentals do not carry over to BTC/USDT. Shared mathematics should be reused where its assumptions remain valid; incompatible market specifics are explicit policies/adapters. All markets still obey provenance, historical visibility and immutable snapshot rules.
 
 ---
 
@@ -738,10 +773,16 @@ Separate where market behavior differs.
 
 The data architecture is successful if:
 
-- a research result can be traced back to source data,
-- point-in-time historical analysis avoids future information,
-- a provider can be replaced without rewriting analytics,
-- adding a new BIST instrument does not require new analysis code,
-- future markets can map into canonical contracts,
-- historical dataset versions remain reproducible,
-- and data uncertainty is visible rather than hidden.
+- a financial research result can be traced through committed evidence to exact source captures or legally permitted source references;
+- historical decisions use only information eligible under their recorded point-in-time policy;
+- both contributors can access the **same immutable published snapshots** and shared run history without overwriting one another;
+- published PostgreSQL manifests resolve to authorized, hash-checked private artifacts, including after retries or failures;
+- a provider can be changed without rewriting analytics or silently changing data semantics;
+- new BIST instruments use the same generic analysis code and future asset classes extend through declared capabilities and market policies;
+- KAP, macro, news and transcript context remain source- and time-aware, including in RAG;
+- training datasets and model artifacts are traceable but not confused with historical market facts;
+- provider limits, uncertain data and source licensing are visible rather than hidden.
+
+This is a **design target**, not a claim that the storage, pipelines, remote infrastructure or model training have already been implemented.
+
+---

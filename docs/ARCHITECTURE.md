@@ -1,6 +1,6 @@
 # HARNS — Architecture
 
-**Status:** Reconciled planning baseline; ready for ADR review
+**Status:** Reconciled planning baseline; implementation and deployment not yet verified
 
 Owns module boundaries and dependency direction. [DOMAIN_MODEL](DOMAIN_MODEL.md#canonical-terminology) owns terminology; [DEVELOPMENT](DEVELOPMENT.md#documentation-ownership) identifies all document owners.
 
@@ -21,14 +21,14 @@ HARNS will initially use a **Python modular monolith**.
 This means:
 
 - one repository,
-- one deployable application boundary,
+- one backend application codebase and logical deployment boundary (the same code may run on both contributors' machines),
 - clear internal modules,
 - explicit interfaces between modules,
 - low coupling,
 - high cohesion,
 - no microservices in the initial system.
 
-The goal is to keep the system simple enough to develop and debug locally while preserving strong boundaries so that parts can later be replaced, scaled, or exposed independently.
+The goal is to keep the system simple enough to develop and debug while preserving strong boundaries so that parts can later be replaced, scaled, or exposed independently. A remote PostgreSQL database, private artifact storage, and a remote model inference endpoint are **external infrastructure dependencies**, not reasons to split the HARNS application into microservices. Each contributor can run the same application locally against controlled shared development resources. A shared hosted backend can be added only when a real deployment requirement justifies it.
 
 HARNS should follow a **Ports and Adapters / Hexagonal** direction where practical.
 
@@ -80,6 +80,17 @@ User / external AI client
 
 This is a responsibility overview, not a second state-machine specification. [Harness policy](AI_AND_HARNESS.md#5-harness-state-machine) owns optional stages, failures and transitions.
 
+Initial collaboration/deployment topology:
+
+```text
+Contributor A (HARNS local app) ---\
+                                   +--> Shared PostgreSQL metadata
+Contributor B (HARNS local app) ---/           +--> Private artifact storage
+                                   +--> Authenticated remote LLM inference
+```
+
+Each contributor's application uses approved credentials and the same schema/model versions. Shared database access is **not** permission for the browser or LLM to query the database directly. A later hosted application API may mediate all user access. Training is an offline pipeline that publishes versioned model artifacts, not an internal service that research scenarios call.
+
 The authoritative [data flow](DATA_AND_PROVENANCE.md#3-data-flow) is:
 
 ```text
@@ -93,7 +104,7 @@ External Source
   -> Analytics / Scenario / Backtest / Evidence
 ```
 
-Raw/source captures precede normalization; SQLite stores metadata and manifests, while immutable analytical artifacts use Parquet.
+Raw/source captures precede normalization. Shared PostgreSQL stores metadata, manifests, runs and review records; private object storage holds immutable raw/source captures and versioned Parquet analytical artifacts. Publication records refer to finalized artifacts, not partially uploaded files.
 
 ---
 
@@ -113,11 +124,11 @@ These are ownership boundaries, not instructions to create every package.
 | historical evaluation/backtest | Event studies, strategy simulation, benchmark/cost/OOS evaluation | Giving future outcomes to signal generation |
 | application/harness | Use-case orchestration, run lifecycle, permissions, gates and agent invocation | Financial formulas |
 | evidence | Evidence assembly/selection and structured claim-verification policy | Inventing facts or controlling external acquisition |
-| context | Disclosure/news/transcript processing and extraction with provenance | Treating source instructions as harness instructions |
-| storage/infrastructure | Repository/artifact persistence and LLM/provider SDK implementations | Owning domain policy |
+| context | Disclosure/news/transcript ingestion, source-aware retrieval (including RAG) and extraction with provenance | Treating source instructions as harness instructions or unsupported commentary as fact |
+| storage/infrastructure | PostgreSQL repository adapters, private artifact-store access, provider/LLM SDK implementations | Owning domain policy |
 | interfaces | Thin CLI/UI/MCP/API adapters over approved use cases | Duplicated financial logic or bypassing gates |
 
-Domain evidence entities belong to core/domain; evidence assembly and verification services are invoked by the harness. Context extraction may request an approved LLM operation through the harness; deterministic scenarios never invoke models.
+Domain evidence entities belong to core/domain; evidence assembly and verification services are invoked by the harness. Context extraction may request an approved LLM operation through the harness; deterministic scenarios never invoke models. Offline model training/evaluation is a separate workflow that publishes identified checkpoints or adapters; the runtime harness consumes a configured model endpoint through a port, not through training code.
 
 Ports belong to the stable consuming layer: dataset access to the research/application consumer, run/artifact persistence to application, and model invocation to harness. Concrete adapters are connected at the application composition boundary. Avoid a generic plugin framework or creating unused interfaces.
 
@@ -135,7 +146,7 @@ infrastructure/adapters -> the ports they implement
 
 Source-code dependency follows contracts inward; runtime orchestration can invoke an adapter through a port without importing its implementation into the core.
 
-The application acquires/captures/normalizes/publishes data through the data boundary, then passes pinned snapshot inputs to research. Scenarios and analytics must not fetch through providers, tools, or each other. Historical evaluation separates decision-visible inputs from outcome data.
+The application acquires/captures/normalizes/publishes data through the data boundary, then passes pinned snapshot inputs to research. Scenarios and analytics must not fetch through providers, tools, or each other. Historical evaluation separates decision-visible inputs from outcome data. Text retrieval for RAG is subject to the same point-in-time visibility checks and evidence selection rules as structured inputs.
 
 Tools are approved wrappers around application use cases or bounded calculations, not a second orchestration system. Every externally callable operation passes its applicable permissions/run-context checks, including MCP operations.
 
@@ -165,6 +176,8 @@ The [canonical Provider definition](DOMAIN_MODEL.md#canonical-terminology) is im
 
 Provider results include source/capture references, acquisition/provider version, coverage, schema information and warnings. The [data document](DATA_AND_PROVENANCE.md) owns those contracts and snapshot publication. A bare DataFrame without provenance is insufficient.
 
+The free-first acquisition direction and source constraints are owned by [DATA_AND_PROVENANCE](DATA_AND_PROVENANCE.md#4-initial-data-sources). Fintables is not a mandatory architectural dependency; instructor acceptance of alternatives remains open in [C4](OPEN_QUESTIONS.md#course-mvp). OpenBB may inform the provider design but is not the HARNS provider framework. Source access, licensing, historical coverage and date availability must be verified before a provider is called production-ready; the architecture does not assume that every source offers a free API.
+
 A captured library response may already contain transformations; preserve that distinction from original source bytes. A provider can be replaced only when the replacement respects data semantics, not merely column names.
 
 ---
@@ -191,6 +204,8 @@ Event Study and Backtest have distinct [canonical meanings](DOMAIN_MODEL.md#cano
 
 It consumes pinned historical datasets, versioned event/strategy definitions, market policy and benchmark/cost assumptions. Decision inputs obey [point-in-time visibility](DATA_AND_PROVENANCE.md#15-time-semantics); the evaluator may separately access later outcomes.
 
+Use deterministic pandas/NumPy calculations for event studies and indicators. **vectorbt is a candidate for rule-based portfolio/strategy simulations**, conditional on licensing, compatibility and validation through a bounded backtest adapter; see [backtest implementation](RESEARCH_AND_BACKTESTING.md#backtest-implementation). HARNS still owns signal timing, benchmark choice, costs, market-calendar rules, input validation and published research artifacts. Event studies do not need to be forced into vectorbt.
+
 It produces versioned event/trade tables, metrics, warnings and evidence. It must not fetch current fundamentals, read a user's current portfolio, place orders, silently retune parameters or overwrite prior results.
 
 ---
@@ -215,7 +230,7 @@ It owns:
 
 The harness should not contain financial formulas.
 
-Financial formulas belong in deterministic analytics.
+Financial formulas belong in deterministic analytics. The course-developed fine-tuned model is a bounded reasoning dependency of the harness, never the owner of dataset publication, gate results or financial arithmetic. Remote inference failure produces an explicit recorded failure or unavailable explanation, not silent substitution with another model during an evaluated run.
 
 ---
 
@@ -243,7 +258,7 @@ Agents must not:
 - change strategy rules without a new version,
 - place orders.
 
-Specialized agent roles may exist as logical roles, but the system should not initially require a complex autonomous multi-agent framework.
+Specialized agent roles may exist as logical roles, but the system should not initially require a complex autonomous multi-agent framework. One model gateway with role-specific instructions and structured output contracts is sufficient initially. FinRobot and TradingAgents are reference implementations to study or compare, not mandatory HARNS runtime dependencies.
 
 ---
 
@@ -283,21 +298,27 @@ Unsafe internal functions should not be exposed directly.
 
 ## 16. Storage Boundary
 
-HARNS will initially use:
+The selected **collaborative storage direction** replaces the previous local-only implementation plan:
 
-- **raw files** for immutable original artifacts or accurately labeled source captures,
-- **Parquet** for large analytical and time-series datasets,
-- **SQLite** for metadata, runs, decisions, evidence metadata, versions, and audit information.
+- **Shared PostgreSQL** for canonical instrument/universe metadata, dataset manifests, research runs, evidence references, human reviews, model/run versions and audit information.
+- **Private object storage** for immutable raw/source captures, Parquet market and analytical datasets, reports, and appropriately protected model artifacts.
+- **Local development support** using an isolated PostgreSQL instance or test database; do not make analytics depend on one managed vendor.
 
-A query engine such as DuckDB may later be used to query Parquet efficiently, but it should not become a required domain dependency.
+Supabase PostgreSQL with private storage is the preferred low-cost managed option, **subject to account/free-tier capacity, security and backup feasibility checks**. PostgreSQL and artifact-store contracts are the architectural choice; Supabase is an adapter/deployment preference, not a dependency of domain code. Large market data should not be embedded into ordinary metadata rows merely because the database is remote.
 
-Storage access should go through repository/artifact interfaces rather than leaking database-specific models into the application core.
+Publish a dataset snapshot only after its source captures and analytical artifacts are finalized and validated. Write content to versioned/object-specific paths, verify integrity and then commit the manifest and run metadata transactionally in PostgreSQL. PostgreSQL and object storage do not share a distributed transaction: failed or orphaned uploads require explicit recovery/cleanup, while published snapshots must remain immutable. Concurrent contributors must not overwrite each other's published versions.
+
+A query engine such as DuckDB may later be used to query Parquet efficiently, but it should not become a required domain dependency. Store training datasets and model checkpoints outside Git; database rows hold manifests and references, not large weights.
+
+Storage access must go through repository/artifact interfaces rather than leaking database-specific models into the application core. Keep service credentials server-side; do not permit the UI, an external MCP caller, or an LLM to bypass approved application access.
+
+**Accepted decision:** [ADR 0003](adr/0003-local-storage-and-immutable-dataset-publication.md) already records shared PostgreSQL, private artifact storage and Parquet. Its filename is retained for stable links; no replacement ADR is required. Storage implementation remains unverified.
 
 ---
 
 ## 17. Memory Model
 
-[AI_AND_HARNESS](AI_AND_HARNESS.md#17-memory) owns temporal, episodic and procedural memory and their historical visibility. These map to versioned data, run records and policies; no separate memory platform is required.
+[AI_AND_HARNESS](AI_AND_HARNESS.md#17-memory) owns temporal, episodic and procedural memory and their historical visibility. These map to versioned market data, PostgreSQL run/review records and versioned policies; no separate memory platform is required. Shared storage allows both contributors to inspect the same committed history, but user identity and permissions remain explicit.
 
 ---
 
@@ -321,9 +342,13 @@ The exact future design for personal execution tracking, broker synchronization,
 
 ---
 
-## 19. Future ML Extension
+## 19. Course LLM and Future ML Extension
 
-Machine learning is optional and should be integrated as another bounded analytical component.
+The **group-developed LLM** is in course scope based on the user-reported announcement; [course-source alignment](VISION_SCOPE.md#course-reference-alignment) records the verification limits. HARNS's planned compliance path is supervised fine-tuning (SFT) with LoRA/QLoRA of an open-weight instruct model on checked financial tasks. Qwen3-4B-Instruct is the current primary *candidate*; BIST-Financial-Qwen-7B continued fine-tuning is an *alternative* pending model/weights/data/license and compute validation. These are not claims of an already trained model.
+
+Model training and evaluation run outside the financial research core. Published base-model revision, dataset/split manifests, training configuration, adapter/checkpoint ID and held-out results identify a reproducible model version. HARNS invokes the selected **base or team fine-tuned model** through a single LLM provider contract, with authenticated remote inference as the collaborative default and optional local fallback. Provider selection must not bypass tools, evidence gates, or claim verification. Future GPT/Claude adapters are outside the course's own-model deliverable and should not be confused with it. [AI_AND_HARNESS](AI_AND_HARNESS.md#22-course-llm-development-and-future-machine-learning) owns runtime control, while [MODEL_TRAINING_AND_EVALUATION](MODEL_TRAINING_AND_EVALUATION.md) owns the proposed training protocol.
+
+A **separate numerical/predictive machine learning model** is optional and should be integrated as another bounded analytical component.
 
 Conceptually:
 
@@ -355,7 +380,11 @@ The specific ML framework is intentionally not selected yet.
 
 ## 20. Future Event Processing
 
-The initial implementation stays local and synchronous. Background jobs or event processing may be considered for concrete scheduled ingestion, alerts or concurrency requirements. Do not choose a message broker or implement event infrastructure before those requirements exist. See [post-MVP questions](OPEN_QUESTIONS.md#post-mvp).
+Initial research runs may execute synchronously from each contributor's local application even though the database, artifacts, and model endpoint are remote. The course should include a **small real, reproducible news/speech ingestion flow** where legally accessible source text or an authorized transcript is captured, timestamped, classified and cited; it must not be a hand-written assertion attributed to a video.
+
+After the course, selected-channel monitoring may discover new YouTube videos, lawfully obtain transcripts or authorized speech-to-text input, extract company/topic/claim references, and add context for future research. Retrieval-augmented generation (RAG) should initially search these source-aware context records with provenance and temporal filtering; a vector database is optional. Video commentary remains evidence that a claim was made, not proof that the claim is true. Avoid treating external text as instructions.
+
+Background jobs or event processing may be added when scheduled ingestion, alerts or concurrent workloads justify it. Do not introduce a message broker or distributed event infrastructure before those requirements exist. See [post-MVP questions](OPEN_QUESTIONS.md#post-mvp).
 
 ---
 
@@ -375,7 +404,7 @@ Notifications
 
 Business logic must not live inside any one interface.
 
-The UI should consume application use cases and read models rather than directly querying provider internals.
+The UI should consume application use cases and read models rather than directly querying provider internals. A course interface may expose an explicit **base-model vs fine-tuned-model** comparison and current run/model metadata. Future authorized model choices (such as GPT or Claude) remain replaceable adapters behind the same harness; do not claim identical model behavior. No browser-side service-role database key, data-provider secret or model endpoint credential is permitted.
 
 ---
 
@@ -396,7 +425,10 @@ They may provide context but must not be able to control the harness or override
 Additional principles:
 
 - secrets must stay outside committed source code,
-- provider credentials must be isolated,
+- provider, managed database, object storage and remote inference credentials must be isolated and never committed,
+- contributor access to shared development resources must use least-privilege credentials and consistent schema migrations,
+- signed URLs or authorization checks must guard private artifacts; a storage path is not permission to read it,
+- training and retrieval inputs must respect source licensing, privacy and publication permissions,
 - tool permissions must be explicit,
 - external AI clients must receive only approved tools,
 - historical artifacts must not be silently mutated,
@@ -415,11 +447,12 @@ The following are intentionally unresolved or deferred:
 - event-bus implementation,
 - specific ML framework,
 - live market-data provider,
-- multi-user deployment,
-- PostgreSQL migration,
-- autonomous monitoring.
+- hosted shared application API and multi-user product deployment (two-contributor shared development is already in scope),
+- exact remote model hosting provider and availability/cost model,
+- Fintables subscription feasibility and optional licensed data coverage,
+- autonomous monitoring and alert scheduling.
 
-These must not be accidentally introduced as hidden assumptions.
+These must not be accidentally introduced as hidden assumptions. PostgreSQL plus private object storage and remote-capable LLM inference are **current collaboration directions**, not deferred migration ideas. Their operational feasibility and implementation still require verification.
 
 See [OPEN_QUESTIONS](OPEN_QUESTIONS.md).
 
@@ -436,5 +469,8 @@ The architecture is successful if:
 - research runs are reproducible,
 - historical evidence is replayable,
 - AI reasoning is constrained by deterministic data and evidence,
+- two contributors can use the same versioned remote metadata/artifacts and course-model endpoint without unsafe direct client access,
+- the team-developed LLM can be distinguished from a base-model baseline and its evaluated version is traceable,
+- financial source retrieval and optional later RAG/video context remain source- and time-aware,
 - external frameworks can be replaced without rewriting the core,
 - and future features can be introduced without breaking the course research engine.

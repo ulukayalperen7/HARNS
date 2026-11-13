@@ -1,6 +1,6 @@
 # HARNS — Domain Model
 
-**Status:** Reconciled planning baseline; ready for ADR review
+**Status:** Reconciled conceptual baseline; implementation contracts remain to be tested in each slice
 
 Owns canonical terminology and conceptual entities. Wire/data contracts belong to [DATA_AND_PROVENANCE](DATA_AND_PROVENANCE.md); control behavior belongs to [AI_AND_HARNESS](AI_AND_HARNESS.md).
 
@@ -10,7 +10,7 @@ This document defines the major business/domain concepts in HARNS and the bounda
 
 The goal is to keep the financial research core independent from specific providers, databases, UI frameworks, LLM vendors, and markets.
 
-This document describes conceptual models. Exact Python classes and database tables may differ.
+This document describes conceptual models. Exact Python classes and database tables may differ. Hosting the shared metadata in PostgreSQL, storing large artifacts privately, or serving an LLM remotely changes infrastructure adapters, not the identities or meanings defined here.
 
 ---
 
@@ -24,7 +24,7 @@ These definitions are authoritative throughout HARNS.
 | Strategy | An explicit reusable set of trading/decision rules including entry, exit and risk behavior where applicable. |
 | Event Study | Historical measurement of what happened after defined events. |
 | Backtest | Historical simulation/evaluation of an explicit strategy/rule set under stated assumptions. |
-| Provider | Acquires external data and maps it into canonical contracts, using the acquisition/normalization boundary. |
+| Provider | Acquires external financial or context data and maps it into canonical contracts, using the acquisition/normalization boundary. An LLM inference adapter is a separate dependency. |
 | Tool | A bounded deterministic retrieval/calculation/application operation. Live acquisition is versioned on capture; repeated external calls are not promised identical data. |
 | Agent | A reasoning/interpretation role over approved structured inputs. |
 | Harness | The workflow/state/permission/gate/control layer. |
@@ -161,7 +161,7 @@ A `ProviderSymbol` maps an instrument to a provider alias over an effective inte
 
 A `Universe` is a named versioned group of instruments used in research. Membership belongs to an exact universe version and records effective intervals; historical index membership also needs availability/provenance.
 
-Examples include the frozen course cohort, historical BIST 100 constituents, and a future personal watchlist. These are different selection policies. The [course universe policy](DATA_AND_PROVENANCE.md#8-universe) owns the instructor list, sector map, versioning and survivorship limitations.
+Examples include the frozen course cohort, changing BIST 100/BIST 30 constituents, future-market universes and personal watchlists. These are configurable selection policies, not stock-specific behavior in generic calculations. The [universe policy](DATA_AND_PROVENANCE.md#8-universe) owns the instructor list, sector map, versioning and survivorship limitations.
 
 ---
 
@@ -236,6 +236,8 @@ A sourced value for a macro series/observation period and release revision. See 
 
 A timestamped disclosure, news, transcript or commentary item linked to its original source and related instruments. See the [context contract](DATA_AND_PROVENANCE.md#14-context-item).
 
+A retrieved passage used in retrieval-augmented generation (RAG) remains linked to its underlying `ContextItem`, permitted source artifact and time/availability metadata. Retrieval does not turn commentary into verified market facts or create a second authoritative document store. Automated channel monitoring and transcript acquisition are ingestion workflows, not new instrument or financial fact types.
+
 ---
 
 ## 18. Source Reference
@@ -265,7 +267,7 @@ An immutable original artifact or accurately labeled source capture. See [captur
 
 ## 20. Dataset Snapshot
 
-A published immutable analytical input identified by `snapshot_id`, distinct from its logical `dataset_id`. Runs reference exact snapshot IDs. The [manifest and publication contract](DATA_AND_PROVENANCE.md#24-dataset-snapshot-and-manifest) owns version, provenance, hash, coverage and integrity rules.
+A published immutable analytical input identified by `snapshot_id`, distinct from its logical `dataset_id`. Runs reference exact snapshot IDs. Both contributors must resolve a given ID to the same published artifact versions; the underlying PostgreSQL/object-storage publication protocol belongs to [data policy](DATA_AND_PROVENANCE.md#24-dataset-snapshot-and-manifest), not to the domain entity.
 
 ---
 
@@ -315,6 +317,8 @@ ResearchRun
   research_assessment?
   parent_run_id?
 ```
+
+A `ResearchRun` records a single research execution regardless of which contributor starts or reviews it. Access rights and concurrent persistence are enforced at application/storage boundaries; completed run measurements are not rewritten when a different model later reinterprets the evidence. Model-specific generation details belong to the linked `AIExplanation`, not to the scenario or instrument.
 
 ---
 
@@ -601,6 +605,8 @@ AIExplanation
   evidence_ids
   model_provider
   model_name
+  model_revision
+  adapter_or_checkpoint_ref?
   prompt_version
   schema_version
   model_configuration
@@ -609,6 +615,8 @@ AIExplanation
   verification_result_ref
   created_at
 ```
+
+The model revision identifies the exact base-model or served model version; `adapter_or_checkpoint_ref` identifies a fine-tuned adapter/checkpoint when applicable. A base-model comparison can leave the latter empty. These are **research provenance references**, not model weights, hosting URLs or secrets embedded in the domain. Capture the actual approved prompt input/output and model configuration for view replay; a new model invocation is a separately labeled reinterpretation. [MODEL_TRAINING_AND_EVALUATION](MODEL_TRAINING_AND_EVALUATION.md) owns training/evaluation; [AI_AND_HARNESS](AI_AND_HARNESS.md#23-llm-provider-abstraction) owns runtime invocation.
 
 ---
 
@@ -642,23 +650,27 @@ Scenario-specific criteria govern strength; see [research protocol](RESEARCH_AND
 
 ## 38. Outcome Evaluation
 
-A later evaluation of a completed run:
+A later evaluation of a completed research assessment, distinct from a strategy backtest. This is an optional/post-course capability, not an implemented workflow. Conceptual fields:
 
 ```text
 OutcomeEvaluation
   outcome_id
   run_id
+  assessment_ref
+  explicit_hypothesis_ref?
   evaluation_horizon
   evaluated_at
-  instrument_return
-  benchmark_return
+  outcome_snapshot_refs
+  scoring_version
+  instrument_return?
+  benchmark_return?
   maximum_drawdown?
   scenario_specific_metrics
   outcome_label?
   notes?
 ```
 
-It must not overwrite the original run.
+It must not overwrite the original run or prior evaluations. Preserve original assessments and any explicit hypotheses before outcomes are observed; an absent prediction remains absent. [Outcome policy](AI_AND_HARNESS.md#20-outcome-evaluation) owns freezing, eligibility and scoring semantics. These concepts do not require a separate service or a table per concept.
 
 ---
 
@@ -684,7 +696,9 @@ A future notification may reference a validated research run or a declared factu
 
 ## 42. Model Signal
 
-A future ML signal is versioned analytical evidence, not authority. It will identify its target, feature/training dataset versions, model version and evaluation context. Its exact schema/framework is deferred; the existing evidence/evaluation/harness boundaries remain mandatory.
+A future **numerical/predictive ML signal** is versioned analytical evidence, not authority. It will identify its target, feature/training dataset versions, model version and evaluation context. Its exact schema/framework is deferred; the existing evidence/evaluation/harness boundaries remain mandatory.
+
+This optional signal is **not** the group-developed generative financial LLM required for the course. The fine-tuned LLM interprets approved evidence under the harness; it does not become a `ModelSignal` simply because training occurred. Model training experiments and dataset splits are tracked for reproducibility outside market-data snapshots; see [AI and Harness](AI_AND_HARNESS.md#22-course-llm-development-and-future-machine-learning).
 
 ---
 
@@ -700,8 +714,10 @@ At minimum, the following should be versionable when they affect results:
 - strategy,
 - tool/calculation,
 - market policy,
-- prompt,
-- ML model,
+- prompt and AI output schema,
+- LLM base-model revision, trained checkpoint/adapter and generation configuration,
+- model-training dataset/split and held-out evaluation manifests,
+- future predictive ML model,
 - feature set.
 
 ---
@@ -728,8 +744,8 @@ Owns:
 - scenario result,
 - evidence references,
 - gate results,
-- AI explanation,
-- human review.
+- AI explanation reference and verification result,
+- append-only human-review references.
 
 ### Backtest
 
@@ -772,4 +788,6 @@ The domain model is successful if:
 - historical runs are reproducible,
 - evidence is addressable,
 - point-in-time information is representable,
-- and infrastructure/vendor details do not leak into core concepts.
+- infrastructure/vendor details do not leak into core concepts,
+- both collaborators can resolve the same immutable run and snapshot references,
+- and base/fine-tuned LLM provenance can be distinguished without making model hosting a financial domain concern.

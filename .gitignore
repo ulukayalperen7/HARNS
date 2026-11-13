@@ -62,6 +62,19 @@ data/**
 datasets/**
 artifacts/**
 
+# Model weights and training checkpoints
+*.safetensors
+*.gguf
+*.pt
+*.pth
+*.ckpt
+pytorch_model*.bin
+adapter_model*.bin
+
+# Database exports (keep migration SQL trackable)
+*.dump
+*.sql.gz
+
 # Notebooks
 .ipynb_checkpoints/
 

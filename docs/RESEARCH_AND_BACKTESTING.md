@@ -1,6 +1,6 @@
 # HARNS — Research and Backtesting
 
-**Status:** Reconciled planning baseline; ready for ADR review
+**Status:** Reconciled research baseline; calculations, data coverage and backtests remain unverified
 
 Owns scenario/strategy/evaluation research rules. Meanings come from [canonical terminology](DOMAIN_MODEL.md#canonical-terminology); inputs obey [data policy](DATA_AND_PROVENANCE.md). [Course alignment](VISION_SCOPE.md#course-reference-alignment) identifies the inspected sources.
 
@@ -11,6 +11,8 @@ This document defines how HARNS turns financial ideas into explicit research que
 The goal is not to search until a profitable-looking result appears.
 
 The goal is to create reproducible financial research that can be challenged, repeated, compared, and rejected when the evidence is weak.
+
+Research calculations remain deterministic and independent of the selected LLM or its hosting location. The group-developed course LLM may explain approved research outputs, but it cannot supply historical facts or alter the measured results; see [AI and Harness](AI_AND_HARNESS.md#22-course-llm-development-and-future-machine-learning).
 
 ---
 
@@ -103,6 +105,7 @@ Before the first scenario evaluation, record a versioned research specification 
 | Sample | Report detected, eligible, excluded, complete and OOS counts per horizon, plus peer coverage. Strength thresholds are scenario-specific, versioned and justified; no universal event-count cutoff. |
 | Benchmark | Align currency, session/horizon and price/total-return basis. Initial peer comparison uses the median of eligible same-sector peers from the frozen map, excluding the target. Record peer IDs and exclusion reasons; no silent sector merging or synthetic peer invention. |
 | Trials | Record all tested configurations, versions, periods, results and selection reasons, including failures. Once a holdout influences changes, label it as used research data rather than fresh OOS evidence. |
+| Simulation engine | Pin engine/library and calculation versions, signal and fill timing, cost assumptions, and output artifacts. Changing from a simple deterministic evaluator to vectorbt must not silently change the meaning of a backtest. |
 | Uncertainty | Report mean/median, dispersion, sample dependence, missingness and selection limitations. Any interval/significance method must state its assumptions; without a defensible method, restrict claims rather than invent certainty. |
 
 For sector catch-up, measure the target's forward return minus its declared peer-median return over the same horizon; XU100 comparison is separate. A peer median is a descriptive comparator, not automatically an investable portfolio. If a simulated benchmark portfolio is used, specify weights, rebalancing and costs separately.
@@ -122,6 +125,8 @@ HARNS must implement the four required scenarios.
 Question:
 
 > Which stocks are lagging strong peers, and do similar laggards historically catch up?
+
+Use the versioned [universe and peer-coverage policy](DATA_AND_PROVENANCE.md#8-universe). The fixed cohort includes singleton sectors and small peer groups; report insufficient peers and limited comparability rather than inventing peers or silently changing sectors. A price lag alone does not establish undervaluation.
 
 Typical steps:
 
@@ -329,7 +334,13 @@ Rules:
 - official disclosures have higher evidential status than commentary,
 - commentary must remain timestamped,
 - textual context does not replace numerical verification,
-- source metadata must be preserved.
+- source metadata must be preserved,
+- extracted claims must retain their source document/video, publication time and relevant segment or passage reference,
+- only context eligible under the run's `as_of` and visibility policy may influence historical analysis.
+
+The course news/speech requirement should use a **small, real and reproducible ingestion workflow** on approved, lawfully accessible material. Do not hard-code a speaker's supposed statements as analytical inputs. Later, selected-channel monitoring may detect new videos, obtain permitted transcripts or speech-to-text, extract attributed claims and store them as `ContextItem` records. The automated subscription/monitoring service is not a prerequisite for the course research layer.
+
+A retrieval step (including future RAG) selects relevant, source-linked context at analysis time; it does not turn commentary into verified financial facts. Any proposed link between a news/speech event and later price movement must be tested with appropriate timing, controls and uncertainty. See [context and provenance policy](DATA_AND_PROVENANCE.md#29-news-and-transcript-ingestion).
 
 ---
 
@@ -413,6 +424,14 @@ A backtest:
 - can reveal regime dependence.
 
 A backtest does **not** guarantee future profit.
+
+### Backtest implementation
+
+Use small, tested deterministic calculations for event studies and descriptive forward-return statistics. For position-based strategy simulations, **vectorbt is a candidate behind HARNS's historical-evaluation interface**, conditional on the selected version's license (including any Commons Clause restriction), package compatibility and independently checked execution behavior. It is not an unconditional dependency. HARNS retains data visibility, signal definitions, cost/fill assumptions, benchmark alignment, evidence and stored results. If unsuitable, use a narrowly scoped deterministic evaluator rather than build a general-purpose portfolio engine.
+
+Before accepting vectorbt output, verify representative trades against small hand-checkable fixtures, including next-eligible-session execution after close-based signals, fees/slippage, gaps, open positions, missing data and market-session rules. Pin the vectorbt version, configuration and output artifacts. If a needed market rule is unsupported or cannot be validated, restrict or block that simulation rather than quietly assuming correct fills. Do not equate an event study with a tradable backtest.
+
+Strategy Backtesting remains course-critical. Later [AI Research Outcome Evaluation](AI_AND_HARNESS.md#20-outcome-evaluation) checks preserved assessments and explicit hypotheses; narrative quality and price-direction accuracy are not trading profitability.
 
 ---
 
@@ -626,6 +645,8 @@ E — Full Contextual + Verified News/Speech
 
 Evaluate these variants using consistent backtest and quality rules; freeze each rule/configuration and preserve unsuccessful results.
 
+These **strategy variants A–E** are not the **harness experiments A–E** defined in [AI and Harness](AI_AND_HARNESS.md#28-course-harness-experiments). The strategy study changes the included information/rules; the harness study changes the control/evidence workflow. Report them separately to avoid confusing the effect of a fine-tuned model, a strategy feature and a harness gate.
+
 ---
 
 ## 29. Performance Metrics
@@ -721,6 +742,8 @@ ANALYSIS_UNSAFE
 
 Labels summarize an assessed result; they do not override gates or authorize an order. Optional BUY/SELL labels are confined to educational simulation. Map unsafe/investigation labels to recorded gate reasons and assessment limitations; never substitute them for the separate state axes.
 
+`INCONCLUSIVE` is an evidence-based outcome, not a generic response to every request. An inconclusive or unsafe result must identify concrete causes (for example, too few completed events, incompatible data basis, weak OOS evidence or a failed gate) and retain measured results that are still valid. Stronger labels likewise require stated, versioned scenario criteria; an LLM cannot choose a stronger measured assessment by wording alone.
+
 ---
 
 ## 35. Evidence
@@ -747,6 +770,10 @@ Each experiment should record:
 - result artifact,
 - warnings.
 
+The research run pins immutable dataset snapshots and result artifacts, regardless of whether its metadata is held in shared PostgreSQL and large artifacts in private object storage. Both contributors must resolve each pinned reference to the same bytes/versions; a live provider refetch cannot silently replace the original input. Shared storage does not make a test valid by itself. Publication integrity and access are governed by [data policy](DATA_AND_PROVENANCE.md#24-dataset-snapshot-and-manifest).
+
+When an LLM explains the findings, its actual model/checkpoint, prompt/input/output and verification records are tracked separately by the harness. Different inference endpoints or model versions must not rewrite the deterministic research result.
+
 ---
 
 ## 37. Course Examples and Their Limits
@@ -759,10 +786,10 @@ Read-only teaching examples illustrate methodology but require review before reu
 
 - Week 1's centered pivot window confirms a historical pivot using later bars. HARNS must delay detection to confirmation.
 - `scenario2_thyao_weekday_patterns.py` filters for positive Thursday and Friday while summarizing those returns. That is a retrospective sequence description, not evidence of predictive Wednesday-time profitability.
-- `scenario3_technical_reversal_events_3_periods.py` illustrates delayed RSI-trough confirmation, incomplete forward returns and overlapping full/recent windows. Those windows are not independent OOS tests.
+- `scenario3_technical_reversal_events_3_periods.py` illustrates delayed RSI-trough confirmation, incomplete forward returns and overlapping full/recent windows. Those windows are not independent OOS tests. Static review also identified Supertrend NaN initialization and zero-loss RSI handling that require independent fixtures before reuse; no runtime validation is claimed.
 - Example thresholds, cost constants, latest-data downloads and adjustment defaults are teaching choices, not verified HARNS contracts.
 
-Do not execute or modify reference scripts as part of documentation reconciliation. [Course alignment](VISION_SCOPE.md#course-reference-alignment) records source precedence and limitations.
+Keep instructor reference files read-only under `local_reference/`. During implementation, reusable calculations may be **ported and tested** as project modules, but the original scripts must not be silently treated as production-ready or modified in place. This document review does not execute or alter those reference scripts. [Course alignment](VISION_SCOPE.md#course-reference-alignment) records source precedence and limitations.
 
 ---
 
@@ -829,7 +856,9 @@ Do not rewrite the original record.
 
 ## 41. Future ML Research
 
-ML may later support:
+This section concerns optional **numerical/predictive ML signals**, not the **group-developed generative financial LLM** in course scope. [MODEL_TRAINING_AND_EVALUATION](MODEL_TRAINING_AND_EVALUATION.md) owns LLM training/evaluation, while [AI and Harness](AI_AND_HARNESS.md#22-course-llm-development-and-future-machine-learning) owns runtime control; explanations must use approved research evidence.
+
+Numerical ML may later support:
 
 - event ranking,
 - regime classification,
@@ -861,7 +890,7 @@ Avoid:
 
 ## 43. Course MVP Definition
 
-The course research layer is complete when HARNS can:
+The course **research layer** is complete when HARNS can:
 
 - run all four required scenarios,
 - use reproducible data,
@@ -874,6 +903,8 @@ The course research layer is complete when HARNS can:
 - feed approved results into the harness,
 - and support human review/replay.
 
+This checklist defines the research layer, not the entire course deliverable. The separate course-developed LLM, its held-out evaluation, the controlled MCP/harness A–E experiments, news/speech context demonstration and report are also course obligations and are owned by their respective documents. The research layer supplies them with reproducible evidence; it does not train or host the LLM itself.
+
 ---
 
 ## 44. Long-Term Extension
@@ -885,6 +916,8 @@ After the course milestone, the same research framework should support new marke
 - market policies,
 - capabilities,
 - scenario adaptations where required.
+
+Later research may also incorporate source-aware retrieval of disclosures, news and permitted video transcripts, plus postmortems of earlier outcomes. These are context/evaluation extensions rather than reasons to embed market-specific code into generic indicators. A cryptocurrency or FX instrument must not be forced through equity-specific fundamental scenarios when the required capability is absent.
 
 The core research contract should remain stable.
 

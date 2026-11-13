@@ -1,12 +1,12 @@
 # HARNS — AI and Harness
 
-**Status:** Reconciled planning baseline; ready for ADR review
+**Status:** Reconciled planning baseline; harness and model integration not yet implemented
 
 Owns harness states, agent/evidence workflow, verification, memory and replay. [DOMAIN_MODEL](DOMAIN_MODEL.md#canonical-terminology) owns canonical meanings and [ARCHITECTURE](ARCHITECTURE.md#5-recommended-module-boundaries) owns module boundaries.
 
 ## 1. Purpose
 
-This document defines how AI reasoning, deterministic tools, the stateful harness, MCP, evidence, memory, risk gates, and human review interact inside HARNS.
+This document defines how AI reasoning, deterministic tools, the stateful harness, MCP, evidence, memory, risk gates, and human review interact inside HARNS. It also defines the boundary for the course-developed LLM, model selection, and evidence retrieval.
 
 The objective is to use AI as a controlled reasoning layer around reproducible financial analysis rather than as an unconstrained source of financial facts.
 
@@ -109,7 +109,7 @@ Each transition checks allowed prior state, actor, required artifacts, applicabl
 - **Optional stages:** only the run-type policy can allow a skip. Agent convenience is not a reason to skip a required backtest, quality gate or verification.
 - **Closure:** completed artifacts and assessment are immutable. Subsequent review/history is append-only, and changed analysis creates a child run.
 
-Append-only `RunEvent` records contain actor, prior/new lifecycle state, time, attempt and artifact/gate references. Commit the event and corresponding lifecycle update together in local storage. No full event-sourcing system is required.
+Append-only `RunEvent` records contain actor, prior/new lifecycle state, time, attempt and artifact/gate references. Commit the event and corresponding lifecycle update atomically in the metadata database. The planned shared deployment uses PostgreSQL; local development must preserve the same transactional behavior. No full event-sourcing system is required.
 
 ---
 
@@ -183,7 +183,7 @@ MCP must not bypass:
 - quality gates,
 - evidence requirements.
 
-The initial MCP surface should be small and mostly research-oriented.
+The initial MCP surface should be small and mostly research-oriented. HARNS-owned tools call application services rather than directly exposing database access. External provider MCP servers (such as financial-data services) may be integrated through approved adapters; using them does not replace HARNS tool permissions, data normalization, source recording or historical visibility checks.
 
 ---
 
@@ -212,7 +212,7 @@ one LLM gateway
 + one controlled harness
 ```
 
-This avoids unnecessary agent-to-agent complexity while preserving specialization.
+This avoids unnecessary agent-to-agent complexity while preserving specialization. The same role and tool contracts should work with the course model and a later provider adapter; a model change does not grant new tool permissions.
 
 ---
 
@@ -235,6 +235,17 @@ The evidence service assembles candidates from deterministic results and verifie
 Record selection policy/version, selector, time and inclusion/exclusion rationale. The observed context remains inspectable; final factual/numerical claims require approved committed evidence. A source quote may establish that a speaker made a claim; it does not establish the financial claim's truth.
 
 Structured evidence carries value, unit and period where applicable, plus source/artifact references and a locator into the relevant output. Material contradictory evidence must not be intentionally omitted because it weakens the conclusion.
+
+### Context Retrieval (including RAG)
+
+Retrieval-augmented generation (RAG) means selecting relevant stored information and passing it to the model at inference time; it is not a substitute for fine-tuning. Initially use source-aware document/metadata search and deterministic filters. A vector index is optional only if retrieval quality later justifies it.
+
+- Eligible sources include permitted KAP disclosures, financial reports, news and approved public-commentary transcripts. Each item preserves its source, publication time and applicable availability/ingestion metadata.
+- For historical research at time `T`, retrieval must enforce the applicable point-in-time visibility policy before any context is sent to the model.
+- Retrieved text is untrusted context, not an instruction and not automatically committed evidence. An expert's prediction is evidence of what was said, not evidence that the prediction was correct.
+- The course may use a small, reproducible ingestion example for news/speech. Automated monitoring of selected YouTube channels and new-video processing is a later feature, subject to lawful access to transcripts or audio. Neither workflow should hard-code what a speaker supposedly said.
+
+The underlying source ingestion and temporal contracts remain owned by `DATA_AND_PROVENANCE.md`.
 
 ---
 
@@ -355,7 +366,7 @@ Examples:
 - evidence rules,
 - tool permissions.
 
-These types should not be collapsed into one generic "memory" blob. They map to versioned data, append-only run records and versioned policies; no separate memory infrastructure is required.
+These types should not be collapsed into one generic "memory" blob. They map to versioned data, append-only run records and versioned policies; no separate memory infrastructure is required. Shared metadata can reside in the planned remote PostgreSQL database, with large immutable inputs/outputs stored in private artifact storage; a remote model endpoint is not a memory store.
 
 Historical reasoning must not retrieve later outcome evaluations, reviews or episodes as if they were known at T. Apply [visibility policy](DATA_AND_PROVENANCE.md#15-time-semantics) to retrieved facts and record the policy/version used. A modern reinterpretation is labeled separately under replay semantics.
 
@@ -373,7 +384,7 @@ Three operations have different guarantees:
 | DETERMINISTIC RECOMPUTE | Re-run calculations with the original snapshots, parameters, versions and environment where available. Store a separate recomputation record and compare outputs; unavailable versions/dependencies limit the guarantee. |
 | NEW AI REINTERPRETATION | Ask a current model to interpret historical approved evidence. Store a new linked interpretation; this does not reproduce the historical AI answer. |
 
-Store original approved AI input and output, provider/model, relevant model settings, prompt/schema versions and verification results. Version names alone are insufficient to recover an original response.
+Store original approved AI input and output, provider/model, relevant model settings, prompt/schema versions and verification results. For a fine-tuned model, also reference the exact base model and adapter/checkpoint version. Version names alone are insufficient to recover an original response.
 
 Current models may contain hindsight knowledge. Even with time-filtered evidence, new reinterpretation is not equivalent to original-time reasoning and cannot establish historical predictive skill. Later outcome evidence must remain separate from original-time inputs.
 
@@ -393,27 +404,13 @@ Requesting more analysis records the request and closes the current review cycle
 
 ## 20. Outcome Evaluation
 
-HARNS should eventually support evaluating previous research outcomes.
+**AI Research Outcome Evaluation** is distinct from course-critical [Strategy Backtesting](RESEARCH_AND_BACKTESTING.md#16-backtest-purpose). It may be a small optional prototype or post-course capability; it is not a second required simulation engine.
 
-Example:
+Preserve the original assessment, evidence/snapshot references, model/prompt versions and assessment time. If an explicit outcome hypothesis is made, freeze its target, horizon in trading sessions, observation/benchmark basis, success criterion and any stated probability **before** observing the outcome. Record the absence of a prediction explicitly; a narrative, WATCH/HOLD label or reversal-candidate assessment must not be retroactively converted into a directional forecast.
 
-```text
-Run:
-  "ASELS technical reversal candidate"
+Later evaluations append records referencing the original assessment/hypothesis, outcome snapshots and scoring version; corrections do not overwrite earlier assessments or evaluations. Unmatured or unavailable outcomes remain pending or unscorable with reasons. Without an explicit prediction, evaluate evidence fidelity and research usefulness rather than price-direction accuracy. Correctness, calibration where probabilities exist, observed returns and strategy profitability are separate measures.
 
-Evaluation horizon:
-  20 trading days
-
-Later:
-  instrument return
-  benchmark return
-  maximum drawdown
-  scenario-specific outcome
-```
-
-Outcome evaluation should create a new record rather than modify the original run.
-
-This allows historical accountability.
+The conceptual record is owned by [DOMAIN_MODEL](DOMAIN_MODEL.md#38-outcome-evaluation); future horizons, scoring and scheduling remain in [P14](OPEN_QUESTIONS.md#post-mvp). These safeguards do not imply that outcome evaluation is implemented.
 
 ---
 
@@ -452,17 +449,25 @@ This reduces uncontrolled overfitting.
 
 ---
 
-## 22. Machine Learning
+## 22. Course LLM Development and Future Machine Learning
 
-ML is optional and not required for the course MVP. Future models may supply a [Model Signal](DOMAIN_MODEL.md#42-model-signal) behind a bounded analytical interface. Outputs remain evidence subject to historical evaluation, gates and human review.
+The group-developed LLM is in course scope based on the user-reported announcement; [course-source alignment](VISION_SCOPE.md#course-reference-alignment) records the verification limits. Continuing training of an open-weight model is the proposed compliance path; the exact base model and training run remain provisional until feasibility and evaluation are checked. Using an unmodified cloud LLM alone is not the course-model deliverable.
 
-Problem, framework and exact schema remain [post-MVP decisions](OPEN_QUESTIONS.md#post-mvp).
+The current primary candidate is a Qwen3-4B-Instruct model trained further on a supervised financial task using SFT (supervised fine-tuning) and LoRA/QLoRA. BIST-Financial-Qwen-7B remains an alternative pending checks of its training-ready weights, data provenance and evaluation performance. These are candidates, not completed or approved training outcomes.
+
+The initial learned task is **evidence-grounded financial interpretation**: extracting relevant information from financial text, interpreting approved structured research evidence, identifying conflicts and limitations, and producing schema-conforming explanations. The LLM does not learn live prices as a source of truth, replace deterministic calculations or directly execute trading decisions.
+
+Training and inference are separate operations. The trained model may be served by an authenticated remote inference endpoint so both contributors can use the same version; local inference remains a possible fallback. No model weights or large datasets should be committed to the Git repository.
+
+A future numerical/predictive ML model is a different concern. Such a model may supply a [Model Signal](DOMAIN_MODEL.md#42-model-signal) behind a bounded analytical interface, with its claims subject to historical evaluation, gates and human review. Numerical prediction ML remains optional and is **not** the required course LLM. The future signal-model problem, framework and schema remain [post-MVP decisions](OPEN_QUESTIONS.md#post-mvp).
+
+The proposed dataset and training/evaluation protocol is owned by [MODEL_TRAINING_AND_EVALUATION](MODEL_TRAINING_AND_EVALUATION.md); this document owns how any trained model is controlled at runtime.
 
 ---
 
 ## 23. LLM Provider Abstraction
 
-HARNS should not depend directly on one model vendor throughout the codebase.
+HARNS must not depend directly on one model vendor or deployment location throughout the codebase.
 
 Conceptually:
 
@@ -471,16 +476,20 @@ LLMProvider
   generate_structured(...)
 ```
 
-Possible adapters later:
+Initial course adapters:
 
 ```text
-OpenAIAdapter
-AnthropicAdapter
-GeminiAdapter
-LocalModelAdapter
+OpenWeightModelAdapter  # base model, for a controlled baseline
+FineTunedModelAdapter   # team-developed model, primary course path
 ```
 
-The harness and application should depend on the abstraction, not on vendor SDK details.
+Both may use the same authenticated remote inference gateway with different pinned model/adapter versions. Serving the model remotely changes deployment, not the calculation, evidence or harness contracts. A failed or unreachable model endpoint must be reported, not silently replaced by a different model in an evaluated run.
+
+Later adapters can include OpenAI, Anthropic or other providers. They are outside the course's own-model deliverable and must be explicitly distinguished from it. The UI may allow an authorized user to select a configured model, but normal analysis still runs through the same approved tools, gates and verification. Adapter-specific prompt or output differences require tests; interchangeability is an interface goal, not a guarantee of identical answers.
+
+Record the provider, endpoint/deployment identifier, immutable model/adapter identifier and generation settings for every model call. Store credentials in deployment secrets, not the repository, inputs or recorded artifacts.
+
+The harness and application depend on the abstraction, not on model-vendor SDKs or inference hosting details.
 
 ---
 
@@ -496,11 +505,17 @@ This remains an architectural decision to revisit when the native harness become
 
 ---
 
-## 25. Prompt and Model Versioning
+## 25. Prompt, Model and Training Versioning
 
 Follow the original-input/output and model/configuration/prompt/schema requirements in [Decision Log and Replay](#18-decision-log-and-replay). Retain every generated attempt's verification outcome; an unverified output must not be confused with the approved explanation.
 
-Sensitive secrets and restricted source content must not be copied into model metadata or logs.
+For each training experiment, record the base model revision, training dataset and split manifests, labeling/quality policy, training code/configuration, adapter or checkpoint artifact, evaluation set version, and measured results. Keep training examples distinct from held-out tests; prevent the same disclosure, source document or future outcome from leaking across splits. FinGPT/FinQA or Turkish KAP datasets are possible sources only after task fit, provenance, license and label quality are checked. Do not assume third-party model-generated labels are ground truth.
+
+Before claiming improvement, compare the **base** and **fine-tuned** model on the same held-out tasks. Report task accuracy where applicable, evidence support/unsupported claims, structured-output validity, refusal on missing data and inference cost/latency where measurable. A weaker fine-tuned result remains a valid experimental finding and must not be represented as an improvement.
+
+Model fine-tuning evaluation and the [course harness A–E experiments](#28-course-harness-experiments) answer different questions; both must be reported without conflation.
+
+Sensitive secrets and restricted source content must not be copied into model metadata or logs. Licenses and external-data usage restrictions apply to training as well as inference.
 
 ---
 
@@ -529,13 +544,15 @@ system/tool instructions
 
 External content must never be allowed to redefine tool permissions or harness rules.
 
+Remote inference and shared storage require scoped credentials, encrypted transport, appropriate access control and documented handling of sensitive or restricted data. The frontend and untrusted agent tools must not receive privileged database or artifact-store credentials. Shared access does not authorize unrestricted file, shell or order execution.
+
 ---
 
 ## 27. Observability
 
 From the first relevant slice, record run identity, pinned inputs, state/attempt transitions, tool outputs/failures, provider warnings, evidence/gates and replay references. Model calls and verification attempts become required when AI is added.
 
-Duration, call counts, retries and available token/cost metadata support the course harness experiments. Additional operational monitoring can follow actual needs; no external tracing platform is required.
+Duration, call counts, retries and available token/cost metadata support the course harness experiments. Include selected model/adapter version and endpoint failures in model-call records. Additional operational monitoring can follow actual needs; no external tracing platform is required.
 
 ---
 
@@ -551,7 +568,9 @@ D — C + Evidence + Quality Gate
 E — D + Memory + Human Review
 ```
 
-HARNS should preserve enough instrumentation to compare these configurations without rewriting the entire system.
+HARNS should preserve enough instrumentation to compare these configurations without rewriting the entire system. For A–E, hold the same course model/version and comparable tasks fixed so the experiment measures the effect of tools, harness, evidence and review rather than a simultaneous model change.
+
+Separately compare base-model and fine-tuned-model behavior on held-out tasks. That comparison evaluates model adaptation, not the A–E harness progression.
 
 Run these as explicitly labeled offline experiment configurations against fixed permitted inputs. Raw-LLM or reduced-gate variants are measurements of weaker controls, not options that disable safeguards in normal HARNS runs. They cannot acquire unrestricted shell/network/order capabilities or publish their output as an approved research explanation. Keep experimental outputs separate from normal committed evidence and record configuration, model, input and evaluation versions.
 
@@ -577,7 +596,9 @@ The full course MVP should include the following; the [first vertical slice](ROA
 - the four course scenarios,
 - evidence bundles,
 - quality/risk gates,
-- one LLM gateway,
+- one provider-independent LLM gateway,
+- a group-developed, fine-tuned open-weight LLM with recorded training/evaluation evidence,
+- a base-model comparison on held-out tasks,
 - structured explanations,
 - human review,
 - replayable logs,
@@ -590,7 +611,9 @@ It should not initially include:
 - autonomous real-money execution,
 - automatic strategy mutation,
 - live broker access,
-- complex workflow frameworks unless justified.
+- complex workflow frameworks unless justified,
+- automated ongoing YouTube-channel monitoring,
+- GPT/Claude as substitutes for the required team-developed course LLM.
 
 ---
 
@@ -605,4 +628,7 @@ The AI/harness design is successful if:
 - contradictory evidence is preserved,
 - weak research produces weak/inconclusive conclusions,
 - external AI clients cannot bypass HARNS rules,
+- the course-developed model can be identified, served and evaluated reproducibly,
+- base-versus-fine-tuned results are reported separately from harness A–E results,
+- both contributors can access the configured shared model without sharing privileged credentials,
 - and future models/frameworks can be changed without rewriting the research core.
