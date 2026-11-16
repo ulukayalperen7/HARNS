@@ -111,6 +111,16 @@ Use the [Instrument definition](DOMAIN_MODEL.md#3-instrument): one venue-specifi
 
 Mapping records preserve provider, alias, effective interval, source and availability metadata. Within a provider and effective interval, an alias must resolve unambiguously; ambiguous or missing mappings block acquisition for the affected instrument. Symbol changes preserve identity only when they describe the same listing; mergers or replacements require explicit mapping decisions.
 
+### Implemented identity operations
+
+`harns.domain.instruments.InstrumentRegistry` provides an in-memory registration boundary shared by future manual, bulk and provider adapters. Internal UUIDs identify listings; issuer UUIDs are separate and issuer names never deduplicate records. Registration links only through a supplied existing ID or a matching evidenced ISIN plus venue. Quote asset, asset class and conflicting optional identity attributes must agree. Missing optional attributes can be enriched. Venue and quote/base asset codes are uppercase; provider aliases are case-sensitive and must be normalized by their source adapter.
+
+Each operation supplies a stable request key and source/availability/ingestion metadata. Retrying the same request returns its original result; reusing its key with different content fails. Different methods can link by ISIN+venue; without shared reliable identifiers, an overlapping ticker/provider alias produces an explicit conflict requiring an existing-ID resolution. Disjoint records without shared identifiers cannot be reliably recognized as duplicates; callers must reconcile those identities before registration. No fuzzy name matching or automatic issuer merging is performed.
+
+ISIN syntax and checksum follow [ANNA's identifier structure](https://anna-web.org/identifiers/); validation does not prove allocation or listing identity. Only supply identifiers backed by source evidence. Tests use invented, checksum-valid codes and make no allocation claims.
+
+Ticker assignments are scoped by venue; provider aliases by provider. Effective intervals are half-open `[start, end)`, with an optional unbounded end. Overlapping mappings to different instruments fail. Explicit alias replacement requires the expected instrument revision and appends an immutable record, preserving earlier mappings and their provenance. Ticker renames close the old assignment and add the new one in that same replacement. Public-knowledge and optional possession cutoffs select visible records; ambiguous historical evidence fails rather than choosing arbitrarily. No live source, durable persistence, or automatic corporate-action reconciliation is implemented.
+
 ---
 
 ## 7. Issuer vs Instrument

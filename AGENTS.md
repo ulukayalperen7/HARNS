@@ -1,5 +1,9 @@
 # HARNS — Agent Instructions
 
+## Language
+
+Always communicate in English, including progress updates and final reports. Keep responses concise. Use English for code, comments, documentation and commit messages unless the user explicitly changes this instruction.
+
 ## Project Context
 
 HARNS is an extensible, evidence-driven financial research and analysis platform.

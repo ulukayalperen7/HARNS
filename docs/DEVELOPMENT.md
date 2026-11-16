@@ -106,6 +106,10 @@ On Windows with CPython 3.13.18: 28 tests passed; Ruff lint/format and strict my
 
 Development assistance: OpenAI Codex prepared the Phase 1 implementation, tests and setup documentation under the user's explicit Phase 1 request, and executed the verification above. This records the material assistance; course disclosure requirements and contributor review remain as described in sections 26–27.
 
+### Phase 2 Increment — 2026-11-17
+
+The instrument-registry increment adds provider-independent identity, issuer separation, dated mappings, immutable revisions and explicit conflict handling in `harns/domain`. Its synthetic fixtures and Phase 1 regressions pass 58 tests with strict mypy. Universe operations and their final verification are the next increment. OpenAI Codex is providing implementation and test assistance under the user's Phase 2 request.
+
 The **current course priority** is a working, reproducible BIST research slice and a demonstrably group-developed, evaluated open-weight LLM. The own-LLM scope follows the user-reported announcement under [course-source alignment](VISION_SCOPE.md#course-reference-alignment); fine-tuning is the proposed implementation path. The course specification still calls for the four research scenarios and controlled harness experiments.
 
 Resolve only the prerequisites needed by each approved implementation slice, without blocking it on every possible future decision. Refer to [ROADMAP](ROADMAP.md) for dependency order and acceptance criteria.
