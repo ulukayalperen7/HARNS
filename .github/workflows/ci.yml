@@ -1,8 +1,8 @@
-name: Foundation checks
+name: Python checks
 
 on:
   push:
-    branches: [main, feature/project-foundation]
+    branches: [main, 'feature/**']
   pull_request:
   workflow_dispatch:
 
@@ -41,7 +41,10 @@ jobs:
         run: |
           uv run --locked harns smoke
           uv run --locked python -I -m harns smoke
+          uv run --locked harns reference-demo
       - name: Build source and wheel distributions
         run: uv build
       - name: Smoke test the wheel in an isolated runtime environment
-        run: uv run --offline --isolated --no-project --with dist/*.whl harns smoke
+        run: |
+          uv run --offline --isolated --no-project --with dist/*.whl harns smoke
+          uv run --offline --isolated --no-project --with dist/*.whl harns reference-demo

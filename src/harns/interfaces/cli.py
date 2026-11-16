@@ -6,6 +6,7 @@ import logging
 from collections.abc import Sequence
 from importlib.metadata import version
 
+from harns.application.reference_demo import run_reference_demo
 from harns.config import ConfigurationError, LogLevel, load_settings
 from harns.logging import configure_logging
 
@@ -17,7 +18,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser(
         "smoke", help="Validate local application startup without external services"
     )
-    parser.parse_args(argv)
+    commands.add_parser(
+        "reference-demo", help="Exercise instrument and universe rules with synthetic data"
+    )
+    arguments = parser.parse_args(argv)
 
     try:
         settings = load_settings()
@@ -27,6 +31,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     configure_logging(settings.log_level)
+    if arguments.command == "reference-demo":
+        print(json.dumps(run_reference_demo()))
+        logging.getLogger(__name__).info("reference_demo_completed")
+        return 0
     logging.getLogger(__name__).info("smoke_check_passed")
     print(json.dumps({"status": "ok", "version": version("harns")}))
     return 0

@@ -1,6 +1,6 @@
 # HARNS — Development
 
-**Status:** Phase 1 foundation implemented; development commands below are operational, later integration work remains planned
+**Status:** Phases 1–2 implemented; reference-domain operations are in memory, later integrations remain planned
 
 Owns contributor, Git, testing, review and documentation-maintenance workflow.
 
@@ -33,7 +33,7 @@ HARNS is intended to be a long-lived project, so development practices should op
 
 ## 3. Current Development Phase
 
-Phase 1 implements the Python package, configuration/logging bootstrap, CLI and foundation tests. Financial modules, shared-service integration and the LLM training/runtime pipeline remain separate future work. Accepted ADRs and conceptual module boundaries are unchanged.
+Phases 1–2 implement the Python foundation, canonical instrument registry and versioned universe operations. Acquisition, persistence, financial analytics and the LLM training/runtime pipeline remain future work. Accepted ADRs and conceptual module boundaries are unchanged.
 
 ### Local Development Commands
 
@@ -46,6 +46,7 @@ python -m pip install uv==0.13.8
 uv sync --locked
 uv run --locked harns smoke
 uv run --locked python -m harns smoke
+uv run --locked harns reference-demo
 uv run --locked harns --help
 uv run --locked harns --version
 ```
@@ -60,6 +61,12 @@ src/harns/
   __main__.py
   config.py
   logging.py
+  domain/
+    reference.py
+    instruments.py
+    universes.py
+  application/
+    reference_demo.py
   interfaces/
     __init__.py
     cli.py
@@ -67,6 +74,9 @@ tests/
   test_config.py
   test_logging.py
   test_cli.py
+  test_instruments.py
+  test_universes.py
+  reference_fixtures.py
 .github/workflows/ci.yml
 pyproject.toml
 uv.lock
@@ -106,9 +116,13 @@ On Windows with CPython 3.13.18: 28 tests passed; Ruff lint/format and strict my
 
 Development assistance: OpenAI Codex prepared the Phase 1 implementation, tests and setup documentation under the user's explicit Phase 1 request, and executed the verification above. This records the material assistance; course disclosure requirements and contributor review remain as described in sections 26–27.
 
-### Phase 2 Increment — 2026-11-17
+### Phase 2 Verification Record — 2026-11-17
 
-The instrument-registry increment adds provider-independent identity, issuer separation, dated mappings, immutable revisions and explicit conflict handling in `harns/domain`. Its synthetic fixtures and Phase 1 regressions pass 58 tests with strict mypy. Universe operations and their final verification are the next increment. OpenAI Codex is providing implementation and test assistance under the user's Phase 2 request.
+The completed registry/universe implementation and Phase 1 regressions pass 89 tests on Windows with CPython 3.13.18. Ruff lint/format and strict mypy pass. Tests cover duplicate/conflicting registration, issuer separation, dated provider aliases, renames/reuse, system protection, custom lists, effective boundaries, public/possession visibility, corrections, stale edits, idempotency, malformed inputs and immutable research selections. The built source distribution passed the same checks in a fresh environment; the wheel ran the startup smoke check and reference demo from outside the repository in an environment containing only HARNS. Package contents and Git exclusions were checked. OpenAI Codex provided implementation and test assistance under the user's Phase 2 request.
+
+Run `uv run --locked harns reference-demo` for the executable synthetic example. Expected output reports identity reuse, two historical/frozen members, one current member and a blocked direct system edit. No real constituents or provider capabilities are asserted. CI executes both the foundation smoke check and this demo against the checkout and isolated wheel on Windows/Linux.
+
+Future adapters should use `InstrumentRegistry.register`/`replace_aliases` and `UniverseCatalog.set_custom_members`/`synchronize` rather than manipulating stored records. See [identity operations](DATA_AND_PROVENANCE.md#implemented-identity-operations) and [universe operations](DATA_AND_PROVENANCE.md#implemented-universe-operations) for required keys, revision expectations and time semantics. There is no persistent CLI database: each demo invocation starts fresh. Authentication, real synchronization and durable snapshots are intentionally absent.
 
 The **current course priority** is a working, reproducible BIST research slice and a demonstrably group-developed, evaluated open-weight LLM. The own-LLM scope follows the user-reported announcement under [course-source alignment](VISION_SCOPE.md#course-reference-alignment); fine-tuning is the proposed implementation path. The course specification still calls for the four research scenarios and controlled harness experiments.
 

@@ -1,6 +1,6 @@
 # HARNS — Architecture
 
-**Status:** Accepted architectural direction; Phase 1 Python foundation implemented, financial modules and infrastructure pending
+**Status:** Phases 1–2 foundation and reference-domain operations implemented; data infrastructure and analytics pending
 
 Owns module boundaries and dependency direction. [DOMAIN_MODEL](DOMAIN_MODEL.md#canonical-terminology) owns terminology; [DEVELOPMENT](DEVELOPMENT.md#documentation-ownership) identifies all document owners.
 
@@ -112,7 +112,9 @@ Raw/source captures precede normalization. Shared PostgreSQL stores metadata, ma
 
 These are ownership boundaries, not instructions to create every package.
 
-The Phase 1 implementation contains `src/harns/config.py`, `src/harns/logging.py` and a thin composition/CLI entry point at `src/harns/interfaces/cli.py`. `python -m harns` delegates to the same CLI. Configuration is loaded explicitly at startup; importing the package does not configure logging or access external services. No domain, provider, persistence or harness interfaces are created until a use case needs them. This preserves ADR 0001 without constructing empty architecture layers. Offline model training has no dependency on this bootstrap code.
+The implementation contains startup configuration/logging and a thin CLI at `src/harns/interfaces/cli.py`. Phase 2 adds pure domain operations in `src/harns/domain/instruments.py`, `universes.py` and shared validation in `reference.py`. These own reference identity, temporal mappings and universe invariants without network, database, CLI or training imports. `application/reference_demo.py` composes them using synthetic inputs; the CLI delegates to it.
+
+`InstrumentRegistry` and `UniverseCatalog` currently own private in-memory collections of immutable records. Universe validation/freezing consumes only the small `InstrumentLookup` read protocol, implemented by the registry. This is an actual consumer dependency, not a generic repository framework. Future manual/bulk/provider adapters must call these central operations; persistence work must preserve atomic validation, stable IDs, immutable histories and idempotency receipts. Durable storage, transactions and concurrent-writer guarantees are not yet implemented. No database schema or serialization format is selected here. Offline model training remains independent.
 
 | Boundary | Owns | Must not own |
 |---|---|---|

@@ -6,7 +6,7 @@ HARNS is a modular, evidence-driven financial research and decision-support syst
 
 HARNS is **not** a black-box BUY/SELL generator or an automated trading bot. It combines deterministic financial analysis, historical evaluation, traceable evidence, controlled AI interpretation, human review, and reproducible research history.
 
-**Current status:** Phase 1 provides an installable Python package, environment configuration, JSON logging, a CLI smoke check, tests and development tooling. The financial, storage and AI components below describe the intended system, **not an already implemented or deployed product**. Feasibility and course-policy questions remain in [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md).
+**Current status:** Phases 1–2 provide an installable Python application and an in-memory instrument registry with versioned system/custom universes, historical queries and frozen research selections. Data acquisition, persistence, analytics and AI below describe the intended system, **not an already implemented or deployed product**. Feasibility and course-policy questions remain in [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md).
 
 ## Run the Foundation
 
@@ -16,6 +16,7 @@ From the repository root, with Python available to bootstrap the pinned developm
 python -m pip install uv==0.13.8
 uv sync --locked
 uv run --locked harns smoke
+uv run --locked harns reference-demo
 uv run --locked pytest -q
 uv run --locked ruff check src tests
 uv run --locked ruff format --check src tests
@@ -23,6 +24,8 @@ uv run --locked mypy
 ```
 
 `uv sync` installs the declared Python 3.13.18 if needed and creates `.venv` from `uv.lock`. The smoke command checks local startup without credentials or external services. See [local development](docs/DEVELOPMENT.md#local-development-commands) for configuration, packaging and dependency updates.
+
+`reference-demo` exercises identity reuse, a system-universe membership change, historical lookup, frozen selection stability and edit protection using explicitly synthetic records. It fetches no market data and saves no durable state. See [identity operations](docs/DATA_AND_PROVENANCE.md#implemented-identity-operations) and [universe operations](docs/DATA_AND_PROVENANCE.md#implemented-universe-operations) for the reusable Python API and its limits.
 
 ---
 
@@ -174,7 +177,7 @@ Instructor PDFs, slides, and reference scripts are kept locally under `local_ref
 
 ## Current Development Status
 
-HARNS has implemented the **Phase 1 project foundation**. Instrument Registry and Universe Management are the next implementation phase; the broader M1 research slice remains incomplete. The user-provided course deadline is **November 30, 2026**; institutional confirmation and submission details remain open in [ROADMAP](docs/ROADMAP.md#full-course-mvp) and [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md#course-mvp).
+HARNS has implemented **Phase 2 — Instrument Registry & Universe Management**. Phase 3 — Data Acquisition & Normalization is next; the broader M1 research slice remains incomplete. The user-provided course deadline is **November 30, 2026**; institutional confirmation and submission details remain open in [ROADMAP](docs/ROADMAP.md#full-course-mvp) and [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md#course-mvp).
 
 The planned order is documented in [ROADMAP](docs/ROADMAP.md): start with a reproducible deterministic research slice, progress through the four course scenarios and their historical evaluation, and integrate the harness/MCP/demo. **LLM data preparation, baseline evaluation, and fine-tuning should run in parallel** rather than wait until all deterministic modules are complete.
 

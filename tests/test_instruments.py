@@ -236,3 +236,56 @@ def test_missing_ids_and_unscoped_ticker_are_explicit_errors() -> None:
 def test_unknown_asset_type_is_not_silently_accepted() -> None:
     with pytest.raises(ValidationError):
         InstrumentSpec("XTEST", "unrecognized", "TST")  # type: ignore[arg-type]
+
+
+def test_conflicting_historical_alias_evidence_is_explicit() -> None:
+    registry = InstrumentRegistry()
+    first = registry.register(spec(), key="old", provenance=stamp(), aliases=(alias(),))
+    registry.replace_aliases(
+        first.instrument_id,
+        (alias(end=CHANGE),),
+        expected_revision=1,
+        key="late-confirmed-end",
+        provenance=stamp(20),
+    )
+    second = registry.register(
+        spec(SECOND_ISIN),
+        key="reuse",
+        provenance=stamp(10),
+        aliases=(SymbolAlias("ALPHA", DateRange(CHANGE)),),
+    )
+    with pytest.raises(Conflict, match="ambiguous"):
+        registry.resolve("ALPHA", on=CHANGE, venue="XTEST", known_by=stamp(15).known_at)
+    assert (
+        registry.resolve("ALPHA", on=CHANGE, venue="XTEST", known_by=stamp(20).known_at) == second
+    )
+
+
+def test_alias_replacement_retry_does_not_append_history() -> None:
+    registry = InstrumentRegistry()
+    first = registry.register(spec(), key="first", provenance=stamp(), aliases=(alias(),))
+    renamed = registry.replace_aliases(
+        first.instrument_id, (alias("NEW"),), expected_revision=1, key="rename", provenance=stamp(2)
+    )
+    retry = registry.replace_aliases(
+        first.instrument_id,
+        (alias("NEW"),),
+        expected_revision=1,
+        key="rename",
+        provenance=stamp(2, ingested_day=3),
+    )
+    assert retry == renamed
+    assert registry.history(first.instrument_id) == (first, renamed)
+
+
+def test_symbol_lookup_validates_cutoffs_even_without_records() -> None:
+    registry = InstrumentRegistry()
+    with pytest.raises(ValidationError):
+        registry.resolve("ALPHA", on=START, venue="XTEST", known_by=datetime(2020, 1, 1))
+    with pytest.raises(ValidationError):
+        registry.resolve("ALPHA", on=START, venue="XTEST", ingested_by=stamp().ingested_at)
+
+
+def test_registration_cannot_create_an_unidentifiable_listing() -> None:
+    with pytest.raises(ValidationError):
+        InstrumentRegistry().register(spec(None), key="anonymous", provenance=stamp())

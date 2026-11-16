@@ -61,6 +61,20 @@ def test_log_level_filters_logs_but_preserves_command_result(run_cli: RunCli) ->
     assert result.stderr == ""
 
 
+def test_reference_demo_executes_real_domain_operations(run_cli: RunCli) -> None:
+    result = run_cli("reference-demo")
+    assert result.returncode == 0
+    assert json.loads(result.stdout) == {
+        "fixture": "synthetic; not actual index membership",
+        "identity_reused": True,
+        "historical_members": 2,
+        "current_members": 1,
+        "frozen_members": 2,
+        "system_edit_blocked": True,
+    }
+    assert json.loads(result.stderr)["message"] == "reference_demo_completed"
+
+
 @pytest.mark.parametrize("flag", ["--help", "--version"])
 def test_help_and_version_do_not_require_valid_runtime_settings(run_cli: RunCli, flag: str) -> None:
     result = run_cli(flag, log_level="invalid")

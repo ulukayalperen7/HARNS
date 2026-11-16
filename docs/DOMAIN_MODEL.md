@@ -1,6 +1,6 @@
 # HARNS — Domain Model
 
-**Status:** Reconciled conceptual baseline; implementation contracts remain to be tested in each slice
+**Status:** Phase 2 instrument/universe contracts implemented and tested; remaining entities are conceptual
 
 Owns canonical terminology and conceptual entities. Wire/data contracts belong to [DATA_AND_PROVENANCE](DATA_AND_PROVENANCE.md); control behavior belongs to [AI_AND_HARNESS](AI_AND_HARNESS.md).
 
@@ -61,6 +61,8 @@ Conceptual identity includes a display symbol, venue, asset class/type, optional
 Examples: THYAO on BIST; NVDA on NASDAQ; BTC/USDT on Binance. The same economic asset on another venue is a distinct listing/pair identity. An issuer or underlying asset may link related instruments later without a universal inheritance hierarchy.
 
 Provider symbols are effective-dated aliases. A symbol change alone does not change the stable ID; a merger/replacement must not be assumed to preserve identity. Mapping and ambiguity rules are owned by [data policy](DATA_AND_PROVENANCE.md#6-canonical-instrument-identity).
+
+Phase 2 implements immutable `Instrument`, `InstrumentSpec`, `Issuer` and `SymbolAlias` values with `InstrumentRegistry` operations. An instrument record includes its stable UUID and an append-only revision number. Registry state is in memory; these Python types do not prescribe database tables or wire formats. See [implemented identity operations](DATA_AND_PROVENANCE.md#implemented-identity-operations).
 
 ---
 
@@ -162,6 +164,8 @@ A `ProviderSymbol` maps an instrument to a provider alias over an effective inte
 A `Universe` is a named versioned group of instruments used in research. Membership belongs to an exact universe version and records effective intervals; historical index membership also needs availability/provenance.
 
 Examples include the frozen course cohort, changing BIST 100/BIST 30 constituents, future-market universes and personal watchlists. These are configurable selection policies, not stock-specific behavior in generic calculations. The [universe policy](DATA_AND_PROVENANCE.md#8-universe) owns the instructor list, sector map, versioning and survivorship limitations.
+
+Phase 2 implements a stable `Universe` UUID with `SYSTEM` or `CUSTOM` kind, immutable full-set `MembershipRevision` records and `FrozenUniverse` research selections. System updates use a dedicated validated synchronization operation; ordinary custom-list edits cannot alter or archive system lists. Custom lists support renaming, membership replacement and archiving. Archive preserves history and existing snapshots. This is domain protection, not authentication or user ownership. See [effective-date and correction semantics](DATA_AND_PROVENANCE.md#implemented-universe-operations).
 
 ---
 

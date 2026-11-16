@@ -56,6 +56,15 @@ def instant(value: datetime) -> None:
         raise ValidationError("Availability and ingestion times must be timezone-aware.")
 
 
+def visibility_cutoffs(known_by: datetime | None, ingested_by: datetime | None) -> None:
+    if known_by is not None:
+        instant(known_by)
+    if ingested_by is not None:
+        instant(ingested_by)
+        if known_by is None:
+            raise ValidationError("Possession replay also requires a public-knowledge cutoff.")
+
+
 @dataclass(frozen=True, slots=True)
 class DateRange:
     """Half-open effective dates: start is included, end is excluded; None is unbounded."""
@@ -92,10 +101,7 @@ class Provenance:
         instant(self.ingested_at)
 
     def visible(self, known_by: datetime | None, ingested_by: datetime | None) -> bool:
-        if known_by is not None:
-            instant(known_by)
-        if ingested_by is not None:
-            instant(ingested_by)
+        visibility_cutoffs(known_by, ingested_by)
         return (known_by is None or self.known_at <= known_by) and (
             ingested_by is None or self.ingested_at <= ingested_by
         )

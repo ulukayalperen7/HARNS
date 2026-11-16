@@ -15,8 +15,8 @@ from harns.domain.reference import (
     calendar_date,
     code,
     identifier,
-    instant,
     text,
+    visibility_cutoffs,
 )
 
 
@@ -106,6 +106,7 @@ def canonical_aliases(aliases: tuple[SymbolAlias, ...]) -> tuple[SymbolAlias, ..
                 a.provider or "",
                 a.symbol,
                 a.effective.start,
+                a.effective.end is None,
                 a.effective.end or date.max,
             ),
         )
@@ -157,6 +158,7 @@ class InstrumentRegistry:
         known_by: datetime | None = None,
         ingested_by: datetime | None = None,
     ) -> Instrument:
+        visibility_cutoffs(known_by, ingested_by)
         for record in reversed(self.history(instrument_id)):
             if record.provenance.visible(known_by, ingested_by):
                 return record
@@ -182,6 +184,8 @@ class InstrumentRegistry:
     ) -> Instrument:
         """Link by evidenced ISIN+venue or explicit ID; key identifies the source request."""
         aliases = canonical_aliases(aliases)
+        if spec.isin is None and instrument_id is None and not aliases:
+            raise ValidationError("Registration requires an ISIN, dated alias, or existing ID.")
         request = ("register", spec, aliases, instrument_id, provenance.fact_key)
         if (retry := self._retry(key, request)) is not None:
             return retry
@@ -309,10 +313,7 @@ class InstrumentRegistry:
     ) -> Instrument:
         code(symbol, "symbol")
         calendar_date(on)
-        if known_by is not None:
-            instant(known_by)
-        if ingested_by is not None:
-            instant(ingested_by)
+        visibility_cutoffs(known_by, ingested_by)
         if provider is None and venue is None:
             raise ValidationError("Ticker resolution requires a venue.")
         if provider is not None:

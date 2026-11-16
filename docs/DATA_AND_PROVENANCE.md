@@ -1,6 +1,6 @@
 # HARNS — Data and Provenance
 
-**Status:** Reconciled planning baseline; source coverage and storage implementation remain unverified
+**Status:** Phase 2 identity/universe operations implemented; live source coverage and storage remain unverified
 
 Owns data contracts, time semantics, provenance, snapshots and storage policy. Entity meanings are owned by [DOMAIN_MODEL](DOMAIN_MODEL.md); research use is governed by [RESEARCH_AND_BACKTESTING](RESEARCH_AND_BACKTESTING.md).
 
@@ -188,6 +188,26 @@ The specification §5 asks for membership rechecks, while §34 requires a frozen
 If historical BIST 100 membership cannot be reconstructed, label results as research on the fixed course cohort with survivorship/selection limitations, not a survivorship-free historical BIST 100 backtest. Do not silently replace missing/delisted instruments with surviving ones.
 
 Long-term membership history uses effective intervals and availability/provenance under [time policy](#15-time-semantics). The first slice may use a declared subset of the course cohort; full course completion requires the defined cohort and explicit coverage/exclusion reporting.
+
+### Implemented universe operations
+
+`harns.domain.universes.UniverseCatalog` creates named `SYSTEM` or `CUSTOM` definitions with stable UUIDs and optional immutable text metadata. A definition alone has **unknown membership**, not an invented empty index. An explicit empty update establishes an evidenced empty set. Creation keys make retries idempotent; names are display labels, not identities.
+
+- `set_custom_members` accepts a full `frozenset` of instrument IDs; additions and removals produce a new dated set without duplicates. Every ID must already exist in the registry. One instrument may belong to any number of universes.
+- `rename_custom` preserves identity. `archive_custom` is the supported deletion behavior: ordinary listings hide the universe and further edits fail, while history, snapshots and historical reads remain available. System universes reject these custom operations.
+- `synchronize` is a separate **trusted integration operation** for system universes. It validates membership IDs, provenance, dates, revision expectations and corrections using the same internal rules. It does not fetch, authenticate or verify a real index source. No automatic synchronization is operational.
+
+`MembershipChange` records an effective **date**, complete membership, source reference, timezone-aware `known_at`/`ingested_at`, request key and optional correction target/reason. A set applies from its inclusive effective date until the next effective boundary, exclusively. The most recent visible correction at each boundary wins. A future announced change therefore does not alter today's membership. An older boundary received later is inserted by effective date without replacing newer boundaries; its historical availability must be evidenced, and ingestion times cannot be backdated.
+
+`membership_at(universe_id, on, known_by=..., ingested_by=...)` separates the date being researched from what was known and possessed. Omitting cutoffs asks for the latest corrected history, **not** a point-in-time result. An ingestion cutoff additionally requires a knowledge cutoff. No visible membership raises `NotFound`; it is never converted to an empty universe. Current membership uses this same operation with a caller-supplied current date and appropriate cutoff. Domain code does not read the clock or assume exchange session times.
+
+Updates require `expected_head` (the value of `catalog.head(id)`, initially `None`) to reject stale edits. Retrying the same request key/content returns its original revision even after later changes; changed content under that key conflicts. A repeated full set at the same effective date produces no new revision. A changed set at an existing boundary requires `supersedes` pointing to its latest revision and a nonempty reason. The correction appends history and cannot predate the target's availability. Correcting one boundary leaves later boundaries unchanged. Relocating/removing an erroneous effective boundary is not implemented; it requires a deliberate reconciliation extension rather than silently rewriting dates.
+
+`freeze` requires an explicit knowledge cutoff and captures the universe label/metadata, selected membership revision, effective date, visibility cutoffs and exact immutable instrument records. `get_snapshot` retrieves that same selection despite later corrections, alias changes, renaming or archiving. These are **in-memory research selections**, not durable `DatasetSnapshot` publications or implemented `ResearchRun` records.
+
+The instructor's 30-stock configuration above remains a distinct **fixed research cohort**, never the definition of BIST 30. Create a separately keyed custom universe (for example, `Fixed Research Cohort`) and retain course context as metadata, then bind the documented list to verified instrument IDs and freeze it for an explicitly chosen experiment period. No real instruments, current index memberships, ticker-history dates or course experiment dates are seeded by Phase 2. The executable demo and tests use labeled synthetic fixtures; the full documented cohort is unchanged.
+
+Adapters will supply canonical values, defensible source references and receipt keys. In-memory state is lost on process exit and is not thread-safe or a durable audit store; Phase 4 persistence must retain the same invariants and receipts transactionally. No PostgreSQL schema or JSON interchange contract is implied by these Python values.
 
 ---
 
