@@ -1,6 +1,6 @@
 # HARNS — Development
 
-**Status:** Reconciled planning baseline; implementation and feasibility checks remain pending
+**Status:** Phase 1 foundation implemented; development commands below are operational, later integration work remains planned
 
 Owns contributor, Git, testing, review and documentation-maintenance workflow.
 
@@ -33,7 +33,78 @@ HARNS is intended to be a long-lived project, so development practices should op
 
 ## 3. Current Development Phase
 
-The documentation is reconciled for implementation preparation. The initial ADRs and module boundaries exist, but source code and integration tests must not be described as implemented until verified.
+Phase 1 implements the Python package, configuration/logging bootstrap, CLI and foundation tests. Financial modules, shared-service integration and the LLM training/runtime pipeline remain separate future work. Accepted ADRs and conceptual module boundaries are unchanged.
+
+### Local Development Commands
+
+Use **CPython 3.13.18** (declared in `.python-version`) and **uv 0.13.8**. Python 3.13 is the initial supported runtime line; reassess the Python constraint when adding actual analytics dependencies. Efe's offline training environment is independent and may use its own compatible Python/GPU stack.
+
+From the repository root, on Windows PowerShell or a POSIX shell:
+
+```shell
+python -m pip install uv==0.13.8
+uv sync --locked
+uv run --locked harns smoke
+uv run --locked python -m harns smoke
+uv run --locked harns --help
+uv run --locked harns --version
+```
+
+If Python is not available for bootstrapping, use the [official uv installation instructions](https://docs.astral.sh/uv/getting-started/installation/) to install the same uv version. `uv sync --locked` downloads the declared Python if necessary and creates a local `.venv`; activation is unnecessary. Initial setup needs internet access for Python/tools. The application and normal tests make no external-service calls and require no credentials.
+
+The runtime has **no third-party dependencies**. `uv_build` is the pinned packaging backend. pytest, Ruff and mypy are development-only dependencies; `uv.lock` pins their resolved versions and transitive dependencies. The [uv project workflow](https://docs.astral.sh/uv/guides/projects/) and [build backend](https://docs.astral.sh/uv/concepts/build-backend/) support this small pure-Python package without an additional build framework.
+
+```text
+src/harns/
+  __init__.py
+  __main__.py
+  config.py
+  logging.py
+  interfaces/
+    __init__.py
+    cli.py
+tests/
+  test_config.py
+  test_logging.py
+  test_cli.py
+.github/workflows/ci.yml
+pyproject.toml
+uv.lock
+.python-version
+.env.example
+```
+
+Run the same checks used by CI:
+
+```shell
+uv run --locked pytest -q
+uv run --locked ruff check src tests
+uv run --locked ruff format --check src tests
+uv run --locked mypy
+uv build
+```
+
+`uv run --locked ruff format src tests` applies formatting. Tests use pytest's importlib mode and exercise the installed package, including subprocess checks from a temporary directory. mypy uses strict checking for source and tests. The CI workflow runs these checks on Windows and Linux, then smoke-tests the built wheel in an isolated runtime environment. GitHub Actions status is separate from local verification.
+
+`uv build` creates an sdist and a wheel under ignored `dist/`, building the wheel from the sdist. The package includes only the application; the sdist additionally includes tests, the lockfile and Python declaration. Local references, credentials, datasets and generated artifacts are not distribution inputs. Install a wheel into a separate environment with `uv pip install --python <environment-python> <wheel-path>`, then run its `harns smoke` entry point. For a runtime-only checkout installation, use `uv sync --locked --no-dev`.
+
+When changing dependencies intentionally, use `uv add <package>` (or `uv add --dev <tool>`), review both `pyproject.toml` and `uv.lock`, and rerun checks. Use `uv lock --upgrade-package <name>` for a targeted update. Update `.python-version` deliberately for Python patches; keep the pinned uv version aligned in `pyproject.toml`, CI and these instructions. Ordinary setup must use `--locked` so stale manifests fail instead of silently changing the resolved environment.
+
+### Foundation Configuration and Failure Behavior
+
+Only `HARNS_LOG_LEVEL` is implemented: `DEBUG`, `INFO` (default), `WARNING`, `ERROR`, or `CRITICAL`, case-insensitive with surrounding whitespace ignored. Empty or unsupported values are configuration errors. No future database/provider/model settings are invented in this phase.
+
+PowerShell: `$env:HARNS_LOG_LEVEL = 'DEBUG'`; POSIX: `export HARNS_LOG_LEVEL=DEBUG`. Alternatively, copy `.env.example` to ignored `.env` and run `uv run --locked --env-file .env harns smoke`. HARNS itself does **not** load `.env` implicitly. Process environment variables take precedence over uv's env file. Never commit a populated `.env`.
+
+`harns smoke` validates settings and logging startup, writes a JSON result to stdout and JSON log lines to stderr, and returns 0. It does not establish database, provider or model readiness. Invalid configuration returns 2 with a safe error message and no success output; argparse usage errors also return 2. Help/version work without valid runtime settings. Unexpected programming failures propagate for diagnosis rather than becoming successful results or silent fallbacks.
+
+Logs contain a UTC timestamp, level, logger and message. Configuration owns only the `harns` logger namespace and can be repeated without duplicate handlers; root logging is untouched. Exception logging includes the exception class, excluding exception text, traceback and arbitrary extra fields by default. This is **not automatic redaction of message text**: callers must use safe event messages and never interpolate secrets or raw restricted content. Operational logs are not immutable research/audit records; those remain future work.
+
+### Phase 1 Verification Record — 2026-11-16
+
+On Windows with CPython 3.13.18: 28 tests passed; Ruff lint/format and strict mypy checks passed. A fresh environment created from the source distribution passed the same tests and checks. The built wheel ran both entry points from outside the repository in a separate environment containing only HARNS, with no runtime dependencies. Distribution contents and Git ignore rules were checked for local references, secrets and generated artifacts. Linux execution is covered by the configured CI job, not by this local verification record.
+
+Development assistance: OpenAI Codex prepared the Phase 1 implementation, tests and setup documentation under the user's explicit Phase 1 request, and executed the verification above. This records the material assistance; course disclosure requirements and contributor review remain as described in sections 26–27.
 
 The **current course priority** is a working, reproducible BIST research slice and a demonstrably group-developed, evaluated open-weight LLM. The own-LLM scope follows the user-reported announcement under [course-source alignment](VISION_SCOPE.md#course-reference-alignment); fine-tuning is the proposed implementation path. The course specification still calls for the four research scenarios and controlled harness experiments.
 
@@ -533,15 +604,15 @@ A provider failure should not automatically make unrelated analytics tests fail.
 
 ## 20. Formatting, Linting, and Typing
 
-The repository should enforce consistent formatting, linting, appropriate static typing and tests. A lightweight proposed Python baseline is:
+The configured Phase 1 Python baseline is:
 
-- `pytest` for unit, contract, integration and regression tests;
+- `pytest` for foundation tests, with future contract/integration/regression tests added alongside their modules;
 - `ruff` for linting and formatting;
-- type hints with `mypy` where practical, introduced incrementally;
-- a documented lockfile-based dependency workflow (for example `uv`) selected during repository setup;
+- strict type checking with `mypy` for current source and tests;
+- `uv` with a committed `uv.lock` and a pinned Python/tool version;
 - a CI job running fast, offline tests and static checks without requiring production credentials.
 
-These are implementation-tool recommendations, **not existing configured tools**. Pin exact versions after the first working environment is created; do not assert that CI, test coverage or tooling already exists.
+See [local commands](#local-development-commands) for exact usage. These checks do not establish financial correctness or integration coverage for modules that have not been implemented.
 
 ---
 

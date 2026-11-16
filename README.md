@@ -6,7 +6,23 @@ HARNS is a modular, evidence-driven financial research and decision-support syst
 
 HARNS is **not** a black-box BUY/SELL generator or an automated trading bot. It combines deterministic financial analysis, historical evaluation, traceable evidence, controlled AI interpretation, human review, and reproducible research history.
 
-**Current status:** Documentation reconciled for implementation planning. The components below describe the intended system, **not an already implemented or deployed product**. Feasibility and course-policy questions remain in [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md).
+**Current status:** Phase 1 provides an installable Python package, environment configuration, JSON logging, a CLI smoke check, tests and development tooling. The financial, storage and AI components below describe the intended system, **not an already implemented or deployed product**. Feasibility and course-policy questions remain in [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md).
+
+## Run the Foundation
+
+From the repository root, with Python available to bootstrap the pinned development tool:
+
+```shell
+python -m pip install uv==0.13.8
+uv sync --locked
+uv run --locked harns smoke
+uv run --locked pytest -q
+uv run --locked ruff check src tests
+uv run --locked ruff format --check src tests
+uv run --locked mypy
+```
+
+`uv sync` installs the declared Python 3.13.18 if needed and creates `.venv` from `uv.lock`. The smoke command checks local startup without credentials or external services. See [local development](docs/DEVELOPMENT.md#local-development-commands) for configuration, packaging and dependency updates.
 
 ---
 
@@ -158,7 +174,7 @@ Instructor PDFs, slides, and reference scripts are kept locally under `local_ref
 
 ## Current Development Status
 
-HARNS is in the **planning-to-implementation transition**. The documentation is reconciled for two-contributor collaboration; concrete implementation prerequisites remain. The user-provided course deadline is **November 30, 2026**; institutional confirmation and submission details remain open in [ROADMAP](docs/ROADMAP.md#full-course-mvp) and [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md#course-mvp).
+HARNS has implemented the **Phase 1 project foundation**. Instrument Registry and Universe Management are the next implementation phase; the broader M1 research slice remains incomplete. The user-provided course deadline is **November 30, 2026**; institutional confirmation and submission details remain open in [ROADMAP](docs/ROADMAP.md#full-course-mvp) and [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md#course-mvp).
 
 The planned order is documented in [ROADMAP](docs/ROADMAP.md): start with a reproducible deterministic research slice, progress through the four course scenarios and their historical evaluation, and integrate the harness/MCP/demo. **LLM data preparation, baseline evaluation, and fine-tuning should run in parallel** rather than wait until all deterministic modules are complete.
 

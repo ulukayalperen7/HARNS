@@ -1,0 +1,100 @@
+"""Exercise the installed package from outside the repository in real processes."""
+
+import json
+import os
+import subprocess
+import sys
+from collections.abc import Callable
+from importlib.metadata import version
+from pathlib import Path
+
+import pytest
+
+type RunCli = Callable[..., subprocess.CompletedProcess[str]]
+
+
+@pytest.fixture
+def run_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> RunCli:
+    monkeypatch.delenv("HARNS_LOG_LEVEL", raising=False)
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+
+    def run(*args: str, log_level: str | None = None) -> subprocess.CompletedProcess[str]:
+        environment = os.environ.copy()
+        if log_level is not None:
+            environment["HARNS_LOG_LEVEL"] = log_level
+        return subprocess.run(
+            [sys.executable, "-I", "-m", "harns", *args],
+            cwd=tmp_path,
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+
+    return run
+
+
+def test_smoke_checks_startup_without_creating_files(run_cli: RunCli, tmp_path: Path) -> None:
+    result = run_cli("smoke")
+    assert result.returncode == 0
+    assert json.loads(result.stdout) == {"status": "ok", "version": version("harns")}
+    assert json.loads(result.stderr)["message"] == "smoke_check_passed"
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_configuration_failure_returns_nonzero_without_secret_or_traceback(run_cli: RunCli) -> None:
+    result = run_cli("smoke", log_level="private-value\nforged-log")
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "private-value" not in result.stderr
+    assert "Traceback" not in result.stderr
+    payload = json.loads(result.stderr)
+    assert payload["level"] == "ERROR"
+    assert payload["message"].startswith("configuration_error: HARNS_LOG_LEVEL must be")
+
+
+def test_log_level_filters_logs_but_preserves_command_result(run_cli: RunCli) -> None:
+    result = run_cli("smoke", log_level="ERROR")
+    assert result.returncode == 0
+    assert json.loads(result.stdout)["status"] == "ok"
+    assert result.stderr == ""
+
+
+@pytest.mark.parametrize("flag", ["--help", "--version"])
+def test_help_and_version_do_not_require_valid_runtime_settings(run_cli: RunCli, flag: str) -> None:
+    result = run_cli(flag, log_level="invalid")
+    assert result.returncode == 0
+    assert "harns" in result.stdout
+    assert result.stderr == ""
+    if flag == "--version":
+        assert result.stdout.strip() == f"harns {version('harns')}"
+
+
+@pytest.mark.parametrize("args", [[], ["unknown"], ["smoke", "--unknown"]])
+def test_invalid_command_returns_usage_error(run_cli: RunCli, args: list[str]) -> None:
+    result = run_cli(*args)
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "usage:" in result.stderr
+
+
+def test_import_does_not_read_settings_or_configure_logging(tmp_path: Path) -> None:
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            "import os, logging; os.environ['HARNS_LOG_LEVEL'] = 'invalid'; "
+            "import harns.config, harns.logging, harns.interfaces.cli; "
+            "assert not logging.getLogger('harns').handlers; "
+            "assert not logging.getLogger().handlers",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == result.stderr == ""

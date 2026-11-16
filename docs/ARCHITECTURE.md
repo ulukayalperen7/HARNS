@@ -1,6 +1,6 @@
 # HARNS — Architecture
 
-**Status:** Reconciled planning baseline; implementation and deployment not yet verified
+**Status:** Accepted architectural direction; Phase 1 Python foundation implemented, financial modules and infrastructure pending
 
 Owns module boundaries and dependency direction. [DOMAIN_MODEL](DOMAIN_MODEL.md#canonical-terminology) owns terminology; [DEVELOPMENT](DEVELOPMENT.md#documentation-ownership) identifies all document owners.
 
@@ -111,6 +111,8 @@ Raw/source captures precede normalization. Shared PostgreSQL stores metadata, ma
 ## 5. Recommended Module Boundaries
 
 These are ownership boundaries, not instructions to create every package.
+
+The Phase 1 implementation contains `src/harns/config.py`, `src/harns/logging.py` and a thin composition/CLI entry point at `src/harns/interfaces/cli.py`. `python -m harns` delegates to the same CLI. Configuration is loaded explicitly at startup; importing the package does not configure logging or access external services. No domain, provider, persistence or harness interfaces are created until a use case needs them. This preserves ADR 0001 without constructing empty architecture layers. Offline model training has no dependency on this bootstrap code.
 
 | Boundary | Owns | Must not own |
 |---|---|---|

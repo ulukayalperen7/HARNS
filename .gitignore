@@ -4,12 +4,14 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.uv-cache/
 .coverage
 .coverage.*
 htmlcov/
 
 # Virtual environments
 .venv/
+.venv-*/
 venv/
 env/
 ENV/
@@ -31,14 +33,14 @@ Desktop.ini
 *.key
 *.p12
 *.pfx
-secrets/**
-.secrets/**
+/secrets/
+/.secrets/
 
 # Logs and temporary files
 *.log
-logs/**
-tmp/**
-temp/**
+/logs/
+/tmp/
+/temp/
 *.tmp
 *.temp
 *.bak
@@ -58,9 +60,9 @@ temp/**
 *.parquet
 *.arrow
 *.feather
-data/**
-datasets/**
-artifacts/**
+/data/
+/datasets/
+/artifacts/
 
 # Model weights and training checkpoints
 *.safetensors
@@ -84,17 +86,5 @@ dist/
 *.egg-info/
 *.egg
 .eggs/
-
-# Keep placeholder files, including within ignored data directories
-!data/**/
-!datasets/**/
-!artifacts/**/
-!logs/**/
-!tmp/**/
-!temp/**/
-!secrets/**/
-!.secrets/**/
-!.gitkeep
-!**/.gitkeep
 
 /local_reference/

@@ -1,0 +1,1 @@
+"""HARNS financial research platform."""

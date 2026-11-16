@@ -1,0 +1,47 @@
+name: Foundation checks
+
+on:
+  push:
+    branches: [main, feature/project-foundation]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.8"
+      - name: Install the locked development environment
+        run: uv sync --locked
+      - name: Lint
+        run: uv run --locked ruff check src tests
+      - name: Check formatting
+        run: uv run --locked ruff format --check src tests
+      - name: Type check
+        run: uv run --locked mypy
+      - name: Test
+        run: uv run --locked pytest -q
+      - name: Check installed entry points
+        run: |
+          uv run --locked harns smoke
+          uv run --locked python -I -m harns smoke
+      - name: Build source and wheel distributions
+        run: uv build
+      - name: Smoke test the wheel in an isolated runtime environment
+        run: uv run --offline --isolated --no-project --with dist/*.whl harns smoke

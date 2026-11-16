@@ -1,6 +1,6 @@
 # HARNS — Roadmap
 
-**Status:** Reconciled milestone plan; implementation and feasibility checks remain pending
+**Status:** Phase 1 project foundation implemented; remaining M1 work and infrastructure feasibility checks pending
 
 Owns sequencing and milestones. [VISION_SCOPE](VISION_SCOPE.md) owns requirements; later capability ideas are not current implementation commitments.
 
@@ -35,13 +35,15 @@ This is a price/sector baseline, not completion of the full fundamental/macro/co
 
 Work in this dependency order:
 
-1. **Minimal repository/Python foundation, when approved:** select environment/dependency tools, establish a minimal package and verification workflow. Configure isolated tests and shared-development credentials without committing secrets. Create only boundaries used in this slice.
+1. **Phase 1 — Project Foundation (implemented 2026-11-16):** installable `src/harns` package, locked Python/development environment, environment-based configuration, JSON logging, CLI smoke check, offline tests and CI checks. See [development setup and verification](DEVELOPMENT.md#local-development-commands). Shared-service credentials are deferred until the corresponding integration; this phase needs none.
 2. **Reference/time/storage foundation:** instrument IDs, aliases, frozen cohort/sector versions, bar/session policy, PostgreSQL repository contract, private artifact-store contract and immutable snapshot publication. Test interrupted uploads and concurrent metadata access without assuming distributed transactions.
 3. **Market-data acquisition:** verify permitted Yahoo/yfinance access for historical BIST data, then implement source capture, normalization, validation and immutable published daily data plus XU100 benchmark. Begin with a declared subset of the instructor cohort containing usable peer groups.
 4. **Minimal research prerequisites:** returns/relative performance, event detection contract, isolated forward-outcome evaluation, benchmark alignment, overlap/OOS/sample reporting, evidence IDs and basic quality/research gates.
 5. **One scenario end-to-end:** frozen question/parameters -> snapshot inputs -> eligible sector peers -> lag events -> historical relative-return measurements -> supporting/contradicting evidence -> report and stored run metadata.
 
 Do not build every technical indicator before this scenario. A trading simulation or AI explanation is not required for the first slice.
+
+**Next bounded implementation phase:** Phase 2 — Instrument Registry & Universe Management, starting with the accepted identity/versioning semantics in [DOMAIN_MODEL](DOMAIN_MODEL.md). This is the first part of item 2 above, not authorization to implement all reference/time/storage work at once. Phase 1 does not complete M1 or verify providers, PostgreSQL, storage or model integration.
 
 ### M1 acceptance
 
