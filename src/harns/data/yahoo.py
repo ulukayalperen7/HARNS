@@ -12,7 +12,9 @@ from harns.domain.prices import PriceRequest
 
 class YahooPrices:
     name = "yahoo"
-    capabilities = Capabilities(frozenset({"XIST"}), frozenset({AssetClass.EQUITY, AssetClass.INDEX}))
+    capabilities = Capabilities(
+        frozenset({"XIST"}), frozenset({AssetClass.EQUITY, AssetClass.INDEX})
+    )
 
     def fetch(self, symbol: str, request: PriceRequest, timeout: float) -> Capture:
         import yfinance as yf  # type: ignore[import-untyped]
@@ -20,10 +22,17 @@ class YahooPrices:
 
         ticker = yf.Ticker(symbol)
         parameters: dict[str, Any] = {
-            "start": request.start.isoformat(), "end": request.end.isoformat(),
-            "interval": request.interval, "auto_adjust": False, "back_adjust": False,
-            "actions": True, "repair": False, "keepna": True, "rounding": False,
-            "timeout": timeout, "raise_errors": True,
+            "start": request.start.isoformat(),
+            "end": request.end.isoformat(),
+            "interval": request.interval,
+            "auto_adjust": False,
+            "back_adjust": False,
+            "actions": True,
+            "repair": False,
+            "keepna": True,
+            "rounding": False,
+            "timeout": timeout,
+            "raise_errors": True,
         }
         try:
             frame = ticker.history(**parameters)
@@ -50,10 +59,18 @@ class YahooPrices:
         for label, row in zip(frame.index, rows, strict=True):
             row["label"] = label.isoformat()
         return Capture(
-            self.name, "Yahoo Finance library response", "1", version("yfinance"),
-            symbol, request, datetime.now(UTC), currency, timezone,
+            self.name,
+            "Yahoo Finance library response",
+            "1",
+            version("yfinance"),
+            symbol,
+            request,
+            datetime.now(UTC),
+            currency,
+            timezone,
             json.dumps(rows, sort_keys=True).encode(),
             tuple(sorted((key, str(value)) for key, value in parameters.items())),
             "provider-index-activity" if metadata.get("instrumentType") == "INDEX" else "shares",
             json.dumps(metadata, sort_keys=True, default=str),
+            "index-points" if metadata.get("instrumentType") == "INDEX" else "quote-per-share",
         )

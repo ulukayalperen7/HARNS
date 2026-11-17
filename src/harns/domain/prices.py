@@ -42,6 +42,7 @@ class PriceBar:
     known_at: datetime | None = None
     dividend: Decimal | None = None
     split: Decimal | None = None
+    price_unit: str = "quote-per-share"
 
     def visible(self, decision_at: datetime, *, adjustment_verified: bool = False) -> bool:
         if decision_at.utcoffset() is None:

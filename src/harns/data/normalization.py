@@ -17,7 +17,8 @@ def normalize(capture: Capture) -> tuple[PriceBar, ...]:
         raise ValueError("capture must contain a row list")
     result = []
     for row in rows:
-        def number(key: str) -> Decimal | None:
+
+        def number(key: str, row: dict[str, object] = row) -> Decimal | None:
             value = row.get(key)
             if value is None:
                 return None
@@ -38,10 +39,23 @@ def normalize(capture: Capture) -> tuple[PriceBar, ...]:
             raise ValueError("daily label must be timezone-aware local midnight")
         if label.astimezone(ZoneInfo(capture.timezone)).isoformat() != label.isoformat():
             raise ValueError("label disagrees with market timezone")
-        result.append(PriceBar(
-            capture.request.instrument_id, date.fromisoformat(str(label.date())), None,
-            capture.timezone, opening, high, low, close, number("Volume"),
-            capture.currency, capture.volume_unit, capture.request.basis,
-            dividend=number("Dividends"), split=number("Stock Splits"),
-        ))
+        result.append(
+            PriceBar(
+                capture.request.instrument_id,
+                date.fromisoformat(str(label.date())),
+                None,
+                capture.timezone,
+                opening,
+                high,
+                low,
+                close,
+                number("Volume"),
+                capture.currency,
+                capture.volume_unit,
+                capture.request.basis,
+                dividend=number("Dividends"),
+                split=number("Stock Splits"),
+                price_unit=capture.price_unit,
+            )
+        )
     return tuple(result)

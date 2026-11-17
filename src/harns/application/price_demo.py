@@ -1,0 +1,37 @@
+"""Disposable registry composition for an explicitly selected real provider alias."""
+
+from datetime import UTC, date, datetime
+
+from harns.application.acquisition import acquire
+from harns.data.yahoo import YahooPrices
+from harns.domain.instruments import AssetClass, InstrumentRegistry, InstrumentSpec, SymbolAlias
+from harns.domain.prices import PriceRequest
+from harns.domain.reference import DateRange, Provenance
+
+
+def run_price_demo(symbol: str, start: date, end: date, index: bool = False) -> dict[str, object]:
+    now = datetime.now(UTC)
+    registry = InstrumentRegistry()
+    instrument = registry.register(
+        InstrumentSpec("XIST", AssetClass.INDEX if index else AssetClass.EQUITY, "TRY"),
+        key="cli-selection",
+        provenance=Provenance("cli:user-selection", now, now),
+        aliases=(SymbolAlias(symbol, DateRange(start, end), "yahoo"),),
+    )
+    result = acquire(registry, PriceRequest(instrument.instrument_id, start, end), (YahooPrices(),))
+    return {
+        "symbol": symbol,
+        "instrument_id": str(instrument.instrument_id),
+        "venue": "XIST",
+        "provider": result.capture.provider if result.capture else None,
+        "bars": len(result.bars),
+        "coverage": [str(result.bars[0].session_date), str(result.bars[-1].session_date)]
+        if result.bars
+        else [],
+        "fetched_at": result.capture.fetched_at.isoformat() if result.capture else None,
+        "latest_observation": str(result.bars[-1].session_date) if result.bars else None,
+        "basis": result.bars[0].basis if result.bars else None,
+        "warnings": [item.code for item in result.diagnostics],
+        "attempts": [{"provider": a.provider, "outcome": a.outcome} for a in result.attempts],
+        "point_in_time_eligible": False,
+    }

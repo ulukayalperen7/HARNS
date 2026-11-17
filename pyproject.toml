@@ -30,7 +30,7 @@ filterwarnings = ["error"]
 [tool.ruff]
 target-version = "py313"
 line-length = 100
-extend-exclude = ["local_reference", "tmp", "temp", "data", "datasets", "artifacts"]
+extend-exclude = ["local_reference", "tmp", "temp", "datasets", "artifacts"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]

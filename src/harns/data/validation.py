@@ -16,8 +16,11 @@ class Diagnostic:
 
 
 def validate(
-    bars: tuple[PriceBar, ...], request: PriceRequest, currency: str,
-    fetched_at: datetime, expected_sessions: frozenset[date] | None = None,
+    bars: tuple[PriceBar, ...],
+    request: PriceRequest,
+    currency: str,
+    fetched_at: datetime,
+    expected_sessions: frozenset[date] | None = None,
 ) -> tuple[Diagnostic, ...]:
     issues = []
     if not bars:
@@ -27,8 +30,9 @@ def validate(
         issues.append(Diagnostic("unordered", "error"))
     seen = set()
     for bar in bars:
-        def flag(code: str, severity: str = "error") -> None:
-            issues.append(Diagnostic(code, severity, bar.session_date))
+
+        def flag(code: str, severity: str = "error", session: date = bar.session_date) -> None:
+            issues.append(Diagnostic(code, severity, session))
 
         if bar.session_date in seen:
             flag("duplicate")
@@ -48,6 +52,8 @@ def validate(
             flag("incompatible_semantics")
         if bar.volume_unit not in {"shares", "provider-index-activity"}:
             flag("unknown_volume_unit")
+        if bar.price_unit not in {"quote-per-share", "index-points"}:
+            flag("unknown_price_unit")
         for action in (bar.dividend, bar.split):
             if action is not None and (not action.is_finite() or action < 0):
                 flag("invalid_corporate_action")
@@ -61,6 +67,10 @@ def validate(
             issues.append(Diagnostic("missing_session", "warning", missing))
         for extra in sorted(seen - expected_sessions):
             issues.append(Diagnostic("unexpected_session", "error", extra))
-    issues.extend((Diagnostic("publication_time_unknown", "warning"),
-                   Diagnostic("adjustment_history_unverified", "warning")))
+    issues.extend(
+        (
+            Diagnostic("publication_time_unknown", "warning"),
+            Diagnostic("adjustment_history_unverified", "warning"),
+        )
+    )
     return tuple(issues)

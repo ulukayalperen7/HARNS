@@ -38,6 +38,7 @@ class Capture:
     parameters: tuple[tuple[str, str], ...]
     volume_unit: str = "shares"
     metadata_json: str = "{}"
+    price_unit: str = "quote-per-share"
 
     @property
     def digest(self) -> str:
@@ -49,5 +50,3 @@ class PriceProvider(Protocol):
     capabilities: Capabilities
 
     def fetch(self, symbol: str, request: PriceRequest, timeout: float) -> Capture: ...
-
-
