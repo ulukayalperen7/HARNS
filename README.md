@@ -6,7 +6,7 @@ HARNS is a modular, evidence-driven financial research and decision-support syst
 
 HARNS is **not** a black-box BUY/SELL generator or an automated trading bot. It combines deterministic financial analysis, historical evaluation, traceable evidence, controlled AI interpretation, human review, and reproducible research history.
 
-**Current status:** Phases 1–2 provide an installable Python application and an in-memory instrument registry with versioned system/custom universes, historical queries and frozen research selections. Data acquisition, persistence, analytics and AI below describe the intended system, **not an already implemented or deployed product**. Feasibility and course-policy questions remain in [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md).
+**Current status:** Phase 3 daily acquisition is implemented with the limitations below. Phases 1–2 provide an installable Python application and an in-memory instrument registry with versioned system/custom universes, historical queries and frozen research selections. Persistence, analytics and AI below describe the intended system, **not an already implemented or deployed product**. Feasibility and course-policy questions remain in [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md).
 
 ## Run the Foundation
 
@@ -194,3 +194,10 @@ Do not let implementation shortcuts silently redefine the architecture. Keep can
 ## Disclaimer
 
 HARNS is initially an educational financial research system. Backtested performance does not guarantee future returns, and HARNS outputs are not guaranteed or personalized investment advice.
+
+Phase 3 adds daily acquisition via `uv run --locked harns prices THYAO.IS --start
+2026-11-02 --end 2026-11-07` (end exclusive). Yahoo/yfinance is the sole real adapter;
+compatible fallback is tested with synthetic providers. Captures and diagnostics are
+prepared for Phase 4 persistence. Historical session/publication and corporate-action
+verification remain open; successful acquisition does not imply research-ready data.
+See [acquisition details](docs/DATA_AND_PROVENANCE.md#phase-3-acquisition-implementation-2026-11-17).

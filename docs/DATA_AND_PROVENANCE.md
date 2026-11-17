@@ -816,3 +816,66 @@ The data architecture is successful if:
 This is a **design target**, not a claim that the storage, pipelines, remote infrastructure or model training have already been implemented.
 
 ---
+
+## Phase 3 acquisition implementation (2026-11-17)
+
+The daily price pipeline is implemented in `domain/prices.py`, `application/acquisition.py`
+and `data/{providers,yahoo,normalization,validation}.py`. Providers are configured as an
+ordered tuple passed to `acquire`; capabilities and a single alias spanning the entire
+exclusive request range must match. Split alias periods must be requested separately.
+Retries are bounded (0–3), timeout is passed to the SDK, and backoff is bounded.
+The SDK can perform several HTTP calls per fetch; this is a per-request timeout,
+not a hard wall-clock deadline. Failed and rejected captures remain in attempt records.
+Fallback selects one whole compatible response; it never stitches providers together.
+
+`Capture` retains immutable JSON bytes of the **library response**, provider metadata,
+source/library/adapter versions, request parameters, fetched time and SHA-256. These are
+not original Yahoo HTTP bytes. Phase 4 must persist captures and diagnostics before
+publishing snapshots. No database, object upload or dataset publication exists yet.
+
+Yahoo `auto_adjust=False`, `back_adjust=False`, `repair=False`, `actions=True` and
+`keepna=True` are explicit. Adj Close stays in capture and is never substituted for
+OHLC. The canonical basis is provider split-adjusted, dividend-exclusive, latest-vintage;
+HARNS does not reconstruct original traded prices or validate all rights/bonus events.
+Corporate-action fields retain missing versus zero. Index activity is not labeled shares.
+
+Successful acquisition is **not research readiness**. No versioned official session
+schedule has been integrated. Session labels are retained, bar-end timestamp and known_at
+remain unknown, gaps/completeness are explicitly unverified, and historical visibility
+fails closed. A caller may validate against explicit expected session dates; no weekday
+heuristic or forward filling is used. Current back-adjustments may embed later events.
+Do not use these outputs for point-in-time signals or claim independently verified
+corporate-action correctness. `PriceBar.visible` additionally requires explicit adjustment
+verification and established observation/publication instants; acquisition never grants it.
+
+Live checks on 2026-11-17 retrieved five bars each for configurable examples THYAO.IS
+and XU100.IS, covering 2026-11-02 through 2026-11-06 (exclusive end 2026-11-07).
+This verifies those requests only, not full BIST coverage or real-time availability.
+
+### Source investigation
+
+- [yfinance history implementation](https://github.com/ranaroussi/yfinance/blob/main/yfinance/scrapers/history.py)
+  and installed 1.8.0 confirm adjustment defaults, actions and exclusive end dates.
+  [Project usage notice](https://github.com/ranaroussi/yfinance#readme) distinguishes
+  Apache-licensed code from Yahoo data rights and describes personal research usage.
+  Shared storage/redistribution needs a separate rights review; live data is not committed.
+- [daily_stock_analysis Yahoo adapter](https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/data_provider/yfinance_fetcher.py)
+  (MIT) informed bounded retries and format checks; its symbol guessing and multi-source
+  merges were not adopted. [OpenBB fetcher](https://github.com/OpenBB-finance/OpenBB/blob/develop/openbb_platform/core/openbb_core/provider/abstract/fetcher.py)
+  (Apache-2.0) informed the transport/transform boundary. No code was copied and neither
+  framework is installed. Attempts to retrieve relevant upstream test modules returned
+  unavailable/404 responses; HARNS adapter and simulator tests provide local evidence.
+- [Twelve Data XIST coverage](https://twelvedata.com/exchanges/XIST?group=reference)
+  confirms a genuine alternative candidate. Credentials, entitlement, adjustment policy
+  and permitted historical access remain unverified, so no adapter or live fallback is
+  claimed. [BIST historical data](https://www.borsaistanbul.com/piyasa-verileri) directs
+  users to its datastore; access and licensing need review before integration.
+- [KAP distribution service](https://www.kap.org.tr/tr/api/about/content-file/8a019492945fbe080194b26d8bed4873)
+  describes subscriber API keys and IP authorization. Obtain legitimate access first;
+  no undocumented endpoints or scraping were implemented.
+- [TCMB EVDS Python guide](https://evds2.tcmb.gov.tr/help/videos/User_Guide_to_Access_EVDS_Data_by_Using_Python.pdf)
+  documents API-key access. [Current EVDS terms](https://evds3.tcmb.gov.tr/igmevdsms-dis/documents/showDocument?docId=21)
+  must be checked with credentials and current service configuration before an adapter.
+  Vintage/revision and publication timing remain separate requirements.
+- Official index membership synchronization, news and transcripts remain deferred.
+  No verified membership source or licensed text corpus was introduced.

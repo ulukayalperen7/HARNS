@@ -478,3 +478,12 @@ The architecture is successful if:
 - financial source retrieval and optional later RAG/video context remain source- and time-aware,
 - external frameworks can be replaced without rewriting the core,
 - and future features can be introduced without breaking the course research engine.
+
+### Phase 3 implementation
+
+Daily price acquisition now follows `application/acquisition.py` through the small
+`data/providers.py` port. `data/yahoo.py` owns SDK transport and source captures;
+`data/normalization.py` converts labeled responses into `domain/prices.py` contracts;
+`data/validation.py` checks financial quality separately. The CLI delegates to
+`application/price_demo.py`. Persistence and research-ready snapshot publication remain
+Phase 4 work. Unknown session/availability and adjustment evidence block historical use.

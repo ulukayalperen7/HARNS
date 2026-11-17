@@ -53,7 +53,7 @@ uv run --locked harns --version
 
 If Python is not available for bootstrapping, use the [official uv installation instructions](https://docs.astral.sh/uv/getting-started/installation/) to install the same uv version. `uv sync --locked` downloads the declared Python if necessary and creates a local `.venv`; activation is unnecessary. Initial setup needs internet access for Python/tools. The application and normal tests make no external-service calls and require no credentials.
 
-The runtime has **no third-party dependencies**. `uv_build` is the pinned packaging backend. pytest, Ruff and mypy are development-only dependencies; `uv.lock` pins their resolved versions and transitive dependencies. The [uv project workflow](https://docs.astral.sh/uv/guides/projects/) and [build backend](https://docs.astral.sh/uv/concepts/build-backend/) support this small pure-Python package without an additional build framework.
+The runtime includes yfinance and tzdata for daily acquisition. `uv_build` is the pinned packaging backend. pytest, Ruff and mypy are development-only dependencies; `uv.lock` pins their resolved versions and transitive dependencies. The [uv project workflow](https://docs.astral.sh/uv/guides/projects/) and [build backend](https://docs.astral.sh/uv/concepts/build-backend/) support this small pure-Python package without an additional build framework.
 
 ```text
 src/harns/
@@ -867,3 +867,18 @@ During implementation:
 > **Do not let implementation convenience silently redefine the architecture.**
 
 Prioritize a small working course research slice, a separately testable group-developed LLM, and reproducible experiments. Resolve unavoidable feasibility questions using controlled tests, not speculative framework changes. Preserve the ability to replace remote services without rewriting the financial domain.
+
+### Daily market-data demonstration
+
+```shell
+uv run --locked harns prices THYAO.IS --start 2026-11-02 --end 2026-11-07
+uv run --locked harns prices XU100.IS --index --start 2026-11-02 --end 2026-11-07
+```
+
+These are explicit network smoke tests, separate from default pytest. End is exclusive.
+JSON reports identity, selected provider, coverage, fetched time, latest observation,
+basis, warnings and attempts. Exit 1 means no accepted response. The disposable registry
+uses user-selected aliases, not authoritative instrument-master evidence. No durable
+market data is written. A successful fetch does not establish historical research readiness.
+Runtime dependencies now include yfinance and tzdata, with transitive dependencies locked.
+See DATA_AND_PROVENANCE for acquisition contracts, source checks and limitations.

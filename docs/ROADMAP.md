@@ -111,3 +111,11 @@ Shared PostgreSQL and private object storage are part of the near-term collabora
 ## Roadmap Maintenance
 
 Update sequencing when a prerequisite fails, a course requirement changes or a deferred capability becomes concrete. Link the decision and affected contract, preserving the accepted ADRs and dataset-publication guarantees. Do not replace missing data with invented assumptions to keep a milestone on schedule.
+
+**Phase 3 implementation update (2026-11-17):** Daily Yahoo acquisition, immutable
+in-memory library captures, canonical conversion, quality diagnostics, bounded retries,
+compatible fallback, simulator tests and a live CLI are implemented. Limited live
+THYAO.IS and XU100.IS checks succeeded. Official calendars, verified corporate-action
+history, original publication timing and second-provider entitlements remain unresolved;
+these outputs are not point-in-time research-ready. Phase 4 persistence is the next
+implementation boundary, with publication quality gates still required.
