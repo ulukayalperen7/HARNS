@@ -913,3 +913,9 @@ startup/reference demos passed. Live cohort/source probes and accepted/rejected 
 were executed separately, including one retried timeout. This does not claim Linux execution,
 CI success, tick precision, official historical membership or validated corporate actions.
 The built sdist also passed all 120 tests in an isolated environment. Distribution contents were inspected: private references, coverage-audit outputs and secrets paths were absent. No dependency changes or Phase 4 storage implementation were needed.
+
+The initial hardening PR CI passed lint, types, tests and builds on Windows/Linux,
+but isolated wheel installation failed because the offline resolver lacked cached
+registry metadata for tzdata. CI now exports exact runtime versions from uv.lock
+and permits dependency resolution during isolated wheel installation. Both revised
+wheel smoke commands passed locally; their remote status is reported separately.
