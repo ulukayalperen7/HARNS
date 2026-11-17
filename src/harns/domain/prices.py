@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from harns.domain.reference import calendar_date
+from harns.domain.reference import calendar_date, identifier, instant
 
 BASIS = "provider-split-adjusted-dividend-exclusive-latest-vintage"
 
@@ -19,6 +19,7 @@ class PriceRequest:
     basis: str = BASIS
 
     def __post_init__(self) -> None:
+        identifier(self.instrument_id)
         calendar_date(self.start)
         calendar_date(self.end)
         if self.start >= self.end:
@@ -45,12 +46,16 @@ class PriceBar:
     price_unit: str = "quote-per-share"
 
     def visible(self, decision_at: datetime, *, adjustment_verified: bool = False) -> bool:
-        if decision_at.utcoffset() is None:
-            raise ValueError("decision_at must be timezone-aware")
+        instant(decision_at)
+        if self.timestamp is not None:
+            instant(self.timestamp)
+        if self.known_at is not None:
+            instant(self.known_at)
         return (
             adjustment_verified
             and self.timestamp is not None
             and self.timestamp <= decision_at
             and self.known_at is not None
+            and self.timestamp <= self.known_at
             and self.known_at <= decision_at
         )

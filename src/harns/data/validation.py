@@ -2,10 +2,12 @@
 
 from dataclasses import dataclass
 from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from harns.domain.prices import PriceBar, PriceRequest
+from harns.domain.reference import instant
 
-VERSION = "1"
+VERSION = "2"
 
 
 @dataclass(frozen=True)
@@ -22,6 +24,7 @@ def validate(
     fetched_at: datetime,
     expected_sessions: frozenset[date] | None = None,
 ) -> tuple[Diagnostic, ...]:
+    instant(fetched_at)
     issues = []
     if not bars:
         issues.append(Diagnostic("empty", "error"))
@@ -37,6 +40,8 @@ def validate(
         if bar.session_date in seen:
             flag("duplicate")
         seen.add(bar.session_date)
+        if bar.instrument_id != request.instrument_id:
+            flag("instrument_mismatch")
         if not request.start <= bar.session_date < request.end:
             flag("outside_request")
         values = (bar.open, bar.high, bar.low, bar.close)
@@ -57,7 +62,7 @@ def validate(
         for action in (bar.dividend, bar.split):
             if action is not None and (not action.is_finite() or action < 0):
                 flag("invalid_corporate_action")
-        if bar.session_date >= fetched_at.date():
+        if bar.session_date >= fetched_at.astimezone(ZoneInfo(bar.timezone)).date():
             flag("possibly_incomplete")
     if expected_sessions is None:
         issues.append(Diagnostic("session_schedule_unverified", "warning"))

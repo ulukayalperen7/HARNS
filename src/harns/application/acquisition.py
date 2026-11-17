@@ -3,10 +3,12 @@
 from dataclasses import dataclass
 from time import sleep
 
-from harns.data.normalization import normalize
+from harns.data.normalization import VERSION as NORMALIZATION_VERSION
+from harns.data.normalization import NormalizationError, normalize
 from harns.data.providers import Capture, PriceProvider, ProviderError
+from harns.data.validation import VERSION as VALIDATION_VERSION
 from harns.data.validation import Diagnostic, validate
-from harns.domain.instruments import InstrumentRegistry
+from harns.domain.instruments import AssetClass, InstrumentRegistry
 from harns.domain.prices import PriceBar, PriceRequest
 
 
@@ -15,6 +17,7 @@ class Attempt:
     provider: str
     outcome: str
     capture: Capture | None = None
+    diagnostics: tuple[Diagnostic, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -23,8 +26,8 @@ class Acquisition:
     capture: Capture | None
     diagnostics: tuple[Diagnostic, ...]
     attempts: tuple[Attempt, ...]
-    normalization_version: str = "1"
-    validation_version: str = "1"
+    normalization_version: str = NORMALIZATION_VERSION
+    validation_version: str = VALIDATION_VERSION
 
 
 def acquire(
@@ -36,7 +39,12 @@ def acquire(
     retries: int = 1,
     backoff: float = 0.25,
 ) -> Acquisition:
-    if not 0 < timeout <= 120 or not 0 <= retries <= 3 or not 0 <= backoff <= 5:
+    if (
+        type(retries) is not int
+        or not 0 < timeout <= 120
+        or not 0 <= retries <= 3
+        or not 0 <= backoff <= 5
+    ):
         raise ValueError("invalid bounded transport policy")
     instrument = registry.get(request.instrument_id)
     attempts = []
@@ -78,10 +86,28 @@ def acquire(
                 attempts.append(Attempt(provider.name, "capture_identity_mismatch", capture))
                 break
             try:
+                expected_units = (
+                    ("index-points", "provider-index-activity")
+                    if instrument.spec.asset_class == AssetClass.INDEX
+                    else ("quote-per-share", "shares")
+                )
+                if (capture.price_unit, capture.volume_unit) != expected_units:
+                    attempts.append(Attempt(provider.name, "instrument_unit_mismatch", capture))
+                    break
                 bars = normalize(capture)
                 diagnostics = validate(
                     bars, request, instrument.spec.quote_asset, capture.fetched_at
                 )
+            except NormalizationError as error:
+                attempts.append(
+                    Attempt(
+                        provider.name,
+                        "invalid_response:missing_ohlc",
+                        capture,
+                        (Diagnostic("missing_ohlc", "error", error.session_date),),
+                    )
+                )
+                break
             except (ValueError, KeyError, TypeError) as error:
                 attempts.append(
                     Attempt(provider.name, f"invalid_response:{type(error).__name__}", capture)
@@ -94,6 +120,7 @@ def acquire(
                         "quality_rejected:"
                         + ",".join(item.code for item in diagnostics if item.severity == "error"),
                         capture,
+                        diagnostics,
                     )
                 )
                 break
