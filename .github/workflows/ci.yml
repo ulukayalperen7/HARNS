@@ -46,5 +46,6 @@ jobs:
         run: uv build
       - name: Smoke test the wheel in an isolated runtime environment
         run: |
-          uv run --python 3.13 --offline --isolated --no-project --with dist/*.whl harns smoke
-          uv run --python 3.13 --offline --isolated --no-project --with dist/*.whl harns reference-demo
+          uv export --locked --no-dev --no-emit-project --no-hashes --output-file dist/runtime-requirements.txt
+          uv run --python 3.13 --isolated --no-project --with-requirements dist/runtime-requirements.txt --with dist/*.whl harns smoke
+          uv run --python 3.13 --isolated --no-project --with-requirements dist/runtime-requirements.txt --with dist/*.whl harns reference-demo

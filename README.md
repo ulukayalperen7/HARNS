@@ -177,7 +177,7 @@ Instructor PDFs, slides, and reference scripts are kept locally under `local_ref
 
 ## Current Development Status
 
-HARNS has implemented **Phase 2 — Instrument Registry & Universe Management**. Phase 3 — Data Acquisition & Normalization is next; the broader M1 research slice remains incomplete. The user-provided course deadline is **November 30, 2026**; institutional confirmation and submission details remain open in [ROADMAP](docs/ROADMAP.md#full-course-mvp) and [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md#course-mvp).
+HARNS has implemented **Phases 1–3: foundation, instrument/universe management, and daily acquisition with explicit quality gates**. Phase 3 hardening is complete; the broader M1 research slice remains incomplete. The user-provided course deadline is **November 30, 2026**; institutional confirmation and submission details remain open in [ROADMAP](docs/ROADMAP.md#full-course-mvp) and [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md#course-mvp).
 
 The planned order is documented in [ROADMAP](docs/ROADMAP.md): start with a reproducible deterministic research slice, progress through the four course scenarios and their historical evaluation, and integrate the harness/MCP/demo. **LLM data preparation, baseline evaluation, and fine-tuning should run in parallel** rather than wait until all deterministic modules are complete.
 

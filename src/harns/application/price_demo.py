@@ -32,6 +32,20 @@ def run_price_demo(symbol: str, start: date, end: date, index: bool = False) -> 
         "latest_observation": str(result.bars[-1].session_date) if result.bars else None,
         "basis": result.bars[0].basis if result.bars else None,
         "warnings": [item.code for item in result.diagnostics],
-        "attempts": [{"provider": a.provider, "outcome": a.outcome} for a in result.attempts],
+        "attempts": [
+            {
+                "provider": a.provider,
+                "outcome": a.outcome,
+                "diagnostics": [
+                    {
+                        "code": d.code,
+                        "severity": d.severity,
+                        "session_date": d.session_date.isoformat() if d.session_date else None,
+                    }
+                    for d in a.diagnostics
+                ],
+            }
+            for a in result.attempts
+        ],
         "point_in_time_eligible": False,
     }

@@ -1,6 +1,6 @@
 # HARNS — Development
 
-**Status:** Phases 1–2 implemented; reference-domain operations are in memory, later integrations remain planned
+**Status:** Phases 1–3 implemented and reviewed; registry and acquisition results remain in memory
 
 Owns contributor, Git, testing, review and documentation-maintenance workflow.
 
@@ -33,7 +33,7 @@ HARNS is intended to be a long-lived project, so development practices should op
 
 ## 3. Current Development Phase
 
-Phases 1–2 implement the Python foundation, canonical instrument registry and versioned universe operations. Acquisition, persistence, financial analytics and the LLM training/runtime pipeline remain future work. Accepted ADRs and conceptual module boundaries are unchanged.
+Phases 1–3 implement the Python foundation, canonical instrument registry, versioned universe operations and daily price acquisition. Persistence, financial analytics and the LLM training/runtime pipeline remain future work. Accepted ADRs and conceptual module boundaries are unchanged.
 
 ### Local Development Commands
 
@@ -882,3 +882,40 @@ uses user-selected aliases, not authoritative instrument-master evidence. No dur
 market data is written. A successful fetch does not establish historical research readiness.
 Runtime dependencies now include yfinance and tzdata, with transitive dependencies locked.
 See DATA_AND_PROVENANCE for acquisition contracts, source checks and limitations.
+
+### Phases 1–3 review and hardening — 2026-11-17
+
+Reviewed configuration/logging, identity and aliases, universe history/frozen selections,
+and price acquisition as one modular monolith. Domain remains independent of SDKs and
+storage; the acquisition port is small and consumed by application orchestration. Existing
+identity conflict, historical visibility, immutable history, idempotency and universe
+protection tests remain green. No architecture rewrite or additional provider was warranted.
+Acquisition intentionally uses the latest registry revision; it is not a historical replay
+API. Replay must use pinned captures and reference revisions, not a fresh acquisition.
+
+Corrected malformed-response handling, typed retry bounds, request identity validation,
+index/equity unit compatibility, Istanbul date boundaries, impossible visibility timestamps,
+structured rejection diagnostics, and SDK missing-data classification. Transformation and
+validation versions advance with the behavior. Cohort audit results and unresolved financial
+limitations are recorded in DATA_AND_PROVENANCE. Header/current-status inconsistencies were
+corrected; an existing mixed-encoding provenance section was repaired to UTF-8.
+
+Security review: no secrets, private course documents, raw market data or generated files
+are included in Git. Network access remains through the installed SDK, with bounded retry
+configuration and no caller-supplied endpoints. Error outcomes expose safe categories;
+source captures remain separate from CLI/log output. SDK calls can exceed a single HTTP
+timeout because one fetch may perform multiple requests. Per-operation hard cancellation,
+source retention rights and durable audit publication remain future concerns.
+
+Verification on Windows, CPython 3.13.18: 120 offline tests passed; Ruff lint and format,
+strict uncached mypy, locked uv sync, source/wheel builds, and isolated Python 3.13 wheel
+startup/reference demos passed. Live cohort/source probes and accepted/rejected CLI checks
+were executed separately, including one retried timeout. This does not claim Linux execution,
+CI success, tick precision, official historical membership or validated corporate actions.
+The built sdist also passed all 120 tests in an isolated environment. Distribution contents were inspected: private references, coverage-audit outputs and secrets paths were absent. No dependency changes or Phase 4 storage implementation were needed.
+
+The initial hardening PR CI passed lint, types, tests and builds on Windows/Linux,
+but isolated wheel installation failed because the offline resolver lacked cached
+registry metadata for tzdata. CI now exports exact runtime versions from uv.lock
+and permits dependency resolution during isolated wheel installation. Both revised
+wheel smoke commands passed locally; their remote status is reported separately.

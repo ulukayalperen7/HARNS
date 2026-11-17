@@ -1,6 +1,7 @@
 """Daily Yahoo adapter. Explicit flags preserve dividend-exclusive source OHLC."""
 
 import json
+import warnings
 from datetime import UTC, datetime
 from importlib.metadata import version
 from typing import Any
@@ -18,7 +19,10 @@ class YahooPrices:
 
     def fetch(self, symbol: str, request: PriceRequest, timeout: float) -> Capture:
         import yfinance as yf  # type: ignore[import-untyped]
-        from yfinance.exceptions import YFRateLimitError  # type: ignore[import-untyped]
+        from yfinance.exceptions import (  # type: ignore[import-untyped]
+            YFRateLimitError,
+            YFTickerMissingError,
+        )
 
         ticker = yf.Ticker(symbol)
         parameters: dict[str, Any] = {
@@ -35,10 +39,17 @@ class YahooPrices:
             "raise_errors": True,
         }
         try:
-            frame = ticker.history(**parameters)
+            # Retain per-call errors without changing yfinance's process-global config.
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore", message="'raise_errors' deprecated.*", category=DeprecationWarning
+                )
+                frame = ticker.history(**parameters)
             metadata = dict(ticker.history_metadata)
         except YFRateLimitError as error:
             raise ProviderError("rate_limit", retryable=True) from error
+        except YFTickerMissingError as error:
+            raise ProviderError("unavailable_or_empty") from error
         except Exception as error:
             # SDK exceptions vary with transport version; retain category, not remote text.
             raise ProviderError(f"transport:{type(error).__name__}", retryable=True) from error
@@ -46,8 +57,13 @@ class YahooPrices:
             raise ProviderError("unavailable_or_empty")
         if getattr(frame.columns, "nlevels", 1) != 1:
             raise ProviderError("unsupported_column_format")
-        if metadata.get("symbol", "").upper() != symbol.upper():
+        if (
+            not isinstance(metadata.get("symbol"), str)
+            or metadata["symbol"].upper() != symbol.upper()
+        ):
             raise ProviderError("symbol_mismatch")
+        if metadata.get("instrumentType") not in {"EQUITY", "INDEX"}:
+            raise ProviderError("unsupported_instrument_type")
         if metadata.get("exchangeName") not in {"IST", "BTS"}:
             raise ProviderError("unverified_venue")
         timezone = metadata.get("exchangeTimezoneName")
@@ -55,13 +71,16 @@ class YahooPrices:
         if timezone != "Europe/Istanbul" or currency != "TRY":
             raise ProviderError("unverified_currency_or_timezone")
         # pandas serializes nonfinite values as null; normalization rejects missing OHLC.
-        rows = json.loads(frame.to_json(orient="records"))
-        for label, row in zip(frame.index, rows, strict=True):
-            row["label"] = label.isoformat()
+        try:
+            rows = json.loads(frame.to_json(orient="records", double_precision=15))
+            for label, row in zip(frame.index, rows, strict=True):
+                row["label"] = label.isoformat()
+        except (ValueError, TypeError, AttributeError) as error:
+            raise ProviderError("invalid_response_format") from error
         return Capture(
             self.name,
             "Yahoo Finance library response",
-            "1",
+            "2",
             version("yfinance"),
             symbol,
             request,
