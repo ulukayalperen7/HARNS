@@ -1,6 +1,6 @@
 # HARNS — Architecture
 
-**Status:** Phases 1–2 foundation and reference-domain operations implemented; data infrastructure and analytics pending
+**Status:** Phases 1–3 implemented; durable storage and analytics pending
 
 Owns module boundaries and dependency direction. [DOMAIN_MODEL](DOMAIN_MODEL.md#canonical-terminology) owns terminology; [DEVELOPMENT](DEVELOPMENT.md#documentation-ownership) identifies all document owners.
 

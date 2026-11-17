@@ -1,6 +1,6 @@
 # HARNS — Domain Model
 
-**Status:** Phase 2 instrument/universe contracts implemented and tested; remaining entities are conceptual
+**Status:** Instrument/universe and daily price contracts implemented; remaining entities are conceptual
 
 Owns canonical terminology and conceptual entities. Wire/data contracts belong to [DATA_AND_PROVENANCE](DATA_AND_PROVENANCE.md); control behavior belongs to [AI_AND_HARNESS](AI_AND_HARNESS.md).
 

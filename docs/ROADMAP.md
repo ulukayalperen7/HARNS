@@ -1,6 +1,6 @@
 # HARNS — Roadmap
 
-**Status:** Phases 1–2 implemented; data acquisition, persistence and remaining M1 research work pending
+**Status:** Phases 1–3 implemented and reviewed; persistence and remaining M1 research work pending
 
 Owns sequencing and milestones. [VISION_SCOPE](VISION_SCOPE.md) owns requirements; later capability ideas are not current implementation commitments.
 
@@ -43,7 +43,7 @@ Work in this dependency order:
 
 Do not build every technical indicator before this scenario. A trading simulation or AI explanation is not required for the first slice.
 
-**Next bounded implementation phase:** Phase 3 — Data Acquisition & Normalization, using the Phase 2 registration and system-universe update boundaries. Resolve the relevant source-access, identity and time-policy prerequisites before calling data research-ready. Phase 4 will implement PostgreSQL persistence and historical snapshot storage. Phase 3 adapters may be developed and tested before durable publication exists, but completing the M1 published research path still requires that persistence. Phases 1–2 do not complete M1 or verify providers, current index membership, storage or model integration.
+**Next bounded implementation phase:** Phase 4 — Storage & Research History. Phase 3 acquisition hardening and the cohort coverage probe are complete; see DATA_AND_PROVENANCE for unresolved research-readiness gates. Resolve the relevant source-access, identity and time-policy prerequisites before calling data research-ready. Phase 4 will implement PostgreSQL persistence and historical snapshot storage. Phase 3 adapters may be developed and tested before durable publication exists, but completing the M1 published research path still requires that persistence. Phases 1–2 do not complete M1 or verify providers, current index membership, storage or model integration.
 
 ### M1 acceptance
 

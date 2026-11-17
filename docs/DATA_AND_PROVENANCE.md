@@ -1,6 +1,6 @@
 # HARNS — Data and Provenance
 
-**Status:** Phase 2 identity/universe operations implemented; live source coverage and storage remain unverified
+**Status:** Phase 3 acquisition hardened; cohort source coverage checked, research-readiness and storage gates remain open
 
 Owns data contracts, time semantics, provenance, snapshots and storage policy. Entity meanings are owned by [DOMAIN_MODEL](DOMAIN_MODEL.md); research use is governed by [RESEARCH_AND_BACKTESTING](RESEARCH_AND_BACKTESTING.md).
 
@@ -823,7 +823,7 @@ The daily price pipeline is implemented in `domain/prices.py`, `application/acqu
 and `data/{providers,yahoo,normalization,validation}.py`. Providers are configured as an
 ordered tuple passed to `acquire`; capabilities and a single alias spanning the entire
 exclusive request range must match. Split alias periods must be requested separately.
-Retries are bounded (0�3), timeout is passed to the SDK, and backoff is bounded.
+Retries are bounded (0–3), timeout is passed to the SDK, and backoff is bounded.
 The SDK can perform several HTTP calls per fetch; this is a per-request timeout,
 not a hard wall-clock deadline. Failed and rejected captures remain in attempt records.
 Fallback selects one whole compatible response; it never stitches providers together.
@@ -879,3 +879,87 @@ This verifies those requests only, not full BIST coverage or real-time availabil
   Vintage/revision and publication timing remain separate requirements.
 - Official index membership synchronization, news and transcripts remain deferred.
   No verified membership source or licensed text corpus was introduced.
+
+## Phase 3 hardening and cohort coverage review (2026-11-17)
+
+The cohort was read locally from page 3 of `Engineering Economics Project_2026_CSE-481.pdf`.
+The document does not mandate a single historical price range. This review selected
+`[2021-01-01, 2026-11-17)` for a five-year coverage probe; it is not a course requirement.
+The separate six-stock trading challenge specifies a different 2025–2026 window and was
+not used to redefine the 30-stock cohort. The cohort is not official historical index membership.
+
+All 31 configured Yahoo symbols (30 equities plus XU100) returned source responses.
+All had 1,469 date labels, with identical date sets, spanning 2021-01-04 to 2026-11-16.
+No symbol was unavailable in that audit, and no response had a truncated start/end range
+relative to its peers. This does not verify an official trading calendar or predecessor identity.
+In particular, TRALT's returned earlier history is not independent evidence of a historical
+alias or unchanged legal listing. Historical identity reconciliation remains required.
+
+Nine equity responses passed the whole-response pipeline. Twenty-one equities and XU100
+were rejected for missing OHLC, as detailed below. These are source-quality failures, not
+missing tickers. No null row was removed or filled to make a response pass. A later ASELS
+CLI check encountered one transport timeout, retried, then reported the dated missing-OHLC
+rejection. A separate XU100 short-window check (November 2–6) passed with five bars.
+
+| Symbol | Source rows with non-null OHLC | Missing OHLC dates | Whole-response result |
+|---|---:|---|---|
+| ASELS.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| TUPRS.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| BIMAS.IS | 1469 / 1469 | None observed | Accepted with warnings |
+| THYAO.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| AKBNK.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| KCHOL.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| EREGL.IS | 1469 / 1469 | None observed | Accepted with warnings |
+| TCELL.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| CCOLA.IS | 1469 / 1469 | None observed | Accepted with warnings |
+| MGROS.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| SASA.IS | 1469 / 1469 | None observed | Accepted with warnings |
+| TRALT.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| FROTO.IS | 1469 / 1469 | None observed | Accepted with warnings |
+| ENKAI.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| PGSUS.IS | 1469 / 1469 | None observed | Accepted with warnings |
+| MPARK.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| EKGYO.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| GUBRF.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| TURSG.IS | 1469 / 1469 | None observed | Accepted with warnings |
+| ENJSA.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| TTKOM.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| OYAKC.IS | 1469 / 1469 | None observed | Accepted with warnings |
+| AKSEN.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| ISMEN.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| ARCLK.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| ECILC.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| MAVI.IS | 1469 / 1469 | None observed | Accepted with warnings |
+| PETKM.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| TOASO.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| KRDMD.IS | 1468 / 1469 | 2024-04-09 | Rejected |
+| XU100.IS | 1465 / 1469 | 2021-04-02, 2023-12-25, 2024-12-25, 2025-12-25 | Rejected |
+
+Non-null OHLC counts alone are not a financial-correctness certification. Without an
+official schedule, we cannot determine whether each null label represents a missing
+session, an erroneous label, a suspension or another source defect, nor certify absent
+sessions not returned at all. The four XU100 null dates are particularly suspicious and
+must not be treated as verified nontrading days. Raw captures and audit output remain in
+ignored `tmp/`; only this summary is versioned.
+
+Hardening preserves structured diagnostics on rejected attempts, exposes dated errors
+in CLI JSON, rejects malformed row/label shapes safely, distinguishes source unavailability
+from retryable rate limits, and handles the SDK's specific deprecated raise_errors warning
+without changing global SDK configuration. Unknown asset types and index/equity unit
+mismatches fail. Numeric source capture uses 15 decimal places rather than pandas' default
+10. Price units and volume units remain separate; original tick-level precision and
+independent split-volume correctness are not certified. Adapter, normalization and
+validation versions are now 2; capture serialization remains labeled library-response JSON.
+
+The yfinance [adjustment documentation](https://ranaroussi.github.io/yfinance/advanced/price_adjustment.html)
+confirms that auto_adjust=False still returns split-adjusted OHLC, not original traded
+prices, alongside dividend-adjusted Adj Close. HARNS never substitutes Adj Close or adds
+dividends. Latest-vintage split adjustments, bonus/rights treatment, original publication
+timing, index variant and original share-volume basis are still not independently verified.
+No historical signal eligibility is granted. Visibility rejects naive or temporally
+impossible observation/publication times; completeness and calendar warnings remain.
+
+Before research-ready publication, resolve official sessions/half-days, dated aliases,
+corporate-action factors and availability evidence, and permitted source retention/redistribution.
+Phase 4 must preserve failed captures/diagnostics and prevent acquisition acceptance from
+being mistaken for research-ready snapshot publication. No Phase 4 storage was implemented.
