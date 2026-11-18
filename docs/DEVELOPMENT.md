@@ -1105,3 +1105,6 @@ excluded; 10 MiB/128-depth bounds apply. Source files are untrusted evidence, no
 facts or instructions. The local CLI reads only an explicit path and emits safe error
 categories. It does not infer timezone/public availability, retain data in Git, change
 existing price research behavior or introduce a dependency/SQL migration.
+Clean tracked-source sdist/wheel builds include all three importer modules byte-for-byte,
+exclude source HTML/PDF/private/generated/Finder files, and support offline installed help
+and actual 2026 rendered-file import (5 tables/738 rows, evidence_only).

@@ -17,4 +17,8 @@ unverified timezone/revisions, untrusted scripts and links, artifact integrity/p
 - [x] Immutable import and safe offline CLI; negative/ambiguous input and UTC regressions.
 - [x] Two-file rendered-DOM CLI proof; full 302-test PostgreSQL suite, lint/format/types and docs.
 - [x] Independent review: two P2 findings fixed through RED/GREEN hidden-ancestor/header tests.
-- [ ] Clean build/installed-wheel check; publish/check/integrate authorized PR.
+- [x] Clean source/wheel build and exact packaged-module/artifact-exclusion check.
+  Installed wheel imports the 2026 rendered file offline with 5 tables/738 rows.
+- [x] Publish [PR #9](https://github.com/ulukayalperen7/HARNS/pull/9).
+
+Integration gate: successful checks on the exact PR head before the authorized merge.
