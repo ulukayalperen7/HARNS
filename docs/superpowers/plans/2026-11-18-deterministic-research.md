@@ -65,4 +65,15 @@ Files: `src/harns/application/research.py`, `src/harns/interfaces/cli.py`,
   explicit artifact directory; test errors without leaking connection information.
 - [x] Document reproducible local commands, current limits and measured verification.
 - [x] Run all checks and a real local capture → report → replay demonstration.
-- [ ] Review the branch, commit and push/open a reviewable PR without merging.
+- [x] Review the branch, commit and push/open a reviewable PR without merging.
+
+## Completion evidence
+
+Independent branch review found no issues requiring changes. Local verification:
+158 tests including isolated PostgreSQL 17, Ruff lint/format, strict uncached mypy,
+locked environment sync and source/wheel builds passed. Packaged SQL migrations,
+installed-wheel startup/migration and live capture → quality gate → descriptive
+measurement → idempotent retry → stored replay were exercised. The live three-stock
+retail group remains blocked; the explicitly selected two-stock demonstration is not
+course completion. Branch: `feature/deterministic-research`;
+review: https://github.com/ulukayalperen7/HARNS/pull/2. Remote CI is verified separately.
