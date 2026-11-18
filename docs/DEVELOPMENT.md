@@ -1010,6 +1010,9 @@ study/calendar bounds, missing prices and quarantine lineage, future-price invar
 artifact integrity, retry conflicts, secret-safe errors and cross-connection stored replay.
 The independent reviewer found no important issue and passed 53 focused calculation,
 application and CLI tests. Existing SQL tables and replay protocols are reused.
+Ruff lint/format and strict uncached mypy pass. The clean tracked-source sdist/wheel
+build includes the workflow module and both existing SQL migrations, excludes private/
+generated/Finder files, and supports installed `weekday --help` with offline dependencies.
 
 The local THYAO demonstration invokes only pinned artifacts: strict mode stores
 ANALYSIS_UNSAFE with no calculations; descriptive mode stores INVESTIGATE with 21 events

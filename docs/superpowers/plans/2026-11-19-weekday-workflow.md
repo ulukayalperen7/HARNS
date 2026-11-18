@@ -22,4 +22,7 @@ future metadata leakage, corrupted artifacts, retry conflicts and cross-connecti
 - [x] Demonstrate strict block, descriptive pinned THYAO result, identical retry/replay.
 - [x] Update owning docs; lint/format and uncached strict mypy pass.
 - [x] Fresh review: no important findings; reviewer passed 53 focused tests.
-- [ ] Build and installed-wheel verification; publish PR, verify CI and integrate authorized work.
+- [x] Clean tracked-source sdist/wheel build, package inspection and offline installed CLI help.
+- [x] Publish [PR #6](https://github.com/ulukayalperen7/HARNS/pull/6).
+
+Integration gate: successful CI on the exact PR head before the authorized merge.
