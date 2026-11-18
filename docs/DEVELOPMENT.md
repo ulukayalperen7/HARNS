@@ -1049,7 +1049,7 @@ are excluded for missing data/Bollinger warm-up. Repeated calculation matches ex
 indicator and classification prefixes through 2025-12-31 are identical when later history
 is present. These are correlated, latest-vintage descriptive measurements without a
 profitability/significance claim or strict eligibility. Capture, indicators and full
-results remain private ignored artifacts; no stored technical-run/CLI path is claimed.
+results remain private ignored artifacts; stored workflow verification is recorded below.
 Clean tracked-source sdist/wheel builds include both new analytics modules and exclude
 private/generated/Finder files. The installed technical core runs with offline dependency
 resolution outside the repository. No additional network/credential/SQL boundary is added.
@@ -1072,3 +1072,6 @@ calls. No new dependency, migration or remote credential surface is introduced; 
 provider metadata stays outside report evidence. This does not complete the remaining
 technical families or establish strict historical eligibility. Source/full outputs remain
 ignored private artifacts.
+Ruff lint/format and strict uncached mypy pass. Clean tracked-source sdist/wheel builds
+include the shared loader and both workflow modules byte-for-byte, exclude private/
+generated/Finder files, and support installed `reversal --help` with offline dependencies.

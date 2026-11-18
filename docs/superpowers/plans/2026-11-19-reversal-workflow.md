@@ -18,4 +18,7 @@ calendar bounds and gaps, future prices/current metadata, corruption, retries an
 - [x] PostgreSQL/CLI tests and live pinned ASELS strict/descriptive/retry/replay demonstration.
 - [x] Full suite: 278 passed with PostgreSQL 17; owning docs updated.
 - [x] Fresh independent review: no important findings, 46 focused tests passed.
-- [ ] Lint/format/types, clean build/offline installed check; publish/check/integrate PR.
+- [x] Lint/format/types, clean build, byte-for-byte module/artifact inspection and offline
+  installed CLI check; publish [PR #8](https://github.com/ulukayalperen7/HARNS/pull/8).
+
+Integration gate: successful checks on the exact PR head before the authorized merge.
