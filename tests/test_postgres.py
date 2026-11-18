@@ -187,3 +187,40 @@ def test_weekday_workflow_persists_retries_and_replays_across_connections(
             calendar=bist_calendar(),
             descriptive=True,
         )
+
+
+def test_reversal_workflow_persists_and_replays_across_connections(
+    postgres_store: PostgresResearchStore, tmp_path: Path
+) -> None:
+    from harns.application.research import replay_run
+    from harns.application.reversal_research import run_reversal
+    from tests.test_reversal_research import config
+    from tests.test_weekday_research import inputs
+
+    artifacts, _, snapshot, _ = inputs(tmp_path)
+    postgres_store.publish(snapshot)
+    attempt = uuid4()
+    run = run_reversal(
+        attempt,
+        snapshot.snapshot_id,
+        config(),
+        artifacts,
+        postgres_store,
+        calendar=bist_calendar(),
+        descriptive=True,
+    )
+    reopened = PostgresResearchStore(postgres_store.dsn, schema=postgres_store.schema)
+    assert reopened.get_run(run.run_id) == run
+    assert replay_run(run.run_id, artifacts, reopened)["analytical_state"] == "INVESTIGATE"
+    assert (
+        run_reversal(
+            attempt,
+            snapshot.snapshot_id,
+            config(),
+            artifacts,
+            reopened,
+            calendar=bist_calendar(),
+            descriptive=True,
+        )
+        == run
+    )

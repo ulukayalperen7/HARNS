@@ -121,6 +121,33 @@ apply unchanged. Successful descriptive output remains INCONCLUSIVE / INVESTIGAT
 Multi-stock/regime comparisons, statistical robustness and strict temporal eligibility
 remain incomplete.
 
+## Stored technical reversal research
+
+```shell
+uv run --locked harns reversal --snapshot <SNAPSHOT_ID> --start 2024-01-01 --as-of 2026-09-10 --descriptive --artifacts artifacts/research
+uv run --locked harns replay <RUN_ID> --artifacts artifacts/research
+```
+
+The command measures the [lower-band technical pilot](RESEARCH_AND_BACKTESTING.md#implemented-lower-band-technical-pilot)
+over one pinned OHLC snapshot. It uses the shared single-series price quality policy
+with `weekday`, plus archived volume-unit agreement. Current source snapshots remain
+blocked in strict mode; rejected snapshots are never automatically quarantined. Missing
+prices remain scheduled gaps and indicator histories restart after them. Source history
+before study start can warm indicators; unavailable history is not invented.
+
+CLI defaults are horizons 1/3/5/10, high-volume ratio 1.5 and small-sample threshold 20;
+override them with `--horizons`, `--high-volume-ratio`, `--min-sample`. The complete
+IndicatorConfig defaults are stored in the report; the CLI exposes no indicator-tuning
+flags. The report pins snapshot/calendar/configuration and indicator/calculation/workflow
+versions, retains cohort unknowns and incomplete outcomes, and records source/quarantine
+evidence and limitations. Same-attempt retries and replay follow the existing protocol
+and exit codes. Operational errors do not publish completed results.
+
+Successful descriptive output remains INCONCLUSIVE / INVESTIGATE. Counts and endpoint
+hit rates do not imply independent observations, significance, achievable fills or
+profitability. Other technical families, statistical/regime evaluation, source/time
+verification and MCP exposure remain pending.
+
 ## Explicit missing-OHLC quarantine
 
 Strict acquisition rejects an entire response containing null OHLC. To retain usable

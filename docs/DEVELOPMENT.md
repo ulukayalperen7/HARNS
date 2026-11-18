@@ -1049,7 +1049,29 @@ are excluded for missing data/Bollinger warm-up. Repeated calculation matches ex
 indicator and classification prefixes through 2025-12-31 are identical when later history
 is present. These are correlated, latest-vintage descriptive measurements without a
 profitability/significance claim or strict eligibility. Capture, indicators and full
-results remain private ignored artifacts; no stored technical-run/CLI path is claimed.
+results remain private ignored artifacts; stored workflow verification is recorded below.
 Clean tracked-source sdist/wheel builds include both new analytics modules and exclude
 private/generated/Finder files. The installed technical core runs with offline dependency
 resolution outside the repository. No additional network/credential/SQL boundary is added.
+
+### Stored technical workflow verification — 2026-11-19
+
+The `reversal` CLI/application workflow reuses the single-series price-quality loader
+with weekday research, adds volume-unit compatibility, and publishes through existing
+run/artifact storage. The full suite passes 278 tests with isolated PostgreSQL 17, including
+technical cross-connection retry/replay, strict/rejected/semantic gates, gaps, provenance,
+future-value invariance, safe failures and report integrity. Independent review found
+no important issue and passed 46 focused weekday/technical/CLI tests. Existing weekday
+strict and descriptive THYAO completed runs return exactly the same identities/report
+hashes under matching-attempt recomputation, verifying preserved report behavior.
+
+Pinned ASELS CLI execution produces strict ANALYSIS_UNSAFE without measurements and
+descriptive INVESTIGATE with 36 events, exactly matching the pure calculator's recorded
+output. Both modes pass matching-attempt retry and stored replay without provider/model
+calls. No new dependency, migration or remote credential surface is introduced; current
+provider metadata stays outside report evidence. This does not complete the remaining
+technical families or establish strict historical eligibility. Source/full outputs remain
+ignored private artifacts.
+Ruff lint/format and strict uncached mypy pass. Clean tracked-source sdist/wheel builds
+include the shared loader and both workflow modules byte-for-byte, exclude private/
+generated/Finder files, and support installed `reversal --help` with offline dependencies.

@@ -1,0 +1,155 @@
+"""Shared quality policy for pinned single-series daily price research."""
+
+import json
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from uuid import UUID
+
+from harns.application.snapshots import (
+    ArtifactRef,
+    ArtifactStore,
+    SnapshotManifest,
+    SnapshotRepository,
+    canonical_json,
+)
+from harns.data.validation import Diagnostic, validate
+from harns.domain.calendar import CalendarCoverageError, MarketCalendar
+from harns.domain.prices import BASIS, PriceBar, PriceRequest
+from harns.storage.prices import decode_prices
+
+
+@dataclass(frozen=True)
+class PriceResearchInput:
+    snapshot: SnapshotManifest
+    bars: tuple[PriceBar, ...]
+    sessions: tuple[date, ...]
+    calendar_ref: ArtifactRef
+    coverage: dict[str, object]
+    source_quality: dict[str, object]
+    diagnostics: tuple[Diagnostic, ...]
+    blocked: tuple[str, ...]
+    warnings: tuple[str, ...]
+
+
+def load_price_research(
+    snapshot_id: UUID,
+    start: date,
+    as_of: date,
+    artifacts: ArtifactStore,
+    repository: SnapshotRepository,
+    *,
+    calendar: MarketCalendar,
+    descriptive: bool,
+) -> PriceResearchInput:
+    snapshot = repository.get_snapshot(snapshot_id)
+    details = json.loads(snapshot.details_json)
+    blocked = []
+    if snapshot.prices is None:
+        blocked.append("rejected_price_snapshot")
+    if not descriptive and not snapshot.point_in_time_eligible:
+        blocked.append("point_in_time_eligibility_unverified")
+    if details.get("venue") != calendar.venue or details.get("timezone") != calendar.timezone:
+        blocked.append("calendar_venue_or_timezone_mismatch")
+    if (
+        details.get("dataset_type") != "daily_prices"
+        or details.get("interval") != "1d"
+        or details.get("basis") != BASIS
+        or details.get("price_unit") not in {"quote-per-share", "index-points"}
+        or not details.get("currency")
+        or details.get("quote_asset") != details.get("currency")
+    ):
+        blocked.append("incompatible_price_semantics")
+    source_start = date.fromisoformat(details["start"])
+    if not calendar.coverage.contains(start) or not calendar.coverage.contains(as_of):
+        raise CalendarCoverageError("study dates outside calendar coverage")
+    # Preserve archived warm-up and the prior-week close needed by weekday research.
+    warmup = max(calendar.coverage.start, start - timedelta(days=7))
+    sessions = calendar.sessions(min(source_start, warmup), as_of + timedelta(days=1))
+    calendar_ref = artifacts.put(canonical_json(calendar.to_dict()))
+    artifacts.read(calendar_ref)
+    expected = frozenset(sessions)
+    observed: tuple[PriceBar, ...] = ()
+    diagnostics: tuple[Diagnostic, ...] = ()
+    if snapshot.prices is not None:
+        bars = decode_prices(artifacts.read(snapshot.prices))
+        if len(bars) != snapshot.row_count or any(
+            bar.instrument_id != snapshot.instrument_id for bar in bars
+        ):
+            raise ValueError("snapshot price identity/count mismatch")
+        if len({bar.session_date for bar in bars}) != len(bars):
+            raise ValueError("duplicate snapshot sessions")
+        observed = tuple(bar for bar in bars if bar.session_date <= as_of)
+        if any(
+            (bar.timezone, bar.currency, bar.basis, bar.price_unit)
+            != (details["timezone"], details["currency"], details["basis"], details["price_unit"])
+            for bar in observed
+        ):
+            blocked.append("bar_manifest_semantics_mismatch")
+        request = PriceRequest(
+            snapshot.instrument_id,
+            source_start,
+            date.fromisoformat(details["end_exclusive"]),
+            details["interval"],
+            details["basis"],
+        )
+        diagnostics = validate(
+            observed,
+            request,
+            details["currency"],
+            datetime.fromisoformat(details["fetched_at"]),
+            expected,
+        )
+        if any(item.severity == "error" for item in diagnostics):
+            blocked.append("invalid_price_data")
+    observed_dates = frozenset(bar.session_date for bar in observed)
+    unexpected = sorted(observed_dates - expected)
+    if unexpected:
+        blocked.append("unexpected_session_labels")
+    warnings = [
+        "exceptional_closures_unverified",
+        "session_close_and_publication_time_unverified",
+        "latest_vintage_not_point_in_time",
+        "instrument_identity_requires_source_verification",
+    ]
+    if details.get("derivation"):
+        warnings.append("explicit_missing_ohlc_quarantine")
+    coverage: dict[str, object] = {
+        "start": sessions[0] if sessions else None,
+        "end": sessions[-1] if sessions else None,
+        "source_rejected": snapshot.prices is None,
+        "missing_sessions": sorted(expected - observed_dates) if snapshot.prices else None,
+        "unexpected_sessions": unexpected,
+    }
+    quality = {
+        key: details.get(key)
+        for key in (
+            "provider",
+            "source",
+            "venue",
+            "quote_asset",
+            "currency",
+            "basis",
+            "timezone",
+            "price_unit",
+            "interval",
+            "adapter_version",
+            "library_version",
+            "normalization_version",
+            "validation_version",
+            "start",
+            "end_exclusive",
+            "derivation",
+            "point_in_time_eligible",
+        )
+    }
+    return PriceResearchInput(
+        snapshot,
+        observed,
+        sessions,
+        calendar_ref,
+        coverage,
+        quality,
+        diagnostics,
+        tuple(blocked),
+        tuple(warnings),
+    )
