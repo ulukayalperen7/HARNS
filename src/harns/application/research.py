@@ -142,7 +142,7 @@ def run_catchup(
     stages.extend(("EVIDENCE_ASSEMBLED", "RISK_REVIEWED", "CLOSED"))
     report = {
         "workflow": "sector_catchup_price_event_study",
-        "workflow_version": "2",
+        "workflow_version": "3",
         "calculation_version": "1",
         "decimal_precision": 28,
         "mode": "descriptive_latest_vintage" if descriptive else "strict",
@@ -171,7 +171,12 @@ def run_catchup(
             "peer_median_is_not_portfolio",
             "historical_event_study_not_trading_backtest",
             "fixed_peer_group_selection_limitations",
-        ],
+        ]
+        + (
+            ["explicit_missing_ohlc_quarantine"]
+            if any(item.get("derivation") for item in metadata)
+            else []
+        ),
         "source_quality": [
             {
                 "snapshot_id": str(snapshot.snapshot_id),
@@ -180,6 +185,8 @@ def run_catchup(
                     for key in (
                         "provider",
                         "venue",
+                        "quote_asset",
+                        "derivation",
                         "source",
                         "adapter_version",
                         "library_version",

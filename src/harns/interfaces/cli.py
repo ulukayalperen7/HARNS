@@ -40,6 +40,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     capture.add_argument("--end", type=date.fromisoformat, required=True)
     capture.add_argument("--index", action="store_true")
     capture.add_argument("--artifacts", type=Path, required=True)
+    quarantine = commands.add_parser(
+        "quarantine", help="Explicitly exclude archived null-OHLC rows"
+    )
+    quarantine.add_argument("snapshot_id", type=UUID)
+    quarantine.add_argument("--attempt-id", type=UUID)
+    quarantine.add_argument("--artifacts", type=Path, required=True)
     catchup = commands.add_parser("catch-up", help="Run a pinned price-only catch-up event study")
     catchup.add_argument("--snapshot", type=UUID, action="append", required=True)
     catchup.add_argument("--start", type=date.fromisoformat, required=True)
@@ -85,7 +91,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         return 0
-    if arguments.command in {"storage-init", "capture", "catch-up", "replay"}:
+    if arguments.command in {"storage-init", "capture", "quarantine", "catch-up", "replay"}:
         from harns.interfaces.research import run_command
 
         return run_command(arguments)

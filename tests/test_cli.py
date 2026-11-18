@@ -159,3 +159,10 @@ def test_calendar_command_rejects_unsupported_coverage(run_cli: RunCli) -> None:
     result = run_cli("calendar", "--start", "2027-01-01", "--end", "2027-01-10")
     assert result.returncode == 2
     assert "calendar coverage" in result.stderr
+
+
+def test_quarantine_help_describes_explicit_transform_without_database(run_cli: RunCli) -> None:
+    result = run_cli("quarantine", "--help")
+    assert result.returncode == 0
+    assert "snapshot_id" in result.stdout
+    assert "--attempt-id" in result.stdout

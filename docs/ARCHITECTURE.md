@@ -154,6 +154,12 @@ persistence and shared artifact hosting remain pending. Operational details are 
 and research consume an explicit calendar, with market selection at composition. The
 calendar never infers traded prices, completed-bar availability or corporate-action policy.
 
+`data/quarantine.py` identifies missing-OHLC rows without changing retained prices.
+`application/quarantine.py` validates an archived rejection against its expected market
+semantics and publishes a separate derivative with parent/exclusion lineage. The explicit
+CLI operation never fetches data. Acquisition remains strict; research retains calendar
+gaps and exposes quarantine provenance. Historical eligibility remains blocked.
+
 ```text
 interfaces -> application/harness
 application/harness -> research/scenarios, strategies, historical evaluation, evidence
@@ -499,5 +505,6 @@ Daily price acquisition now follows `application/acquisition.py` through the sma
 `data/providers.py` port. `data/yahoo.py` owns SDK transport and source captures;
 `data/normalization.py` converts labeled responses into `domain/prices.py` contracts;
 `data/validation.py` checks financial quality separately. The CLI delegates to
-`application/price_demo.py`. Persistence and research-ready snapshot publication remain
-Phase 4 work. Unknown session/availability and adjustment evidence block historical use.
+`application/price_demo.py`. Snapshot metadata and local artifact publication use the
+storage adapters described above. Unknown session-end/availability and adjustment evidence
+block strict historical use; shared deployment and complete Phase 4 work remain pending.

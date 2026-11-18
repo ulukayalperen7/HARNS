@@ -850,8 +850,8 @@ Fallback selects one whole compatible response; it never stitches providers toge
 
 `Capture` retains immutable JSON bytes of the **library response**, provider metadata,
 source/library/adapter versions, request parameters, fetched time and SHA-256. These are
-not original Yahoo HTTP bytes. Phase 4 must persist captures and diagnostics before
-publishing snapshots. No database, object upload or dataset publication exists yet.
+not original Yahoo HTTP bytes. The local publication path persists captures and
+diagnostics before committing PostgreSQL snapshot metadata; see the operational guide.
 
 Yahoo `auto_adjust=False`, `back_adjust=False`, `repair=False`, `actions=True` and
 `keepna=True` are explicit. Adj Close stays in capture and is never substituted for
@@ -859,11 +859,11 @@ OHLC. The canonical basis is provider split-adjusted, dividend-exclusive, latest
 HARNS does not reconstruct original traded prices or validate all rights/bonus events.
 Corporate-action fields retain missing versus zero. Index activity is not labeled shares.
 
-Successful acquisition is **not research readiness**. No versioned official session
-schedule has been integrated. Session labels are retained, bar-end timestamp and known_at
-remain unknown, gaps/completeness are explicitly unverified, and historical visibility
-fails closed. A caller may validate against explicit expected session dates; no weekday
-heuristic or forward filling is used. Current back-adjustments may embed later events.
+Successful acquisition is **not research readiness**. The versioned BIST scheduled-session
+reference covers 2024–2026. Session labels are retained, bar-end timestamp and known_at
+remain unknown, exceptional closures are unverified, and historical visibility fails
+closed. Validation uses explicit expected session dates; no weekday heuristic or forward
+filling is used. Current back-adjustments may embed later events.
 Do not use these outputs for point-in-time signals or claim independently verified
 corporate-action correctness. `PriceBar.visible` additionally requires explicit adjustment
 verification and established observation/publication instants; acquisition never grants it.
@@ -979,7 +979,33 @@ timing, index variant and original share-volume basis are still not independentl
 No historical signal eligibility is granted. Visibility rejects naive or temporally
 impossible observation/publication times; completeness and calendar warnings remain.
 
-Before research-ready publication, resolve official sessions/half-days, dated aliases,
+Before research-ready publication, verify exceptional closures, dated aliases,
 corporate-action factors and availability evidence, and permitted source retention/redistribution.
-Phase 4 must preserve failed captures/diagnostics and prevent acquisition acceptance from
-being mistaken for research-ready snapshot publication. No Phase 4 storage was implemented.
+Local publication preserves failed captures/diagnostics and never grants historical eligibility.
+
+## Missing-OHLC source feasibility and quarantine
+
+On 18 November 2026, narrow and full-period Yahoo requests both returned null OHLC for
+MGROS on 9 April 2024 and XU100 on 25 December 2024/2025. Direct Yahoo chart quote arrays
+also contained null values on those dates. This identifies an upstream data gap rather
+than a normalization/window-selection defect; it does not establish the missing prices.
+These are scheduled sessions in the pinned calendar.
+
+Yahoo [price repair](https://ranaroussi.github.io/yfinance/advanced/price_repair.html)
+can reconstruct bars from finer intervals and admits false positives. HARNS keeps
+`repair=False`. Borsa İstanbul provides [data access information](https://www.borsaistanbul.com/en/data)
+and [historical data sales](https://www.borsaistanbul.com/en/data/historical-data-sales);
+its [reuse terms](https://www.borsaistanbul.com/en/copyright-and-disclaimer-notice)
+require review before ingestion. İş Yatırım's
+[historical-price page](https://www.isyatirim.com.tr/tr-tr/analiz/hisse/Sayfalar/Tarihsel-Fiyat-Bilgileri.aspx)
+attributes data to Matriks. Automated reuse permission and compatible complete OHLC
+semantics are not established. No additional provider or cross-source fill is implemented.
+
+An explicit quarantine operation can derive valid-row prices from an archived
+missing-OHLC rejection. It preserves the exact raw artifact and rejected parent, requires
+archived expected currency, fully validates retained bars, and records each excluded
+scheduled date/zero-based source position/missing field. Invalid labels, retained values,
+market semantics or excluded non-sessions block publication. The derivative is separate,
+versioned provenance, never a repaired source claim. Strict eligibility remains false.
+Research keeps the full calendar and excludes affected windows. See
+[commands and limits](DETERMINISTIC_RESEARCH.md#explicit-missing-ohlc-quarantine).
