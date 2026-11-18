@@ -1050,3 +1050,6 @@ indicator and classification prefixes through 2025-12-31 are identical when late
 is present. These are correlated, latest-vintage descriptive measurements without a
 profitability/significance claim or strict eligibility. Capture, indicators and full
 results remain private ignored artifacts; no stored technical-run/CLI path is claimed.
+Clean tracked-source sdist/wheel builds include both new analytics modules and exclude
+private/generated/Finder files. The installed technical core runs with offline dependency
+resolution outside the repository. No additional network/credential/SQL boundary is added.

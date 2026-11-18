@@ -18,4 +18,7 @@ unknowns, outcome availability and future-data independence.
 - [x] Pinned ASELS descriptive probe and owning docs; 265-test PostgreSQL suite,
   lint/format and strict uncached types pass.
 - [x] Fresh independent review: no actionable findings, 32 targeted tests passed.
-- [ ] Clean build/installed-module checks, publish/check/integrate authorized PR.
+- [x] Clean source/wheel build, artifact-exclusion inspection and offline installed-module checks.
+- [x] Publish [PR #7](https://github.com/ulukayalperen7/HARNS/pull/7).
+
+Integration gate: successful CI on the exact PR head before the authorized merge.
