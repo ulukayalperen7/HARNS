@@ -166,6 +166,12 @@ PostgreSQL tables and stored replay. `analytics/weekday.py` owns selection/stati
 the use case owns quality gates, safe source evidence and publication. CLI composition
 adds no provider/model calls and cannot grant strict historical eligibility.
 
+`analytics/indicators.py` owns daily indicator formulas, warm-up and gap-reset state.
+`analytics/reversal.py` owns lower-band event/cohort classification and forward endpoint
+measurements on the same scheduled grid. Both are pure and cutoff-controlled; provider,
+artifact and run orchestration remain outside these calculators. This technical pilot
+has no stored workflow or CLI integration yet.
+
 ```text
 interfaces -> application/harness
 application/harness -> research/scenarios, strategies, historical evaluation, evidence

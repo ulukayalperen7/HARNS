@@ -229,6 +229,61 @@ Important principle:
 
 It is a historical event that must be measured. A trough/pivot confirmed using later bars is available only at confirmation time; do not backdate detection to the visual extremum. Reversal strength is an outcome, not a contemporaneous input.
 
+### Implemented lower-band technical pilot
+
+`analytics/indicators.py` implements pure daily indicator calculation over `PriceBar`
+inputs and an independent sorted unique scheduled-session grid. `analytics/reversal.py`
+measures lower-Bollinger touches and two combined cohorts. These functions perform no
+network/storage/model calls. Inputs must represent one instrument with compatible
+OHLC/volume semantics. No strict historical eligibility is granted by calculation.
+
+The declared pilot conventions are:
+
+| Indicator | Default and exact convention |
+|---|---|
+| Bollinger | 20 close SMA, population variance (divisor N), ±2 standard deviations; current completed close included |
+| RSI | 14 close changes; seed mean gain/loss, then Wilder smoothing; `100*gain/(gain+loss)`, both zero =>50 |
+| ATR | 10 true ranges; first bar uses high-low, seed mean then Wilder smoothing |
+| Supertrend | ATR multiplier3; bearish initialization at first valid ATR; prior-close/final-band updates and strict band-break direction changes; warm-up direction None |
+| Relative volume | Current volume / preceding 20 scheduled volumes' mean, excluding current; unknown input or zero baseline =>None |
+| RSI trough | Strict local minimum at t-1 using t-2,t-1,t; recorded only on confirmation t with separate pivot date |
+| Ichimoku | High/low midpoints 9/26/52; displayed spans at t use values computed at t-26; no future close/backshifted feature |
+
+The calculation uses a fixed 28-digit Decimal context. Missing scheduled OHLC resets
+all histories/state; it never becomes a skipped date or interpolated price. Missing
+volume affects volume confirmation, not valid price indicators. Unavailable values
+remain None until the required continuous history exists. Parameters/seeds are declared
+HARNS conventions, not optimized settings or a guarantee of chart-platform parity.
+
+Formula-family references: TradingView's [Bollinger](https://www.tradingview.com/support/solutions/43000501840-bollinger-bands-bb/),
+[RSI](https://www.tradingview.com/support/solutions/43000502338-relative-strength-index-rsi/),
+[ATR](https://www.tradingview.com/support/solutions/43000501823-average-true-range-atr/),
+[Supertrend](https://www.tradingview.com/support/solutions/43000634738-supertrend/) and
+[Ichimoku](https://www.tradingview.com/support/solutions/43000589152-ichimoku-cloud/) documentation.
+HARNS does not copy indicator-library code or introduce a numerical TA dependency for
+this bounded, hand-tested Decimal implementation.
+
+A touch is `low <= current lower band`, recognized after bar close. Keep every touch,
+including consecutive touches. Three cohorts share the same touch-day close anchor:
+
+- all lower-band touches;
+- touch plus a prior-day RSI trough **newly confirmed today** and current relative
+  volume >=1.5; a touch on the pivot day is never retrospectively relabeled;
+- touch plus bearish Supertrend and close below both displayed cloud spans.
+
+Unknown cohort inputs are None, distinct from false; summaries report those counts.
+Returns at 1/3/5/10 scheduled sessions are endpoint close ratios minus one, not the
+maximum rise within the window. Missing intermediate OHLC or an incomplete horizon
+produces a retained unavailable outcome, excluded from mean/median and success counts.
+Strictly positive endpoint return is a success; zero/negative is a failure. Report
+completed/incomplete and small-sample flags (default fewer than 20 completed), not just
+hit rates. Overlapping events are correlated, multiple testing remains a risk, and no
+significance, stability, executable-fill or investment-advice conclusion is generated.
+
+This core covers only the sample-question lower-band comparison. A pinned-snapshot
+workflow/CLI/MCP tool, other Bollinger families, KAMA, support/resistance and the remaining
+technical event families remain implementation work. It does not complete Scenario 3.
+
 ---
 
 ## 8. Scenario 4 — Quarterly Fundamental Change and Price Reaction
