@@ -189,3 +189,55 @@ def test_order_and_incomplete_bar_rejection() -> None:
     assert "unordered" in {d.code for d in validate((later, bar), request, "TRY", NOW)}
     future = replace(bar, session_date=NOW.date())
     assert "possibly_incomplete" in {d.code for d in validate((future,), request, "TRY", NOW)}
+
+
+def test_explicit_calendar_records_missing_session_and_venue() -> None:
+    import json
+
+    from harns.data.bist_calendar import bist_calendar
+
+    registry, request = setup()
+    result = acquire(registry, request, (Simulator(),), calendar=bist_calendar())
+    assert result.capture is not None
+    assert result.venue == "XIST"
+    assert result.calendar_json is not None
+    assert json.loads(result.calendar_json)["digest"] == bist_calendar().digest
+    missing = [item for item in result.diagnostics if item.code == "missing_session"]
+    assert [item.session_date for item in missing] == [date(2026, 11, 3)]
+    assert "session_schedule_unverified" not in {item.code for item in result.diagnostics}
+    assert {"exceptional_closures_unverified", "session_close_time_unverified"} <= {
+        item.code for item in result.diagnostics
+    }
+
+
+def test_calendar_venue_or_coverage_mismatch_stops_before_network() -> None:
+    from harns.data.bist_calendar import bist_calendar
+    from harns.domain.calendar import CalendarCoverageError
+
+    registry, request = setup()
+    provider = Simulator()
+    with pytest.raises(ValueError, match="venue"):
+        acquire(registry, request, (provider,), calendar=replace(bist_calendar(), venue="XOTHER"))
+    with pytest.raises(CalendarCoverageError):
+        acquire(
+            registry,
+            replace(request, start=date(2023, 12, 1)),
+            (provider,),
+            calendar=bist_calendar(),
+        )
+    assert provider.calls == 0
+
+
+def test_unexpected_weekend_bar_is_rejected_by_declared_calendar() -> None:
+    from harns.data.bist_calendar import bist_calendar
+
+    registry, request = setup()
+
+    class Weekend(Simulator):
+        def fetch(self, symbol: str, request: PriceRequest, timeout: float) -> Capture:
+            capture = super().fetch(symbol, request, timeout)
+            return replace(capture, payload=capture.payload.replace(b"2026-11-02", b"2026-11-01"))
+
+    result = acquire(registry, request, (Weekend(),), calendar=bist_calendar())
+    assert result.capture is None
+    assert "unexpected_session" in {item.code for item in result.attempts[0].diagnostics}

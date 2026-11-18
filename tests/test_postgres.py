@@ -11,6 +11,7 @@ import pytest
 
 from harns.application.acquisition import acquire
 from harns.application.snapshots import SnapshotManifest, publish_acquisition
+from harns.data.bist_calendar import bist_calendar
 from harns.storage.artifacts import LocalArtifacts
 from harns.storage.postgres import PostgresResearchStore, PublicationConflict
 from tests.test_acquisition import Simulator, setup
@@ -108,6 +109,7 @@ def test_completed_workflow_replays_from_postgresql_after_restart(
         artifacts,
         postgres_store,
         descriptive=True,
+        calendar=bist_calendar(),
     )
     reopened = PostgresResearchStore(postgres_store.dsn, schema=postgres_store.schema)
     assert reopened.get_run(run.run_id) == run
@@ -120,6 +122,7 @@ def test_completed_workflow_replays_from_postgresql_after_restart(
             artifacts,
             reopened,
             descriptive=True,
+            calendar=bist_calendar(),
         )
         == run
     )

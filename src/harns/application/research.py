@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass
+from datetime import date, timedelta
 from hashlib import sha256
 from typing import Protocol
 from uuid import UUID, uuid4
@@ -15,6 +16,7 @@ from harns.application.snapshots import (
     SnapshotRepository,
     canonical_json,
 )
+from harns.domain.calendar import CalendarCoverageError, MarketCalendar
 from harns.storage.prices import decode_prices
 
 
@@ -63,6 +65,7 @@ def run_catchup(
     artifacts: ArtifactStore,
     repository: ResearchRepository,
     *,
+    calendar: MarketCalendar,
     descriptive: bool = False,
 ) -> CompletedRun:
     snapshots = tuple(repository.get_snapshot(identity) for identity in snapshot_ids)
@@ -79,32 +82,67 @@ def run_catchup(
     if not descriptive and any(not item.point_in_time_eligible for item in snapshots):
         blocked.append("point_in_time_eligibility_unverified")
     metadata = [json.loads(item.details_json) for item in snapshots]
+    if not calendar.coverage.contains(config.as_of):
+        raise CalendarCoverageError("analysis date outside calendar coverage")
+    session_start = min(config.start, *(date.fromisoformat(item["start"]) for item in metadata))
+    sessions = calendar.sessions(session_start, config.as_of + timedelta(days=1))
+    calendar_ref = artifacts.put(canonical_json(calendar.to_dict()))
+    artifacts.read(calendar_ref)
+    if any(
+        item.get("venue") != calendar.venue or item["timezone"] != calendar.timezone
+        for item in metadata
+    ):
+        blocked.append("calendar_venue_or_timezone_mismatch")
     semantics = {
         (item["currency"], item["basis"], item["price_unit"], item["timezone"], item["interval"])
         for item in metadata
     }
     if len(semantics) != 1:
         blocked.append("incompatible_price_semantics")
+    series = {}
+    coverage = []
+    expected = frozenset(sessions)
+    for snapshot in snapshots:
+        if snapshot.prices is None:
+            coverage.append(
+                {
+                    "snapshot_id": str(snapshot.snapshot_id),
+                    "symbol": snapshot.symbol,
+                    "source_rejected": True,
+                    "missing_sessions": None,
+                    "unexpected_sessions": None,
+                }
+            )
+            continue
+        bars = decode_prices(artifacts.read(snapshot.prices))
+        if len(bars) != snapshot.row_count or any(
+            bar.instrument_id != snapshot.instrument_id for bar in bars
+        ):
+            raise ValueError("snapshot price identity/count mismatch")
+        series[snapshot.symbol] = {bar.session_date: bar.close for bar in bars}
+        if len(series[snapshot.symbol]) != len(bars):
+            raise ValueError("duplicate snapshot sessions")
+        observed = frozenset(day for day in series[snapshot.symbol] if day <= config.as_of)
+        unexpected = sorted(observed - expected)
+        if unexpected and "unexpected_session_labels" not in blocked:
+            blocked.append("unexpected_session_labels")
+        coverage.append(
+            {
+                "snapshot_id": str(snapshot.snapshot_id),
+                "symbol": snapshot.symbol,
+                "source_rejected": False,
+                "missing_sessions": sorted(expected - observed),
+                "unexpected_sessions": unexpected,
+            }
+        )
     measurements = None
     if not blocked:
-        series = {}
-        for snapshot in snapshots:
-            assert snapshot.prices is not None
-            bars = decode_prices(artifacts.read(snapshot.prices))
-            if len(bars) != snapshot.row_count or any(
-                bar.instrument_id != snapshot.instrument_id for bar in bars
-            ):
-                raise ValueError("snapshot price identity/count mismatch")
-            series[snapshot.symbol] = {bar.session_date: bar.close for bar in bars}
-            if len(series[snapshot.symbol]) != len(bars):
-                raise ValueError("duplicate snapshot sessions")
-        sessions = tuple(sorted({day for prices in series.values() for day in prices}))
         measurements = asdict(analyze_catchup(series, sessions, config))
         stages.extend(("ANALYSIS_EXECUTED", "HISTORICAL_EVALUATION_EXECUTED"))
     stages.extend(("EVIDENCE_ASSEMBLED", "RISK_REVIEWED", "CLOSED"))
     report = {
         "workflow": "sector_catchup_price_event_study",
-        "workflow_version": "1",
+        "workflow_version": "2",
         "calculation_version": "1",
         "decimal_precision": 28,
         "mode": "descriptive_latest_vintage" if descriptive else "strict",
@@ -112,14 +150,21 @@ def run_catchup(
         "parameters": asdict(config),
         "return_unit": "fraction",
         "peer_definition": "explicit_group_excluding_target",
-        "session_policy": "union_of_provider_labels_unverified",
+        "session_policy": "official_annual_scheduled_sessions",
+        "calendar": {
+            "calendar_id": calendar.calendar_id,
+            "digest": calendar.digest,
+            "artifact": asdict(calendar_ref),
+        },
+        "calendar_coverage": coverage,
         "assessment": "BLOCKED_BY_DATA_QUALITY" if blocked else "INCONCLUSIVE",
         "analytical_state": "ANALYSIS_UNSAFE" if blocked else "INVESTIGATE",
         "blocked_reasons": blocked,
         "stages": stages,
         "measurements": measurements,
         "warnings": [
-            "provider_labels_are_not_verified_sessions",
+            "exceptional_closures_unverified",
+            "session_close_and_publication_time_unverified",
             "latest_vintage_not_point_in_time",
             "instrument_identity_requires_source_verification",
             "price_only_no_fundamental_or_macro_confirmation",
@@ -131,9 +176,10 @@ def run_catchup(
             {
                 "snapshot_id": str(snapshot.snapshot_id),
                 "details": {
-                    key: detail[key]
+                    key: detail.get(key)
                     for key in (
                         "provider",
+                        "venue",
                         "source",
                         "adapter_version",
                         "library_version",

@@ -251,6 +251,16 @@ BIST session dates use `Europe/Istanbul`; instants are stored in UTC and retain 
 
 Use official Borsa İstanbul session/holiday notices as the initial authority, with a captured/versioned schedule for the chosen period. The acquisition mechanism/library remains open. If a session close cannot be established, the affected bar is unusable for precise point-in-time decisions until resolved. A future 24/7 market supplies a different policy, including its daily boundary.
 
+The implemented BIST reference covers scheduled equity sessions in 2024–2026, using the
+official annual holiday notices, transcribed closures/half-days and source hashes.
+Acquisition accepts an explicit calendar and records venue/calendar provenance; the
+capture CLI supplies this reference. Catch-up requires a calendar and retains its exact
+artifact plus per-snapshot missing/unexpected date evidence. Both full and half-day dates
+count as one session. Unknown exceptional closures, historical session-end availability
+and adjustment treatment remain separate blocks. Calendar matching never assigns
+`timestamp`/`known_at` or grants strict historical eligibility.
+[Commands, scope and source links](DETERMINISTIC_RESEARCH.md#scheduled-calendar-sources).
+
 ---
 
 ## 11. Corporate Actions and Return Policy

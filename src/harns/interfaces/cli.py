@@ -30,6 +30,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     prices.add_argument("--start", type=date.fromisoformat, required=True)
     prices.add_argument("--end", type=date.fromisoformat, required=True)
     prices.add_argument("--index", action="store_true")
+    calendar = commands.add_parser("calendar", help="Inspect scheduled BIST sessions for 2024–2026")
+    calendar.add_argument("--start", type=date.fromisoformat, required=True)
+    calendar.add_argument("--end", type=date.fromisoformat, required=True)
     commands.add_parser("storage-init", help="Initialize versioned PostgreSQL research metadata")
     capture = commands.add_parser("capture", help="Persist a selected daily price acquisition")
     capture.add_argument("symbol")
@@ -60,6 +63,28 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     configure_logging(settings.log_level)
+    if arguments.command == "calendar":
+        from harns.data.bist_calendar import bist_calendar
+
+        selected = bist_calendar()
+        try:
+            sessions = selected.sessions(arguments.start, arguments.end)
+        except ValueError as error:
+            parser.error(str(error))
+        print(
+            json.dumps(
+                {
+                    "calendar_id": selected.calendar_id,
+                    "digest": selected.digest,
+                    "scope": "scheduled_sessions_only",
+                    "timezone": selected.timezone,
+                    "sessions": [day.isoformat() for day in sessions],
+                    "half_days": [day.isoformat() for day in sessions if selected.is_half_day(day)],
+                    "sources": selected.to_dict()["sources"],
+                }
+            )
+        )
+        return 0
     if arguments.command in {"storage-init", "capture", "catch-up", "replay"}:
         from harns.interfaces.research import run_command
 
