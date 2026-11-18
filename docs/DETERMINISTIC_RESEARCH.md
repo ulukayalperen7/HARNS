@@ -88,6 +88,39 @@ are not the complete retail scenario. Never silently remove MGROS or another fai
 instrument to make the requested group pass. Price-only output is INCONCLUSIVE /
 INVESTIGATE, with no candidate recommendation, causal claim or investment advice.
 
+## Stored weekday research
+
+The single-series Scenario 2 workflow uses one explicitly chosen snapshot:
+
+```shell
+uv run --locked harns weekday --snapshot <SNAPSHOT_ID> --start 2024-01-01 --split 2026-01-01 --as-of 2026-09-10 --per-side-cost-bps 10 --descriptive --artifacts artifacts/research
+uv run --locked harns replay <RUN_ID> --artifacts artifacts/research
+```
+
+Omit `--descriptive` to request strict research; current snapshots produce a stored
+ANALYSIS_UNSAFE report without executing calculations. An original rejected snapshot
+also remains blocked in descriptive mode; select a quarantine derivative explicitly
+where appropriate. `--per-side-cost-bps` is mandatory and represents a hypothetical
+cost sensitivity, not verified executable fills. Exit codes match `catch-up`.
+
+The workflow pins snapshot ID, calendar artifact/digest, exact parameters and workflow/
+calculation versions, verifies price integrity/count/identity/semantics, and reports
+scheduled missing dates. Snapshot metadata must include expected quote currency; recapture
+inputs lacking that evidence. Current provider metadata is excluded from report evidence.
+No provider/model is called. Ordered stages, block reasons, quarantine lineage and
+measurement warnings are saved. Identical `--attempt-id <UUID>` retries return the same
+run; changed inputs/parameters conflict. Stored replay needs the report bytes, not price
+artifacts or network access. Calendar coverage outside 2024–2026 fails explicitly.
+
+IS uses `[start, split)` and OOS uses `[split, as_of]`; split-crossing weeks are excluded.
+Monday returns require the prior scheduled close. Missing warm-up, holiday weeks and
+partial windows are explicit exclusions/incomplete outcomes. The full weekday grid
+comes from the independent calendar even where source rows are absent. The calculator's
+[selection/outcome and cost rules](RESEARCH_AND_BACKTESTING.md#implemented-weekday-calculation-core)
+apply unchanged. Successful descriptive output remains INCONCLUSIVE / INVESTIGATE.
+Multi-stock/regime comparisons, statistical robustness and strict temporal eligibility
+remain incomplete.
+
 ## Explicit missing-OHLC quarantine
 
 Strict acquisition rejects an entire response containing null OHLC. To retain usable

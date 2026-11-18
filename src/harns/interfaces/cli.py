@@ -56,6 +56,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     catchup.add_argument("--descriptive", action="store_true")
     catchup.add_argument("--attempt-id", type=UUID)
     catchup.add_argument("--artifacts", type=Path, required=True)
+    weekday = commands.add_parser("weekday", help="Run a pinned weekday pattern event study")
+    weekday.add_argument("--snapshot", type=UUID, required=True)
+    weekday.add_argument("--start", type=date.fromisoformat, required=True)
+    weekday.add_argument("--split", type=date.fromisoformat, required=True)
+    weekday.add_argument("--as-of", type=date.fromisoformat, required=True)
+    weekday.add_argument("--per-side-cost-bps", type=Decimal, required=True)
+    weekday.add_argument("--descriptive", action="store_true")
+    weekday.add_argument("--attempt-id", type=UUID)
+    weekday.add_argument("--artifacts", type=Path, required=True)
     replay = commands.add_parser("replay", help="Read a stored report without fetching source data")
     replay.add_argument("run_id", type=UUID)
     replay.add_argument("--artifacts", type=Path, required=True)
@@ -91,7 +100,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         return 0
-    if arguments.command in {"storage-init", "capture", "quarantine", "catch-up", "replay"}:
+    if arguments.command in {
+        "storage-init",
+        "capture",
+        "quarantine",
+        "catch-up",
+        "weekday",
+        "replay",
+    }:
         from harns.interfaces.research import run_command
 
         return run_command(arguments)

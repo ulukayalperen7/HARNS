@@ -1001,3 +1001,28 @@ the final partial OOS outcome is absent from the unconditional completed denomin
 (29). Repeated calculation is identical. Three selected OOS observations cannot establish
 stability or profitability. Prices are latest-vintage, strict eligibility remains false,
 and captures/manifests/full outputs stay in ignored local storage.
+
+### Stored weekday workflow verification — 2026-11-19
+
+The pinned single-snapshot `weekday` application/CLI path passes the full 233-test suite
+with isolated PostgreSQL 17. Tests cover strict/rejected gates, market and bar semantics,
+study/calendar bounds, missing prices and quarantine lineage, future-price invariance,
+artifact integrity, retry conflicts, secret-safe errors and cross-connection stored replay.
+The independent reviewer found no important issue and passed 53 focused calculation,
+application and CLI tests. Existing SQL tables and replay protocols are reused.
+Ruff lint/format and strict uncached mypy pass. The clean tracked-source sdist/wheel
+build includes the workflow module and both existing SQL migrations, excludes private/
+generated/Finder files, and supports installed `weekday --help` with offline dependencies.
+
+The local THYAO demonstration invokes only pinned artifacts: strict mode stores
+ANALYSIS_UNSAFE with no calculations; descriptive mode stores INVESTIGATE with 21 events
+(18 IS, 3 OOS) and exactly the verified pure-core measurements. Same-attempt retries and
+stored replay match exactly in both modes. No provider refetch, AI call or generated
+source data is part of the command. Source/adjustment/publication uncertainty, hypothetical
+cost/fill assumptions and the small OOS sample remain explicit limitations.
+
+Security review: no additional credentials, arbitrary URLs, SQL migrations or dependencies
+are introduced. Existing artifact integrity and parameterized repository publication apply;
+provider metadata with current prices/news is excluded from report evidence. CLI storage
+errors emit safe categories. Snapshot publication remains the authority for immutable
+source evidence; reference identity and shared-deployment authorization remain separate.

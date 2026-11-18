@@ -8,10 +8,12 @@ from uuid import uuid4
 import psycopg
 
 from harns.analytics.catchup import CatchUpConfig
+from harns.analytics.weekday import WeekdayConfig
 from harns.application.price_demo import acquire_selected_price
 from harns.application.quarantine import quarantine_snapshot
 from harns.application.research import replay_run, run_catchup
 from harns.application.snapshots import publish_acquisition
+from harns.application.weekday_research import run_weekday
 from harns.data.bist_calendar import bist_calendar
 from harns.storage.artifacts import LocalArtifacts
 from harns.storage.postgres import PostgresResearchStore
@@ -53,6 +55,22 @@ def run_command(arguments: argparse.Namespace) -> int:
         if arguments.command == "replay":
             print(json.dumps(replay_run(arguments.run_id, artifacts, repository)))
             return 0
+        if arguments.command == "weekday":
+            weekday_config = WeekdayConfig(
+                arguments.start, arguments.split, arguments.as_of, arguments.per_side_cost_bps
+            )
+            run = run_weekday(
+                arguments.attempt_id or uuid4(),
+                arguments.snapshot,
+                weekday_config,
+                artifacts,
+                repository,
+                calendar=bist_calendar(),
+                descriptive=arguments.descriptive,
+            )
+            report = replay_run(run.run_id, artifacts, repository)
+            print(json.dumps({"run_id": str(run.run_id), "report": report}))
+            return 1 if report["analytical_state"] == "ANALYSIS_UNSAFE" else 0
         config = CatchUpConfig(
             arguments.start,
             arguments.as_of,

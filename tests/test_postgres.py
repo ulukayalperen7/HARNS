@@ -141,3 +141,49 @@ def test_invalid_run_reference_rolls_back_entire_run(
         postgres_store.save_run(record)
     with pytest.raises(KeyError):
         postgres_store.get_run(record.run_id)
+
+
+def test_weekday_workflow_persists_retries_and_replays_across_connections(
+    postgres_store: PostgresResearchStore, tmp_path: Path
+) -> None:
+    from harns.application.research import replay_run
+    from harns.application.weekday_research import run_weekday
+    from tests.test_weekday_research import inputs
+
+    artifacts, _, snapshot, config = inputs(tmp_path)
+    postgres_store.publish(snapshot)
+    attempt = uuid4()
+    run = run_weekday(
+        attempt,
+        snapshot.snapshot_id,
+        config,
+        artifacts,
+        postgres_store,
+        calendar=bist_calendar(),
+        descriptive=True,
+    )
+    reopened = PostgresResearchStore(postgres_store.dsn, schema=postgres_store.schema)
+    assert reopened.get_run(run.run_id) == run
+    assert replay_run(run.run_id, artifacts, reopened)["analytical_state"] == "INVESTIGATE"
+    assert (
+        run_weekday(
+            attempt,
+            snapshot.snapshot_id,
+            config,
+            artifacts,
+            reopened,
+            calendar=bist_calendar(),
+            descriptive=True,
+        )
+        == run
+    )
+    with pytest.raises(PublicationConflict):
+        run_weekday(
+            attempt,
+            snapshot.snapshot_id,
+            replace(config, as_of=config.as_of.replace(day=22)),
+            artifacts,
+            reopened,
+            calendar=bist_calendar(),
+            descriptive=True,
+        )

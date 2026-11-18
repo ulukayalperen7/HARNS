@@ -160,6 +160,12 @@ semantics and publishes a separate derivative with parent/exclusion lineage. The
 CLI operation never fetches data. Acquisition remains strict; research retains calendar
 gaps and exposes quarantine provenance. Historical eligibility remains blocked.
 
+`application/weekday_research.py` composes single-series weekday research over one pinned
+snapshot and an independent calendar. It reuses `CompletedRun`, repository/artifact ports,
+PostgreSQL tables and stored replay. `analytics/weekday.py` owns selection/statistics;
+the use case owns quality gates, safe source evidence and publication. CLI composition
+adds no provider/model calls and cannot grant strict historical eligibility.
+
 ```text
 interfaces -> application/harness
 application/harness -> research/scenarios, strategies, historical evaluation, evidence
