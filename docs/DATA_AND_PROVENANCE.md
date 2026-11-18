@@ -285,6 +285,12 @@ This deliberately limited policy permits honest initial research without impleme
 
 ## 12. Fundamental Data
 
+An [offline KAP evidence importer](DISCLOSURE_EVIDENCE.md) preserves rendered local
+disclosure HTML, displayed metadata and per-table raw cells through immutable artifact
+references. It does not publish canonical facts or certify source time/revisions,
+accounting comparability, ratios or source rights. Do not treat its `evidence_only`
+manifest as a research-ready fundamental snapshot.
+
 A canonical fundamental fact preserves:
 
 ```text

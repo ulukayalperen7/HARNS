@@ -1075,3 +1075,36 @@ ignored private artifacts.
 Ruff lint/format and strict uncached mypy pass. Clean tracked-source sdist/wheel builds
 include the shared loader and both workflow modules byte-for-byte, exclude private/
 generated/Finder files, and support installed `reversal --help` with offline dependencies.
+
+### Local KAP evidence verification — 2026-11-19
+
+The offline `import-kap` path preserves rendered local HTML and structured table evidence
+without executing scripts or calling a provider/model/database. The full suite passes
+302 tests with isolated PostgreSQL 17; Ruff lint/format and strict uncached mypy pass.
+Tests use authored synthetic HTML, not copied source financial data.
+
+Independent review ran 40 focused tests and identified two issues: hidden/inert ancestors
+could establish evidence, and one header could be assigned to multiple tables. RED/GREEN
+regressions verify subtree pruning and each table's own immediately preceding header;
+the full suite passes with those fixes. UTC-normalized import time, raw hash linkage,
+corruption, bounded input/depth, bilingual/nested rows, empty/zero cells, source zero spans,
+descendant title preservation, safe local CLI errors and unknown publication/revision
+status are checked. No historical eligibility or normalized financial fact is granted.
+
+Two bounded official Tüpraş filing checks (IDs 1467923 and 1643116) each preserve 5 tables
+and 738 direct source rows. The tested CLI inputs are DOM snapshots after normal browser
+rendering; raw streamed HTTP with hidden transport nodes is rejected. Exact supplied
+bytes and parsed evidence are read-verified. Raw HTTP captures, rendered snapshots and
+full evidence remain ignored local artifacts. This verifies those shapes only, not all
+filings, corrections, financial definitions or source rights; see
+[operations and feasibility](DISCLOSURE_EVIDENCE.md).
+
+Security review: no remote URL fetch, paid-service credentials, JavaScript evaluation or
+HTML rendering in the importer. Templates/hidden-English/hidden-attribute subtrees are
+excluded; 10 MiB/128-depth bounds apply. Source files are untrusted evidence, not verified
+facts or instructions. The local CLI reads only an explicit path and emits safe error
+categories. It does not infer timezone/public availability, retain data in Git, change
+existing price research behavior or introduce a dependency/SQL migration.
+Clean tracked-source sdist/wheel builds include all three importer modules byte-for-byte,
+exclude source HTML/PDF/private/generated/Finder files, and support offline installed help
+and actual 2026 rendered-file import (5 tables/738 rows, evidence_only).

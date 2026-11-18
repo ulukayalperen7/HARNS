@@ -75,6 +75,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     reversal.add_argument("--descriptive", action="store_true")
     reversal.add_argument("--attempt-id", type=UUID)
     reversal.add_argument("--artifacts", type=Path, required=True)
+    kap = commands.add_parser(
+        "import-kap", help="Archive evidence from a local KAP financial HTML file"
+    )
+    kap.add_argument("--input", type=Path, required=True)
+    kap.add_argument("--disclosure-id", type=int, required=True)
+    kap.add_argument("--artifacts", type=Path, required=True)
     replay = commands.add_parser("replay", help="Read a stored report without fetching source data")
     replay.add_argument("run_id", type=UUID)
     replay.add_argument("--artifacts", type=Path, required=True)
@@ -88,6 +94,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     configure_logging(settings.log_level)
+    if arguments.command == "import-kap":
+        from harns.interfaces.disclosures import run_import
+
+        return run_import(arguments)
     if arguments.command == "calendar":
         from harns.data.bist_calendar import bist_calendar
 
