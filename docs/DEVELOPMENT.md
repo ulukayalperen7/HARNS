@@ -977,3 +977,24 @@ Security review: quarantine reads only existing artifact references, verifies th
 integrity and publishes through existing repository/storage ports. It accepts no source
 URL, performs no network acquisition and does not expose database errors or raw captures
 in CLI errors. No new runtime dependency, external provider or shared service is introduced.
+
+### Weekday calculation verification — 2026-11-19
+
+The fixed-pattern Scenario 2 pure core passes 18 targeted tests and the full 213-test
+suite with PostgreSQL 17. Hand-calculated cases cover winning/losing outcomes,
+unconditional comparisons, separate full-pattern counts, split/holiday/price gaps,
+incomplete weeks, future-price invariance, explicit costs and Decimal precision isolation.
+Independent review passed all 18 targeted tests and found no important issue. The core
+does not own source acquisition, temporal eligibility, stored-run or CLI composition.
+
+A private live THYAO capture for 2024-01-01 through 2026-09-10 retains its rejected parent
+and explicit missing-OHLC derivative (672 usable bars). The source-backed calendar is
+pinned. With split 2026-01-01 and 10 bps per side, 86 IS weeks are eligible and 18 selected;
+30 OOS weeks are eligible and 3 selected. Completed selected outcomes number 18 and 3;
+full five-day pattern matches number 5 and 0. Combined gross means are approximately
+1.3017% IS and 0.1303% OOS, versus unconditional means 0.6852% and 0.6157%. The OOS
+cost-sensitivity mean is approximately -0.0698%. There are 25 dated excluded weeks;
+the final partial OOS outcome is absent from the unconditional completed denominator
+(29). Repeated calculation is identical. Three selected OOS observations cannot establish
+stability or profitability. Prices are latest-vintage, strict eligibility remains false,
+and captures/manifests/full outputs stay in ignored local storage.
