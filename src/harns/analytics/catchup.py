@@ -1,0 +1,197 @@
+"""Price-only sector lag event study; peer medians are not investable portfolios."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from statistics import median
+
+from harns.domain.reference import calendar_date
+
+
+@dataclass(frozen=True)
+class CatchUpConfig:
+    start: date
+    as_of: date
+    lookback: int = 20
+    horizons: tuple[int, ...] = (5, 10, 20)
+    lag_threshold: Decimal = Decimal("0.05")
+    sector_strength_min: Decimal = Decimal(0)
+
+    def __post_init__(self) -> None:
+        calendar_date(self.start)
+        calendar_date(self.as_of)
+        if self.start > self.as_of:
+            raise ValueError("start must not follow as_of")
+        if type(self.lookback) is not int or self.lookback < 1:
+            raise ValueError("lookback must be a positive session count")
+        if (
+            not isinstance(self.horizons, tuple)
+            or not self.horizons
+            or any(type(horizon) is not int or horizon < 1 for horizon in self.horizons)
+            or tuple(sorted(set(self.horizons))) != self.horizons
+        ):
+            raise ValueError("horizons must be increasing unique positive session counts")
+        if not self.lag_threshold.is_finite() or self.lag_threshold <= 0:
+            raise ValueError("lag_threshold must be a positive finite return fraction")
+        if not self.sector_strength_min.is_finite():
+            raise ValueError("sector_strength_min must be finite")
+
+
+@dataclass(frozen=True)
+class RelativeRank:
+    symbol: str
+    stock_return: Decimal
+    peer_return: Decimal
+    gap: Decimal
+
+
+@dataclass(frozen=True)
+class ForwardOutcome:
+    horizon: int
+    relative_return: Decimal | None
+    gap_closed: bool | None
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
+class CatchUpEvent:
+    symbol: str
+    detected_on: date
+    initial_gap: Decimal
+    outcomes: tuple[ForwardOutcome, ...]
+
+
+@dataclass(frozen=True)
+class OutcomeSummary:
+    symbol: str
+    horizon: int
+    completed: int
+    incomplete: int
+    positive: int
+    nonpositive: int
+    closed_gaps: int
+    hit_rate: Decimal | None
+    mean_relative_return: Decimal | None
+    median_relative_return: Decimal | None
+
+
+@dataclass(frozen=True)
+class CatchUpResult:
+    latest_session: date | None
+    ranking: tuple[RelativeRank, ...]
+    events: tuple[CatchUpEvent, ...]
+    summaries: tuple[OutcomeSummary, ...]
+    suppressed_events: int
+    excluded_signal_dates: tuple[date, ...]
+
+
+def analyze_catchup(
+    prices: Mapping[str, Mapping[date, Decimal]],
+    sessions: tuple[date, ...],
+    config: CatchUpConfig,
+) -> CatchUpResult:
+    if len(prices) < 2:
+        raise ValueError("at least two explicitly selected peers are required")
+    if tuple(sorted(set(sessions))) != sessions:
+        raise ValueError("sessions must be sorted and unique")
+    for day in sessions:
+        calendar_date(day)
+    days = tuple(day for day in sessions if day <= config.as_of)
+    for series in prices.values():
+        for day, value in series.items():
+            if day <= config.as_of and (not value.is_finite() or value <= 0):
+                raise ValueError("prices must be positive finite decimals")
+    symbols = tuple(sorted(prices))
+
+    def complete(start: int, end: int) -> bool:
+        return all(day in prices[symbol] for symbol in symbols for day in days[start : end + 1])
+
+    def ranks(start: int, end: int) -> tuple[RelativeRank, ...]:
+        returns = {
+            symbol: prices[symbol][days[end]] / prices[symbol][days[start]] - 1
+            for symbol in symbols
+        }
+        result = []
+        for symbol in symbols:
+            peer_return = median([value for peer, value in returns.items() if peer != symbol])
+            result.append(
+                RelativeRank(symbol, returns[symbol], peer_return, returns[symbol] - peer_return)
+            )
+        return tuple(sorted(result, key=lambda item: (item.gap, item.symbol)))
+
+    events = []
+    suppressed, excluded = 0, []
+    blocked_through = dict.fromkeys(symbols, -1)
+    ranking: tuple[RelativeRank, ...] = ()
+    for index in range(config.lookback, len(days)):
+        if not complete(index - config.lookback, index):
+            if days[index] >= config.start:
+                excluded.append(days[index])
+            continue
+        current = ranks(index - config.lookback, index)
+        if index == len(days) - 1:
+            ranking = current
+        if days[index] < config.start:
+            continue
+        for rank in current:
+            if rank.gap > -config.lag_threshold or rank.peer_return <= config.sector_strength_min:
+                continue
+            if index <= blocked_through[rank.symbol]:
+                suppressed += 1
+                continue
+            outcomes = []
+            for horizon in config.horizons:
+                end = index + horizon
+                if end >= len(days):
+                    outcomes.append(ForwardOutcome(horizon, None, None, "incomplete_horizon"))
+                elif not complete(index, end):
+                    outcomes.append(ForwardOutcome(horizon, None, None, "missing_price"))
+                else:
+                    forward = next(item for item in ranks(index, end) if item.symbol == rank.symbol)
+                    extended = next(
+                        item
+                        for item in ranks(index - config.lookback, end)
+                        if item.symbol == rank.symbol
+                    )
+                    outcomes.append(ForwardOutcome(horizon, forward.gap, extended.gap >= 0))
+            events.append(CatchUpEvent(rank.symbol, days[index], rank.gap, tuple(outcomes)))
+            blocked_through[rank.symbol] = index + max(config.horizons)
+    summaries = []
+    for symbol in symbols:
+        selected = [event for event in events if event.symbol == symbol]
+        for horizon in config.horizons:
+            outcomes = [
+                outcome
+                for event in selected
+                for outcome in event.outcomes
+                if outcome.horizon == horizon
+            ]
+            values = [
+                outcome.relative_return
+                for outcome in outcomes
+                if outcome.relative_return is not None
+            ]
+            positive = sum(value > 0 for value in values)
+            summaries.append(
+                OutcomeSummary(
+                    symbol,
+                    horizon,
+                    len(values),
+                    len(outcomes) - len(values),
+                    positive,
+                    len(values) - positive,
+                    sum(outcome.gap_closed is True for outcome in outcomes),
+                    Decimal(positive) / len(values) if values else None,
+                    sum(values, Decimal(0)) / len(values) if values else None,
+                    median(values) if values else None,
+                )
+            )
+    return CatchUpResult(
+        days[-1] if days else None,
+        ranking,
+        tuple(events),
+        tuple(summaries),
+        suppressed,
+        tuple(excluded),
+    )
