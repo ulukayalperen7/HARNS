@@ -1026,3 +1026,30 @@ are introduced. Existing artifact integrity and parameterized repository publica
 provider metadata with current prices/news is excluded from report evidence. CLI storage
 errors emit safe categories. Snapshot publication remains the authority for immutable
 source evidence; reference identity and shared-deployment authorization remain separate.
+
+### Technical reversal pilot verification — 2026-11-19
+
+The pure indicator/lower-band event-study pilot passes 32 targeted tests and the full
+265-test suite with isolated PostgreSQL 17. Ruff lint/format and strict uncached mypy
+pass. Independent review found no actionable issue and independently passed all 32 tests.
+Fixtures independently specify population variance, Wilder seeds/updates, flat and
+one-sided RSI, Supertrend initialization/flips, displaced cloud values, delayed trough
+confirmation, prior-only volume baseline, gap resets and invalid observed bars. Event
+tests retain losses/flat returns, overlapping touches, unknown cohorts, incomplete and
+missing-intermediate outcomes, pre-start warm-up and future/precision invariance.
+
+A private pinned ASELS descriptive probe covers 2024-01-01 through 2026-09-10 with default
+parameters and an explicit missing-OHLC derivative (672 rows). It yields 36 lower-band
+touches. At 5 sessions, 34 outcomes are complete: 24 positive and 10 nonpositive, with mean
+approximately 2.4036%; two windows are excluded for the missing 9 April 2024 session. The
+confirmed-trough/high-volume cohort has 1 event; bearish-Supertrend/below-cloud has 9 events,
+with 15 touches whose bearish/cloud condition is unknown. Both combined cohorts carry
+small-sample flags. The independent grid retains the missing session and 39 signal dates
+are excluded for missing data/Bollinger warm-up. Repeated calculation matches exactly;
+indicator and classification prefixes through 2025-12-31 are identical when later history
+is present. These are correlated, latest-vintage descriptive measurements without a
+profitability/significance claim or strict eligibility. Capture, indicators and full
+results remain private ignored artifacts; no stored technical-run/CLI path is claimed.
+Clean tracked-source sdist/wheel builds include both new analytics modules and exclude
+private/generated/Finder files. The installed technical core runs with offline dependency
+resolution outside the repository. No additional network/credential/SQL boundary is added.
