@@ -22,4 +22,5 @@ in the independent scheduled calendar and invalidate affected analysis windows.
   descriptive/strict reports → retry/replay demonstration.
 - [x] Full verification and independent review: 195 tests with PostgreSQL 17, lint/format,
   strict types, builds and offline wheel startup. Independent review found no important issue.
-- [ ] Publish the reviewed branch and open a PR without merging.
+- [x] Publish `feature/price-quarantine` and open
+  [PR #4](https://github.com/ulukayalperen7/HARNS/pull/4) without merging.
