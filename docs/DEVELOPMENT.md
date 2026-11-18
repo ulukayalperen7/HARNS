@@ -986,6 +986,9 @@ unconditional comparisons, separate full-pattern counts, split/holiday/price gap
 incomplete weeks, future-price invariance, explicit costs and Decimal precision isolation.
 Independent review passed all 18 targeted tests and found no important issue. The core
 does not own source acquisition, temporal eligibility, stored-run or CLI composition.
+Lint/format and uncached strict mypy pass. Source/wheel builds from tracked Git contents
+exclude local Finder metadata and private/generated artifacts; the installed calculation
+module runs with offline dependency resolution outside the repository.
 
 A private live THYAO capture for 2024-01-01 through 2026-09-10 retains its rejected parent
 and explicit missing-OHLC derivative (672 usable bars). The source-backed calendar is

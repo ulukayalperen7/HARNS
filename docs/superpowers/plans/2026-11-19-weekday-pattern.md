@@ -31,4 +31,5 @@ claim from descriptive averages. Costs must be finite explicit fractions in rang
 - [x] Update owning docs. Full suite: 213 passed with PostgreSQL 17; lint/format,
   strict mypy and builds pass. Installed module works offline.
 - [x] Fresh independent review: 18 targeted tests passed, no important findings.
-- [ ] Commit/push, open PR and verify CI before integration.
+- [x] Commit/push and open [PR #5](https://github.com/ulukayalperen7/HARNS/pull/5).
+  Integration requires successful checks on the exact PR head.
