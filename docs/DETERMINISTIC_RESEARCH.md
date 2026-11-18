@@ -27,6 +27,9 @@ shared artifact deployment. No absolute artifact path is published in metadata.
 # Set HARNS_DATABASE_URL to your dedicated PostgreSQL connection before these commands.
 uv run --locked harns storage-init
 
+# Schedule inspection is offline and does not require a database connection.
+uv run --locked harns calendar --start 2024-04-08 --end 2024-04-16
+
 uv run --locked harns capture BIMAS.IS --start 2024-01-01 --end 2026-09-11 --artifacts artifacts/research
 uv run --locked harns capture MGROS.IS --start 2024-01-01 --end 2026-09-11 --artifacts artifacts/research
 uv run --locked harns capture MAVI.IS --start 2024-01-01 --end 2026-09-11 --artifacts artifacts/research
@@ -61,11 +64,24 @@ snapshots are ineligible for strict historical research**, even if acquisition s
 The stored report records the block and does not execute analytics.
 
 `--descriptive` explicitly allows latest-vintage, price-only measurement. It cannot
-bypass a rejected capture or incompatible price semantics. It uses the union of
-provider date labels as an **unverified** session grid and reports that limitation.
+bypass a rejected capture or incompatible price semantics. It requires a pinned market
+calendar and uses its complete scheduled-session grid, independent of provider row counts.
 A missing intermediate bar invalidates the affected signal/outcome window; no
 forward-filling, row dropping or shortening of horizons is performed. A date omitted
-by every provider response cannot be detected without an independent calendar.
+by every peer remains in the horizon and appears in per-snapshot coverage diagnostics.
+Unexpected non-session labels block even descriptive measurement. Venue/timezone must
+match the calendar; missing venue metadata blocks rather than being inferred from a ticker.
+
+The CLI selects the bounded BIST equity calendar for 2024–2026. Source and analysis
+intervals, including supplied warm-up history, must fit its coverage. The reference is
+manually transcribed from official annual holiday notices, with source URL/SHA-256
+references. Half-days are trading sessions even when settlement is closed. Weekends
+and listed full closures are excluded. See [calendar sources](#scheduled-calendar-sources).
+
+The annual notices define **scheduled** dates. Exceptional closures and historical
+session-end/publication times remain unverified. No close timestamp or `known_at` is
+assigned from these holiday tables. A date-only calendar cannot certify price adjustments
+or make current Yahoo snapshots eligible for strict historical research.
 
 A deliberately selected usable subset may be measured descriptively, but its results
 are not the complete retail scenario. Never silently remove MGROS or another failed
@@ -74,7 +90,7 @@ INVESTIGATE, with no candidate recommendation, causal claim or investment advice
 
 ## Calculations and reproducibility
 
-The configuration records lookback (default 20 labels), forward horizons (5/10/20),
+The configuration records lookback (default 20 scheduled sessions), forward horizons (5/10/20),
 lag threshold (0.05 return fraction) and minimum peer return (strictly above zero).
 These are declared pilot parameters, not statistically established universal rules.
 The threshold is a **fraction**: 0.05 means five percentage points.
@@ -98,7 +114,8 @@ median is not an investable portfolio. Benchmark portfolios, fills, sizing, tran
 costs, uncertainty estimates, OOS partitions, fundamental/macro corroboration and
 strong-label criteria remain required before the full course scenario is complete.
 
-Each run pins snapshot IDs, parameters, calculation/workflow versions, quality reasons
+Each run pins snapshot IDs, parameters, calculation/workflow versions, quality reasons,
+calendar identity/hash, its exact artifact bytes and per-snapshot session coverage,
 and an immutable JSON report. Current provider metadata can contain prices/news after
 the analysis cutoff: retain it in archival metadata, but exclude it from research-report
 evidence. Snapshot provenance and diagnostics remain linked without copying those facts.
@@ -147,6 +164,29 @@ Strict mode blocks the three-stock group; descriptive mode also blocks that grou
 it contains a rejected capture. An explicitly chosen two-stock subset exercises measurement
 and replay with its limitations. This is not a substitute for the instructor's full group.
 
-The missing day is an official half-day session, not a full holiday. Source repair,
-official calendars/half-days, corporate-action factors and historical identity/publication
+The missing day is an official half-day session, not a full holiday. Scheduled dates and
+half-days have a bounded source-backed reference. Source repair, exceptional closures,
+session-end timing, corporate-action factors and historical identity/publication
 verification remain the next data work. The slice does not claim Phase 4 or course completion.
+
+## Scheduled calendar sources
+
+The reviewed reference configuration is `src/harns/data/bist_holidays.json`; the pure
+calendar is in `domain/calendar.py` and its loader in `data/bist_calendar.py`. The local
+source PDFs remain ignored. The packaged file contains transcribed dates and source
+references, not downloaded documents or market prices.
+
+- [Borsa İstanbul 2024 equity holiday notice](https://www.borsaistanbul.com/files/pay-piyasasi-2024-yili-tatil-tablosu.pdf)
+- [Borsa İstanbul 2025 equity holiday notice](https://www.borsaistanbul.com/files/pay-piyasasi-2025-yili-tatil-tablosu.pdf)
+- [Borsa İstanbul 2026 equity holiday notice](https://www.borsaistanbul.com/files/pay-piyasasi-2026-yili-tatil-tablosu.pdf)
+
+Checked locally on 18 November 2026. The derived planned counts are 250 / 251 / 251
+sessions for 2024 / 2025 / 2026, including their weekday half-days. There are 673 scheduled
+sessions from 1 January 2024 through 10 September 2026. These counts are not an audit
+that every session actually occurred without exceptional interruption.
+
+Comparing the 31 retained cohort/index captures against that period finds no missing or
+unexpected date labels, but 22 responses contain null OHLC on scheduled sessions. This
+distinguishes missing source prices from holidays without filling them. Current live
+BIMAS/MAVI captures pin the same calendar hash; strict retail research still blocks MGROS,
+and the explicit two-stock descriptive run has 32 events with identical retry/replay.

@@ -5,6 +5,7 @@ from uuid import UUID
 
 from harns.application.acquisition import Acquisition, acquire
 from harns.data.yahoo import YahooPrices
+from harns.domain.calendar import MarketCalendar
 from harns.domain.instruments import AssetClass, InstrumentRegistry, InstrumentSpec, SymbolAlias
 from harns.domain.prices import PriceRequest
 from harns.domain.reference import DateRange, Provenance
@@ -15,6 +16,8 @@ def acquire_selected_price(
     start: date,
     end: date,
     index: bool = False,
+    *,
+    calendar: MarketCalendar | None = None,
 ) -> tuple[UUID, Acquisition]:
     now = datetime.now(UTC)
     registry = InstrumentRegistry()
@@ -24,7 +27,12 @@ def acquire_selected_price(
         provenance=Provenance("cli:user-selection", now, now),
         aliases=(SymbolAlias(symbol, DateRange(start, end), "yahoo"),),
     )
-    result = acquire(registry, PriceRequest(instrument.instrument_id, start, end), (YahooPrices(),))
+    result = acquire(
+        registry,
+        PriceRequest(instrument.instrument_id, start, end),
+        (YahooPrices(),),
+        calendar=calendar,
+    )
     return instrument.instrument_id, result
 
 

@@ -50,7 +50,7 @@ class SnapshotManifest:
 
     @property
     def point_in_time_eligible(self) -> bool:
-        # Acquisition has no verified session/adjustment/publication policy yet.
+        # Session-end availability and historical adjustments are not verified.
         return False
 
     def to_dict(self) -> dict[str, object]:
@@ -128,8 +128,10 @@ def publish_acquisition(
             }
         )
     details = {
-        "schema_version": "1",
+        "schema_version": "2",
         "dataset_type": "daily_prices",
+        "venue": result.venue,
+        "calendar": json.loads(result.calendar_json) if result.calendar_json is not None else None,
         "provider": capture.provider,
         "source": capture.source,
         "adapter_version": capture.adapter_version,

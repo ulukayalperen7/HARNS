@@ -143,3 +143,22 @@ def test_fallback_preserves_each_attempt_capture(tmp_path: Path) -> None:
 
     assert b'"Open": null' in store.read(ArtifactRef(**attempts[0]["capture"]))
     assert b'"Open": 10' in store.read(ArtifactRef(**attempts[1]["capture"]))
+
+
+def test_published_snapshot_pins_calendar_without_granting_historical_visibility(
+    tmp_path: Path,
+) -> None:
+    import json
+
+    from harns.data.bist_calendar import bist_calendar
+
+    registry, request = setup()
+    result = acquire(registry, request, (Simulator(),), calendar=bist_calendar())
+    manifest = publish_acquisition(uuid4(), result, LocalArtifacts(tmp_path), MemorySnapshots())
+    details = json.loads(manifest.details_json)
+    assert details["venue"] == "XIST"
+    assert details["calendar"]["digest"] == bist_calendar().digest
+    assert details["calendar"]["document"] == bist_calendar().to_dict()
+    assert not manifest.point_in_time_eligible
+    assert result.bars[0].timestamp is None
+    assert result.bars[0].known_at is None

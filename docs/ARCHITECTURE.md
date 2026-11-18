@@ -149,6 +149,11 @@ of the full mutable harness lifecycle or human-review system. Reference registry
 persistence and shared artifact hosting remain pending. Operational details are in
 [DETERMINISTIC_RESEARCH](DETERMINISTIC_RESEARCH.md).
 
+`domain/calendar.py` owns bounded immutable scheduled-session semantics;
+`data/bist_calendar.py` loads reviewed annual equity holiday reference facts. Acquisition
+and research consume an explicit calendar, with market selection at composition. The
+calendar never infers traded prices, completed-bar availability or corporate-action policy.
+
 ```text
 interfaces -> application/harness
 application/harness -> research/scenarios, strategies, historical evaluation, evidence

@@ -937,3 +937,20 @@ reports. An explicitly selected two-stock descriptive request produces 32 events
 same-attempt reruns and stored-view replay return identical reports. These checks verify
 the executable path, not official sessions, point-in-time correctness, a complete retail
 scenario or a trading strategy. Source data and reports remain ignored local artifacts.
+
+### Scheduled-session verification — 2026-11-18
+
+The source-backed 2024–2026 BIST scheduled calendar passes the full 180-test suite,
+including the isolated PostgreSQL tests. Ruff lint/format and strict uncached mypy pass.
+Independent review checked all three retained official PDF hashes and the holiday/half-day
+transcriptions, and independently ran all 180 tests. A wheel build includes the reference
+JSON byte-for-byte and excludes source PDFs/local artifacts. The installed wheel's schedule
+command also runs with offline dependency resolution outside the repository.
+
+Against the 673 scheduled dates in the supplied course period, all 31 retained provider
+captures have matching date labels. Twenty-two responses contain null OHLC on scheduled
+sessions. Fresh BIMAS/MAVI captures pin the calendar and permit only descriptive research;
+MGROS stays rejected. The full retail request remains blocked. The explicit two-stock
+descriptive run produces 32 events; same-attempt retry and stored replay match exactly.
+This verifies scheduled-date handling, not exceptional closures, historical session-end
+availability, price adjustment factors or full course readiness.

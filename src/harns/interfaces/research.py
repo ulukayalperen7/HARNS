@@ -11,6 +11,7 @@ from harns.analytics.catchup import CatchUpConfig
 from harns.application.price_demo import acquire_selected_price
 from harns.application.research import replay_run, run_catchup
 from harns.application.snapshots import publish_acquisition
+from harns.data.bist_calendar import bist_calendar
 from harns.storage.artifacts import LocalArtifacts
 from harns.storage.postgres import PostgresResearchStore
 
@@ -33,6 +34,7 @@ def run_command(arguments: argparse.Namespace) -> int:
                 arguments.start,
                 arguments.end,
                 arguments.index,
+                calendar=bist_calendar(),
             )
             manifest = publish_acquisition(uuid4(), result, artifacts, repository)
             print(json.dumps(manifest.to_dict()))
@@ -53,6 +55,7 @@ def run_command(arguments: argparse.Namespace) -> int:
             config,
             artifacts,
             repository,
+            calendar=bist_calendar(),
             descriptive=arguments.descriptive,
         )
         report = replay_run(run.run_id, artifacts, repository)

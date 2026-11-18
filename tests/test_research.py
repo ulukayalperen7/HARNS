@@ -12,6 +12,9 @@ from harns.analytics.catchup import CatchUpConfig
 from harns.application.acquisition import acquire
 from harns.application.research import CompletedRun, replay_run, run_catchup
 from harns.application.snapshots import publish_acquisition
+from harns.data.bist_calendar import bist_calendar
+from harns.data.providers import Capture
+from harns.domain.prices import PriceRequest
 from harns.storage.artifacts import ArtifactError, LocalArtifacts
 from tests.test_acquisition import Simulator, setup
 from tests.test_snapshots import MemorySnapshots
@@ -53,7 +56,12 @@ def inputs(tmp_path: Path):  # type: ignore[no-untyped-def]
 def test_strict_mode_stores_blocked_report_without_calculations(tmp_path: Path) -> None:
     artifacts, repository, ids = inputs(tmp_path)
     run = run_catchup(
-        uuid4(), ids, CatchUpConfig(date(2026, 11, 1), date(2026, 11, 3)), artifacts, repository
+        uuid4(),
+        ids,
+        CatchUpConfig(date(2026, 11, 1), date(2026, 11, 3)),
+        artifacts,
+        repository,
+        calendar=bist_calendar(),
     )
     report = replay_run(run.run_id, artifacts, repository)
     assert report["analytical_state"] == "ANALYSIS_UNSAFE"
@@ -68,8 +76,15 @@ def test_descriptive_run_and_replay_are_repeatable(tmp_path: Path) -> None:
     artifacts, repository, ids = inputs(tmp_path)
     attempt = uuid4()
     config = CatchUpConfig(date(2026, 11, 1), date(2026, 11, 3), lookback=1)
-    run = run_catchup(attempt, ids, config, artifacts, repository, descriptive=True)
-    assert run_catchup(attempt, ids, config, artifacts, repository, descriptive=True) == run
+    run = run_catchup(
+        attempt, ids, config, artifacts, repository, descriptive=True, calendar=bist_calendar()
+    )
+    assert (
+        run_catchup(
+            attempt, ids, config, artifacts, repository, descriptive=True, calendar=bist_calendar()
+        )
+        == run
+    )
     report = replay_run(run.run_id, artifacts, repository)
     assert report["analytical_state"] == "INVESTIGATE"
     assert report["mode"] == "descriptive_latest_vintage"
@@ -89,6 +104,7 @@ def test_replay_needs_no_price_inputs_but_recomputation_does(tmp_path: Path) -> 
         artifacts,
         repository,
         descriptive=True,
+        calendar=bist_calendar(),
     )
     snapshot = repository.get_snapshot(ids[0])
     assert snapshot.prices is not None
@@ -102,13 +118,19 @@ def test_replay_needs_no_price_inputs_but_recomputation_does(tmp_path: Path) -> 
             artifacts,
             repository,
             descriptive=True,
+            calendar=bist_calendar(),
         )
 
 
 def test_corrupt_report_cannot_be_replayed(tmp_path: Path) -> None:
     artifacts, repository, ids = inputs(tmp_path)
     run = run_catchup(
-        uuid4(), ids, CatchUpConfig(date(2026, 11, 1), date(2026, 11, 3)), artifacts, repository
+        uuid4(),
+        ids,
+        CatchUpConfig(date(2026, 11, 1), date(2026, 11, 3)),
+        artifacts,
+        repository,
+        calendar=bist_calendar(),
     )
     (tmp_path / run.report.key).write_bytes(b"{}")
     with pytest.raises(ArtifactError):
@@ -124,6 +146,7 @@ def test_same_instrument_cannot_be_its_own_peer(tmp_path: Path) -> None:
             CatchUpConfig(date(2026, 11, 1), date(2026, 11, 3)),
             artifacts,
             repository,
+            calendar=bist_calendar(),
         )
 
 
@@ -140,7 +163,117 @@ def test_current_provider_metadata_cannot_enter_historical_evidence(tmp_path: Pa
         artifacts,
         repository,
         descriptive=True,
+        calendar=bist_calendar(),
     )
     payload = artifacts.read(run.report)
     assert b"987654" not in payload
     assert b"HINDSIGHT" not in payload
+
+
+def calendar_inputs(tmp_path: Path, *, unexpected: bool = False):  # type: ignore[no-untyped-def]
+    artifacts, repository = LocalArtifacts(tmp_path), MemoryResearch()
+    identities = []
+    for symbol, prices in (("A", (100, 100, 121)), ("B", (100, 110, 110))):
+
+        class Prices(Simulator):
+            def fetch(
+                self,
+                alias: str,
+                request: PriceRequest,
+                timeout: float,
+                values: tuple[int, ...] = prices,
+            ) -> Capture:
+                capture = super().fetch(alias, request, timeout)
+                rows = [
+                    {
+                        "label": f"2026-11-{day:02}T00:00:00+03:00",
+                        "Open": value,
+                        "High": value,
+                        "Low": value,
+                        "Close": value,
+                        "Volume": 100,
+                    }
+                    for day, value in zip((2, 3, 5), values, strict=True)
+                ]
+                if unexpected:
+                    rows.insert(0, dict(rows[0], label="2026-11-01T00:00:00+03:00"))
+                return replace(capture, payload=json.dumps(rows).encode())
+
+        registry, request = setup()
+        request = replace(request, end=date(2026, 11, 6))
+        result = acquire(registry, request, (Prices(),))
+        assert result.capture is not None
+        result = replace(result, capture=replace(result.capture, symbol=symbol))
+        identities.append(publish_acquisition(uuid4(), result, artifacts, repository).snapshot_id)
+    return artifacts, repository, tuple(identities)
+
+
+def test_date_missing_from_every_peer_remains_a_session_in_forward_horizon(tmp_path: Path) -> None:
+    artifacts, repository, identities = calendar_inputs(tmp_path)
+    record = run_catchup(
+        uuid4(),
+        identities,
+        CatchUpConfig(date(2026, 11, 2), date(2026, 11, 5), lookback=1, horizons=(1,)),
+        artifacts,
+        repository,
+        calendar=bist_calendar(),
+        descriptive=True,
+    )
+    report = replay_run(record.run_id, artifacts, repository)
+    measurements = report["measurements"]
+    assert isinstance(measurements, dict)
+    assert measurements["events"][0]["outcomes"][0]["relative_return"] is None
+    assert measurements["events"][0]["outcomes"][0]["reason"] == "missing_price"
+    assert measurements["excluded_signal_dates"] == ["2026-11-04", "2026-11-05"]
+    assert report["calendar_coverage"][0]["missing_sessions"] == ["2026-11-04"]  # type: ignore[index]
+
+
+def test_calendar_artifact_is_pinned_and_strict_mode_stays_blocked(tmp_path: Path) -> None:
+    from harns.application.snapshots import ArtifactRef
+
+    artifacts, repository, identities = calendar_inputs(tmp_path)
+    record = run_catchup(
+        uuid4(),
+        identities,
+        CatchUpConfig(date(2026, 11, 2), date(2026, 11, 5)),
+        artifacts,
+        repository,
+        calendar=bist_calendar(),
+    )
+    report = replay_run(record.run_id, artifacts, repository)
+    assert report["analytical_state"] == "ANALYSIS_UNSAFE"
+    calendar = report["calendar"]
+    assert isinstance(calendar, dict)
+    assert calendar["digest"] == bist_calendar().digest
+    assert (
+        json.loads(artifacts.read(ArtifactRef(**calendar["artifact"]))) == bist_calendar().to_dict()
+    )
+
+
+def test_unexpected_non_session_or_wrong_venue_blocks_descriptive_workflow(tmp_path: Path) -> None:
+    artifacts, repository, identities = calendar_inputs(tmp_path, unexpected=True)
+    record = run_catchup(
+        uuid4(),
+        identities,
+        CatchUpConfig(date(2026, 11, 2), date(2026, 11, 5)),
+        artifacts,
+        repository,
+        calendar=bist_calendar(),
+        descriptive=True,
+    )
+    report = replay_run(record.run_id, artifacts, repository)
+    assert "unexpected_session_labels" in report["blocked_reasons"]  # type: ignore[operator]
+    assert report["measurements"] is None
+    other = replace(bist_calendar(), venue="XOTHER")
+    record = run_catchup(
+        uuid4(),
+        identities,
+        CatchUpConfig(date(2026, 11, 2), date(2026, 11, 5)),
+        artifacts,
+        repository,
+        calendar=other,
+        descriptive=True,
+    )
+    blocked = replay_run(record.run_id, artifacts, repository)["blocked_reasons"]
+    assert isinstance(blocked, list)
+    assert "calendar_venue_or_timezone_mismatch" in blocked

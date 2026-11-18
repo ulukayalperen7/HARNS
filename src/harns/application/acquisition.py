@@ -1,5 +1,6 @@
 """Bounded retries and whole-response fallback; never splice providers or bases."""
 
+import json
 from dataclasses import dataclass
 from time import sleep
 
@@ -8,6 +9,7 @@ from harns.data.normalization import NormalizationError, normalize
 from harns.data.providers import Capture, PriceProvider, ProviderError
 from harns.data.validation import VERSION as VALIDATION_VERSION
 from harns.data.validation import Diagnostic, validate
+from harns.domain.calendar import MarketCalendar
 from harns.domain.instruments import AssetClass, InstrumentRegistry
 from harns.domain.prices import PriceBar, PriceRequest
 
@@ -28,6 +30,8 @@ class Acquisition:
     attempts: tuple[Attempt, ...]
     normalization_version: str = NORMALIZATION_VERSION
     validation_version: str = VALIDATION_VERSION
+    venue: str | None = None
+    calendar_json: str | None = None
 
 
 def acquire(
@@ -38,6 +42,7 @@ def acquire(
     timeout: float = 10,
     retries: int = 1,
     backoff: float = 0.25,
+    calendar: MarketCalendar | None = None,
 ) -> Acquisition:
     if (
         type(retries) is not int
@@ -47,6 +52,17 @@ def acquire(
     ):
         raise ValueError("invalid bounded transport policy")
     instrument = registry.get(request.instrument_id)
+    expected_sessions = None
+    calendar_json = None
+    if calendar is not None:
+        if calendar.venue != instrument.spec.venue:
+            raise ValueError("calendar venue does not match requested instrument")
+        expected_sessions = frozenset(calendar.sessions(request.start, request.end))
+        calendar_json = json.dumps(
+            {"document": calendar.to_dict(), "digest": calendar.digest},
+            sort_keys=True,
+            separators=(",", ":"),
+        )
     attempts = []
     for provider in providers:
         caps = provider.capabilities
@@ -94,10 +110,22 @@ def acquire(
                 if (capture.price_unit, capture.volume_unit) != expected_units:
                     attempts.append(Attempt(provider.name, "instrument_unit_mismatch", capture))
                     break
+                if calendar is not None and capture.timezone != calendar.timezone:
+                    attempts.append(Attempt(provider.name, "calendar_timezone_mismatch", capture))
+                    break
                 bars = normalize(capture)
                 diagnostics = validate(
-                    bars, request, instrument.spec.quote_asset, capture.fetched_at
+                    bars,
+                    request,
+                    instrument.spec.quote_asset,
+                    capture.fetched_at,
+                    expected_sessions,
                 )
+                if calendar is not None:
+                    diagnostics += (
+                        Diagnostic("exceptional_closures_unverified", "warning"),
+                        Diagnostic("session_close_time_unverified", "warning"),
+                    )
             except NormalizationError as error:
                 attempts.append(
                     Attempt(
@@ -125,5 +153,14 @@ def acquire(
                 )
                 break
             attempts.append(Attempt(provider.name, "selected", capture))
-            return Acquisition(bars, capture, diagnostics, tuple(attempts))
-    return Acquisition((), None, (), tuple(attempts))
+            return Acquisition(
+                bars,
+                capture,
+                diagnostics,
+                tuple(attempts),
+                venue=instrument.spec.venue,
+                calendar_json=calendar_json,
+            )
+    return Acquisition(
+        (), None, (), tuple(attempts), venue=instrument.spec.venue, calendar_json=calendar_json
+    )

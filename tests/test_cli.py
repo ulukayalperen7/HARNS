@@ -140,3 +140,22 @@ def test_research_help_does_not_require_database(run_cli: RunCli) -> None:
     result = run_cli("catch-up", "--help")
     assert result.returncode == 0
     assert "--descriptive" in result.stdout
+
+
+def test_calendar_command_is_offline_and_database_independent(
+    run_cli: RunCli,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HARNS_DATABASE_URL", "unusable-private-connection")
+    result = run_cli("calendar", "--start", "2024-04-08", "--end", "2024-04-16")
+    assert result.returncode == 0
+    document = json.loads(result.stdout)
+    assert document["sessions"] == ["2024-04-08", "2024-04-09", "2024-04-15"]
+    assert document["half_days"] == ["2024-04-09"]
+    assert document["scope"] == "scheduled_sessions_only"
+
+
+def test_calendar_command_rejects_unsupported_coverage(run_cli: RunCli) -> None:
+    result = run_cli("calendar", "--start", "2027-01-01", "--end", "2027-01-10")
+    assert result.returncode == 2
+    assert "calendar coverage" in result.stderr
