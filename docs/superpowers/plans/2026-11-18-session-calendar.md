@@ -40,4 +40,18 @@ research/PostgreSQL/CLI tests and owning documentation.
 - [x] Require the calendar in research, persist coverage evidence and replace provider
   label counting. Compose BIST at the CLI; add offline schedule inspection.
 - [x] Run full verification, local captured-data audits and replay demonstrations.
-- [ ] Independent review; commit, push and open a stacked PR against the research branch.
+- [x] Independent review; commit, push and open a stacked PR against the research branch.
+
+## Completion evidence
+
+180 tests passed with isolated PostgreSQL integration, including literal date facts,
+all-peer missing sessions, venue/unexpected-date blocks and pinned calendar provenance.
+Ruff lint/format, strict uncached mypy and source/wheel builds passed. The installed
+wheel's calendar command runs offline outside the repository. Independent review found
+no actionable issues and verified the three PDF hashes/date transcriptions.
+
+Local source audit: 673 scheduled sessions, all 31 source label sets match, 22 responses
+contain null OHLC. Live strict retail research blocks; the explicit two-stock descriptive
+run produces 32 events and identical retry/replay. These results do not certify strict
+historical eligibility. Review: https://github.com/ulukayalperen7/HARNS/pull/3, stacked
+on PR #2. Remote CI status is checked separately.
