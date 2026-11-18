@@ -65,6 +65,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     weekday.add_argument("--descriptive", action="store_true")
     weekday.add_argument("--attempt-id", type=UUID)
     weekday.add_argument("--artifacts", type=Path, required=True)
+    reversal = commands.add_parser("reversal", help="Run a pinned lower-band technical event study")
+    reversal.add_argument("--snapshot", type=UUID, required=True)
+    reversal.add_argument("--start", type=date.fromisoformat, required=True)
+    reversal.add_argument("--as-of", type=date.fromisoformat, required=True)
+    reversal.add_argument("--horizons", type=int, nargs="+", default=[1, 3, 5, 10])
+    reversal.add_argument("--high-volume-ratio", type=Decimal, default=Decimal("1.5"))
+    reversal.add_argument("--min-sample", type=int, default=20)
+    reversal.add_argument("--descriptive", action="store_true")
+    reversal.add_argument("--attempt-id", type=UUID)
+    reversal.add_argument("--artifacts", type=Path, required=True)
     replay = commands.add_parser("replay", help="Read a stored report without fetching source data")
     replay.add_argument("run_id", type=UUID)
     replay.add_argument("--artifacts", type=Path, required=True)
@@ -106,6 +116,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "quarantine",
         "catch-up",
         "weekday",
+        "reversal",
         "replay",
     }:
         from harns.interfaces.research import run_command

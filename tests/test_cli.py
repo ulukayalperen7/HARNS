@@ -189,6 +189,33 @@ def test_weekday_help_and_required_cost_are_database_independent(run_cli: RunCli
     assert "--per-side-cost-bps" in result.stderr
 
 
+def test_reversal_help_is_offline_and_describes_pinned_inputs(run_cli: RunCli) -> None:
+    result = run_cli("reversal", "--help")
+    assert result.returncode == 0
+    assert "--snapshot" in result.stdout and "--high-volume-ratio" in result.stdout
+    assert "--horizons" in result.stdout and "--min-sample" in result.stdout
+
+
+def test_reversal_storage_failure_is_sanitized(
+    run_cli: RunCli, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HARNS_DATABASE_URL", "private-secret-invalid-connection")
+    result = run_cli(
+        "reversal",
+        "--snapshot",
+        "00000000-0000-0000-0000-000000000001",
+        "--start",
+        "2024-01-01",
+        "--as-of",
+        "2026-09-10",
+        "--artifacts",
+        "artifacts",
+    )
+    assert result.returncode == 2
+    assert "private-secret" not in result.stdout + result.stderr
+    assert json.loads(result.stdout)["error"] == "storage_operation_failed"
+
+
 def test_weekday_database_failure_is_sanitized(
     run_cli: RunCli, monkeypatch: pytest.MonkeyPatch
 ) -> None:

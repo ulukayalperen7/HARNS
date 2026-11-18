@@ -280,8 +280,10 @@ completed/incomplete and small-sample flags (default fewer than 20 completed), n
 hit rates. Overlapping events are correlated, multiple testing remains a risk, and no
 significance, stability, executable-fill or investment-advice conclusion is generated.
 
-This core covers only the sample-question lower-band comparison. A pinned-snapshot
-workflow/CLI/MCP tool, other Bollinger families, KAMA, support/resistance and the remaining
+This core covers only the sample-question lower-band comparison. Its pinned-snapshot
+workflow/CLI publishes immutable reports using the shared single-series quality policy;
+see [stored technical operations](DETERMINISTIC_RESEARCH.md#stored-technical-reversal-research).
+MCP exposure, other Bollinger families, KAMA, support/resistance and the remaining
 technical event families remain implementation work. It does not complete Scenario 3.
 
 ---

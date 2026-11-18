@@ -169,8 +169,13 @@ adds no provider/model calls and cannot grant strict historical eligibility.
 `analytics/indicators.py` owns daily indicator formulas, warm-up and gap-reset state.
 `analytics/reversal.py` owns lower-band event/cohort classification and forward endpoint
 measurements on the same scheduled grid. Both are pure and cutoff-controlled; provider,
-artifact and run orchestration remain outside these calculators. This technical pilot
-has no stored workflow or CLI integration yet.
+artifact and run orchestration remain outside these calculators.
+
+`application/price_research.py` owns the shared pinned single-series loading/quality
+policy consumed by weekday and technical workflows. `application/reversal_research.py`
+adds the technical volume-unit gate, report composition and existing CompletedRun
+publication/replay through the `reversal` CLI. No general workflow engine or schema
+migration is introduced. The weekday report contract is preserved.
 
 ```text
 interfaces -> application/harness

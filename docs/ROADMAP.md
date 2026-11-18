@@ -86,8 +86,9 @@ for Wednesday-selected Mon–Wed declines, Thu–Fri outcomes and separate
 IS/OOS/unconditional summaries. Calendar/price gaps, quality gates and cost-sensitivity
 limits are explicit; immutable reports support retry/replay. It does not complete M2:
 MCP composition, multi-stock/regime comparisons and statistics remain. Scenario 3 has a
-pure lower-band pilot: causal indicators, two combined cohorts and gap-aware 1/3/5/10
-session endpoint measurements. Its stored workflow and remaining event families are pending.
+lower-band pilot: causal indicators, two combined cohorts and gap-aware 1/3/5/10
+session endpoint measurements with a pinned-snapshot stored CLI workflow/replay. Remaining
+event families, MCP and robust statistical/regime evaluation are pending.
 See [calculation contract](RESEARCH_AND_BACKTESTING.md#implemented-weekday-calculation-core)
 and [executed checks](DEVELOPMENT.md#weekday-calculation-verification--2026-11-19).
 

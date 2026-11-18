@@ -6,7 +6,7 @@ HARNS is a modular, evidence-driven financial research and decision-support syst
 
 HARNS is **not** a black-box BUY/SELL generator or an automated trading bot. It combines deterministic financial analysis, historical evaluation, traceable evidence, controlled AI interpretation, human review, and reproducible research history.
 
-**Current status:** Phases 1–3 provide the application foundation, in-memory instrument/universe history and daily acquisition. A local deterministic research slice adds PostgreSQL snapshot/run metadata, immutable source/Parquet artifacts, a price-only catch-up event study and stored-report replay. Strict historical research remains blocked by unverified source/time/adjustment semantics; explicit descriptive mode reports those limitations. Shared artifact hosting, complete scenarios, strategy backtests and AI remain implementation work. See [commands and limits](docs/DETERMINISTIC_RESEARCH.md).
+**Current status:** Phases 1–3 provide the application foundation, in-memory instrument/universe history and daily acquisition. Local deterministic research adds PostgreSQL snapshot/run metadata, immutable source/Parquet artifacts, price-only catch-up, weekday and lower-band technical event studies with stored-report replay. Strict historical research remains blocked by unverified source/time/adjustment semantics; explicit descriptive mode reports those limitations. Shared artifact hosting, complete scenarios, strategy backtests and AI remain implementation work. See [commands and limits](docs/DETERMINISTIC_RESEARCH.md).
 
 ## Run the Foundation
 

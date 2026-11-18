@@ -8,10 +8,12 @@ from uuid import uuid4
 import psycopg
 
 from harns.analytics.catchup import CatchUpConfig
+from harns.analytics.reversal import ReversalConfig
 from harns.analytics.weekday import WeekdayConfig
 from harns.application.price_demo import acquire_selected_price
 from harns.application.quarantine import quarantine_snapshot
 from harns.application.research import replay_run, run_catchup
+from harns.application.reversal_research import run_reversal
 from harns.application.snapshots import publish_acquisition
 from harns.application.weekday_research import run_weekday
 from harns.data.bist_calendar import bist_calendar
@@ -55,6 +57,26 @@ def run_command(arguments: argparse.Namespace) -> int:
         if arguments.command == "replay":
             print(json.dumps(replay_run(arguments.run_id, artifacts, repository)))
             return 0
+        if arguments.command == "reversal":
+            reversal_config = ReversalConfig(
+                arguments.start,
+                arguments.as_of,
+                horizons=tuple(arguments.horizons),
+                high_volume_ratio=arguments.high_volume_ratio,
+                min_sample=arguments.min_sample,
+            )
+            run = run_reversal(
+                arguments.attempt_id or uuid4(),
+                arguments.snapshot,
+                reversal_config,
+                artifacts,
+                repository,
+                calendar=bist_calendar(),
+                descriptive=arguments.descriptive,
+            )
+            report = replay_run(run.run_id, artifacts, repository)
+            print(json.dumps({"run_id": str(run.run_id), "report": report}))
+            return 1 if report["analytical_state"] == "ANALYSIS_UNSAFE" else 0
         if arguments.command == "weekday":
             weekday_config = WeekdayConfig(
                 arguments.start, arguments.split, arguments.as_of, arguments.per_side_cost_bps
