@@ -81,11 +81,12 @@ Only start each dependent part after its input contracts and prerequisites are v
 
 These milestones group work, not large single changes. Minimal evidence, data gates and run metadata begin in M1; M5 expands them rather than retrofitting correctness after research is finished. The full course uses the instructor's 30-stock cohort with recorded coverage/exclusions, not only the initial subset. The shared database and artifact store are infrastructure choices, not a multi-user SaaS commitment.
 
-Scenario 2 has a bounded pure calculation core for Wednesday-selected Mon–Wed declines,
-Thu–Fri outcomes and separate IS/OOS/unconditional summaries. Calendar/price gaps and
-cost-sensitivity limits are explicit. It does not complete M2: pinned-snapshot workflow,
-persisted evidence/CLI/MCP composition, multi-stock/regime comparisons, statistics and
-Scenario 3 remain. See [calculation contract](RESEARCH_AND_BACKTESTING.md#implemented-weekday-calculation-core)
+Scenario 2 has a bounded pure calculation core and stored single-snapshot CLI workflow
+for Wednesday-selected Mon–Wed declines, Thu–Fri outcomes and separate
+IS/OOS/unconditional summaries. Calendar/price gaps, quality gates and cost-sensitivity
+limits are explicit; immutable reports support retry/replay. It does not complete M2:
+MCP composition, multi-stock/regime comparisons, statistics and Scenario 3 remain.
+See [calculation contract](RESEARCH_AND_BACKTESTING.md#implemented-weekday-calculation-core)
 and [executed checks](DEVELOPMENT.md#weekday-calculation-verification--2026-11-19).
 
 Rule variants A–E belong to [research policy](RESEARCH_AND_BACKTESTING.md#28-course-strategy-variants). Harness experiments A–E are a different comparison, owned by [AI_AND_HARNESS](AI_AND_HARNESS.md#28-course-harness-experiments). Base-versus-fine-tuned LLM evaluation is a **third, separate** comparison and must not be used to claim a harness improvement.

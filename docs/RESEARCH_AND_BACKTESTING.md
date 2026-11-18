@@ -199,8 +199,11 @@ Cost sensitivity uses `(1 + gross) * (1 - c) / (1 + c) - 1`, with `c = bps / 100
 per side. It is a hypothetical Wednesday-close/Friday-close comparison, not an achievable
 fill from a signal first known after Wednesday close or a complete trading backtest.
 No significance or stability conclusion is generated. No new dependencies or LLM calls
-are used. Snapshot orchestration, a persisted Scenario 2 report/CLI/MCP tool, multi-stock
-regime comparisons and statistical evaluation remain implementation work.
+are used. `application/weekday_research.py` adds pinned-snapshot quality gates, immutable
+report/run publication and existing replay through the `weekday` CLI; see
+[stored weekday operations](DETERMINISTIC_RESEARCH.md#stored-weekday-research).
+MCP exposure, multi-stock/regime comparisons and statistical evaluation remain
+implementation work. Strict historical eligibility remains blocked.
 
 ---
 

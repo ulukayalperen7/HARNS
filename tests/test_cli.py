@@ -166,3 +166,48 @@ def test_quarantine_help_describes_explicit_transform_without_database(run_cli: 
     assert result.returncode == 0
     assert "snapshot_id" in result.stdout
     assert "--attempt-id" in result.stdout
+
+
+def test_weekday_help_and_required_cost_are_database_independent(run_cli: RunCli) -> None:
+    result = run_cli("weekday", "--help")
+    assert result.returncode == 0
+    assert "--split" in result.stdout and "--per-side-cost-bps" in result.stdout
+    result = run_cli(
+        "weekday",
+        "--snapshot",
+        "00000000-0000-0000-0000-000000000001",
+        "--start",
+        "2024-01-01",
+        "--split",
+        "2026-01-01",
+        "--as-of",
+        "2026-09-10",
+        "--artifacts",
+        "unused",
+    )
+    assert result.returncode == 2
+    assert "--per-side-cost-bps" in result.stderr
+
+
+def test_weekday_database_failure_is_sanitized(
+    run_cli: RunCli, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HARNS_DATABASE_URL", "private-secret-invalid-connection")
+    result = run_cli(
+        "weekday",
+        "--snapshot",
+        "00000000-0000-0000-0000-000000000001",
+        "--start",
+        "2024-01-01",
+        "--split",
+        "2026-01-01",
+        "--as-of",
+        "2026-09-10",
+        "--per-side-cost-bps",
+        "10",
+        "--artifacts",
+        "artifacts",
+    )
+    assert result.returncode == 2
+    assert "private-secret" not in result.stdout + result.stderr
+    assert json.loads(result.stdout)["error"] == "storage_operation_failed"
