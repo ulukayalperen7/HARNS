@@ -128,9 +128,13 @@ def publish_acquisition(
             }
         )
     details = {
-        "schema_version": "2",
+        "schema_version": "3",
         "dataset_type": "daily_prices",
         "venue": result.venue,
+        "quote_asset": result.quote_asset,
+        "derivation": json.loads(result.derivation_json)
+        if result.derivation_json is not None
+        else None,
         "calendar": json.loads(result.calendar_json) if result.calendar_json is not None else None,
         "provider": capture.provider,
         "source": capture.source,

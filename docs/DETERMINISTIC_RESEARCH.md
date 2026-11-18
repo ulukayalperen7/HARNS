@@ -88,6 +88,28 @@ are not the complete retail scenario. Never silently remove MGROS or another fai
 instrument to make the requested group pass. Price-only output is INCONCLUSIVE /
 INVESTIGATE, with no candidate recommendation, causal claim or investment advice.
 
+## Explicit missing-OHLC quarantine
+
+Strict acquisition rejects an entire response containing null OHLC. To retain usable
+windows deliberately, publish a separate derivative from that archived rejection:
+
+```shell
+uv run --locked harns quarantine <REJECTED_SNAPSHOT_ID> --attempt-id <UUID> --artifacts artifacts/research
+```
+
+Use the returned derivative ID explicitly in `catch-up --descriptive`. The original
+rejected snapshot and exact source bytes remain immutable. The derivative records its
+parent, policy version, source/usable row counts, and every excluded date, zero-based
+source row index and missing field. No prices are filled or reconstructed. The archived
+expected quote currency is mandatory; captures without it require a fresh acquisition.
+Malformed/duplicate/unordered labels, invalid retained bars and non-session exclusions
+block publication. A matching attempt retry returns the same derivative.
+
+Research reports expose the derivation and `explicit_missing_ohlc_quarantine` warning.
+Excluded dates remain in the scheduled calendar: affected lookback/outcome windows are
+invalid, and horizons never shrink across gaps. This does not grant strict eligibility
+or establish adjustment/publication correctness.
+
 ## Calculations and reproducibility
 
 The configuration records lookback (default 20 scheduled sessions), forward horizons (5/10/20),
@@ -160,9 +182,12 @@ blocks, secret-safe CLI failures and replay. These checks do not certify source 
 
 The 18 November 2026 local demonstration captures BIMAS and MAVI with 673 bars each
 for the supplied period. MGROS is archived as rejected for missing OHLC on 9 April 2024.
-Strict mode blocks the three-stock group; descriptive mode also blocks that group because
-it contains a rejected capture. An explicitly chosen two-stock subset exercises measurement
-and replay with its limitations. This is not a substitute for the instructor's full group.
+The original three-stock request remains blocked in both modes. Explicit MGROS quarantine
+publishes 672 usable rows with the same raw artifact and one recorded exclusion. Selecting
+that derivative with BIMAS/MAVI produces a descriptive INVESTIGATE report with 41 events
+and 21 excluded signal dates. Strict mode remains ANALYSIS_UNSAFE. Matching-attempt retries
+and stored replay return identical reports. These are price-only pilot measurements,
+not complete scenario evidence or validated trading returns.
 
 The missing day is an official half-day session, not a full holiday. Scheduled dates and
 half-days have a bounded source-backed reference. Source repair, exceptional closures,

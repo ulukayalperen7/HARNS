@@ -51,8 +51,10 @@ The local implementation in [DETERMINISTIC_RESEARCH](DETERMINISTIC_RESEARCH.md) 
 PostgreSQL snapshot/completed-run metadata, immutable local source/Parquet/report artifacts,
 explicit strict-data blocks, descriptive price-only catch-up measurements and replay.
 It does not complete Phase 4 or M1. Scheduled BIST dates/half-days for 2024–2026 have a
-pinned annual-notice reference, used independently of provider labels. Next: verify source
-gaps, exceptional closures, session-end/adjustment and identity semantics, then finish
+pinned annual-notice reference, used independently of provider labels. Explicit missing-OHLC
+quarantine supports descriptive valid-window research with immutable parent/exclusion
+lineage; it does not repair upstream gaps or grant historical eligibility. Next: establish
+permitted complete source data, exceptional closures, session-end/adjustment and identity semantics, then finish
 shared storage/reference integration and the complete
 scenario evidence/evaluation requirements below.
 

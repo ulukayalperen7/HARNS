@@ -9,6 +9,7 @@ import psycopg
 
 from harns.analytics.catchup import CatchUpConfig
 from harns.application.price_demo import acquire_selected_price
+from harns.application.quarantine import quarantine_snapshot
 from harns.application.research import replay_run, run_catchup
 from harns.application.snapshots import publish_acquisition
 from harns.data.bist_calendar import bist_calendar
@@ -28,6 +29,16 @@ def run_command(arguments: argparse.Namespace) -> int:
             print(json.dumps({"status": "initialized", "schema": "harns"}))
             return 0
         artifacts = LocalArtifacts(arguments.artifacts)
+        if arguments.command == "quarantine":
+            manifest = quarantine_snapshot(
+                arguments.snapshot_id,
+                arguments.attempt_id or uuid4(),
+                artifacts,
+                repository,
+                calendar=bist_calendar(),
+            )
+            print(json.dumps(manifest.to_dict()))
+            return 0
         if arguments.command == "capture":
             _, result = acquire_selected_price(
                 arguments.symbol,

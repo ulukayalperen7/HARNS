@@ -954,3 +954,26 @@ MGROS stays rejected. The full retail request remains blocked. The explicit two-
 descriptive run produces 32 events; same-attempt retry and stored replay match exactly.
 This verifies scheduled-date handling, not exceptional closures, historical session-end
 availability, price adjustment factors or full course readiness.
+
+### Explicit quarantine verification — 2026-11-18
+
+The missing-OHLC derivative preserves the rejected parent and hash-verified raw capture,
+records exclusions, validates retained rows and keeps strict eligibility false. Independent
+review found no important correctness/provenance issue and ran 193 tests with PostgreSQL 17.
+Additional regression checks cover missing expected currency and excluded non-session rows.
+The final suite passes all 195 tests with PostgreSQL 17; Ruff lint/format and uncached
+strict mypy pass. Source/wheel builds succeed. Wheel inspection verifies both quarantine
+modules, two migrations and the exact calendar JSON, with no private/generated artifacts.
+The installed wheel's quarantine help runs with offline dependency resolution.
+
+The live BIMAS/MGROS/MAVI demonstration retains the original ANALYSIS_UNSAFE request.
+Explicit MGROS quarantine yields 672 usable rows from 673 source rows; its missing
+9 April 2024 session stays in the calendar. The derived three-stock descriptive report
+contains 41 events and 21 excluded signal dates, with state INVESTIGATE. Strict mode
+remains ANALYSIS_UNSAFE. Same-attempt reruns and stored replay match exactly. Source
+responses, reports, database and probe scripts remain ignored local artifacts.
+
+Security review: quarantine reads only existing artifact references, verifies their
+integrity and publishes through existing repository/storage ports. It accepts no source
+URL, performs no network acquisition and does not expose database errors or raw captures
+in CLI errors. No new runtime dependency, external provider or shared service is introduced.

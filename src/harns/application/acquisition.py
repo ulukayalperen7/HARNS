@@ -32,6 +32,8 @@ class Acquisition:
     validation_version: str = VALIDATION_VERSION
     venue: str | None = None
     calendar_json: str | None = None
+    quote_asset: str | None = None
+    derivation_json: str | None = None
 
 
 def acquire(
@@ -160,7 +162,14 @@ def acquire(
                 tuple(attempts),
                 venue=instrument.spec.venue,
                 calendar_json=calendar_json,
+                quote_asset=instrument.spec.quote_asset,
             )
     return Acquisition(
-        (), None, (), tuple(attempts), venue=instrument.spec.venue, calendar_json=calendar_json
+        (),
+        None,
+        (),
+        tuple(attempts),
+        venue=instrument.spec.venue,
+        calendar_json=calendar_json,
+        quote_asset=instrument.spec.quote_asset,
     )
