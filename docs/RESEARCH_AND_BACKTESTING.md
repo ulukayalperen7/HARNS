@@ -177,6 +177,31 @@ Distinguish retrospective full-week sequence counts from predictive research. To
 
 A visible pattern may be random.
 
+### Implemented weekday calculation core
+
+`analytics/weekday.py` supplies a pure, single-series fixed-pattern event study.
+`WeekdayConfig` pins inclusive start/as-of, an OOS split and an explicit per-side cost
+assumption in basis points. Inputs are validated close prices and a sorted, unique,
+independent scheduled-session grid, including Monday-return warm-up. The core cannot
+certify that a caller-supplied schedule is complete; production composition must use the
+reviewed market calendar and enforce snapshot/source gates.
+
+Daily returns are close-to-previous-scheduled-close. Select only strictly negative
+Mon/Tue/Wed returns; keep every selected Thu/Fri outcome, including losses. Report
+full-pattern matches (both Thu and Fri positive) separately from positive combined
+Friday/Wednesday return. Compare with all eligible weeks regardless of the condition.
+Summaries separate IS/OOS and include counts, mean/median, incomplete outcomes and dated
+exclusions. Partial-start, holiday, split-crossing and invalid condition weeks are
+excluded. Missing scheduled prices never shorten a window. Final-week selected events
+remain incomplete when Friday exceeds the cutoff; later prices are ignored.
+
+Cost sensitivity uses `(1 + gross) * (1 - c) / (1 + c) - 1`, with `c = bps / 10000`
+per side. It is a hypothetical Wednesday-close/Friday-close comparison, not an achievable
+fill from a signal first known after Wednesday close or a complete trading backtest.
+No significance or stability conclusion is generated. No new dependencies or LLM calls
+are used. Snapshot orchestration, a persisted Scenario 2 report/CLI/MCP tool, multi-stock
+regime comparisons and statistical evaluation remain implementation work.
+
 ---
 
 ## 7. Scenario 3 — Technical Reversal Event
