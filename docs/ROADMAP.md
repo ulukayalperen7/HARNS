@@ -1,6 +1,6 @@
 # HARNS — Roadmap
 
-**Status:** Phases 1–3 implemented and reviewed; persistence and remaining M1 research work pending
+**Status:** Phases 1–3 and a bounded local snapshot/catch-up/replay path implemented; M1 research-readiness work pending
 
 Owns sequencing and milestones. [VISION_SCOPE](VISION_SCOPE.md) owns requirements; later capability ideas are not current implementation commitments.
 
@@ -46,6 +46,13 @@ Do not build every technical indicator before this scenario. A trading simulatio
 **Next bounded implementation phase:** Phase 4 — Storage & Research History. Phase 3 acquisition hardening and the cohort coverage probe are complete; see DATA_AND_PROVENANCE for unresolved research-readiness gates. Resolve the relevant source-access, identity and time-policy prerequisites before calling data research-ready. Phase 4 will implement PostgreSQL persistence and historical snapshot storage. Phase 3 adapters may be developed and tested before durable publication exists, but completing the M1 published research path still requires that persistence. Phases 1–2 do not complete M1 or verify providers, current index membership, storage or model integration.
 
 ### M1 acceptance
+
+The local implementation in [DETERMINISTIC_RESEARCH](DETERMINISTIC_RESEARCH.md) supplies
+PostgreSQL snapshot/completed-run metadata, immutable local source/Parquet/report artifacts,
+explicit strict-data blocks, descriptive price-only catch-up measurements and replay.
+It does not complete Phase 4 or M1. Next: verify source gaps, official session/adjustment
+and identity semantics, then finish shared storage/reference integration and the complete
+scenario evidence/evaluation requirements below.
 
 - Published inputs reload without refetching the provider; view replay shows the original artifacts when accessible. Cached/exported copies enable offline inspection, while inaccessible remote artifacts produce an explicit failure.
 - Deterministic recomputation uses pinned inputs/configuration and reports reproducibility limits.

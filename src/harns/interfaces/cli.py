@@ -5,7 +5,10 @@ import json
 import logging
 from collections.abc import Sequence
 from datetime import date
+from decimal import Decimal
 from importlib.metadata import version
+from pathlib import Path
+from uuid import UUID
 
 from harns.application.reference_demo import run_reference_demo
 from harns.config import ConfigurationError, LogLevel, load_settings
@@ -27,6 +30,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     prices.add_argument("--start", type=date.fromisoformat, required=True)
     prices.add_argument("--end", type=date.fromisoformat, required=True)
     prices.add_argument("--index", action="store_true")
+    commands.add_parser("storage-init", help="Initialize versioned PostgreSQL research metadata")
+    capture = commands.add_parser("capture", help="Persist a selected daily price acquisition")
+    capture.add_argument("symbol")
+    capture.add_argument("--start", type=date.fromisoformat, required=True)
+    capture.add_argument("--end", type=date.fromisoformat, required=True)
+    capture.add_argument("--index", action="store_true")
+    capture.add_argument("--artifacts", type=Path, required=True)
+    catchup = commands.add_parser("catch-up", help="Run a pinned price-only catch-up event study")
+    catchup.add_argument("--snapshot", type=UUID, action="append", required=True)
+    catchup.add_argument("--start", type=date.fromisoformat, required=True)
+    catchup.add_argument("--as-of", type=date.fromisoformat, required=True)
+    catchup.add_argument("--lookback", type=int, default=20)
+    catchup.add_argument("--horizons", type=int, nargs="+", default=[5, 10, 20])
+    catchup.add_argument("--threshold", type=Decimal, default=Decimal("0.05"))
+    catchup.add_argument("--descriptive", action="store_true")
+    catchup.add_argument("--attempt-id", type=UUID)
+    catchup.add_argument("--artifacts", type=Path, required=True)
+    replay = commands.add_parser("replay", help="Read a stored report without fetching source data")
+    replay.add_argument("run_id", type=UUID)
+    replay.add_argument("--artifacts", type=Path, required=True)
     arguments = parser.parse_args(argv)
 
     try:
@@ -37,6 +60,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     configure_logging(settings.log_level)
+    if arguments.command in {"storage-init", "capture", "catch-up", "replay"}:
+        from harns.interfaces.research import run_command
+
+        return run_command(arguments)
     if arguments.command == "prices":
         from harns.application.price_demo import run_price_demo
 

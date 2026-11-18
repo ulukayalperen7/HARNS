@@ -157,6 +157,7 @@ Each contract has one authoritative owner. Elsewhere, summarize its purpose and 
 | [DOMAIN_MODEL](DOMAIN_MODEL.md) | Canonical terminology and conceptual entities |
 | [DATA_AND_PROVENANCE](DATA_AND_PROVENANCE.md) | Data contracts, time, provenance, snapshots and storage policy |
 | [RESEARCH_AND_BACKTESTING](RESEARCH_AND_BACKTESTING.md) | Scenario/strategy/evaluation methodology |
+| [DETERMINISTIC_RESEARCH](DETERMINISTIC_RESEARCH.md) | Executable local snapshot/catch-up/replay commands, adapter operations and current slice limitations |
 | [AI_AND_HARNESS](AI_AND_HARNESS.md) | Harness states, controlled LLM use, agents, evidence workflow, verification, memory and replay |
 | [MODEL_TRAINING_AND_EVALUATION](MODEL_TRAINING_AND_EVALUATION.md) | Proposed course LLM protocol: tasks, datasets, rights, training versions, held-out evaluation and baseline comparisons |
 | [ROADMAP](ROADMAP.md) | Dependencies, milestones and deferred capability backlog |
@@ -919,3 +920,20 @@ but isolated wheel installation failed because the offline resolver lacked cache
 registry metadata for tzdata. CI now exports exact runtime versions from uv.lock
 and permits dependency resolution during isolated wheel installation. Both revised
 wheel smoke commands passed locally; their remote status is reported separately.
+
+### Local deterministic research verification — 2026-11-18
+
+On Apple M5 / 16 GB with CPython 3.13.18, the snapshot/catch-up/replay slice passes
+158 tests including real isolated PostgreSQL 17 checks. Ruff lint/format and strict
+uncached mypy pass. Integration tests cover concurrent/idempotent snapshot publication,
+immutable rows, completed-run replay across connections and foreign-key rollback.
+The CI configuration includes an Ubuntu PostgreSQL service job; remote results must be
+checked for the actual branch commit rather than inferred from this local record.
+
+Source and wheel builds include both SQL migrations. A local live demonstration archives
+BIMAS/MAVI price captures and the rejected MGROS capture for the supplied historical
+period. Both strict and descriptive three-stock requests produce stored ANALYSIS_UNSAFE
+reports. An explicitly selected two-stock descriptive request produces 32 events;
+same-attempt reruns and stored-view replay return identical reports. These checks verify
+the executable path, not official sessions, point-in-time correctness, a complete retail
+scenario or a trading strategy. Source data and reports remain ignored local artifacts.

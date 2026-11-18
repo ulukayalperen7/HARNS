@@ -1,6 +1,6 @@
 # HARNS — Data and Provenance
 
-**Status:** Phase 3 acquisition hardened; cohort source coverage checked, research-readiness and storage gates remain open
+**Status:** Acquisition and local immutable snapshot publication implemented; strict research-readiness gates remain open
 
 Owns data contracts, time semantics, provenance, snapshots and storage policy. Entity meanings are owned by [DOMAIN_MODEL](DOMAIN_MODEL.md); research use is governed by [RESEARCH_AND_BACKTESTING](RESEARCH_AND_BACKTESTING.md).
 
@@ -800,6 +800,16 @@ An instrument's declared asset class, venue, currency/quote asset, capability an
 ---
 
 ## 36. Success Criteria
+
+### Implemented local price publication
+
+The bounded snapshot path archives source captures, writes accepted canonical prices
+as Parquet, read-verifies artifact hashes/sizes, and transactionally publishes immutable
+PostgreSQL metadata. Rejected attempts retain available captures and dated diagnostics.
+Publication acceptance never grants point-in-time eligibility. The filesystem artifact
+adapter is local/test infrastructure, not a provisioned shared object store. Reference
+registry persistence and verified sessions/adjustments/publication remain pending.
+See [research commands and tested protocol](DETERMINISTIC_RESEARCH.md).
 
 The data architecture is successful if:
 
