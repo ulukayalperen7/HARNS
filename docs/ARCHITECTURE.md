@@ -177,6 +177,13 @@ adds the technical volume-unit gate, report composition and existing CompletedRu
 publication/replay through the `reversal` CLI. No general workflow engine or schema
 migration is introduced. The weekday report contract is preserved.
 
+`data/kap.py` extracts bounded local financial-disclosure DOM evidence without script
+execution/network. `application/disclosures.py` archives exact source bytes and parsed
+evidence through ArtifactStore; `interfaces/disclosures.py` composes the offline
+`import-kap` command. This path does not use the daily-price snapshot schema or publish
+canonical fundamentals/research runs. Financial fact mapping and visibility gates remain
+separate from preserving raw table evidence.
+
 ```text
 interfaces -> application/harness
 application/harness -> research/scenarios, strategies, historical evaluation, evidence

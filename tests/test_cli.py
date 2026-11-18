@@ -196,6 +196,39 @@ def test_reversal_help_is_offline_and_describes_pinned_inputs(run_cli: RunCli) -
     assert "--horizons" in result.stdout and "--min-sample" in result.stdout
 
 
+def test_local_kap_import_is_offline_and_preserves_source(
+    run_cli: RunCli, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from harns.application.snapshots import ArtifactRef
+    from harns.storage.artifacts import LocalArtifacts
+    from tests.test_kap import document
+
+    monkeypatch.setenv("HARNS_DATABASE_URL", "unusable-private-connection")
+    source = tmp_path / "synthetic.html"
+    source.write_bytes(document())
+    target = tmp_path / "artifacts"
+    result = run_cli(
+        "import-kap", "--input", str(source), "--disclosure-id", "123", "--artifacts", str(target)
+    )
+    assert result.returncode == 0, result.stderr
+    manifest = json.loads(result.stdout)
+    assert manifest["status"] == "evidence_only" and manifest["tables"] == 1
+    assert LocalArtifacts(target).read(ArtifactRef(**manifest["capture"])) == document()
+    assert "SHOULD_NOT_APPEAR" not in result.stdout + result.stderr
+    failed = run_cli(
+        "import-kap",
+        "--input",
+        str(tmp_path / "not-present-private-source.html"),
+        "--disclosure-id",
+        "123",
+        "--artifacts",
+        str(target),
+    )
+    assert failed.returncode == 2
+    assert "private-source" not in failed.stdout + failed.stderr
+    assert "Traceback" not in failed.stderr
+
+
 def test_reversal_storage_failure_is_sanitized(
     run_cli: RunCli, monkeypatch: pytest.MonkeyPatch
 ) -> None:
