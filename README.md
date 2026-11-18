@@ -6,7 +6,7 @@ HARNS is a modular, evidence-driven financial research and decision-support syst
 
 HARNS is **not** a black-box BUY/SELL generator or an automated trading bot. It combines deterministic financial analysis, historical evaluation, traceable evidence, controlled AI interpretation, human review, and reproducible research history.
 
-**Current status:** Phase 3 daily acquisition is implemented with the limitations below. Phases 1–2 provide an installable Python application and an in-memory instrument registry with versioned system/custom universes, historical queries and frozen research selections. Persistence, analytics and AI below describe the intended system, **not an already implemented or deployed product**. Feasibility and course-policy questions remain in [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md).
+**Current status:** Phases 1–3 provide the application foundation, in-memory instrument/universe history and daily acquisition. A local deterministic research slice adds PostgreSQL snapshot/run metadata, immutable source/Parquet artifacts, a price-only catch-up event study and stored-report replay. Strict historical research remains blocked by unverified source/time/adjustment semantics; explicit descriptive mode reports those limitations. Shared artifact hosting, complete scenarios, strategy backtests and AI remain implementation work. See [commands and limits](docs/DETERMINISTIC_RESEARCH.md).
 
 ## Run the Foundation
 
@@ -164,6 +164,7 @@ The Markdown files under [`docs/`](docs/) are the source of truth for their resp
 - [Canonical domain model](docs/DOMAIN_MODEL.md)
 - [Data and provenance](docs/DATA_AND_PROVENANCE.md)
 - [Research and backtesting](docs/RESEARCH_AND_BACKTESTING.md)
+- [Deterministic research commands and current limits](docs/DETERMINISTIC_RESEARCH.md)
 - [AI and harness](docs/AI_AND_HARNESS.md)
 - [Model training and evaluation](docs/MODEL_TRAINING_AND_EVALUATION.md)
 - [Development and collaboration](docs/DEVELOPMENT.md)
@@ -177,7 +178,7 @@ Instructor PDFs, slides, and reference scripts are kept locally under `local_ref
 
 ## Current Development Status
 
-HARNS has implemented **Phases 1–3: foundation, instrument/universe management, and daily acquisition with explicit quality gates**. Phase 3 hardening is complete; the broader M1 research slice remains incomplete. The user-provided course deadline is **November 30, 2026**; institutional confirmation and submission details remain open in [ROADMAP](docs/ROADMAP.md#full-course-mvp) and [OPEN_QUESTIONS](docs/OPEN_QUESTIONS.md#course-mvp).
+HARNS has implemented **Phases 1–3** and a bounded local snapshot/catch-up/replay path. The broader M1 research slice remains incomplete: official sessions, verified historical data semantics, shared storage and full scenario evidence are still required. The user-supplied course deadline is **November 30, 2026 at 23:59**. See [research operations](docs/DETERMINISTIC_RESEARCH.md) and [roadmap](docs/ROADMAP.md).
 
 The planned order is documented in [ROADMAP](docs/ROADMAP.md): start with a reproducible deterministic research slice, progress through the four course scenarios and their historical evaluation, and integrate the harness/MCP/demo. **LLM data preparation, baseline evaluation, and fine-tuning should run in parallel** rather than wait until all deterministic modules are complete.
 

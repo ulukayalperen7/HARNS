@@ -44,6 +44,12 @@ class LocalArtifacts:
                 os.fsync(stream.fileno())
             with suppress(FileExistsError):
                 os.link(temporary, self.root / digest)
+            if os.name == "posix":
+                directory = os.open(self.root, os.O_RDONLY)
+                try:
+                    os.fsync(directory)
+                finally:
+                    os.close(directory)
             self.read(ref)
         finally:
             os.unlink(temporary)

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass
+from datetime import date
+from decimal import Decimal
 from hashlib import sha256
 from typing import Protocol
 from uuid import UUID, uuid4
@@ -12,7 +14,14 @@ from harns.application.acquisition import Acquisition
 
 
 def canonical_json(value: object) -> bytes:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    def encode(item: object) -> str:
+        if isinstance(item, (date, Decimal, UUID)):
+            return str(item)
+        raise TypeError("unsupported artifact value")
+
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), allow_nan=False, default=encode
+    ).encode()
 
 
 @dataclass(frozen=True)

@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import Context, Decimal, localcontext
 from statistics import median
 
 from harns.domain.reference import calendar_date
@@ -87,6 +87,15 @@ class CatchUpResult:
 
 
 def analyze_catchup(
+    prices: Mapping[str, Mapping[date, Decimal]],
+    sessions: tuple[date, ...],
+    config: CatchUpConfig,
+) -> CatchUpResult:
+    with localcontext(Context(prec=28)):
+        return _measure_catchup(prices, sessions, config)
+
+
+def _measure_catchup(
     prices: Mapping[str, Mapping[date, Decimal]],
     sessions: tuple[date, ...],
     config: CatchUpConfig,

@@ -1,6 +1,6 @@
 # HARNS — Architecture
 
-**Status:** Phases 1–3 implemented; durable storage and analytics pending
+**Status:** Phases 1–3 and a bounded local PostgreSQL/artifact/catch-up slice implemented; full research readiness pending
 
 Owns module boundaries and dependency direction. [DOMAIN_MODEL](DOMAIN_MODEL.md#canonical-terminology) owns terminology; [DEVELOPMENT](DEVELOPMENT.md#documentation-ownership) identifies all document owners.
 
@@ -139,6 +139,15 @@ Ports belong to the stable consuming layer: dataset access to the research/appli
 ---
 
 ## 6. Dependency Direction
+
+The executable price research slice uses `application/snapshots.py` and
+`application/research.py` for publication/run contracts and ordered use cases;
+`storage/` implements PostgreSQL metadata, Parquet serialization and local immutable
+artifacts. `analytics/catchup.py` is pure computation. `interfaces/research.py` composes
+the adapters for CLI operations. Its stored completed reports are not an implementation
+of the full mutable harness lifecycle or human-review system. Reference registry/universe
+persistence and shared artifact hosting remain pending. Operational details are in
+[DETERMINISTIC_RESEARCH](DETERMINISTIC_RESEARCH.md).
 
 ```text
 interfaces -> application/harness

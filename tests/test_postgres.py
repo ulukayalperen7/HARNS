@@ -83,3 +83,58 @@ def test_database_rejects_mutation_of_published_snapshot(
             (manifest.snapshot_id,),
         )
     assert postgres_store.get_snapshot(manifest.snapshot_id) == manifest
+
+
+def test_completed_workflow_replays_from_postgresql_after_restart(
+    postgres_store: PostgresResearchStore, tmp_path: Path
+) -> None:
+    from datetime import date
+
+    from harns.analytics.catchup import CatchUpConfig
+    from harns.application.research import replay_run, run_catchup
+
+    first = published(postgres_store, tmp_path)
+    second = published(postgres_store, tmp_path)
+    second = postgres_store.publish(
+        replace(second, snapshot_id=uuid4(), attempt_id=uuid4(), symbol="B")
+    )
+    artifacts = LocalArtifacts(tmp_path)
+    config = CatchUpConfig(date(2026, 11, 1), date(2026, 11, 3), lookback=1)
+    attempt = uuid4()
+    run = run_catchup(
+        attempt,
+        (first.snapshot_id, second.snapshot_id),
+        config,
+        artifacts,
+        postgres_store,
+        descriptive=True,
+    )
+    reopened = PostgresResearchStore(postgres_store.dsn, schema=postgres_store.schema)
+    assert reopened.get_run(run.run_id) == run
+    assert replay_run(run.run_id, artifacts, reopened)["analytical_state"] == "INVESTIGATE"
+    assert (
+        run_catchup(
+            attempt,
+            (first.snapshot_id, second.snapshot_id),
+            config,
+            artifacts,
+            reopened,
+            descriptive=True,
+        )
+        == run
+    )
+
+
+def test_invalid_run_reference_rolls_back_entire_run(
+    postgres_store: PostgresResearchStore, tmp_path: Path
+) -> None:
+    import psycopg
+
+    from harns.application.research import CompletedRun
+
+    ref = LocalArtifacts(tmp_path).put(b"{}")
+    record = CompletedRun(uuid4(), uuid4(), (uuid4(),), ref)
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        postgres_store.save_run(record)
+    with pytest.raises(KeyError):
+        postgres_store.get_run(record.run_id)

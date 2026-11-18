@@ -1,15 +1,21 @@
 """Disposable registry composition for an explicitly selected real provider alias."""
 
 from datetime import UTC, date, datetime
+from uuid import UUID
 
-from harns.application.acquisition import acquire
+from harns.application.acquisition import Acquisition, acquire
 from harns.data.yahoo import YahooPrices
 from harns.domain.instruments import AssetClass, InstrumentRegistry, InstrumentSpec, SymbolAlias
 from harns.domain.prices import PriceRequest
 from harns.domain.reference import DateRange, Provenance
 
 
-def run_price_demo(symbol: str, start: date, end: date, index: bool = False) -> dict[str, object]:
+def acquire_selected_price(
+    symbol: str,
+    start: date,
+    end: date,
+    index: bool = False,
+) -> tuple[UUID, Acquisition]:
     now = datetime.now(UTC)
     registry = InstrumentRegistry()
     instrument = registry.register(
@@ -19,9 +25,14 @@ def run_price_demo(symbol: str, start: date, end: date, index: bool = False) -> 
         aliases=(SymbolAlias(symbol, DateRange(start, end), "yahoo"),),
     )
     result = acquire(registry, PriceRequest(instrument.instrument_id, start, end), (YahooPrices(),))
+    return instrument.instrument_id, result
+
+
+def run_price_demo(symbol: str, start: date, end: date, index: bool = False) -> dict[str, object]:
+    instrument_id, result = acquire_selected_price(symbol, start, end, index)
     return {
         "symbol": symbol,
-        "instrument_id": str(instrument.instrument_id),
+        "instrument_id": str(instrument_id),
         "venue": "XIST",
         "provider": result.capture.provider if result.capture else None,
         "bars": len(result.bars),

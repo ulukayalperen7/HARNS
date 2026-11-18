@@ -1,7 +1,7 @@
 """Hand-calculated event studies; session horizons must not skip missing prices."""
 
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 import pytest
 
@@ -156,3 +156,16 @@ def test_one_peer_and_duplicate_sessions_are_rejected() -> None:
         analyze_catchup({"A": prices["A"]}, sessions, config)
     with pytest.raises(ValueError, match="sessions"):
         analyze_catchup(prices, sessions + (sessions[-1],), config)
+
+
+def test_decimal_results_do_not_depend_on_callers_precision() -> None:
+    sessions, _ = fixture()
+    prices = {
+        "A": dict(zip(sessions[:4], map(Decimal, (100, 99, 103, 105)), strict=True)),
+        "B": dict(zip(sessions[:4], map(Decimal, (100, 110, 111, 112)), strict=True)),
+    }
+    config = CatchUpConfig(sessions[0], sessions[3], lookback=1, horizons=(1, 2))
+    expected = analyze_catchup(prices, sessions[:4], config)
+    with localcontext() as context:
+        context.prec = 6
+        assert analyze_catchup(prices, sessions[:4], config) == expected

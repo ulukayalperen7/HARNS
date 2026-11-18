@@ -1,0 +1,64 @@
+"""Local composition for explicitly configured research persistence commands."""
+
+import argparse
+import json
+import os
+from uuid import uuid4
+
+import psycopg
+
+from harns.analytics.catchup import CatchUpConfig
+from harns.application.price_demo import acquire_selected_price
+from harns.application.research import replay_run, run_catchup
+from harns.application.snapshots import publish_acquisition
+from harns.storage.artifacts import LocalArtifacts
+from harns.storage.postgres import PostgresResearchStore
+
+
+def run_command(arguments: argparse.Namespace) -> int:
+    dsn = os.environ.get("HARNS_DATABASE_URL")
+    if not dsn:
+        print(json.dumps({"error": "missing HARNS_DATABASE_URL"}))
+        return 2
+    try:
+        repository = PostgresResearchStore(dsn)
+        if arguments.command == "storage-init":
+            repository.migrate()
+            print(json.dumps({"status": "initialized", "schema": "harns"}))
+            return 0
+        artifacts = LocalArtifacts(arguments.artifacts)
+        if arguments.command == "capture":
+            _, result = acquire_selected_price(
+                arguments.symbol,
+                arguments.start,
+                arguments.end,
+                arguments.index,
+            )
+            manifest = publish_acquisition(uuid4(), result, artifacts, repository)
+            print(json.dumps(manifest.to_dict()))
+            return 0 if manifest.prices is not None else 1
+        if arguments.command == "replay":
+            print(json.dumps(replay_run(arguments.run_id, artifacts, repository)))
+            return 0
+        config = CatchUpConfig(
+            arguments.start,
+            arguments.as_of,
+            arguments.lookback,
+            tuple(arguments.horizons),
+            arguments.threshold,
+        )
+        run = run_catchup(
+            arguments.attempt_id or uuid4(),
+            tuple(arguments.snapshot),
+            config,
+            artifacts,
+            repository,
+            descriptive=arguments.descriptive,
+        )
+        report = replay_run(run.run_id, artifacts, repository)
+        print(json.dumps({"run_id": str(run.run_id), "report": report}))
+        return 1 if report["analytical_state"] == "ANALYSIS_UNSAFE" else 0
+    except (ValueError, KeyError, OSError, psycopg.Error) as error:
+        # Database/SDK exception strings can include connection credentials or source text.
+        print(json.dumps({"error": "storage_operation_failed", "category": type(error).__name__}))
+        return 2

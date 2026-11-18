@@ -112,3 +112,31 @@ def test_import_does_not_read_settings_or_configure_logging(tmp_path: Path) -> N
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout == result.stderr == ""
+
+
+def test_storage_cli_requires_explicit_connection_without_leaking_it(
+    run_cli: RunCli,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("HARNS_DATABASE_URL", raising=False)
+    result = run_cli("storage-init")
+    assert result.returncode == 2
+    assert json.loads(result.stdout)["error"] == "missing HARNS_DATABASE_URL"
+    assert "Traceback" not in result.stderr
+
+
+def test_storage_cli_sanitizes_database_failures(
+    run_cli: RunCli,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HARNS_DATABASE_URL", "private-secret-invalid-connection")
+    result = run_cli("storage-init")
+    assert result.returncode == 2
+    assert "private-secret" not in result.stdout + result.stderr
+    assert json.loads(result.stdout)["error"] == "storage_operation_failed"
+
+
+def test_research_help_does_not_require_database(run_cli: RunCli) -> None:
+    result = run_cli("catch-up", "--help")
+    assert result.returncode == 0
+    assert "--descriptive" in result.stdout
