@@ -137,7 +137,10 @@ importer. Two rendered filing shapes are tested; exact bytes, source-local time 
 per-table unit/scope and ordered raw cells are preserved. A bounded two-statement,
 seven-concept monetary profile extracts source-reported observations with exact units,
 dated contexts and explicit exclusions. Canonical facts, broader coverage, accounting/
-revision compatibility, ratios, price reaction and strict eligibility remain pending. See
+revision compatibility, ratios, stored price-reaction workflow and strict eligibility remain
+pending. A pure price-reaction core over explicit aware session closes and verified event
+inputs is implemented/tested; it does not upgrade the imported evidence's eligibility.
+See [measurement contract](RESEARCH_AND_BACKTESTING.md#implemented-disclosure-price-reaction-core) and
 [source/access limits and next steps](DISCLOSURE_EVIDENCE.md); C4 remains open.
 
 Update sequencing when a prerequisite fails, a course requirement changes or a deferred capability becomes concrete. Link the decision and affected contract, preserving the accepted ADRs and dataset-publication guarantees. Do not replace missing data with invented assumptions to keep a milestone on schedule.

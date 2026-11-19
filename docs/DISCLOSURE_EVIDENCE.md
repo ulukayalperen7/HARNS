@@ -103,6 +103,8 @@ the course example says it may be incomplete.
 
 Next: broader verified mappings and period/accounting/revision compatibility,
 explicit EBITDA/net-debt definitions, canonical publication and cutoff-controlled price
-reaction. Instructor acceptance of official/free sources instead of Fintables and
+reaction workflow. The [pure price-reaction core](RESEARCH_AND_BACKTESTING.md#implemented-disclosure-price-reaction-core)
+requires explicit session closes and eligible publication/known-time event inputs; it does
+not infer them from this evidence-only import. Instructor acceptance of official/free sources instead of Fintables and
 authorized retention/reuse remain open in [C4](OPEN_QUESTIONS.md#course-mvp).
 Local captures/full evidence stay outside Git.
