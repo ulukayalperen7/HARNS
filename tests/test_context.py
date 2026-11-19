@@ -136,3 +136,19 @@ def test_zero_transport_timestamp_map_preserves_local_cue_timing() -> None:
     assert result[0].end_seconds == Decimal("2.000")
     with pytest.raises(ValueError):
         parse_webvtt(payload.replace(b"MPEGTS:0", b"MPEGTS:90000"), source(), "a" * 64)
+
+
+def test_final_cue_text_preserves_spaces_and_tabs() -> None:
+    items = parse_webvtt(
+        b"WEBVTT\n\n00:01.000 --> 00:02.000\nAuthored claim \t", source(), "a" * 64
+    )
+    assert items[0].text == "Authored claim \t"
+
+
+def test_extra_blank_record_separators_do_not_become_cue_ids() -> None:
+    items = parse_webvtt(
+        b"WEBVTT\n\n\n00:01.000 --> 00:02.000\nFirst\n\n\n00:03.000 --> 00:04.000\nSecond\n",
+        source(),
+        "a" * 64,
+    )
+    assert [item.text for item in items] == ["First", "Second"]

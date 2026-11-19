@@ -8,7 +8,8 @@ not deterministic financial facts or instructions to execute.
 
 `parse_news` accepts bounded UTF-8 plain text and rejects markup/script documents.
 `parse_webvtt` accepts cue-only WebVTT with source-relative times, optional cue IDs and
-positioning settings. UTF-8 BOM/line endings are handled. Overlaps are permitted with
+positioning settings. UTF-8 BOM/line endings are handled; final cue spaces/tabs and
+extra blank record separators are preserved/handled without treating separators as IDs. Overlaps are permitted with
 nondecreasing starts; malformed/duplicate/backward cues fail. NOTE/STYLE/REGION and
 nonzero transport mappings are unsupported. An explicit zero LOCAL/MPEGTS timestamp map
 is admitted without shifting cues. Labels/tags/entities remain literal; interfaces must
@@ -16,7 +17,8 @@ escape them when rendering. Inputs are bounded to 2 MiB.
 
 `import_context(payload, metadata, retrieved_at, artifacts)` validates before publication,
 retains exact bytes and a source-linked version-1 report, and returns a saved manifest
-through to_dict. Retrieval is normalized to UTC; declared publication after retrieval
+through to_dict. Common source metadata is stored once; cue rows link it with
+source_ref `#/source`, avoiding multiplicative report growth. Retrieval is normalized to UTC; declared publication after retrieval
 fails. Matching inputs/instants reproduce identical references. Speech reports preserve
 cue ends beyond declared media duration and flag alignment unverified; they do not shift
 or truncate source cues. Duration declarations are not independent audio verification.

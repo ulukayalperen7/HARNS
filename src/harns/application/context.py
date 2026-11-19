@@ -91,7 +91,18 @@ def import_context(
         "source_kind": "local_plain_text" if metadata.kind == "news" else "local_webvtt",
         "retrieved_at": retrieved_at.isoformat(),
         "capture": asdict(capture),
-        "items": [asdict(item) | {"source": source} for item in items],
+        "items": [
+            {
+                "source_ref": "#/source",
+                "raw_capture_ref": item.raw_capture_ref,
+                "ordinal": item.ordinal,
+                "text": item.text,
+                "cue_id": item.cue_id,
+                "start_seconds": item.start_seconds,
+                "end_seconds": item.end_seconds,
+            }
+            for item in items
+        ],
         "approval_status": "unverified",
         "known_at": None,
         "point_in_time_eligible": False,

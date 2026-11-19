@@ -27,7 +27,7 @@ def parse_news(
     if source.kind != "news":
         raise ValueError("news parser requires news metadata")
     value = _decode(payload)
-    if re.search(r"<[/!?]?[A-Za-z][^>]*>", value) or value.lstrip().lower().startswith(
+    if re.search(r"<[/!?]?[A-Za-z][^<>]*>", value) or value.lstrip().lower().startswith(
         ("#!", "javascript:")
     ):
         raise ValueError("news input must be plain text, not markup or a script document")
@@ -57,7 +57,11 @@ def parse_webvtt(
     if source.kind != "speech":
         raise ValueError("WebVTT parser requires speech metadata")
     value = _decode(payload)
-    blocks = re.split(r"\n[ \t]*\n", value.strip())
+    blocks = re.split(r"\n[ \t]*\n(?:[ \t]*\n)*", value)
+    if blocks and not blocks[-1].strip(" \t\n"):
+        blocks.pop()
+    if not blocks:
+        raise ValueError("WebVTT header required")
     headers = blocks[0].split("\n")
     if not re.fullmatch(r"WEBVTT(?:[ \t][^\n]*)?", headers[0]):
         raise ValueError("WebVTT header required")
@@ -67,7 +71,7 @@ def parse_webvtt(
     seen: set[tuple[Decimal | None, Decimal | None, str]] = set()
     cue_ids: set[str] = set()
     for block in blocks[1:]:
-        lines = block.split("\n")
+        lines = block.removesuffix("\n").split("\n")
         cue_id = None
         if "-->" not in lines[0]:
             cue_id = lines.pop(0)

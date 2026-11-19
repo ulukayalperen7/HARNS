@@ -5,7 +5,7 @@ import json
 import logging
 from collections.abc import Sequence
 from datetime import date, datetime, time
-from decimal import Decimal
+from decimal import Decimal, DecimalException
 from importlib.metadata import version
 from pathlib import Path
 from uuid import UUID
@@ -13,6 +13,18 @@ from uuid import UUID
 from harns.application.reference_demo import run_reference_demo
 from harns.config import ConfigurationError, LogLevel, load_settings
 from harns.logging import configure_logging
+
+
+def _media_duration(value: str) -> Decimal:
+    try:
+        result = Decimal(value)
+    except DecimalException as error:
+        raise argparse.ArgumentTypeError(
+            "media duration must be positive finite decimal seconds"
+        ) from error
+    if not result.is_finite() or result <= 0:
+        raise argparse.ArgumentTypeError("media duration must be positive finite decimal seconds")
+    return result
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -121,7 +133,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     context.add_argument("--retrieved-at", type=datetime.fromisoformat)
     context.add_argument("--speaker")
     context.add_argument("--channel")
-    context.add_argument("--media-duration-seconds", type=Decimal)
+    context.add_argument("--media-duration-seconds", type=_media_duration)
     context.add_argument("--artifacts", type=Path, required=True)
     reaction = commands.add_parser(
         "disclosure-reaction", help="Run a stored disclosure-window event study"

@@ -48,7 +48,7 @@ URL identifies intended origin, not authentication of a supplied local file.
   requires an account/key and current catalog verification. No credential or paid access
   is assumed. Its terms are not automatically the terms of the separate daily XML site.
 
-Historical context selection, FX/stock-return relationships, policy/CPI/Fed imports and
+FX/stock-return relationships, policy/CPI/Fed imports and
 runtime tool composition remain in the implementation queue. Real source values/files
 stay private; source access/provenance is not equivalent to verified historical vintage.
 

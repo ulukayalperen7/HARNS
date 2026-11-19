@@ -1406,3 +1406,11 @@ Actual FX history produces667 admitted observations, one pre-window exclusion an
 unavailable requests in explicit descriptive mode. Strict mode admits no values. Stock
 relationship analysis, policy/CPI/Fed imports, context retrieval/commitment and approval
 certification remain queued.
+
+Fresh macro/context review passed84 focused cases and identified metadata multiplication,
+quadratic malformed-markup scanning, malformed CLI Decimal durations and WebVTT whitespace/
+separator fidelity. Five authored regression cases were observed RED then GREEN. Source
+metadata is serialized once with cue references; markup detection excludes nested openers
+from each scan, invalid durations become sanitized argument errors, and final cue spaces/
+tabs survive record separation. The tracked slice has719 tests; additional untracked
+trend/FX-relationship/policy work remains outside this publication boundary.

@@ -25,7 +25,8 @@ def test_exact_capture_chain_and_determinism(tmp_path: Path) -> None:
     report = json.loads(store.read(first.report))
     assert report["capture"]["digest"] == first.capture.digest
     assert report["items"][0]["raw_capture_ref"] == first.capture.digest
-    assert report["items"][0]["source"]["source_url"] == source.source_url
+    assert report["items"][0]["source_ref"] == "#/source"
+    assert report["source"]["source_url"] == source.source_url
     assert report["retrieved_at"] == "2026-01-02T00:00:00+00:00"
     assert report["known_at"] is None
     assert not report["point_in_time_eligible"]
@@ -117,3 +118,24 @@ def test_speech_alignment_discrepancy_is_retained_without_truncating_cues(tmp_pa
     assert report["media_alignment"]["verified"] is False
     assert report["media_alignment"]["exceeding_cue_ordinals"] == [1]
     assert "cue_times_exceed_declared_media_duration" in report["warnings"]
+
+
+def test_transcript_report_stores_source_metadata_once(tmp_path: Path) -> None:
+    store = LocalArtifacts(tmp_path)
+    title = "X" * 3000
+    cues = []
+    for i in range(200):
+        a, b = i, i + 1
+        cues.append(
+            f"00:{a // 60:02}:{a % 60:02}.000 --> 00:{b // 60:02}:{b % 60:02}.000\nAuthored cue {i}"
+        )
+    payload = ("WEBVTT\n\n" + "\n\n".join(cues)).encode()
+    result = import_context(
+        payload,
+        ContextSource("https://example.org/speech", "speech", title),
+        datetime(2026, 1, 1, tzinfo=UTC),
+        store,
+    )
+    report = store.read(result.report)
+    assert len(report) < len(payload) * 8 + len(title) * 2 + 10000
+    assert report.count(title.encode()) == 1
