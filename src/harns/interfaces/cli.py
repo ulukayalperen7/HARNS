@@ -235,6 +235,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         policy_import.add_argument("--artifacts", type=Path, required=True)
         if name == "import-policy":
             policy_import.add_argument("--source", choices=("cbrt", "fed"), required=True)
+    selection = commands.add_parser(
+        "select-context", help="Select retained untrusted claims without granting evidence approval"
+    )
+    selection.add_argument("--index", type=Path, required=True)
+    selection.add_argument("--as-of", type=datetime.fromisoformat, required=True)
+    selection.add_argument("--term", action="append", required=True)
+    selection.add_argument("--max-items", type=int, required=True)
+    selection.add_argument("--max-text-bytes", type=int, required=True)
+    selection.add_argument("--descriptive-observed", action="store_true")
+    selection.add_argument("--artifacts", type=Path, required=True)
     bundle = commands.add_parser("macro-bundle", help="Compose verified same-cutoff macro contexts")
     bundle.add_argument("--fx-ref", type=Path, required=True)
     bundle.add_argument("--policy-ref", type=Path, required=True)
@@ -331,6 +341,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         from harns.interfaces.policy import run_import as run_policy_import
 
         return run_policy_import(arguments)
+    if arguments.command == "select-context":
+        from harns.interfaces.context_selection import run_selection
+
+        return run_selection(arguments)
     if arguments.command == "macro-bundle":
         from harns.interfaces.macro_bundle import run_bundle
 

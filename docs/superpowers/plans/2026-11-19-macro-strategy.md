@@ -32,4 +32,4 @@ run_macro_backtest(attempt_id,source_run_id,config,artifacts,repository,calendar
 ### Task 3: Actual evidence and merge
 - [x] Actual blocked C proof, retry/replay/source byte preservation and installed parity.
 - [x] Full PG/lint/types, clean package and independent review with verified fixes.
-- [ ] Current-head CI and authorized merge; technical/status/development docs updated.
+- [x] Current-head CI and authorized merge; technical/status/development docs updated.

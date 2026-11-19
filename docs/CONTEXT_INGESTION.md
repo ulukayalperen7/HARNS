@@ -58,3 +58,47 @@ The [Board reuse notice](https://www.federalreserve.gov/disclaimer.htm) identifi
 Board information and possible third-party exceptions. No downloaded source/financial
 text/captions are committed. Source approval, temporal retrieval/harness commitment and
 numeric-claim corroboration remain queued; no ASR execution is claimed.
+
+## Read-only reproduction and observed selection
+
+`load_context(manifest, artifacts)` reparses the retained capture and reproduces the exact
+import metadata/report through read-only artifact access. Forged approval, item counts,
+source metadata, text or cue timing fails. Manifest/capture/report sizes are checked before
+reading. This establishes consistency of retained bytes, not source truth or approval.
+
+`application.context_selection` uses a bounded index with schema_version="1" and sources.
+Each entry contains manifest_ref (key/digest/size) and optional assumed_available_at. At
+most32 distinct source URLs/report vintages may be selected; ambiguous revisions are
+rejected rather than automatically substituted. Every source is reproduced before use.
+
+Strict mode exposes no claim text. Explicit descriptive-observed mode requires an aware
+availability assumption not after cutoff/retrieval or before declared publication. Unknown
+availability stays excluded. No timestamp is derived from video publication plus relative
+cue time. Metadata of excluded sources is withheld from the selection view; original
+metadata remains reachable through retained refs.
+
+Selection matches any casefolded literal term, visits source digests/ordinals in fixed order
+and respects required item/UTF-8 byte budgets. Whole items are skipped with counts when they
+do not fit; quotation text is never silently clipped. Cues exceeding declared media duration
+are excluded. Source metadata appears once; arbitrary cue IDs remain in original reports
+and are addressed by cue_id_locator plus source_report_ref. Selection reports are bounded
+before publication as well as before replay loading.
+
+```shell
+uv run --locked harns select-context --index /private/references/context-index.json \
+  --as-of 2026-09-10T18:10:00+03:00 --term inflation --term rates \
+  --max-items 20 --max-text-bytes 8192 --descriptive-observed \
+  --artifacts /private/references/context-artifacts
+```
+
+CLI output contains counts/refs/limits, not source text or histories. Full selected claims
+remain immutable artifacts with source/capture refs, ordinal and cue timings. Per-source
+exclusion counts avoid multiplying every rejected cue into another report. Input/source or
+term order does not change selected items. `load_context_selection` reproduces the selection
+and source chain read-only, rejecting changed text or policy.
+
+The envelope always marks selected text untrusted source claims, committed_evidence=[] and
+strategy_e_eligible=False. Literal prompt-injection-like content cannot approve its source
+or modify selection policy. The selector supplies observed context only. Instructor/source
+approval, historical vintage evidence, claim corroboration, controlled harness commitment
+and the complete E strategy remain required work.
