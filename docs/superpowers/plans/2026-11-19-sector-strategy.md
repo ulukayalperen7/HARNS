@@ -45,4 +45,4 @@ tests/test_sector_cli.py and technical/status/development documentation.
 - [x] CLI tests RED then bounded metrics/coverage GREEN.
 - [x] Actual EREGL/KRDMD proof, independent windows and unchanged source A/index.
 - [x] Full PG/lint/types, clean installed package and fresh review.
-- [ ] Current-head CI and authorized merge.
+- [x] Current-head CI and authorized merge.

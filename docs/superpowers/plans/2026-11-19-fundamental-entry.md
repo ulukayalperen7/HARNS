@@ -29,7 +29,7 @@ unknown. Explicit caller assumptions cannot become verified timestamps.
 
 - [x] Full PG/lint/types and clean package verification; update implementation limits.
 - [x] One fresh whole-branch review and RED-to-GREEN fixes, if needed.
-- [ ] Current-head CI and authorized merge.
+- [x] Current-head CI and authorized merge.
 
 Stored source-binding, decision-close clocks and Strategy C simulation remain explicitly
 pending after this prerequisite; do not label this module a completed C backtest.

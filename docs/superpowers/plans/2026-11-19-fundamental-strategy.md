@@ -28,4 +28,4 @@ flat-window independence, raw sources and B bytes. No provider/model calls on re
 
 - [x] Actual missing-source proof, source byte preservation, retry/replay and installed parity.
 - [x] Full PG/lint/types, clean package, fresh whole-branch review and verified fixes.
-- [ ] Current-head CI and authorized merge.
+- [x] Current-head CI and authorized merge.

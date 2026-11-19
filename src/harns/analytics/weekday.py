@@ -3,10 +3,11 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
-from decimal import Context, Decimal, localcontext
+from decimal import Decimal
 from itertools import pairwise
 from statistics import median
 
+from harns.analytics.arithmetic import financial_arithmetic
 from harns.domain.reference import calendar_date
 
 
@@ -80,7 +81,7 @@ def analyze_weekday(
     sessions: tuple[date, ...],
     config: WeekdayConfig,
 ) -> WeekdayResult:
-    with localcontext(Context(prec=28)):
+    with financial_arithmetic():
         return _measure(prices, sessions, config)
 
 
