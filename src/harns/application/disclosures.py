@@ -3,6 +3,7 @@
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 
+from harns.analytics.fundamentals import CALCULATION_VERSION, calculate_reported_metrics
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
 from harns.data.financial_facts import NORMALIZATION_VERSION, normalize_reported_facts
 from harns.data.kap import PARSER_VERSION, parse_kap_financial
@@ -20,13 +21,22 @@ class DisclosureImport:
     reported_facts: ArtifactRef
     fact_count: int
     exclusion_count: int
+    reported_metrics: ArtifactRef
+    metric_count: int
+    comparison_count: int
+    metric_exclusion_count: int
 
     def to_dict(self) -> dict[str, object]:
-        return asdict(self) | {"schema_version": "2", "status": "evidence_only"}
+        return asdict(self) | {"schema_version": "3", "status": "evidence_only"}
 
 
 def import_disclosure(
-    payload: bytes, expected_disclosure_id: int, imported_at: datetime, artifacts: ArtifactStore
+    payload: bytes,
+    expected_disclosure_id: int,
+    imported_at: datetime,
+    artifacts: ArtifactStore,
+    *,
+    descriptive: bool = False,
 ) -> DisclosureImport:
     instant(imported_at)
     imported_at = imported_at.astimezone(UTC)
@@ -68,6 +78,22 @@ def import_disclosure(
         )
     )
     artifacts.read(reported_ref)
+    metrics = calculate_reported_metrics(reported.facts, descriptive=descriptive)
+    metrics_ref = artifacts.put(
+        canonical_json(
+            {
+                "schema_version": "1",
+                "calculation_version": CALCULATION_VERSION,
+                "mode": "descriptive_same_filing" if descriptive else "comparisons_blocked",
+                "source_evidence": asdict(evidence),
+                "capture": asdict(capture),
+                "reported_facts": asdict(reported_ref),
+                "source_disclosure_id": disclosure.disclosure_id,
+                "result": asdict(metrics),
+            }
+        )
+    )
+    artifacts.read(metrics_ref)
     return DisclosureImport(
         disclosure.disclosure_id,
         imported_at.isoformat(),
@@ -78,4 +104,8 @@ def import_disclosure(
         reported_ref,
         len(reported.facts),
         len(reported.exclusions),
+        metrics_ref,
+        len(metrics.metrics),
+        len(metrics.comparisons),
+        sum(metric.value is None for metric in metrics.metrics),
     )

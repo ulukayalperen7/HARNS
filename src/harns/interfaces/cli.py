@@ -81,6 +81,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     kap.add_argument("--input", type=Path, required=True)
     kap.add_argument("--disclosure-id", type=int, required=True)
     kap.add_argument("--artifacts", type=Path, required=True)
+    kap.add_argument(
+        "--descriptive", action="store_true", help="Allow unverified same-filing margin differences"
+    )
     reaction = commands.add_parser(
         "disclosure-reaction", help="Run a stored disclosure-window event study"
     )
