@@ -46,7 +46,7 @@ calendar=...,descriptive=False)->CompletedRun.
 - [x] Author retained map/replay/source mode/role/period tests RED then GREEN.
 - [x] Compose bounded CLI publication/lookup and index summaries after observed RED.
 - [x] Actual retained XU100 proof preserves missing dates; strategy outputs unchanged.
-- [ ] Full PG/lint/types, clean package, fresh review, CI and authorized merge.
+- [x] Full PG/lint/types, clean package, fresh review, CI and authorized merge.
 
 Sector Strategy B entry filtering follows a separate declared rule plan; these primitives
 do not certify complete B–E strategies or historical universe selection.

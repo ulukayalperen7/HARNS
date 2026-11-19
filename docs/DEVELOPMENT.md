@@ -1515,3 +1515,32 @@ Wheel source bytes match tracked modules and exclude raw/private generated artif
 This is a declared technical Strategy A pilot, not a pristine holdout or statistical/
 profitability claim. B–E filters, XU100 comparison, multi-instrument portfolio policy,
 full risk/evaluation and controlled harness/model delivery remain required work.
+
+### Course cohort and index comparison verification — 2026-11-19
+
+The course/index slice adds130 authored checks. Clean tracked source, imported from its
+archived src directory, passes1127 PostgreSQL tests, Ruff lint/format and strict mypy159.
+Course mapping/publication/loader and index analytics/composition/CLI missing-feature cases
+were observed RED before implementation. Domain/artifact digest alignment was observed
+RED then GREEN; exact30 labels, six pairs/eighteen singletons and false historical/PIT
+flags remain reproducible. No instrument identity history is inferred from course codes.
+
+Fresh whole-slice review ran124 focused cases and identified that declared ref bounds
+could not prevent an oversized corrupt object from being loaded. A guarded real-file
+read-budget regression was observed RED then GREEN. Storage checks actual file size
+before body loading and reads at most the declared size plus one sentinel; six storage
+cases cover bounded corruption and malformed sizes. All accepted bytes retain hash/size
+verification. Snapshot-wide structural integrity checks remain distinct from numeric
+future-price isolation.
+
+Private actual XU100 comparison retains two missing full/research dates and a complete
+OOS path. Endpoint returns remain available; incomplete paths have no drawdown. Source
+SMA bytes/trades remain unchanged. Strict values are blocked; identical retries/replay and
+an offline installed wheel reproduce the same selected report. Installed course CLI and
+read-only canonical loading also match the retained proof. Raw source values and generated
+reports stay ignored; wheel module bytes match tracked source and exclude future sector
+filter work. Actual KRDMD import retains its null-OHLC parent and an explicit672-row derived
+snapshot with the2024-04-09 scheduled gap; no holiday/fill is inferred.
+
+Sector entry filtering/B–E, historical identity/selection certification, full scenario/
+statistical/risk validation and controlled harness/model delivery remain required work.
