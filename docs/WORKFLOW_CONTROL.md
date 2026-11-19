@@ -77,3 +77,12 @@ external permissions. No lifecycle mutation API is exposed through CLI or MCP. J
 integrity does not establish financial truth, evidence approval or exactly-once tool effects.
 The [HARNS-owned harness design](HARNS_HARNESS.md) records the staged own-runtime and
 external-client architecture and its primary-source research.
+
+## Registered scenario reviews
+
+[Controlled scenario recipes](SCENARIO_RECIPES.md) bind five retained-study kinds to
+fixed source-reproduction, quality, admission and conservative-risk tools. The recipe
+owns lifecycle commands and derived operation IDs; callers provide only a source-bound
+request. Successful inspection also verifies that the journal matches its tool receipts.
+Blocked sources route to diagnostics. Candidate references are not committed evidence;
+model execution, human closure and MCP are not exposed by these commands.

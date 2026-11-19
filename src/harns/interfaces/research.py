@@ -32,9 +32,16 @@ def run_command(arguments: argparse.Namespace) -> int:
             repository.migrate()
             print(json.dumps({"status": "initialized", "schema": "harns"}))
             return 0
-        if arguments.command == "harness-history" and not arguments.artifacts.is_dir():
+        if (
+            arguments.command in {"harness-history", "inspect-scenario"}
+            and not arguments.artifacts.is_dir()
+        ):
             raise ValueError("existing lifecycle artifact directory required")
         artifacts = LocalArtifacts(arguments.artifacts)
+        if arguments.command in {"review-scenario", "inspect-scenario"}:
+            from harns.interfaces.scenario_recipes import run_recipe
+
+            return run_recipe(arguments, artifacts, repository, dsn)
         if arguments.command == "harness-history":
             from harns.interfaces.lifecycle import run_history
 

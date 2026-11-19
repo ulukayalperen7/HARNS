@@ -225,6 +225,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     history.add_argument("--run-id", type=UUID, required=True)
     history.add_argument("--artifacts", type=Path, required=True)
+    scenario = commands.add_parser(
+        "review-scenario", help="Verify a retained financial study through a registered recipe"
+    )
+    scenario.add_argument(
+        "--scenario",
+        choices=("catch-up", "weekday", "technical-events", "disclosure-reaction", "fx-stock"),
+        required=True,
+    )
+    scenario.add_argument("--source-run", type=UUID, required=True)
+    scenario.add_argument("--as-of", required=True)
+    scenario.add_argument("--descriptive", action="store_true")
+    scenario.add_argument("--attempt-id", type=UUID)
+    scenario.add_argument("--artifacts", type=Path, required=True)
+    inspect = commands.add_parser(
+        "inspect-scenario", help="Verify a retained scenario review without lifecycle writes"
+    )
+    inspect.add_argument("--run-id", type=UUID, required=True)
+    inspect.add_argument("--artifacts", type=Path, required=True)
     metrics = commands.add_parser(
         "strategy-metrics", help="Measure reproduced A-D ledgers under explicit risk conventions"
     )
@@ -486,6 +504,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if arguments.command in {
         "storage-init",
         "harness-history",
+        "review-scenario",
+        "inspect-scenario",
         "capture",
         "quarantine",
         "catch-up",
