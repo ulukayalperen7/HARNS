@@ -6,7 +6,15 @@ from decimal import localcontext
 from zoneinfo import ZoneInfo
 
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
+from harns.application.verification import (
+    RetainedArtifacts,
+    artifact_ref,
+    read_json,
+    require_fields,
+    require_string,
+)
 from harns.data.cbrt import PARSER_VERSION, parse_cbrt_fx
+from harns.domain.macro import CbrtFxDataset
 from harns.domain.reference import instant
 
 
@@ -66,3 +74,41 @@ def import_cbrt_fx(
         report = artifacts.put(canonical_json(document))
     artifacts.read(report)
     return CbrtFxImport(expected_date, retrieved_at.isoformat(), source_url, capture, report)
+
+
+def load_cbrt_fx(
+    manifest: bytes,
+    artifacts: ArtifactStore,
+) -> tuple[CbrtFxImport, CbrtFxDataset]:
+    document = require_fields(
+        read_json(manifest),
+        {
+            "schema_version",
+            "observation_date",
+            "retrieved_at",
+            "source_url",
+            "capture",
+            "report",
+            "point_in_time_eligible",
+        },
+    )
+    if document["schema_version"] != "1" or document["point_in_time_eligible"] is not False:
+        raise ValueError("unsupported FX manifest")
+    imported = CbrtFxImport(
+        date.fromisoformat(require_string(document["observation_date"])),
+        require_string(document["retrieved_at"]),
+        require_string(document["source_url"]),
+        artifact_ref(document["capture"]),
+        artifact_ref(document["report"]),
+    )
+    payload = artifacts.read(imported.capture)
+    artifacts.read(imported.report)
+    reproduced = import_cbrt_fx(
+        payload,
+        imported.observation_date,
+        datetime.fromisoformat(imported.retrieved_at),
+        RetainedArtifacts(artifacts),
+    )
+    if reproduced.to_dict() != document:
+        raise ValueError("FX manifest differs from reproduced source report")
+    return imported, parse_cbrt_fx(payload, imported.observation_date)
