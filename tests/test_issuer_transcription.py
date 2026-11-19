@@ -119,6 +119,11 @@ def test_selected_source_bytes_must_match_exact_distinct_declared_sources(
         "currency_type",
         "unknown_source",
         "credentials",
+        "url_whitespace",
+        "url_port",
+        "decimal_underscore",
+        "decimal_space",
+        "decimal_unicode",
     ],
 )
 def test_invalid_transcriptions_cannot_publish(tmp_path: Path, case: str) -> None:
@@ -163,10 +168,21 @@ def test_invalid_transcriptions_cannot_publish(tmp_path: Path, case: str) -> Non
         measure["context"]["currency"] = 1
     elif case == "unknown_source":
         measure["source_ref"] = "b" * 64
+    elif case == "url_whitespace":
+        source["url"] = " https://example.invalid/report"
+    elif case == "url_port":
+        source["url"] = "https://example.invalid:bad/report"
+    elif case == "decimal_underscore":
+        measure["value"] = "1_.__2"
+    elif case == "decimal_space":
+        measure["value"] = " 1 "
+    elif case == "decimal_unicode":
+        measure["value"] = "١٢"
     else:
         source["url"] = "https://private:secret@example.invalid/report"
     with pytest.raises(ValueError):
         import_issuer_transcription(json.dumps(doc).encode(), (SOURCE,), LocalArtifacts(tmp_path))
+    assert list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.parametrize(

@@ -86,7 +86,8 @@ string `"1"`; each source has exactly `url` (public HTTPS metadata) and `digest`
 of the selected file bytes). Each measure has all ReportedMeasure fields and every
 MeasureContext field from the API contract, including explicit nulls for unknown optional
 metadata. No additional fields or duplicate JSON keys are accepted. Monetary values
-are decimal strings already scaled to base currency units; dates use `YYYY-MM-DD`.
+are ASCII decimal strings (optional sign/exponent, no whitespace or grouping separators)
+already scaled to base currency units; dates use `YYYY-MM-DD`.
 
 For example, this is **synthetic input structure**, with a placeholder digest that must
 be replaced everywhere by the actual selected document hash:

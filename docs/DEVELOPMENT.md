@@ -1285,7 +1285,7 @@ in base units, dates use ISO calendar notation, all schema keys are exact and du
 JSON keys are rejected. Source file contents match exactly the distinct declared and
 referenced SHA-256 identities; URLs are metadata only.
 
-519 tests pass with isolated PostgreSQL 17. The 41 new cases cover authored ratio
+524 tests pass with isolated PostgreSQL 17. The 46 new cases cover authored ratio
 publication, original-byte preservation, multiple-source argument ordering, strict nested
 types/keys, duplicate/missing/wrong/unused sources and actual CLI retries. Missing files,
 malformed/deep JSON, invalid decimal text, empty inputs and over-limit JSON/source reads
@@ -1298,3 +1298,9 @@ report/counts through the real command: twelve observations, four margins, two o
 ratios and two excluded leverage recomputations. No source/financial values enter Git.
 Definition reconciliation, source availability/vintages, historical integration and
 automatic PDF extraction remain incomplete.
+
+Fresh review identified delayed URL validation and permissive Decimal string conversion.
+Five regressions were observed RED then GREEN for leading URL whitespace, invalid ports,
+underscores, surrounding numeric whitespace and non-ASCII numeric text. Input validation
+rejects these before source writes; decimal syntax accepts explicit ASCII sign/exponent
+notation. Ruff lint/format and strict uncached mypy pass for 84 source/test files.

@@ -1,6 +1,7 @@
 """Strict local transcription import; no source extraction or eligibility inference."""
 
 import json
+import re
 from dataclasses import asdict, dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -10,6 +11,7 @@ from urllib.parse import urlsplit
 from harns.application.issuer_metrics import IssuerMetricsPublication, publish_issuer_metrics
 from harns.application.snapshots import ArtifactRef, ArtifactStore
 from harns.domain.issuer_metrics import MeasureContext, ReportedMeasure
+from harns.domain.reference import text
 
 
 @dataclass(frozen=True)
@@ -87,8 +89,14 @@ def _measure(value: object) -> ReportedMeasure:
     )
     if type(item["page"]) is not int:
         raise ValueError("page must be an integer")
+    decimal_text = _string(item["value"])
+    if (
+        re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", decimal_text)
+        is None
+    ):
+        raise ValueError("values require ASCII decimal notation without whitespace or separators")
     try:
-        number = Decimal(_string(item["value"]))
+        number = Decimal(decimal_text)
     except InvalidOperation as error:
         raise ValueError("invalid decimal transcription") from error
     return ReportedMeasure(
@@ -131,7 +139,10 @@ def import_issuer_transcription(
     for raw in raw_sources:
         item = _fields(raw, {"url", "digest"})
         url, digest = _string(item["url"]), _string(item["digest"])
+        text(url, "source_url")
         parsed = urlsplit(url)
+        # urlsplit defers malformed and out-of-range port validation until access.
+        _ = parsed.port
         if (
             parsed.scheme != "https"
             or not parsed.hostname
