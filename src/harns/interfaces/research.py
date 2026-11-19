@@ -33,6 +33,10 @@ def run_command(arguments: argparse.Namespace) -> int:
             print(json.dumps({"status": "initialized", "schema": "harns"}))
             return 0
         artifacts = LocalArtifacts(arguments.artifacts)
+        if arguments.command == "disclosure-reaction":
+            from harns.interfaces.disclosure_research import run_reaction
+
+            return run_reaction(arguments, artifacts, repository)
         if arguments.command == "quarantine":
             manifest = quarantine_snapshot(
                 arguments.snapshot_id,

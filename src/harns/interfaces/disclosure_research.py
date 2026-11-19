@@ -1,0 +1,66 @@
+"""Bounded local manifest inputs for the stored disclosure research command."""
+
+import argparse
+import json
+import re
+from pathlib import Path
+from uuid import uuid4
+
+from harns.analytics.disclosure import DisclosureReactionConfig
+from harns.application.disclosure_research import ReactionAssumptions, run_disclosure_reaction
+from harns.application.research import ResearchRepository, replay_run
+from harns.application.snapshots import ArtifactRef, ArtifactStore
+from harns.data.bist_calendar import bist_calendar
+
+
+def read_manifest(path: Path) -> ArtifactRef:
+    try:
+        with path.open("rb") as stream:
+            payload = stream.read(65537)
+        if len(payload) > 65536:
+            raise ValueError("manifest size limit")
+        document = json.loads(payload)
+        if document["schema_version"] != "2" or document["status"] != "evidence_only":
+            raise ValueError("unsupported manifest")
+        ref = ArtifactRef(**document["evidence"])
+        if (
+            not isinstance(ref.key, str)
+            or re.fullmatch(r"[0-9a-f]{64}", ref.key) is None
+            or ref.key != ref.digest
+            or type(ref.size) is not int
+            or ref.size < 0
+        ):
+            raise ValueError("invalid evidence reference")
+        return ref
+    except (ValueError, KeyError, TypeError, OSError) as error:
+        raise ValueError("invalid local disclosure manifest") from error
+
+
+def run_reaction(
+    arguments: argparse.Namespace, artifacts: ArtifactStore, repository: ResearchRepository
+) -> int:
+    clocks = (arguments.publication_timezone, arguments.full_close, arguments.half_close)
+    if (arguments.descriptive and not all(value is not None for value in clocks)) or (
+        not arguments.descriptive and any(value is not None for value in clocks)
+    ):
+        raise ValueError("descriptive mode requires all three explicit time assumptions")
+    assumptions = ReactionAssumptions(*clocks) if arguments.descriptive else None
+    identities = (arguments.stock_snapshot, arguments.benchmark_snapshot, *arguments.peer_snapshot)
+    selected = tuple(repository.get_snapshot(identity).symbol for identity in identities)
+    config = DisclosureReactionConfig(
+        selected[0], selected[1], selected[2:], arguments.as_of, tuple(arguments.horizons)
+    )
+    run = run_disclosure_reaction(
+        arguments.attempt_id or uuid4(),
+        identities,
+        tuple(read_manifest(path) for path in arguments.disclosure_manifest),
+        config,
+        artifacts,
+        repository,
+        calendar=bist_calendar(),
+        assumptions=assumptions,
+        descriptive=arguments.descriptive,
+    )
+    report = replay_run(run.run_id, artifacts, repository)
+    print(json.dumps({"run_id": str(run.run_id), "report": report}))
+    return 1 if report["analytical_state"] == "ANALYSIS_UNSAFE" else 0

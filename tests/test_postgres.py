@@ -224,3 +224,56 @@ def test_reversal_workflow_persists_and_replays_across_connections(
         )
         == run
     )
+
+
+def test_disclosure_reaction_persists_and_replays_across_connections(
+    postgres_store: PostgresResearchStore, tmp_path: Path
+) -> None:
+    from harns.application.disclosure_research import run_disclosure_reaction
+    from harns.application.research import replay_run
+    from tests.test_disclosure_research import inputs
+
+    artifacts, memory, identities, refs, config, assumptions = inputs(tmp_path)
+    for identity in identities:
+        postgres_store.publish(memory.get_snapshot(identity))
+    attempt = uuid4()
+    run = run_disclosure_reaction(
+        attempt,
+        identities,
+        refs,
+        config,
+        artifacts,
+        postgres_store,
+        calendar=bist_calendar(),
+        descriptive=True,
+        assumptions=assumptions,
+    )
+    reopened = PostgresResearchStore(postgres_store.dsn, schema=postgres_store.schema)
+    assert reopened.get_run(run.run_id) == run
+    assert replay_run(run.run_id, artifacts, reopened)["analytical_state"] == "INVESTIGATE"
+    assert (
+        run_disclosure_reaction(
+            attempt,
+            identities,
+            refs,
+            config,
+            artifacts,
+            reopened,
+            calendar=bist_calendar(),
+            descriptive=True,
+            assumptions=assumptions,
+        )
+        == run
+    )
+    with pytest.raises(PublicationConflict):
+        run_disclosure_reaction(
+            attempt,
+            identities,
+            refs,
+            replace(config, horizons=(1, 5)),
+            artifacts,
+            reopened,
+            calendar=bist_calendar(),
+            descriptive=True,
+            assumptions=assumptions,
+        )

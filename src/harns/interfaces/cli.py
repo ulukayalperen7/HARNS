@@ -4,7 +4,7 @@ import argparse
 import json
 import logging
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime, time
 from decimal import Decimal
 from importlib.metadata import version
 from pathlib import Path
@@ -81,6 +81,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     kap.add_argument("--input", type=Path, required=True)
     kap.add_argument("--disclosure-id", type=int, required=True)
     kap.add_argument("--artifacts", type=Path, required=True)
+    reaction = commands.add_parser(
+        "disclosure-reaction", help="Run a stored disclosure-window event study"
+    )
+    reaction.add_argument("--stock-snapshot", type=UUID, required=True)
+    reaction.add_argument("--benchmark-snapshot", type=UUID, required=True)
+    reaction.add_argument("--peer-snapshot", type=UUID, action="append", required=True)
+    reaction.add_argument("--disclosure-manifest", type=Path, action="append", required=True)
+    reaction.add_argument("--as-of", type=datetime.fromisoformat, required=True)
+    reaction.add_argument("--horizons", type=int, nargs="+", default=[1, 5, 20])
+    reaction.add_argument("--descriptive", action="store_true")
+    reaction.add_argument("--publication-timezone")
+    reaction.add_argument("--full-close", type=time.fromisoformat)
+    reaction.add_argument("--half-close", type=time.fromisoformat)
+    reaction.add_argument("--attempt-id", type=UUID)
+    reaction.add_argument("--artifacts", type=Path, required=True)
     replay = commands.add_parser("replay", help="Read a stored report without fetching source data")
     replay.add_argument("run_id", type=UUID)
     replay.add_argument("--artifacts", type=Path, required=True)
@@ -127,6 +142,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "catch-up",
         "weekday",
         "reversal",
+        "disclosure-reaction",
         "replay",
     }:
         from harns.interfaces.research import run_command
