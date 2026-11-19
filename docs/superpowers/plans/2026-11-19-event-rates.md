@@ -20,4 +20,4 @@ application/weekday_research.py, application/report_package.py, related tests/do
 - [x] Add mandatory lower-touch combined cohorts to analytics/technical_events.py and
   application/technical_event_research.py; parity/unknown/pivot tests RED/GREEN.
 - [x] Full PG/lint/types, clean archive/installed wheel, real30-stock proof and fresh review.
-- [ ] Commit/push, six current-head checks and authorized merge.
+- [x] Commit/push, six current-head checks and authorized merge (PR36).

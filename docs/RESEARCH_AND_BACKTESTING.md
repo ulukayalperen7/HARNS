@@ -541,6 +541,10 @@ Reference regimes:
 
 HARNS should avoid assuming one strategy works equally across all regimes.
 
+The [stored strategy stability diagnostic](STRATEGY_STABILITY.md) reports partition-local
+daily mean uncertainty and past-only same-stock buy-and-hold conditions. These descriptive
+wealth conditions do not identify general market, liquidity or macro regimes.
+
 Regime detection may initially be simple and rule-based.
 
 ---
