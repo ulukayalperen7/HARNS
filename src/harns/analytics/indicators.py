@@ -3,7 +3,17 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
-from decimal import Context, Decimal, localcontext
+from decimal import (
+    ROUND_HALF_EVEN,
+    Context,
+    Decimal,
+    DecimalException,
+    DivisionByZero,
+    InvalidOperation,
+    Overflow,
+    Underflow,
+    localcontext,
+)
 from itertools import pairwise
 
 from harns.domain.prices import PriceBar
@@ -104,8 +114,21 @@ def calculate_indicators(
         )
     if len(semantics) > 1:
         raise ValueError("one instrument with compatible price/volume semantics is required")
-    with localcontext(Context(prec=28)):
-        return _calculate(bars, sessions, as_of, config)
+    context = Context(
+        prec=28,
+        rounding=ROUND_HALF_EVEN,
+        Emin=-999999,
+        Emax=999999,
+        capitals=1,
+        clamp=0,
+        flags=[],
+        traps=[InvalidOperation, DivisionByZero, Overflow, Underflow],
+    )
+    try:
+        with localcontext(context):
+            return _calculate(bars, sessions, as_of, config)
+    except (DecimalException, OverflowError) as error:
+        raise ValueError("indicator inputs exceed supported decimal arithmetic range") from error
 
 
 def _calculate(

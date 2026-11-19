@@ -123,6 +123,10 @@ remain incomplete.
 
 ## Stored technical reversal research
 
+The separate [stored technical indicator study](TECHNICAL_INDICATORS.md) exposes complete
+OHLC/trend observations with SMA/EMA/KAMA/MACD and confirmation-date pivots. It does not
+replace the event outcomes below or the required position-based backtests.
+
 ```shell
 uv run --locked harns reversal --snapshot <SNAPSHOT_ID> --start 2024-01-01 --as-of 2026-09-10 --descriptive --artifacts artifacts/research
 uv run --locked harns replay <RUN_ID> --artifacts artifacts/research
