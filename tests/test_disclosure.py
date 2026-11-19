@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta, timezone
-from decimal import Decimal, localcontext
+from decimal import ROUND_DOWN, Decimal, DefaultContext, Inexact, localcontext
 from typing import cast
 from zoneinfo import ZoneInfo
 
@@ -265,3 +265,27 @@ def test_increasing_dates_with_reversed_close_instants_are_rejected() -> None:
     sessions = (grid()[0], replace(grid()[1], closed_at=grid()[0].closed_at))
     with pytest.raises(ValueError, match="increasing"):
         analyze_disclosure_reactions(prices(), sessions, (event(),), config())
+
+
+def test_mutated_process_decimal_defaults_cannot_change_measurements(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    data = prices()
+    data["STOCK"][date(2026, 9, 4)] = Decimal(3)
+    baseline = analyze_disclosure_reactions(data, grid(), (event(),), config())
+    monkeypatch.setattr(DefaultContext, "rounding", ROUND_DOWN)
+    monkeypatch.setattr(DefaultContext, "Emin", -1)
+    monkeypatch.setattr(DefaultContext, "Emax", 1)
+    monkeypatch.setattr(DefaultContext, "capitals", 0)
+    monkeypatch.setattr(DefaultContext, "clamp", 1)
+    monkeypatch.setitem(DefaultContext.traps, Inexact, True)
+    monkeypatch.setitem(DefaultContext.flags, Inexact, True)
+    assert analyze_disclosure_reactions(data, grid(), (event(),), config()) == baseline
+
+
+@pytest.mark.parametrize(
+    "source", [b"synthetic:filing", " synthetic:filing ", "synthetic:\x00filing"]
+)
+def test_source_references_must_be_serializable_clean_text(source: object) -> None:
+    with pytest.raises(ValueError, match="source"):
+        replace(event(), source_ref=cast(str, source))

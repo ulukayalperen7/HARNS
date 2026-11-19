@@ -51,7 +51,10 @@ Prices and sessions beyond the cutoff do not affect results.
 event records preserving source and time/anchor identity, with one outcome per horizon.
 For complete windows return stock/benchmark simple close-to-close returns, median peer
 simple return and the two differences (stock minus benchmark and stock minus peer median).
-Use a fixed local Decimal precision of 28, independent of ambient context. Call these
+Use a fixed local Decimal precision of 28 with HALF_EVEN rounding, exponent bounds
+-999999/999999, capitals 1, clamp 0, clean flags and traps for InvalidOperation,
+DivisionByZero and Overflow. No field inherits mutable process defaults. Source references
+use the existing clean-text validator. Call these
 horizon return differences, not summed daily CAR, fitted market-model residuals or a
 causal earnings effect. MacKinlay (1997), Event Studies in Economics and Finance,
 distinguishes event windows and normal-return models; this bounded profile does not fit

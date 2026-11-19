@@ -1140,7 +1140,7 @@ schema-2 evidence-only manifest with 20 observations and three exclusions.
 
 ### Disclosure price-reaction core verification — 2026-11-19
 
-The pure calculator has 41 authored tests; the full suite passes 374 tests with isolated
+The pure calculator has 45 authored tests; the full suite passes 378 tests with isolated
 PostgreSQL 17. Ruff lint/format and strict uncached mypy pass. Hand-priced fixtures verify
 stock/index/peer-median horizon returns and differences. Explicit intraday, exact-close,
 after-close, weekend and supplied early-close cases pin event anchors. The cutoff excludes
@@ -1155,3 +1155,10 @@ RED before explicit present-cell validation and GREEN with it. No provider/model
 SQL, CLI, new dependency or imported evidence eligibility change is introduced. This
 does not implement comparable financial changes, event-study significance, source-time/
 revision certification, executable fills or the stored Scenario 4 workflow.
+
+Independent review identified inheritance from mutable process Decimal defaults and a
+non-text source-reference path. Four regressions were observed RED before explicitly
+pinning all Decimal context fields/traps and applying the existing source text validator;
+they pass with the fixes. Process defaults, ambient precision, rounding, exponent bounds,
+flags and Inexact traps cannot alter the measurements. Source references reject bytes,
+outer whitespace and control characters before reaching report serialization.

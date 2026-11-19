@@ -39,7 +39,7 @@
 
 ### Task 2: Review, package and integration
 
-- [ ] Fresh independent whole-branch review; one justified fix pass with RED→GREEN.
+- [x] Fresh independent whole-branch review; one justified fix pass with RED→GREEN.
 - [ ] Clean tracked-source wheel/sdist and offline installed calculator proof.
 - [ ] Push feature branch, create PR, verify current-head CI, merge through GitHub and
   fast-forward local main under the user's existing authorization.

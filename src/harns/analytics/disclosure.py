@@ -3,10 +3,18 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-from decimal import Context, Decimal, localcontext
+from decimal import (
+    ROUND_HALF_EVEN,
+    Context,
+    Decimal,
+    DivisionByZero,
+    InvalidOperation,
+    Overflow,
+    localcontext,
+)
 from statistics import median
 
-from harns.domain.reference import calendar_date, code, instant
+from harns.domain.reference import calendar_date, code, instant, text
 
 
 def _utc(value: datetime) -> datetime:
@@ -35,8 +43,7 @@ class DisclosureEvent:
     def __post_init__(self) -> None:
         if type(self.disclosure_id) is not int or self.disclosure_id < 1:
             raise ValueError("disclosure identity must be a positive integer")
-        if not self.source_ref.strip():
-            raise ValueError("disclosure requires a source reference")
+        text(self.source_ref, "source_ref")
         if type(self.point_in_time_eligible) is not bool:
             raise ValueError("disclosure eligibility must be explicit boolean")
         for name in ("published_at", "known_at"):
@@ -145,7 +152,18 @@ def analyze_disclosure_reactions(
             value = series[session.session_date]
             if not isinstance(value, Decimal) or not value.is_finite() or value <= 0:
                 raise ValueError("prices must be positive finite decimals")
-    with localcontext(Context(prec=28)):
+    with localcontext(
+        Context(
+            prec=28,
+            rounding=ROUND_HALF_EVEN,
+            Emin=-999999,
+            Emax=999999,
+            capitals=1,
+            clamp=0,
+            flags=[],
+            traps=[InvalidOperation, DivisionByZero, Overflow],
+        )
+    ):
         events = []
         for disclosure in disclosures:
             reason = None
