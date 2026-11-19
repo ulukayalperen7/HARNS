@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from harns.analytics.catchup import CatchUpConfig
+from harns.analytics.statistics import wilson_interval
 from harns.analytics.technical_events import TechnicalEventConfig
 from harns.analytics.weekday import WeekdayConfig
 from harns.application.course_cohort import publish_course_cohort
@@ -61,6 +62,10 @@ def test_declared_splits_are_separate_from_window_alignment(
     assert {
         k: v["source_split"] for k, v in manifest["views"].items() if v["source_split"]
     } == sources
+    assert all(
+        view["window_alignment"] == "partial_or_unspecified_source_window"
+        for view in manifest["views"].values()
+    )
     readme = store.read(ArtifactRef(**manifest["readme"])).decode()
     assert policy in readme and "source_split" in readme and "untouched holdout" in readme
     assert "course_complete" in manifest and manifest["course_complete"] is False
@@ -84,11 +89,8 @@ def test_technical_view_preserves_sample_diagnostics_without_changing_json(tmp_p
     source = repo.get_run(UUID(binding["run_id"]))
     report = json.loads(store.read(source.report))
     summary = report["measurements"]["summaries"][0]
-    summary.update(
-        unknown_conditions=37,
-        small_sample=True,
-        endpoint_interval={"lower": "0.25", "upper": "0.75"},
-    )
+    interval = wilson_interval(1, 2)
+    summary.update(unknown_conditions=37, small_sample=True, endpoint_interval=asdict(interval))
     original = canonical_json(report)
     repo.runs[source.run_id] = replace(source, report=store.put(original))
     run = build_report_package(uuid4(), index, store, repo)
@@ -98,8 +100,10 @@ def test_technical_view_preserves_sample_diagnostics_without_changing_json(tmp_p
     assert all(
         field in view for field in ("unknown_conditions", "small_sample", "endpoint_interval")
     )
-    assert "37" in view and "True" in view and "0.25" in view and "0.75" in view
-    assert "nominal" in view and "untouched holdout" in view
+    assert "37" in view and "True" in view and str(interval.lower) in view
+    assert str(interval.upper) in view and "wilson_score" in view
+    assert "Intervals are nominal references; selected or overlapping events" in view
+    assert "untouched holdout" in view
     assert (target / "scenario_3.json").read_bytes() == original
 
 
@@ -118,10 +122,34 @@ def test_retained_package_rendering_reproduces_without_current_diagnostics(tmp_p
     export_report_package(run.run_id, store, repo, target)
     assert (target / "manifest.json").read_bytes() == original
     assert "unknown_conditions" not in (target / "scenario_3.md").read_text()
+    assert (
+        "| family | cohort | period | horizon | completed | incomplete | endpoint_positive | "
+        "within_window_positive | mean_return | nonoverlap_completed | nonoverlap_mean_return |"
+    ) in (target / "scenario_3.md").read_text()
+    assert "| source | start | cutoff | window_alignment |" in (target / "README.md").read_text()
+    for path in target.glob("scenario_*.md"):
+        assert "Chronological OOS" not in path.read_text()
+        assert "Intervals are nominal" not in path.read_text()
     assert "untouched holdout" not in (target / "README.md").read_text()
     before = {p.name: p.stat().st_mtime_ns for p in target.iterdir()}
     export_report_package(run.run_id, store, repo, target)
     assert before == {p.name: p.stat().st_mtime_ns for p in target.iterdir()}
+    with pytest.raises(ValueError, match="conflict"):
+        build_report_package(attempt, index, store, repo)
+
+
+@pytest.mark.parametrize("role", [1, 4])
+def test_unsplit_roles_do_not_acquire_split_from_extra_parameter(tmp_path: Path, role: int) -> None:
+    store, repo, index, _ = package_inputs(tmp_path, all_scenarios=True)
+    binding = next(r for r in json.loads(index)["scenario_runs"] if r["scenario"] == role)
+    source = repo.get_run(UUID(binding["run_id"]))
+    report = json.loads(store.read(source.report))
+    report["parameters"]["split"] = "not-a-date"
+    repo.runs[source.run_id] = replace(source, report=store.put(canonical_json(report)))
+    run = build_report_package(uuid4(), index, store, repo)
+    manifest = json.loads(store.read(run.report))
+    assert manifest["views"][f"scenario_{role}"]["source_split"] is None
+    assert f"scenario_{role}" not in manifest["split_alignment"]["sources"]
 
 
 def test_current_catchup_view_exposes_reference_without_peer_label(tmp_path: Path) -> None:
@@ -360,6 +388,10 @@ def test_performance_view_retains_reference_conventions(tmp_path: Path) -> None:
         == json.loads(store.read(metric.report))["periods"]["out_of_sample"]["start"]
     )
     assert manifest["split_alignment"]["policy"] == "single_declared_split"
+    assert (
+        manifest["views"]["performance_1"]["source_split"]
+        == json.loads(store.read(source.report))["parameters"]["split_on"]
+    )
     markdown = store.read(ArtifactRef(**manifest["views"]["performance_1"]["markdown"]))
     assert b"risk_free_not_supplied" in markdown
     assert manifest["coverage"]["target_cohort_symbols"] == []
