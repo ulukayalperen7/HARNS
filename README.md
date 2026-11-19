@@ -20,7 +20,7 @@ composed into a [stored disclosure-reaction pilot](docs/DETERMINISTIC_RESEARCH.m
 Strict mode blocks unverified inputs; explicit descriptive clocks permit conditional
 measurements without certifying the imported evidence for historical use.
 
-A separate [issuer-measurement API](docs/ISSUER_METRICS.md) derives source-defined EBITDA
+A separate [issuer-measurement API and local import command](docs/ISSUER_METRICS.md) derive source-defined EBITDA
 margins from explicit transcriptions and preserves reported leverage separately from
 guarded twelve-month recomputations. It does not automatically extract or certify PDFs.
 

@@ -1275,3 +1275,26 @@ and exclude private source/generated/Finder files. An isolated installed wheel w
 offline dependencies reproduces both source probes with identical artifact bytes and
 counts, including a lowercase ambient Decimal capitalization setting. No database,
 provider request or model is required for this standalone API proof.
+
+### Issuer transcription command verification — 2026-11-19
+
+The strict local JSON/source importer retains original transcription bytes and composes
+the existing issuer API without extracting financial values from PDFs. Its version-1
+manifest references the transcription and nested publication. Decimal values are strings
+in base units, dates use ISO calendar notation, all schema keys are exact and duplicate
+JSON keys are rejected. Source file contents match exactly the distinct declared and
+referenced SHA-256 identities; URLs are metadata only.
+
+519 tests pass with isolated PostgreSQL 17. The 41 new cases cover authored ratio
+publication, original-byte preservation, multiple-source argument ordering, strict nested
+types/keys, duplicate/missing/wrong/unused sources and actual CLI retries. Missing files,
+malformed/deep JSON, invalid decimal text, empty inputs and over-limit JSON/source reads
+return sanitized failures. The command does not use a database or provider. Application
+module absence and then nine actual missing-command failures were observed before
+implementation; all cases pass with the implementation.
+
+Two private official presentation transcriptions each produce the identical existing API
+report/counts through the real command: twelve observations, four margins, two observed
+ratios and two excluded leverage recomputations. No source/financial values enter Git.
+Definition reconciliation, source availability/vintages, historical integration and
+automatic PDF extraction remain incomplete.

@@ -84,6 +84,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     kap.add_argument(
         "--descriptive", action="store_true", help="Allow unverified same-filing margin differences"
     )
+    issuer = commands.add_parser(
+        "import-issuer-metrics", help="Archive explicit local issuer-measurement transcriptions"
+    )
+    issuer.add_argument("--input", type=Path, required=True)
+    issuer.add_argument("--source", type=Path, action="append", required=True)
+    issuer.add_argument("--artifacts", type=Path, required=True)
     reaction = commands.add_parser(
         "disclosure-reaction", help="Run a stored disclosure-window event study"
     )
@@ -112,6 +118,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     configure_logging(settings.log_level)
+    if arguments.command == "import-issuer-metrics":
+        from harns.interfaces.issuer_metrics import run_import as run_issuer_import
+
+        return run_issuer_import(arguments)
     if arguments.command == "import-kap":
         from harns.interfaces.disclosures import run_import
 

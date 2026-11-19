@@ -36,8 +36,8 @@ artifacts: ArtifactStore) -> IssuerTranscriptionImport; to_dict() returns versio
 **Files:** interfaces/issuer_metrics.py, interfaces/cli.py,
 tests/test_issuer_transcription_cli.py; owning README/issuer/architecture/development docs.
 **Interface:** run_import(arguments: argparse.Namespace) -> int consumes Task 1.
-- [ ] Author actual CLI success/secret-safe/oversize tests, observe RED.
-- [ ] Compose bounded local input and publication, observe GREEN.
+- [x] Author actual CLI success/secret-safe/oversize tests, observe RED.
+- [x] Compose bounded local input and publication, observe GREEN.
 - [ ] Verify full PG suite, Ruff, mypy; private two-source probe; clean installed wheel.
 - [ ] Fresh independent review; one RED/GREEN fix pass for important findings.
 - [ ] Commit/push PR, verify current-head CI, merge and fast-forward main.
