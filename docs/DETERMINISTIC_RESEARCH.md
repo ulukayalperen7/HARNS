@@ -182,9 +182,12 @@ These are declared pilot parameters, not statistically established universal rul
 The threshold is a **fraction**: 0.05 means five percentage points.
 
 For each target, calculate its lookback price return and the median return of the
-other selected peers, then rank their difference. Historical events require a gap
-at least as negative as the threshold and positive configured peer strength.
-For each horizon, report target forward return minus the peers' median forward return.
+other selected peers by default, then rank their difference. `--reference selected_group`
+uses every selected stock, including the target, for the course sample question's sector
+median. Historical events require a gap at least as negative as the threshold and positive
+configured reference strength. The same reference applies to ranking, event selection,
+forward returns and cumulative gap closure; see [question contracts](COURSE_QUESTION_CONTRACTS.md).
+For each horizon, report target forward return minus the declared reference median return.
 Positive values count as outperformance; nonpositive values count as false positives
 for that definition. Full closure of the initial gap is measured separately by comparing
 target and peer cumulative returns from the original lookback anchor.

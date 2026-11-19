@@ -30,7 +30,7 @@ def test_peer_ranking_uses_other_peers_and_fractional_return_units() -> None:
     first = result.ranking[0]
     assert first.symbol == "A"
     assert first.stock_return == Decimal(0)
-    assert first.peer_return == Decimal("0.10")
+    assert first.reference_return == Decimal("0.10")
     assert first.gap == Decimal("-0.10")
 
 
@@ -66,9 +66,12 @@ def test_incomplete_horizons_are_retained_but_excluded_from_statistics() -> None
     assert summary.gap_closure_rate is None and summary.unclosed_gap_rate is None
 
 
-def test_future_prices_do_not_change_past_report() -> None:
+@pytest.mark.parametrize("reference", ["other_peers", "selected_group"])
+def test_future_prices_do_not_change_past_report(reference: str) -> None:
     sessions, prices = fixture()
-    config = CatchUpConfig(sessions[0], sessions[3], lookback=1, horizons=(1, 2))
+    config = CatchUpConfig(
+        sessions[0], sessions[3], lookback=1, horizons=(1, 2), reference=reference
+    )
     original = analyze_catchup(prices, sessions, config)
     for series in prices.values():
         series[sessions[6]] = Decimal("999999")
@@ -80,11 +83,14 @@ def test_future_prices_do_not_change_past_report() -> None:
     assert analyze_catchup(truncated, sessions[:4], config) == original
 
 
-def test_missing_intermediate_session_does_not_shorten_horizon() -> None:
+@pytest.mark.parametrize("reference", ["other_peers", "selected_group"])
+def test_missing_intermediate_session_does_not_shorten_horizon(reference: str) -> None:
     sessions, prices = fixture()
     del prices["A"][sessions[2]]
     result = analyze_catchup(
-        prices, sessions, CatchUpConfig(sessions[0], sessions[3], lookback=1, horizons=(1, 2))
+        prices,
+        sessions,
+        CatchUpConfig(sessions[0], sessions[3], lookback=1, horizons=(1, 2), reference=reference),
     )
     event = next(event for event in result.events if event.symbol == "A")
     assert event.outcomes[1].relative_return is None
@@ -188,3 +194,55 @@ def test_decimal_results_do_not_depend_on_callers_precision() -> None:
     with localcontext() as context:
         context.prec = 6
         assert analyze_catchup(prices, sessions[:4], config) == expected
+
+
+def test_selected_group_reference_changes_ranking_forward_and_full_closure() -> None:
+    sessions, _ = fixture()
+    prices = {
+        "A": dict(zip(sessions[:3], map(Decimal, (100, 90, 100)), strict=True)),
+        "B": dict(zip(sessions[:3], map(Decimal, (100, 100, 100)), strict=True)),
+        "C": dict(zip(sessions[:3], map(Decimal, (100, 120, 144)), strict=True)),
+    }
+    config = CatchUpConfig(
+        sessions[0],
+        sessions[2],
+        lookback=1,
+        horizons=(1,),
+        sector_strength_min=Decimal("-.01"),
+        reference="selected_group",
+    )
+    result = analyze_catchup(prices, sessions[:3], config)
+    event = next(e for e in result.events if e.symbol == "A")
+    assert event.initial_gap == Decimal("-.1")
+    # Forward median is A's own1/9 return, rather than the other peers'.1 median.
+    assert event.outcomes[0].relative_return == 0
+    assert event.outcomes[0].gap_closed is True
+    rank = next(r for r in result.ranking if r.symbol == "A")
+    assert rank.reference_return == rank.stock_return
+    assert rank.gap == 0
+
+
+def test_selected_group_negative_median_does_not_pass_sector_strength_gate() -> None:
+    sessions, _ = fixture()
+    prices = {
+        s: dict(zip(sessions[:2], map(Decimal, v), strict=True))
+        for s, v in {"A": (100, 90), "B": (100, 99), "C": (100, 120)}.items()
+    }
+    selected = analyze_catchup(
+        prices,
+        sessions[:2],
+        CatchUpConfig(
+            sessions[0], sessions[1], lookback=1, horizons=(1,), reference="selected_group"
+        ),
+    )
+    peers = analyze_catchup(
+        prices, sessions[:2], CatchUpConfig(sessions[0], sessions[1], lookback=1, horizons=(1,))
+    )
+    assert selected.events == ()
+    assert any(e.symbol == "A" for e in peers.events)
+    assert selected.ranking[0].reference_return == Decimal("-.01")
+
+
+def test_reference_requires_a_supported_explicit_name() -> None:
+    with pytest.raises(ValueError, match="reference"):
+        CatchUpConfig(date(2024, 1, 1), date(2026, 9, 10), reference="sector")

@@ -321,6 +321,52 @@ def test_strategy_metrics_cli_persists_without_an_implicit_risk_free_rate(
     assert first["report"]["periods"]["full"]["buy_and_hold"] is not None
 
 
+def test_catchup_cli_persists_selected_group_reference_and_retries(
+    postgres_store: PostgresResearchStore,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import json
+
+    import harns.interfaces.research as composition
+    from harns.interfaces.cli import main
+
+    first = published(postgres_store, tmp_path)
+    second = published(postgres_store, tmp_path)
+    second = postgres_store.publish(
+        replace(second, snapshot_id=uuid4(), attempt_id=uuid4(), symbol="B")
+    )
+    monkeypatch.setenv("HARNS_DATABASE_URL", postgres_store.dsn)
+    monkeypatch.setattr(composition, "PostgresResearchStore", lambda dsn: postgres_store)
+    args = [
+        "catch-up",
+        "--snapshot",
+        str(first.snapshot_id),
+        "--snapshot",
+        str(second.snapshot_id),
+        "--start",
+        "2026-11-01",
+        "--as-of",
+        "2026-11-03",
+        "--lookback",
+        "1",
+        "--reference",
+        "selected_group",
+        "--descriptive",
+        "--attempt-id",
+        str(uuid4()),
+        "--artifacts",
+        str(tmp_path),
+    ]
+    assert main(args) == 0
+    output = json.loads(capsys.readouterr().out)
+    assert main(args) == 0 and json.loads(capsys.readouterr().out) == output
+    assert output["report"]["parameters"]["reference"] == "selected_group"
+    assert output["report"]["reference_definition"] == "explicit_group_including_target"
+    assert output["report"]["workflow_version"] == "5"
+
+
 def test_stability_cli_reproduces_published_performance_and_retries(
     postgres_store: PostgresResearchStore,
     tmp_path: Path,

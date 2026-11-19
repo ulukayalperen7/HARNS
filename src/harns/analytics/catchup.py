@@ -18,6 +18,7 @@ class CatchUpConfig:
     horizons: tuple[int, ...] = (5, 10, 20)
     lag_threshold: Decimal = Decimal("0.05")
     sector_strength_min: Decimal = Decimal(0)
+    reference: str = "other_peers"
 
     def __post_init__(self) -> None:
         calendar_date(self.start)
@@ -37,13 +38,15 @@ class CatchUpConfig:
             raise ValueError("lag_threshold must be a positive finite return fraction")
         if not self.sector_strength_min.is_finite():
             raise ValueError("sector_strength_min must be finite")
+        if self.reference not in ("other_peers", "selected_group"):
+            raise ValueError("reference must be other_peers or selected_group")
 
 
 @dataclass(frozen=True)
 class RelativeRank:
     symbol: str
     stock_return: Decimal
-    peer_return: Decimal
+    reference_return: Decimal
     gap: Decimal
 
 
@@ -127,9 +130,17 @@ def _measure_catchup(
         }
         result = []
         for symbol in symbols:
-            peer_return = median([value for peer, value in returns.items() if peer != symbol])
+            reference_return = median(
+                [
+                    value
+                    for peer, value in returns.items()
+                    if config.reference == "selected_group" or peer != symbol
+                ]
+            )
             result.append(
-                RelativeRank(symbol, returns[symbol], peer_return, returns[symbol] - peer_return)
+                RelativeRank(
+                    symbol, returns[symbol], reference_return, returns[symbol] - reference_return
+                )
             )
         return tuple(sorted(result, key=lambda item: (item.gap, item.symbol)))
 
@@ -148,7 +159,10 @@ def _measure_catchup(
         if days[index] < config.start:
             continue
         for rank in current:
-            if rank.gap > -config.lag_threshold or rank.peer_return <= config.sector_strength_min:
+            if (
+                rank.gap > -config.lag_threshold
+                or rank.reference_return <= config.sector_strength_min
+            ):
                 continue
             if index <= blocked_through[rank.symbol]:
                 suppressed += 1

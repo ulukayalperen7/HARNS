@@ -24,6 +24,19 @@ from harns.domain.course_cohort import course_cohort
 from tests.test_disclosure_research import inputs
 
 
+def test_current_catchup_view_exposes_reference_without_peer_label(tmp_path: Path) -> None:
+    store, repo, index, _ = package_inputs(tmp_path, all_scenarios=True)
+    run = build_report_package(uuid4(), index, store, repo)
+    destination = tmp_path / "export"
+    export_report_package(run.run_id, store, repo, destination)
+    source = json.loads((destination / "scenario_1.json").read_bytes())
+    assert source["workflow_version"] == "5"
+    assert source["reference_definition"] == "explicit_group_excluding_target"
+    view = (destination / "scenario_1.md").read_text()
+    assert "Reference definition: explicit_group_excluding_target" in view
+    assert "reference_return" in view and "peer_return" not in view
+
+
 def package_inputs(tmp_path: Path, *, all_scenarios: bool = False):  # type: ignore[no-untyped-def]
     store, repo, ids, refs, config, assumptions = inputs(tmp_path)
     names = ("TUPRS", "XU100", "EREGL", "KRDMD")

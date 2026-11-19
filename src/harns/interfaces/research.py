@@ -192,6 +192,7 @@ def run_command(arguments: argparse.Namespace) -> int:
             arguments.lookback,
             tuple(arguments.horizons),
             arguments.threshold,
+            reference=arguments.reference,
         )
         run = run_catchup(
             arguments.attempt_id or uuid4(),

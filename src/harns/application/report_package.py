@@ -30,7 +30,7 @@ MAX_SOURCE_BYTES = 16 * 1024 * 1024
 MAX_VIEW_BYTES = 2 * 1024 * 1024
 MAX_EXPORT_BYTES = 80 * 1024 * 1024
 ROLES = {
-    1: ("sector_catchup_price_event_study", {"3", "4"}),
+    1: ("sector_catchup_price_event_study", {"3", "4", "5"}),
     2: ("weekday_pattern_event_study", {"1", "2"}),
     3: ("technical_event_catalog_study", {"1", "2"}),
     4: ("disclosure_price_reaction_event_study", {"1", "2", "3"}),
@@ -72,6 +72,8 @@ def _view(label: str, report: dict[str, Any], role: int | None) -> bytes:
         "```",
         "",
     ]
+    if role == 1 and report.get("workflow_version") == "5":
+        lines += [f"Reference definition: {_cell(report.get('reference_definition'))}", ""]
     measurements = report.get("measurements")
     if role is None:
         rows = []
@@ -110,11 +112,14 @@ def _view(label: str, report: dict[str, Any], role: int | None) -> bytes:
                 "gap_closure_rate",
                 "unclosed_gap_rate",
             )
-            if report.get("workflow_version") == "4"
+            if report.get("workflow_version") in {"4", "5"}
             else ("hit_rate",)
         )
+        reference_column = (
+            "reference_return" if report.get("workflow_version") == "5" else "peer_return"
+        )
         lines += _table(
-            measurements.get("ranking"), ("symbol", "stock_return", "peer_return", "gap")
+            measurements.get("ranking"), ("symbol", "stock_return", reference_column, "gap")
         )
         lines += _table(
             measurements.get("summaries"),

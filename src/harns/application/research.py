@@ -142,14 +142,18 @@ def run_catchup(
     stages.extend(("EVIDENCE_ASSEMBLED", "RISK_REVIEWED", "CLOSED"))
     report = {
         "workflow": "sector_catchup_price_event_study",
-        "workflow_version": "4",
-        "calculation_version": "2",
+        "workflow_version": "5",
+        "calculation_version": "3",
         "decimal_precision": 28,
         "mode": "descriptive_latest_vintage" if descriptive else "strict",
         "snapshot_ids": list(map(str, snapshot_ids)),
         "parameters": asdict(config),
         "return_unit": "fraction",
-        "peer_definition": "explicit_group_excluding_target",
+        "reference_definition": (
+            "explicit_group_including_target"
+            if config.reference == "selected_group"
+            else "explicit_group_excluding_target"
+        ),
         "session_policy": "official_annual_scheduled_sessions",
         "calendar": {
             "calendar_id": calendar.calendar_id,
