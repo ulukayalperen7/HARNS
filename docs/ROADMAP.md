@@ -137,9 +137,10 @@ importer. Two rendered filing shapes are tested; exact bytes, source-local time 
 per-table unit/scope and ordered raw cells are preserved. A bounded two-statement,
 seven-concept monetary profile extracts source-reported observations with exact units,
 dated contexts and explicit exclusions. Canonical facts, broader coverage, accounting/
-revision compatibility, ratios, stored price-reaction workflow and strict eligibility remain
-pending. A pure price-reaction core over explicit aware session closes and verified event
-inputs is implemented/tested; it does not upgrade the imported evidence's eligibility.
+revision compatibility, comparable ratios, complete Scenario 4 and strict eligibility remain
+pending. A pure price-reaction core and stored CLI pilot over pinned KAP/price artifacts
+are implemented/tested. Strict mode blocks unverified inputs; explicit descriptive clocks
+permit conditional measurements without upgrading the imported evidence's eligibility.
 See [measurement contract](RESEARCH_AND_BACKTESTING.md#implemented-disclosure-price-reaction-core) and
 [source/access limits and next steps](DISCLOSURE_EVIDENCE.md); C4 remains open.
 

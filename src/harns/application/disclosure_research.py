@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import asdict, dataclass
-from datetime import datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
@@ -16,7 +16,7 @@ from harns.application.price_research import load_price_research
 from harns.application.research import CompletedRun, ResearchRepository
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
 from harns.data.kap import PARSER_VERSION, DisclosureEvidence, parse_kap_financial
-from harns.domain.calendar import MarketCalendar
+from harns.domain.calendar import CalendarCoverageError, MarketCalendar
 
 
 @dataclass(frozen=True)
@@ -42,6 +42,17 @@ class ReactionAssumptions:
             "full_close": self.full_close.isoformat(),
             "half_close": self.half_close.isoformat(),
         }
+
+
+def _wall_time(local: datetime, zone: ZoneInfo) -> datetime:
+    first = local.replace(tzinfo=zone, fold=0)
+    second = local.replace(tzinfo=zone, fold=1)
+    if (
+        first.utcoffset() != second.utcoffset()
+        or first.astimezone(UTC).astimezone(zone).replace(tzinfo=None) != local
+    ):
+        raise ValueError("ambiguous or nonexistent assumed wall time")
+    return first
 
 
 def _disclosure(
@@ -100,6 +111,18 @@ def run_disclosure_reaction(
     snapshots = tuple(by_symbol[symbol] for symbol in selected)
     snapshot_ids = tuple(item.snapshot_id for item in snapshots)
     zone = ZoneInfo(calendar.timezone)
+    assert calendar.coverage.end is not None
+    if not (
+        datetime.combine(calendar.coverage.start, time.min, zone)
+        <= config.as_of
+        < datetime.combine(calendar.coverage.end, time.min, zone)
+    ):
+        raise CalendarCoverageError("cutoff outside calendar coverage")
+    source_dates = tuple(
+        datetime.fromisoformat(source.reported_local_time).date() for _, source, _ in sources
+    )
+    if any(not calendar.coverage.contains(day) for day in source_dates):
+        raise CalendarCoverageError("disclosure date outside calendar coverage")
     local_day = config.as_of.astimezone(zone).date()
     dates = calendar.sessions(calendar.coverage.start, local_day + timedelta(days=1))
     closes: tuple[SessionClose, ...] = ()
@@ -107,9 +130,13 @@ def run_disclosure_reaction(
         closes = tuple(
             SessionClose(
                 day,
-                datetime.combine(
-                    day,
-                    assumptions.half_close if calendar.is_half_day(day) else assumptions.full_close,
+                _wall_time(
+                    datetime.combine(
+                        day,
+                        assumptions.half_close
+                        if calendar.is_half_day(day)
+                        else assumptions.full_close,
+                    ),
                     zone,
                 ),
             )
@@ -120,10 +147,11 @@ def run_disclosure_reaction(
             raise ValueError("no completed assumed session within calendar coverage")
         price_cutoff = completed[-1].session_date
     else:
-        price_cutoff = local_day
-    start = min(
-        price_cutoff, *(datetime.fromisoformat(s.reported_local_time).date() for _, s, _ in sources)
-    )
+        prior = tuple(day for day in dates if day < local_day)
+        if not prior:
+            raise CalendarCoverageError("no prior session within calendar coverage")
+        price_cutoff = prior[-1]
+    start = min(price_cutoff, *source_dates)
     inputs = tuple(
         load_price_research(
             item.snapshot_id,
@@ -160,8 +188,9 @@ def run_disclosure_reaction(
     for ref, source, capture in sources:
         assumed = None
         if assumptions is not None:
-            assumed = datetime.fromisoformat(source.reported_local_time).replace(
-                tzinfo=ZoneInfo(assumptions.publication_timezone)
+            assumed = _wall_time(
+                datetime.fromisoformat(source.reported_local_time),
+                ZoneInfo(assumptions.publication_timezone),
             )
         events.append(
             DisclosureEvent(

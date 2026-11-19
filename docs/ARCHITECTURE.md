@@ -188,8 +188,12 @@ separate from preserving source-reported observations.
 
 `analytics/disclosure.py` measures horizon close returns from explicit session-close
 instants and publication/known-time event inputs. It has no provider, artifact or SQL
-dependency and grants no source eligibility. Import/workflow composition, verified price
-semantics, comparable fundamental changes and canonical visibility remain separate work.
+dependency and grants no source eligibility. `application/disclosure_research.py` binds
+reparsed, hash-verified KAP source evidence to exact stock/index/peer snapshots through
+the existing price loader and CompletedRun store/replay. Explicit descriptive clock
+assumptions remain separate from verified source timestamps. `interfaces/disclosure_research.py`
+validates bounded local manifests and composes the command. Verified price semantics,
+comparable fundamental changes and canonical visibility remain separate work.
 
 ```text
 interfaces -> application/harness

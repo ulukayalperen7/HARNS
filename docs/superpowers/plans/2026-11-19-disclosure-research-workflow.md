@@ -27,24 +27,24 @@ assumptions enable descriptive analysis without modifying source eligibility.
 ### Task 1: Explicit descriptive availability
 
 **Files:** Modify `src/harns/analytics/disclosure.py`, `tests/test_disclosure.py`.
-- [ ] Add failing tests for assumption-only descriptive measurement and strict preservation.
-- [ ] Implement separate assumed timestamp, output basis/used timestamp and monotonic gates.
-- [ ] Observe GREEN and run full suite/lint/types; commit the bounded core extension.
+- [x] Add failing tests for assumption-only descriptive measurement and strict preservation.
+- [x] Implement separate assumed timestamp, output basis/used timestamp and monotonic gates.
+- [x] Observe GREEN and run full suite/lint/types; commit the bounded core extension.
 
 ### Task 2: Stored workflow and CLI
 
 **Files:** Create `src/harns/application/disclosure_research.py`,
 `src/harns/interfaces/disclosure_research.py`, `tests/test_disclosure_research.py`;
 modify `interfaces/cli.py`, `interfaces/research.py`, relevant CLI/PostgreSQL tests/docs.
-- [ ] Test strict block, explicit assumptions, evidence/price gates, retry/replay/conflicts
+- [x] Test strict block, explicit assumptions, evidence/price gates, retry/replay/conflicts
   and cutoff/gap invariance; observe RED before implementation.
-- [ ] Implement existing-store composition, command arguments and safe bounded manifest input.
-- [ ] Verify authored hand results, PostgreSQL reconnect and real retained-file CLI/replay.
-- [ ] Full PostgreSQL suite, Ruff lint/format, strict uncached mypy; update owning docs/commit.
+- [x] Implement existing-store composition, command arguments and safe bounded manifest input.
+- [x] Verify authored hand results, PostgreSQL reconnect and real retained-file CLI/replay.
+- [x] Full PostgreSQL suite, Ruff lint/format, strict uncached mypy; update owning docs/commit.
 
 ### Task 3: Review and package
 
-- [ ] Fresh independent whole-branch review; one RED→GREEN fix pass for important findings.
+- [x] Fresh independent whole-branch review; one RED→GREEN fix pass for important findings.
 - [ ] Clean tracked-source build and offline installed command proof; record actual results.
 - Integration gate: push PR, verify current-head CI, merge and fast-forward main using
   the user's existing authorization.

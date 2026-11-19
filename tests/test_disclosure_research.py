@@ -407,3 +407,64 @@ def test_manifest_errors_do_not_include_paths_or_source(tmp_path: Path, payload:
     manifest.write_bytes(payload)
     with pytest.raises(ValueError, match="^invalid local disclosure manifest$"):
         read_manifest(manifest)
+
+
+def test_strict_validation_ignores_unfinished_cutoff_day_prices(tmp_path: Path) -> None:
+    a, r, ids, refs, config, _ = inputs(tmp_path)
+    cfg = replace(config, as_of=datetime(2026, 1, 14, 12, tzinfo=UTC))
+    before = run_disclosure_reaction(uuid4(), ids, refs, cfg, a, r, calendar=bist_calendar())
+    for identity in ids:
+        snapshot = r.get_snapshot(identity)
+        assert snapshot.prices is not None
+        bars = tuple(
+            replace(bar, close=Decimal(-1)) if bar.session_date >= cfg.as_of.date() else bar
+            for bar in decode_prices(a.read(snapshot.prices))
+        )
+        r.records[identity] = replace(snapshot, prices=a.put(encode_prices(bars)))
+    after = run_disclosure_reaction(uuid4(), ids, refs, cfg, a, r, calendar=bist_calendar())
+    assert replay_run(before.run_id, a, r) == replay_run(after.run_id, a, r)
+
+
+@pytest.mark.parametrize("case", ["source", "cutoff"])
+def test_each_filing_and_cutoff_must_fit_calendar_coverage(tmp_path: Path, case: str) -> None:
+    a, r, ids, refs, config, assumptions = inputs(tmp_path)
+    if case == "source":
+        source = document().replace(b"04.08.2026", b"04.08.2028")
+        refs = (import_disclosure(source, 123, datetime(2026, 11, 19, tzinfo=UTC), a).evidence,)
+    else:
+        config = replace(config, as_of=datetime(9999, 12, 31, 23, tzinfo=UTC))
+    with pytest.raises(ValueError, match="calendar coverage"):
+        run_disclosure_reaction(
+            uuid4(),
+            ids,
+            refs,
+            config,
+            a,
+            r,
+            calendar=bist_calendar(),
+            descriptive=True,
+            assumptions=assumptions,
+        )
+
+
+@pytest.mark.parametrize(
+    "wall_date,wall_time", [(b"08.03.2026", b"02:30:00"), (b"01.11.2026", b"01:30:00")]
+)
+def test_nonexistent_or_ambiguous_publication_wall_time_is_rejected(
+    tmp_path: Path, wall_date: bytes, wall_time: bytes
+) -> None:
+    a, r, ids, _, config, assumptions = inputs(tmp_path)
+    source = document().replace(b"04.08.2026", wall_date).replace(b"18:24:32", wall_time)
+    ref = import_disclosure(source, 123, datetime(2026, 11, 19, tzinfo=UTC), a).evidence
+    with pytest.raises(ValueError, match="wall time"):
+        run_disclosure_reaction(
+            uuid4(),
+            ids,
+            (ref,),
+            config,
+            a,
+            r,
+            calendar=bist_calendar(),
+            descriptive=True,
+            assumptions=replace(assumptions, publication_timezone="America/New_York"),
+        )

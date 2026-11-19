@@ -41,6 +41,9 @@ Derive the last completed assumed session before loading/validating prices, so a
 unfinished cutoff-day bar cannot affect results. Build explicit SessionClose instants
 from the scheduled calendar plus declared clocks; this does not certify actual closes.
 Strict mode is always blocked while current snapshot/source-time eligibility is false.
+Without close clocks, strict price validation stops at the prior scheduled date.
+Check cutoff bounds before timezone/date arithmetic and every filing date independently.
+Reject repeated/nonexistent local wall times using UTC round trips and both DST folds.
 
 Publish an immutable versioned report with pinned inputs, exact evidence/capture refs,
 disclosure metadata, assumptions, stage list, assessment/state and measurements/warnings.
