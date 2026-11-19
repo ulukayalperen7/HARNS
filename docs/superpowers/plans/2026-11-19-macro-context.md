@@ -37,4 +37,4 @@ interfaces/macro.py,interfaces/cli.py and CLI tests/docs.
 - [x] Integrate worker's47 RED/GREEN parser/import tests; review contract.
 - [x] Write bounded CLI tests and implement after observed RED.
 - [x] Full tests/lint/types; actual-source and installed package proofs.
-- [ ] Fresh review, one fix pass, PR/current-head CI/authorized merge.
+- [x] Fresh review, one fix pass, PR/current-head CI/authorized merge.

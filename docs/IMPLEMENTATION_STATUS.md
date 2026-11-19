@@ -16,7 +16,7 @@ not selected. Application/domain modules stay independent of the future desktop 
 - Strict local issuer transcription import and read-only replay verification.
 - Explicit unverified issuer/time attachments with strict/cutoff exclusion gates.
 
-Latest integrated verification: 719 tests with isolated PostgreSQL; Linux/Windows/PG CI.
+Latest integrated verification: 833 tests with isolated PostgreSQL; Linux/Windows/PG CI.
 This is implementation evidence, not certification of provider data or course completion.
 
 ## Execution queue
@@ -24,7 +24,7 @@ This is implementation evidence, not certification of provider data or course co
 | Order | Deliverable | State / acceptance |
 |---|---|---|
 | 1 | Issuer period changes | Implemented guarded prior-year differences and optional artifacts; real-source comparability remains unresolved |
-| 2 | Macro/context inputs | FX XML import and gated retained context implemented; stock relationships and policy/inflation/Fed adapters pending |
+| 2 | Macro/context inputs | FX context, policy/Fed imports with effective-state selection and CBRT-published CPI import implemented; stock relationships, CPI availability and runtime composition pending |
 | 3 | News and speech | Local news/WebVTT claims and genuine Fed proof implemented; retrieval/harness integration and approval unresolved; no approved list supplied |
 | 4 | Scenario completion | Pending: complete required indicator/event coverage, cohort/sector bindings, fundamentals and macro integration |
 | 5 | Statistical evaluation | Wilson/Holm primitives implemented; scenario samples/splits, dependence, regimes and report integration pending |

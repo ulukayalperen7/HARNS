@@ -19,6 +19,21 @@ def require_string(value: object) -> str:
     return value
 
 
+def retain_verified(payload: bytes, artifacts: ArtifactStore) -> ArtifactRef:
+    """Validate a storage port's reference and exact persisted bytes."""
+    ref = artifacts.put(payload)
+    digest = sha256(payload).hexdigest()
+    if (
+        ref.key != digest
+        or ref.digest != digest
+        or type(ref.size) is not int
+        or ref.size != len(payload)
+        or artifacts.read(ref) != payload
+    ):
+        raise ValueError("artifact integrity mismatch")
+    return ref
+
+
 def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
     result: dict[str, object] = {}
     for key, value in pairs:

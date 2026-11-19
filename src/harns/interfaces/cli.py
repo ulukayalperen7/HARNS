@@ -108,6 +108,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     changes.add_argument("--manifest", type=Path, required=True)
     changes.add_argument("--artifacts", type=Path, required=True)
     changes.add_argument("--descriptive", action="store_true")
+    for name, help_text in (
+        ("import-policy", "Archive a local CBRT or Fed policy history capture"),
+        ("import-cbrt-cpi", "Archive CBRT-published TURKSTAT CPI percentage changes"),
+    ):
+        policy_import = commands.add_parser(name, help=help_text)
+        policy_import.add_argument("--input", type=Path, required=True)
+        policy_import.add_argument("--retrieved-at", type=datetime.fromisoformat)
+        policy_import.add_argument("--artifacts", type=Path, required=True)
+        if name == "import-policy":
+            policy_import.add_argument("--source", choices=("cbrt", "fed"), required=True)
+    policy_context = commands.add_parser(
+        "policy-context", help="Select retained effective policy states"
+    )
+    policy_context.add_argument("--index", type=Path, required=True)
+    policy_context.add_argument("--start", type=date.fromisoformat, required=True)
+    policy_context.add_argument("--as-of", type=datetime.fromisoformat, required=True)
+    policy_context.add_argument("--descriptive", action="store_true")
+    policy_context.add_argument("--assumed-effective-time", type=time.fromisoformat)
+    policy_context.add_argument("--artifacts", type=Path, required=True)
     fx = commands.add_parser("import-cbrt-fx", help="Archive a captured official daily FX XML file")
     fx.add_argument("--input", type=Path, required=True)
     fx.add_argument("--date", type=date.fromisoformat, required=True)
@@ -172,6 +191,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     configure_logging(settings.log_level)
+    if arguments.command in {"import-policy", "import-cbrt-cpi"}:
+        from harns.interfaces.policy import run_import as run_policy_import
+
+        return run_policy_import(arguments)
+    if arguments.command == "policy-context":
+        from harns.interfaces.policy import run_context as run_policy_context
+
+        return run_policy_context(arguments)
     if arguments.command == "import-context":
         from harns.interfaces.context import run_import as run_context_import
 
