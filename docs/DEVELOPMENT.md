@@ -1108,3 +1108,32 @@ existing price research behavior or introduce a dependency/SQL migration.
 Clean tracked-source sdist/wheel builds include all three importer modules byte-for-byte,
 exclude source HTML/PDF/private/generated/Finder files, and support offline installed help
 and actual 2026 rendered-file import (5 tables/738 rows, evidence_only).
+
+### Reported monetary observation verification — 2026-11-19
+
+The existing offline importer additionally publishes a linked reported-facts artifact;
+schema-1 source evidence remains byte-identical for matching source/ID/import time.
+The schema-2 manifest reports references and coverage counts. No new command, dependency,
+SQL migration or canonical fundamental snapshot is introduced.
+
+The full suite passes 333 tests with isolated PostgreSQL 17. Ruff lint/format and strict
+typing pass. Authored fixtures cover exact Turkish numbers/title checks, missing versus
+zero, precision-independent unit scaling, explicit current/prior dated contexts,
+instant/YTD/quarter boundaries, contradictory labels, unsupported units/scope/layouts,
+ambiguous concepts and immutable lineage. Independent review identified a segment-row
+risk; five regressions were observed RED before the nondimensional/taxonomy-role guard
+and GREEN with it. Segment or unproven scalar rows cannot establish consolidated totals.
+
+Both retained rendered filing CLI checks produce 20 observations: 8 instant, 6 YTD and
+6 quarter, across seven supported concepts. Each has three unsupported-statement-role
+exclusions; 2025/2026 files expose 91/90 unmapped populated concepts respectively.
+Matching-input/time reruns are deterministic and artifact links are read-verified.
+The retained schema-1 evidence hash is unchanged. Full source/fact artifacts remain
+ignored local data. These checks establish the observed shapes only; accounting basis,
+publication/revision verification, canonical mappings, ratios and price reaction remain
+unimplemented and historical eligibility remains false.
+
+Clean tracked-source sdist/wheel builds contain the normalizer and import orchestration
+byte-for-byte and exclude private HTML/PDF/generated/Finder files. An isolated installed
+wheel runs the retained 2026 filing import with offline dependencies, producing the
+schema-2 evidence-only manifest with 20 observations and three exclusions.

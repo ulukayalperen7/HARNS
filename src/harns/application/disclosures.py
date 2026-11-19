@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
+from harns.data.financial_facts import NORMALIZATION_VERSION, normalize_reported_facts
 from harns.data.kap import PARSER_VERSION, parse_kap_financial
 from harns.domain.reference import instant
 
@@ -16,9 +17,12 @@ class DisclosureImport:
     evidence: ArtifactRef
     tables: int
     rows: int
+    reported_facts: ArtifactRef
+    fact_count: int
+    exclusion_count: int
 
     def to_dict(self) -> dict[str, object]:
-        return asdict(self) | {"status": "evidence_only"}
+        return asdict(self) | {"schema_version": "2", "status": "evidence_only"}
 
 
 def import_disclosure(
@@ -50,6 +54,20 @@ def import_disclosure(
         )
     )
     artifacts.read(evidence)
+    reported = normalize_reported_facts(disclosure)
+    reported_ref = artifacts.put(
+        canonical_json(
+            {
+                "schema_version": "1",
+                "normalization_version": NORMALIZATION_VERSION,
+                "source_evidence": asdict(evidence),
+                "capture": asdict(capture),
+                "source_disclosure_id": disclosure.disclosure_id,
+                "result": asdict(reported),
+            }
+        )
+    )
+    artifacts.read(reported_ref)
     return DisclosureImport(
         disclosure.disclosure_id,
         imported_at.isoformat(),
@@ -57,4 +75,7 @@ def import_disclosure(
         evidence,
         len(disclosure.tables),
         sum(len(table.rows) for table in disclosure.tables),
+        reported_ref,
+        len(reported.facts),
+        len(reported.exclusions),
     )

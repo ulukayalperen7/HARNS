@@ -178,11 +178,13 @@ publication/replay through the `reversal` CLI. No general workflow engine or sch
 migration is introduced. The weekday report contract is preserved.
 
 `data/kap.py` extracts bounded local financial-disclosure DOM evidence without script
-execution/network. `application/disclosures.py` archives exact source bytes and parsed
-evidence through ArtifactStore; `interfaces/disclosures.py` composes the offline
+execution/network. `data/financial_facts.py` normalizes a bounded monetary-only profile
+with explicit contexts/units, exclusions and unverified accounting/publication status.
+`application/disclosures.py` archives exact source bytes, parsed evidence and linked
+reported observations through ArtifactStore; `interfaces/disclosures.py` composes the offline
 `import-kap` command. This path does not use the daily-price snapshot schema or publish
-canonical fundamentals/research runs. Financial fact mapping and visibility gates remain
-separate from preserving raw table evidence.
+canonical fundamentals/research runs. Canonical mappings and visibility gates remain
+separate from preserving source-reported observations.
 
 ```text
 interfaces -> application/harness

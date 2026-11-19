@@ -287,7 +287,8 @@ This deliberately limited policy permits honest initial research without impleme
 
 An [offline KAP evidence importer](DISCLOSURE_EVIDENCE.md) preserves rendered local
 disclosure HTML, displayed metadata and per-table raw cells through immutable artifact
-references. It does not publish canonical facts or certify source time/revisions,
+references and extracts bounded source-reported monetary observations with explicit
+units, dated contexts and exclusions. It does not publish canonical facts or certify source time/revisions,
 accounting comparability, ratios or source rights. Do not treat its `evidence_only`
 manifest as a research-ready fundamental snapshot.
 
