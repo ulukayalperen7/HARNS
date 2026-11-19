@@ -136,7 +136,10 @@ Scenario 4 source feasibility has a bounded offline KAP financial-disclosure evi
 importer. Two rendered filing shapes are tested; exact bytes, source-local time labels,
 per-table unit/scope and ordered raw cells are preserved. A bounded two-statement,
 seven-concept monetary profile extracts source-reported observations with exact units,
-dated contexts and explicit exclusions. Canonical facts, broader coverage, accounting/
+dated contexts and explicit exclusions.
+Derived operating/net profit margins preserve their input observations; numeric period
+differences remain blocked by default or explicitly descriptive within a filing.
+Canonical facts, broader coverage, accounting/
 revision compatibility, comparable ratios, complete Scenario 4 and strict eligibility remain
 pending. A pure price-reaction core and stored CLI pilot over pinned KAP/price artifacts
 are implemented/tested. Strict mode blocks unverified inputs; explicit descriptive clocks

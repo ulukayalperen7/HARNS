@@ -316,6 +316,39 @@ Required discipline:
 - compare quarter-over-quarter and year-over-year facts only on compatible accounting/period bases,
 - use sector-appropriate metrics rather than forcing industrial ratios onto banks.
 
+### Implemented source-reported margins
+
+`analytics/fundamentals.py` calculates operating margin as
+`ifrs-full_ProfitLossFromOperatingActivities / ifrs-full_Revenue` and net profit margin as
+`ifrs-full_ProfitLoss / ifrs-full_Revenue`. Both are fractions over one exact consolidated
+income-statement context. The denominator must be positive and finite; negative or zero
+profit remains valid. Preserve exact filing/issuer/time, scope, currency, column/header,
+period identity and both source facts. Duplicate or missing inputs produce unavailable
+records; supported windows are calendar quarter, YTD and annual. EBITDA/leverage metrics
+are unsupported, and this module does not select bank-specific metrics.
+
+Each current margin matches exactly one previous-labelled margin from the same filing,
+same scope/currency/window boundaries and exactly one year earlier. Missing or ambiguous
+comparatives remain excluded. Default numeric differences block unknown accounting
+comparability. Explicit descriptive differences use current minus prior margin, retain
+`accounting_comparable=false` and an unverified-accounting reason, and do not classify
+improvement or estimate monetary growth. Units are fraction points: .05 means 5 percentage
+points, not relative growth. No cross-filing splice or YTD subtraction is performed.
+
+This limit matters because [IAS 29](https://www.ifrs.org/issued-standards/list-of-standards/ias-29-financial-reporting-in-hyperinflationary-economies/)
+expresses comparative information in the measuring unit current at the reporting period
+end. Filing membership alone does not certify accounting comparability. The reported
+operating-profit concept is not substituted for EBITDA; the distinction also appears in
+[SEC's EBIT/EBITDA guidance](https://www.sec.gov/rules-regulations/staff-guidance/corporation-finance-interpretations/non-gaap-financial-measures#section-103).
+This is a definition reference, not an assertion of U.S. reporting rules for BIST issuers.
+
+Arithmetic pins a 28-digit HALF_EVEN context and all process-dependent settings. Overflow
+or inexact underflow excludes the affected metric/difference. Normal rounding to 28
+significant digits is disclosed precision, not an accounting certification. Source and
+metrics JSON rendering is pinned locally in the importer. All derived values remain
+historically ineligible; availability and revisions are not inferred. The import command
+publishes a separate [linked artifact](DISCLOSURE_EVIDENCE.md#derived-margins-and-period-differences).
+
 ### Implemented disclosure price-reaction core
 
 `analytics/disclosure.py` provides a pure calculator over explicit aware session closes,

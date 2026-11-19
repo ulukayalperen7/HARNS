@@ -200,3 +200,40 @@ def test_arithmetic_is_independent_of_ambient_and_process_defaults(
     with localcontext() as context:
         context.prec = 2
         assert calculate_reported_metrics(data, descriptive=True) == expected
+
+
+@pytest.mark.parametrize("value", [Decimal("1E+1000002"), Decimal("1E-1000030")])
+def test_out_of_range_margin_is_unavailable_without_losing_other_metrics(value: Decimal) -> None:
+    data = tuple(
+        replace(f, value=value)
+        if f.concept == "ifrs-full_ProfitLossFromOperatingActivities" and f.period_end.year == 2026
+        else f
+        for f in facts()
+    )
+    result = calculate_reported_metrics(data, descriptive=True)
+    selected = [
+        m
+        for m in result.metrics
+        if m.name == "operating_margin" and m.context.period_end.year == 2026
+    ]
+    assert len(selected) == 1 and selected[0].value is None
+    assert selected[0].reason == "numeric_range_exceeded"
+    assert sum(m.value is not None for m in result.metrics) == 3
+
+
+def test_out_of_range_difference_does_not_erase_valid_margin_values() -> None:
+    data = tuple(
+        replace(f, value=Decimal(1))
+        if f.concept == "ifrs-full_Revenue"
+        else replace(
+            f, value=Decimal("9E+999999") if f.period_end.year == 2026 else Decimal("-9E+999999")
+        )
+        if f.concept == "ifrs-full_ProfitLossFromOperatingActivities"
+        else f
+        for f in facts()
+    )
+    result = calculate_reported_metrics(data, descriptive=True)
+    assert all(m.value is not None for m in result.metrics)
+    comparison = next(c for c in result.comparisons if c.name == "operating_margin")
+    assert comparison.difference is None and comparison.reason == "numeric_range_exceeded"
+    assert next(c for c in result.comparisons if c.name == "net_profit_margin").difference == 0

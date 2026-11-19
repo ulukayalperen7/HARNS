@@ -9,8 +9,10 @@ HARNS is **not** a black-box BUY/SELL generator or an automated trading bot. It 
 **Current status:** Phases 1–3 provide the application foundation, in-memory instrument/universe history and daily acquisition. Local deterministic research adds PostgreSQL snapshot/run metadata, immutable source/Parquet artifacts, price-only catch-up, weekday and lower-band technical event studies with stored-report replay. Strict historical research remains blocked by unverified source/time/adjustment semantics; explicit descriptive mode reports those limitations. Shared artifact hosting, complete scenarios, strategy backtests and AI remain implementation work. See [commands and limits](docs/DETERMINISTIC_RESEARCH.md).
 
 An [offline KAP evidence importer](docs/DISCLOSURE_EVIDENCE.md) archives local rendered
-financial-disclosure HTML, raw table cells and bounded source-reported monetary
-observations. Canonical fundamentals, comparable ratios and complete Scenario 4 coverage
+financial-disclosure HTML, raw table cells, bounded source-reported monetary
+observations and derived operating/net profit margins. Default period comparisons block
+unverified accounting compatibility; explicit descriptive differences retain that limitation.
+Canonical fundamentals, comparable ratios and complete Scenario 4 coverage
 remain implementation work. A pure
 [disclosure price-reaction calculator](docs/RESEARCH_AND_BACKTESTING.md#implemented-disclosure-price-reaction-core)
 is tested with explicit publication/availability, session-close and price inputs and

@@ -1208,3 +1208,31 @@ byte-for-byte and exclude private HTML/PDF/generated/Finder files. An isolated i
 wheel with offline dependencies reproduces the real-data CLI attempt's exact run identity
 and report, and reads the identical stored replay. No network/provider/model is needed
 for either installed command; PostgreSQL and the private artifact root remain required.
+
+### Reported margin verification — 2026-11-19
+
+The importer publishes a separate linked derived-metrics artifact and schema-3 manifest.
+Source/evidence/reported-fact references are preserved for matching source/ID/import time;
+source and fact schemas remain version 1. ReportedFact resides in domain/financials.py
+with its data-module re-export, keeping analytics independent of the HTML adapter.
+Schema-2/3 saved manifests resolve the same source evidence for the reaction workflow.
+
+442 tests pass with isolated PostgreSQL 17; Ruff lint/format and strict uncached mypy
+pass. Independent review ran 59 focused tests and identified arithmetic range failures
+and ambient Decimal capitalization affecting artifact hashes. Five regressions were
+observed RED then GREEN for margin overflow/inexact underflow, difference overflow and
+TL/thousand-TL artifact capitalization. Each unavailable calculation retains a reason;
+unaffected metrics survive. The focused metrics/import/normalizer suites cover 64 tests.
+Source/fact/metric JSON capitalization is pinned within import composition; no shared
+price-report serialization contract is changed.
+
+Both retained KAP filings produce 20 facts, 8 numeric margins (4 operating and 4 net
+profit) and 4 same-filing prior-year comparisons. Default comparisons have no numeric
+difference; descriptive mode produces 4 explicitly unverified margin differences.
+Accounting comparability and historical eligibility remain false. Matching-input/time
+reruns are identical, and original capture/evidence/fact references are unchanged.
+The actual local CLI emits schema 3; all captures and full metric values remain ignored
+local artifacts. EBITDA margin and Net Debt/EBITDA are explicitly unsupported.
+
+Comparison pairing scans the bounded context set. Indexing for very wide custom
+statements is deferred; the observed four-context filing profile does not require it.

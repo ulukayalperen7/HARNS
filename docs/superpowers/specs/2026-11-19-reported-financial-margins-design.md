@@ -22,9 +22,12 @@ historical eligibility remain explicit; every derived metric remains ineligible.
 
 Metrics are fractions; numerator is operating profit or period profit, denominator is
 revenue. Pin all Decimal context fields (28 digits, HALF_EVEN, Emin/Emax -999999/999999,
-capitals 1, clamp 0, empty flags and InvalidOperation/DivisionByZero/Overflow traps),
+capitals 1, clamp 0, empty flags and InvalidOperation/DivisionByZero/Overflow/Underflow traps),
 independently of ambient/process defaults. Only supported calendar quarter, YTD and
 annual windows are accepted. No bank-specific metrics are inferred.
+Handle range failures per metric and per difference with an unavailable reason; inexact
+underflow cannot silently turn a nonzero input into a zero margin. Financial JSON
+capitalization is pinned in import composition for both reported-fact and metric artifacts.
 
 For each current-period metric, find exactly one previous-labelled metric for the same
 filing/issuer/time/role/scope/currency, same window basis and month/day boundaries exactly

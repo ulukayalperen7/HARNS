@@ -3,7 +3,7 @@
 import json
 from dataclasses import asdict
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from pathlib import Path
 
 import pytest
@@ -144,3 +144,19 @@ def test_corrupted_metrics_are_detected_by_the_artifact_store(tmp_path: Path) ->
     (tmp_path / manifest.reported_metrics.key).write_bytes(b"{}")
     with pytest.raises(ArtifactError):
         store.read(manifest.reported_metrics)
+
+
+@pytest.mark.parametrize("unit", ["TL", "1.000 TL"])
+def test_financial_artifact_hashes_ignore_decimal_capitalization(tmp_path: Path, unit: str) -> None:
+    store = LocalArtifacts(tmp_path)
+    payload = (
+        metrics_document().replace(b"1.000 TL", unit.encode()).replace(b">100<", b">10000000000<")
+    )
+    at = datetime(2026, 11, 19, tzinfo=UTC)
+    with localcontext() as context:
+        context.capitals = 0
+        lower = import_disclosure(payload, 123, at, store, descriptive=True)
+    with localcontext() as context:
+        context.capitals = 1
+        upper = import_disclosure(payload, 123, at, store, descriptive=True)
+    assert lower == upper

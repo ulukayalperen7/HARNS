@@ -10,6 +10,7 @@ from decimal import (
     DivisionByZero,
     InvalidOperation,
     Overflow,
+    Underflow,
     localcontext,
 )
 
@@ -129,7 +130,12 @@ def _metric(name: str, context: MetricContext, facts: tuple[ReportedFact, ...]) 
         reason = "invalid_numeric_input"
     elif denominator[0].value <= 0:
         reason = "nonpositive_revenue"
-    value = numerator[0].value / denominator[0].value if reason is None else None
+    value = None
+    if reason is None:
+        try:
+            value = numerator[0].value / denominator[0].value
+        except (Overflow, Underflow, InvalidOperation, DivisionByZero):
+            reason = "numeric_range_exceeded"
     return ReportedMetric(name, context, value, inputs, reason)
 
 
@@ -190,7 +196,7 @@ def calculate_reported_metrics(
             capitals=1,
             clamp=0,
             flags=[],
-            traps=[InvalidOperation, DivisionByZero, Overflow],
+            traps=[InvalidOperation, DivisionByZero, Overflow, Underflow],
         )
     ):
         metrics = tuple(
@@ -222,7 +228,10 @@ def calculate_reported_metrics(
                 reason = "accounting_comparability_unverified"
             else:
                 reason = "descriptive_unverified_accounting_comparability"
-                difference = metric.value - previous[0].value
+                try:
+                    difference = metric.value - previous[0].value
+                except (Overflow, Underflow, InvalidOperation, DivisionByZero):
+                    reason = "numeric_range_exceeded"
             comparisons.append(
                 MetricComparison(metric.name, context, prior_context, difference, reason)
             )

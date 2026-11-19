@@ -26,22 +26,22 @@
 ### Task 1: Pure reported metrics
 
 **Files:** Create `src/harns/analytics/fundamentals.py`, `tests/test_fundamentals.py`.
-- [ ] Write independent expected-value and boundary tests; observe RED.
-- [ ] Implement immutable context/metric/comparison/result records and exact matching.
-- [ ] Verify GREEN, full tests/lint/types; commit.
+- [x] Write independent expected-value and boundary tests; observe RED.
+- [x] Implement immutable context/metric/comparison/result records and exact matching.
+- [x] Verify GREEN, full tests/lint/types; commit.
 
 ### Task 2: Import composition
 
 **Files:** Modify application/disclosures.py, interfaces/{cli,disclosures,disclosure_research}.py,
 relevant import/CLI tests and owning docs.
-- [ ] Test new metrics artifact, manifest 3, default/descriptive modes and preserved refs.
-- [ ] Observe RED, implement integration and schema-2/3 compatibility; observe GREEN.
-- [ ] Two retained-file CLI probes, full PostgreSQL suite, Ruff and strict uncached mypy.
-- [ ] Update owning docs and commit actual verification.
+- [x] Test new metrics artifact, manifest 3, default/descriptive modes and preserved refs.
+- [x] Observe RED, implement integration and schema-2/3 compatibility; observe GREEN.
+- [x] Two retained-file CLI probes, full PostgreSQL suite, Ruff and strict uncached mypy.
+- [x] Update owning docs and commit actual verification.
 
 ### Task 3: Review and package
 
-- [ ] Fresh whole-branch review and one RED→GREEN fix pass for important findings.
+- [x] Fresh whole-branch review and one RED→GREEN fix pass for important findings.
 - [ ] Clean tracked-source build and isolated offline installed import/replay proof.
 - Integration gate: push PR, check current-head CI, merge and fast-forward main under
   the user's existing authorization.

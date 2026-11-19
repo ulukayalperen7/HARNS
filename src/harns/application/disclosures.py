@@ -2,6 +2,7 @@
 
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from decimal import localcontext
 
 from harns.analytics.fundamentals import CALCULATION_VERSION, calculate_reported_metrics
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
@@ -28,6 +29,12 @@ class DisclosureImport:
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self) | {"schema_version": "3", "status": "evidence_only"}
+
+
+def _reported_json(value: object) -> bytes:
+    with localcontext() as context:
+        context.capitals = 1
+        return canonical_json(value)
 
 
 def import_disclosure(
@@ -66,7 +73,7 @@ def import_disclosure(
     artifacts.read(evidence)
     reported = normalize_reported_facts(disclosure)
     reported_ref = artifacts.put(
-        canonical_json(
+        _reported_json(
             {
                 "schema_version": "1",
                 "normalization_version": NORMALIZATION_VERSION,
@@ -80,7 +87,7 @@ def import_disclosure(
     artifacts.read(reported_ref)
     metrics = calculate_reported_metrics(reported.facts, descriptive=descriptive)
     metrics_ref = artifacts.put(
-        canonical_json(
+        _reported_json(
             {
                 "schema_version": "1",
                 "calculation_version": CALCULATION_VERSION,
