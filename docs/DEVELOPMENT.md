@@ -1698,3 +1698,30 @@ proof and matches all109 packaged/installed source modules. Private values/repor
 
 Contextual E, complete real issuer/CPI publication/vintage evidence, scenario/statistical/
 risk evaluation and controlled harness/local-model delivery remain required work.
+
+### Retained observed context verification — 2026-11-19
+
+The context slice adds38 authored source/selection/CLI checks. Integrated PostgreSQL
+verification passes1382 tests, Ruff lint/format and uncached strict mypy196. Missing loader,
+selection module and command cases were observed RED before implementation. Tests cover
+read-only exact news/speech reproduction, source/text/timing/approval forgery, pre-read
+bounds, unknown/future/invalid assumed availability, strict suppression, whole-item budgets,
+duration exclusions, source/query ordering, untrusted injection-like text and bounded CLI.
+
+Fresh review found large cue identifiers could inflate a successful report beyond its
+replay size limit. A nine-source1.9MB cue-ID regression was observed RED then GREEN. IDs
+remain in original source reports and selected rows carry locators; literal text and timings
+stay intact. Serialized report size is checked before publication. The source capture and
+selection/replay bounds remain enforced without truncating claims.
+
+Actual retained Fed news and1,149 caption cues reproduce without source writes. An explicit
+unverified news-availability assumption permits one observed news item; caption availability
+is unknown and no caption is selected. Strict exposes no claim text. Matching repeats and
+read-only replay preserve source report bytes; approval stays unverified, committed evidence
+is empty and E eligibility false. No historical caption time, instructor approval or source
+claim truth is inferred. Clean archived source also passes1382 PostgreSQL tests. An offline
+installed wheel reproduces the same actual source/selection proof and matches all111
+packaged/installed source modules. Financial text/captures and generated reports stay outside Git.
+
+Source approval/temporal certification, harness evidence commitment/corroboration, full E
+backtests and remaining scenario/statistical/local-model delivery remain required work.

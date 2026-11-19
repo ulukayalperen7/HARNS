@@ -664,3 +664,10 @@ summary publication; no source timestamp is promoted from an assumption.
 `domain/context.py`, `data/transcripts.py` and `application/context.py` separate source
 claims, plain-text/WebVTT decoding and immutable publication. `interfaces/context.py`
 composes local files only; source text never becomes tool instructions or verified facts.
+
+`application/context.load_context` reproduces exact imported text/metadata against retained
+objects without source writes. `application/context_selection.py` applies bounded query,
+availability and whole-item budgets to observed source claims. Unknown approval/history
+blocks strict selection; descriptive assumptions never create committed evidence or E
+eligibility. Literal text remains untrusted. Source refs and compact per-source exclusions
+preserve inspectability, and the CLI exposes counts/refs only.

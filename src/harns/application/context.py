@@ -6,7 +6,15 @@ from decimal import localcontext
 from hashlib import sha256
 
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
-from harns.data.transcripts import PARSER_VERSION, parse_news, parse_webvtt
+from harns.application.verification import (
+    RetainedArtifacts,
+    artifact_ref,
+    read_json,
+    require_decimal,
+    require_fields,
+    require_string,
+)
+from harns.data.transcripts import MAX_CONTEXT_BYTES, PARSER_VERSION, parse_news, parse_webvtt
 from harns.domain.context import ContextItem, ContextSource
 from harns.domain.reference import instant
 
@@ -135,3 +143,72 @@ def import_context(
     ):
         raise ValueError("context report integrity mismatch")
     return ContextImport(metadata, retrieved_at.isoformat(), capture, report, items)
+
+
+def load_context(manifest: bytes, artifacts: ArtifactStore) -> ContextImport:
+    """Reproduce retained claim bytes/metadata; source truth and approval stay unverified."""
+    if not manifest or len(manifest) > 65536:
+        raise ValueError("context manifest size limit")
+    fields = require_fields(
+        read_json(manifest),
+        {
+            "schema_version",
+            "status",
+            "source",
+            "retrieved_at",
+            "capture",
+            "report",
+            "item_count",
+            "approval_status",
+            "point_in_time_eligible",
+        },
+    )
+    if (
+        fields["schema_version"] != "1"
+        or fields["status"] != "source_claim_only"
+        or fields["approval_status"] != "unverified"
+        or fields["point_in_time_eligible"] is not False
+    ):
+        raise ValueError("unsupported context import manifest")
+    count = fields["item_count"]
+    if type(count) is not int or count < 1:
+        raise ValueError("context item count requires a positive integer")
+    source = require_fields(
+        fields["source"],
+        {
+            "source_url",
+            "kind",
+            "title",
+            "declared_publication_at",
+            "speaker",
+            "channel",
+            "media_duration_seconds",
+        },
+    )
+    publication = source["declared_publication_at"]
+    duration = source["media_duration_seconds"]
+    metadata = ContextSource(
+        require_string(source["source_url"]),
+        require_string(source["kind"]),
+        require_string(source["title"]),
+        datetime.fromisoformat(require_string(publication)) if publication is not None else None,
+        require_string(source["speaker"]) if source["speaker"] is not None else None,
+        require_string(source["channel"]) if source["channel"] is not None else None,
+        require_decimal(duration) if duration is not None else None,
+    )
+    capture, report = artifact_ref(fields["capture"]), artifact_ref(fields["report"])
+    if capture.size > MAX_CONTEXT_BYTES or report.size > 16 * 1024 * 1024:
+        raise ValueError("context source artifact size limit")
+    payload = artifacts.read(capture)
+    try:
+        reproduced = import_context(
+            payload,
+            metadata,
+            datetime.fromisoformat(require_string(fields["retrieved_at"])),
+            RetainedArtifacts(artifacts),
+        )
+    except OverflowError as error:
+        raise ValueError("context timestamp exceeds supported date range") from error
+    if reproduced.to_dict() != fields:
+        raise ValueError("context manifest differs from reproduced retained source")
+    return reproduced
