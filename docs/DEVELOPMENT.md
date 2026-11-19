@@ -1466,3 +1466,24 @@ Pearson association is descriptive, with minimum-sample/zero-variance guards; no
 predictive, independent-sample or trading-profitability claim follows. Full technical
 coverage, scenario statistics/backtests, CPI availability and controlled harness/tool
 composition remain required work.
+
+### Pinned technical indicator verification — 2026-11-19
+
+The indicator slice adds55 authored checks:28 pure trend,20 stored workflow,4 arithmetic
+regressions and3 CLI cases. Clean tracked archive passes939 PostgreSQL tests, Ruff lint/
+format and strict uncached mypy138. Workflow/CLI missing-feature tests were observed RED
+before implementation. Four DefaultContext/range regressions were observed RED then GREEN;
+OHLC calculations pin every arithmetic field and normalize unsupported ranges to ValueError.
+Fresh independent review passed76 relevant cases and found no actionable defects.
+
+Private EREGL proof stores673 requested daily observations. Latest SMA/KAMA/MACD values
+have sufficient history; no financial values enter Git. Matching retries and stored replay
+are identical, strict mode exposes no measurements and the isolated installed wheel
+reproduces the same run/output. Installed recomputation also preserves the retained actual
+ASELS strict/descriptive reversal reports byte-for-byte. Wheel module bytes match tracked
+source and exclude source documents/captions/generated private data.
+
+Confirmed pivots require right neighbors and are emitted only on confirmation; gaps
+reset histories and insufficient warm-up remains null. The date-only command does not
+certify intraday publication/close availability. Indicator evidence does not complete
+all event families, strategy execution, scenario statistics or controlled harness work.

@@ -35,5 +35,5 @@ run_indicator_study(attempt_id,snapshot_id,config,artifacts,repository,calendar=
 **Files:** interfaces/indicators.py, cli.py, research.py, tests/test_indicator_cli.py,
 relevant technical/status/development documentation.
 - [x] CLI tests RED then bounded result composition GREEN.
-- [ ] Actual private snapshot proof; full PG/lint/types and installed package checks.
+- [x] Actual private snapshot proof; full PG/lint/types and installed package checks.
 - [ ] Fresh review, one fix pass, PR/current-head CI and authorized merge.

@@ -16,7 +16,7 @@ not selected. Application/domain modules stay independent of the future desktop 
 - Strict local issuer transcription import and read-only replay verification.
 - Explicit unverified issuer/time attachments with strict/cutoff exclusion gates.
 
-Latest integrated verification: 884 tests with isolated PostgreSQL; Linux/Windows/PG CI.
+Latest integrated verification: 939 tests with isolated PostgreSQL; Linux/Windows/PG CI.
 This is implementation evidence, not certification of provider data or course completion.
 
 ## Execution queue
