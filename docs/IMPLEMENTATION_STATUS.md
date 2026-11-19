@@ -16,7 +16,7 @@ not selected. Application/domain modules stay independent of the future desktop 
 - Strict local issuer transcription import and read-only replay verification.
 - Explicit unverified issuer/time attachments with strict/cutoff exclusion gates.
 
-Latest local verification: 1445 tests with isolated PostgreSQL; Linux/Windows/PG CI
+Latest local verification: 1471 tests with isolated PostgreSQL; Linux/Windows/PG CI
 is required on each proposed merge.
 This is implementation evidence, not certification of provider data or course completion.
 
@@ -36,7 +36,7 @@ reports pass. Desktop delivery remains subsequent work.
 | 3 | News and speech | Local news/WebVTT import, exact read-only reproduction and bounded temporal observed selection implemented with genuine Fed proof; approval, committed evidence/harness and E integration remain unresolved; no approved list supplied |
 | 4 | Scenario completion | Stored indicators, exact frozen course peers and complete22-family causal technical catalogue implemented; historical identity bindings, integrated fundamentals/macro and four complete reports pending |
 | 5 | Statistical evaluation | Wilson/Holm primitives plus technical IS/OOS censoring, nominal bounds and nonoverlap sensitivity implemented; other scenario/dependence-aware/regime evaluation pending |
-| 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer B, temporal C and decision-bound macro D, buy-and-hold and separate A/index comparison implemented; actual C/D evidence remains blocked, E, portfolios and full risk validation pending |
+| 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer B, temporal C, macro D, buy-and-hold, A/index and reproduced-ledger risk/trade metrics implemented; actual C/D evidence remains blocked, E, portfolios and regime/dependence robustness pending |
 | 7 | Harness and MCP | Bounded in-process pinned tool execution and real context admission audit implemented; durable lifecycle, scenario catalogue, state permissions, committed evidence, safe actions and MCP remain pending |
 | 8 | Review and memory | Pending: append-only human review/events and temporal/episodic/procedural evidence with replay |
 | 9 | Local LLM data/evaluation | Pending: document/time-aware splits, held-out permutations, numerical/tool/rule metrics, unchanged base-model baseline |

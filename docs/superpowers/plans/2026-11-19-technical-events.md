@@ -28,4 +28,4 @@ calendar,descriptive=False)->CompletedRun.
 - [x] Strict/descriptive/retry/replay/source semantics tests RED/GREEN; CLI routing works.
 - [x] Actual retained stock proof, sample counts and immutable replay; no generated values in Git.
 - [x] Full PostgreSQL checks, types/lint, clean archive/installed package, fresh review.
-- [ ] Commit/push, six current-head CI checks and authorized merge.
+- [x] Commit/push, six current-head CI checks and authorized merge.

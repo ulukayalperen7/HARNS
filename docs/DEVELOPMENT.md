@@ -1,5 +1,19 @@
 # HARNS — Development
 
+## Reproduced strategy metrics verification — 2026-11-19
+
+[Strategy metrics](STRATEGY_METRICS.md) add25 focused arithmetic/source-reproduction
+cases and one real PostgreSQL/CLI retry case. Full working and clean-archive PostgreSQL
+suites passed1471 tests; Ruff lint/format and uncached strict mypy passed across211 files.
+A fresh whole-branch review found no material issue.
+
+An offline isolated wheel installation matches119 packaged Python modules. It reproduced
+nine retained metric runs: A/B/C/D in strict/descriptive modes and an explicitly labeled
+zero-reference A sensitivity. Original source reports are preserved; retry and reopened
+stored-view replay match. Actual C/D strategy metrics remain null because their source
+gates are blocked, while separately verified buy-and-hold ledgers stay inspectable.
+No risk-free reference is inferred, source eligibility upgraded or private result committed.
+
 ## Technical catalogue verification — 2026-11-19
 
 The [causal technical study](TECHNICAL_EVENTS.md) adds35 focused checks and one real
