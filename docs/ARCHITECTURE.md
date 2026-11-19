@@ -623,7 +623,7 @@ index and sector applications. `analytics/sector_filter.py` evaluates complete f
 lookback windows. `application/sector_research.py` composes Strategy B entry admission over
 verified A signals, preserving exits and execution assumptions and propagating source
 blocks. Its CLI returns bounded metrics/counts; decisions and B ledgers stay retained.
-This does not implement cumulative D/E filters or an investable sector/index portfolio.
+Contextual E filtering and investable sector/index portfolios remain separate work.
 
 `analytics/fundamental_filter.py` selects explicitly available issuer releases and recomputes
 guarded same-source prior-year margin/leverage changes for a pure C admission prerequisite.
@@ -633,6 +633,14 @@ through `application/run_verification.py`'s shared metadata guard. The fundament
 pins issuer manifests, composes per-assumed-close C admission and the daily engine, propagates
 source blocks and rejects incomplete entry evidence. Its CLI exposes bounded metrics only.
 None of these steps certifies source/accounting/identity or historical publication evidence.
+
+`application/fundamental_verification.py` reproduces C through the shared metadata guard.
+`analytics/macro_filter.py` evaluates explicit indicative-spread/policy/inflation ceilings.
+`application/macro_research.py` validates per-decision bundles against inherited close clocks,
+mode and consistent source window/time/age policies, then composes D with the existing engine.
+Unknown evidence blocks metrics, including missing no-entry readiness. C exits and execution
+policies remain fixed; its CLI returns bounded summaries. This does not certify source
+eligibility, threshold optimality, broker costs or causal stock effects.
 
 `domain/course_cohort.py` freezes the exact declared course peer labels with explicit
 historical/PIT limitations. Its application publisher/loader retains and reproduces

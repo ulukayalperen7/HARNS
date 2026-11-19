@@ -48,7 +48,7 @@ URL identifies intended origin, not authentication of a supplied local file.
   requires an account/key and current catalog verification. No credential or paid access
   is assumed. Its terms are not automatically the terms of the separate daily XML site.
 
-Controlled tool exposure and combined strategy D remain in the implementation queue. Real source values/files
+Controlled tool exposure and complete historical source evidence remain in the implementation queue. Real source values/files
 stay private; source access/provenance is not equivalent to verified historical vintage.
 
 ## Retained as-of FX context
@@ -198,6 +198,11 @@ Reference files contain only key/digest/size; CLI reads them with a4KiB bound. T
 limit is an explicit research setting. Output contains five bounded components and refs,
 not full histories. `load_macro_bundle` reproduces all sources and composition without
 source writes. Actual unbound CPI leaves a four-of-five descriptive bundle unsafe.
+
+Stored [Strategy D](BACKTEST_ENGINE.md#stored-macro-strategy-d-pilot) binds these reports
+to individual C entry dates and inherited assumed session closes. A same-final-cutoff
+bundle is insufficient for earlier decisions. Explicit spread/policy/inflation ceilings
+are experimental filters; source availability and causal interpretation remain unverified.
 
 [CBRT direct-site terms](https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB%2BTR/Bottom%2BMenu/Diger/Kullanim%2BSartlari)
 require attribution and written permission for commercial use. These are separate from
