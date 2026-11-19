@@ -45,6 +45,6 @@ modify `interfaces/cli.py`, `interfaces/research.py`, relevant CLI/PostgreSQL te
 ### Task 3: Review and package
 
 - [x] Fresh independent whole-branch review; one RED→GREEN fix pass for important findings.
-- [ ] Clean tracked-source build and offline installed command proof; record actual results.
+- [x] Clean tracked-source build and offline installed command proof; record actual results.
 - Integration gate: push PR, verify current-head CI, merge and fast-forward main using
   the user's existing authorization.

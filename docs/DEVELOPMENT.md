@@ -1202,3 +1202,9 @@ price is used. Matching-attempt retry and stored replay are identical. All captu
 manifest selections, full reports and financial values remain ignored local artifacts.
 These are conditional event-study measurements, not verified historical conclusions,
 accounting-compatible financial changes or executable/causal trading results.
+
+Clean tracked-source sdist/wheel builds preserve the calculator/workflow/CLI source
+byte-for-byte and exclude private HTML/PDF/generated/Finder files. An isolated installed
+wheel with offline dependencies reproduces the real-data CLI attempt's exact run identity
+and report, and reads the identical stored replay. No network/provider/model is needed
+for either installed command; PostgreSQL and the private artifact root remain required.
