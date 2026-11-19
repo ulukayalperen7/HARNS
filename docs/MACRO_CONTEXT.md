@@ -48,8 +48,7 @@ URL identifies intended origin, not authentication of a supplied local file.
   requires an account/key and current catalog verification. No credential or paid access
   is assumed. Its terms are not automatically the terms of the separate daily XML site.
 
-CPI availability selection and
-runtime tool composition remain in the implementation queue. Real source values/files
+Runtime tool composition and combined strategy D remain in the implementation queue. Real source values/files
 stay private; source access/provenance is not equivalent to verified historical vintage.
 
 ## Retained as-of FX context
@@ -141,9 +140,37 @@ The actual retained page has conflicting base-year labels. Both labels and a mis
 warning remain in the report; the parser neither chooses a base nor constructs index
 levels. All source rows can be archived, including months outside an eventual research
 window. Import does not admit these rows to historical analysis: release/vintage evidence
-and a separate time-aware selector are still required. Actual publication/known_at stays
+is still required for strict use. Actual publication/known_at stays
 null and eligibility false. Exact capture/report integrity and Decimal serialization are
 checked; raw values/source files remain private.
+
+## Temporal CPI context
+
+`load_cbrt_cpi` reproduces a pinned import against retained source bytes without writing
+source objects. `application.inflation_context` selects observations through a bounded
+strict JSON index containing schema_version="1", manifest and availability. Each optional
+availability entry contains observation_month and assumed_available_at. Bindings must be
+unique source months; absent/null availability remains unknown. No monthly release schedule
+is inferred from month labels or download time.
+
+`InflationContextConfig` requires start_month (first day), an aware as_of and positive
+max_age_days. Explicit descriptive assumptions must follow the completed observation month
+in Istanbul and precede or equal the cutoff. The latest admitted month is active only when
+its age, measured from month end, meets the limit. Stale evidence is retained but active
+values are unavailable; there is no fallback to older observations. Strict mode exposes
+no numeric CPI changes and both modes preserve false historical eligibility.
+
+```shell
+uv run --locked harns inflation-context --index /private/references/cpi-index.json \
+  --start-month 2024-01-01 --as-of 2026-09-10T18:10:00+03:00 \
+  --max-age-days 45 --descriptive --artifacts /private/references/macro-artifacts
+```
+
+The age limit is an explicit research setting, not an official release convention. CLI
+returns active values, counts and refs only; complete observations/exclusions stay retained.
+`load_inflation_context` reproduces the source and selection read-only. Actual retained CPI
+without availability bindings stays ANALYSIS_UNSAFE. This does not certify source revision
+history, reconcile conflicting base labels or complete D strategy/tool composition.
 
 [CBRT direct-site terms](https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB%2BTR/Bottom%2BMenu/Diger/Kullanim%2BSartlari)
 require attribution and written permission for commercial use. These are separate from

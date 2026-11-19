@@ -13,4 +13,4 @@ remain unchanged. Shared boundary applies to exactly the three affected studies.
 - [x] Observe three hostile DefaultContext regressions RED; pin context and observe GREEN.
 - [x] Verify controlled range failures and retained actual report parity.
 - [x] Full PG/lint/types, clean installed package and one fresh review.
-- [ ] Current-head CI and authorized merge.
+- [x] Current-head CI and authorized merge.

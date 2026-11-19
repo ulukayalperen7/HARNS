@@ -1634,3 +1634,22 @@ an offline installed wheel reproduces all three actual reports and matches101 pa
 source modules. Fresh independent review found no actionable defects. This validates
 deterministic execution, not significance,
 profitability or full course completion.
+
+### Temporal CPI selection verification — 2026-11-19
+
+The CPI context slice adds39 authored source/selection/CLI checks. Integrated PostgreSQL
+verification passes1283 tests with Ruff lint/format and uncached strict mypy180. Missing
+source loader and command cases were observed RED before implementation. Tests cover source
+and selection forgery, strict value suppression, omitted/unknown/future clocks, month
+completion, staleness, input ordering, numeric formatting and dishonest publication ports.
+
+Fresh review found timezone overflow could bypass sanitized CLI errors. Five upper/lower
+boundary regressions were observed RED then GREEN. Supported-zone conversion failures
+produce ValueError at application boundaries. A real retained262-row CPI capture/import
+reproduces without source writes. Both strict and unbound descriptive contexts expose no
+active values, infer no release schedule, preserve source bytes and reproduce repeat/replay.
+Clean archived source also passes1283 PostgreSQL tests. An offline installed wheel reproduces
+the same blocked-source proof, matches103 packaged source modules and excludes private data.
+
+Actual publication/revision evidence, combined macro runtime and D/E strategies, full
+scenario/statistical validation and controlled harness/local-model delivery remain work.
