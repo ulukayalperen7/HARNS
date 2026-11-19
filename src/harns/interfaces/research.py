@@ -33,6 +33,10 @@ def run_command(arguments: argparse.Namespace) -> int:
             print(json.dumps({"status": "initialized", "schema": "harns"}))
             return 0
         artifacts = LocalArtifacts(arguments.artifacts)
+        if arguments.command == "backtest-sma":
+            from harns.interfaces.backtest import run_backtest
+
+            return run_backtest(arguments, artifacts, repository)
         if arguments.command == "indicators":
             from harns.interfaces.indicators import run_indicators
 

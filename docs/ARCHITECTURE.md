@@ -599,6 +599,12 @@ implements the bounded single-instrument next-open engine and same-cost buy-and-
 comparator, with cash/fill/trade/equity accounting and incomplete-data results. Source
 eligibility, rule generation and portfolio/benchmark composition remain application
 responsibilities; see [daily execution](BACKTEST_ENGINE.md).
+
+`application/backtest_research.py` derives causal SMA crossover signals and composes
+independent full/research/OOS daily simulations with shared source-quality gates. Stored
+reports retain per-window ledgers and compatible buy-and-hold results, configuration and
+input refs. `interfaces/backtest.py` emits bounded metrics. The technical Strategy A pilot
+does not implement cumulative B–E evidence filters or an investable sector/index portfolio.
 `analytics/statistics.py` provides Wilson intervals and explicit-family Holm adjustment;
 scenario dependence and financial interpretation are outside those primitives. All these
 application functions remain independent of the subsequent desktop interface.

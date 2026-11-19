@@ -27,6 +27,16 @@ def _media_duration(value: str) -> Decimal:
     return result
 
 
+def _finite_decimal(value: str) -> Decimal:
+    try:
+        result = Decimal(value)
+    except DecimalException as error:
+        raise argparse.ArgumentTypeError("finite decimal required") from error
+    if not result.is_finite():
+        raise argparse.ArgumentTypeError("finite decimal required")
+    return result
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="harns", description="HARNS research platform")
     parser.add_argument("--version", action="version", version=f"%(prog)s {version('harns')}")
@@ -61,6 +71,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     indicators.add_argument("--descriptive", action="store_true")
     indicators.add_argument("--attempt-id", type=UUID)
     indicators.add_argument("--artifacts", type=Path, required=True)
+    backtest = commands.add_parser(
+        "backtest-sma", help="Store a declared next-open SMA strategy evaluation"
+    )
+    backtest.add_argument("--snapshot", type=UUID, required=True)
+    backtest.add_argument("--start", type=date.fromisoformat, required=True)
+    backtest.add_argument("--split", type=date.fromisoformat, required=True)
+    backtest.add_argument("--as-of", type=date.fromisoformat, required=True)
+    backtest.add_argument("--fast", type=int, required=True)
+    backtest.add_argument("--slow", type=int, required=True)
+    backtest.add_argument("--initial-cash", type=_finite_decimal, required=True)
+    backtest.add_argument("--commission-bps", type=_finite_decimal, required=True)
+    backtest.add_argument("--slippage-bps", type=_finite_decimal, required=True)
+    backtest.add_argument("--stop-loss-fraction", type=_finite_decimal)
+    backtest.add_argument("--descriptive", action="store_true")
+    backtest.add_argument("--attempt-id", type=UUID)
+    backtest.add_argument("--artifacts", type=Path, required=True)
     prices = commands.add_parser("prices", help="Acquire and validate daily Yahoo history")
     prices.add_argument("symbol")
     prices.add_argument("--start", type=date.fromisoformat, required=True)
@@ -280,6 +306,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "replay",
         "fx-stock-relationship",
         "indicators",
+        "backtest-sma",
     }:
         from harns.interfaces.research import run_command
 
