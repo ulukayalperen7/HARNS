@@ -362,6 +362,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     reaction.add_argument("--half-close", type=time.fromisoformat)
     reaction.add_argument("--attempt-id", type=UUID)
     reaction.add_argument("--compare-issuer-periods", action="store_true")
+    reaction.add_argument("--include-summary", action="store_true")
     reaction.add_argument(
         "--issuer-evidence",
         nargs=4,

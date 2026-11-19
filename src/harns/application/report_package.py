@@ -33,7 +33,7 @@ ROLES = {
     1: ("sector_catchup_price_event_study", {"3", "4", "5", "6"}),
     2: ("weekday_pattern_event_study", {"1", "2"}),
     3: ("technical_event_catalog_study", {"1", "2"}),
-    4: ("disclosure_price_reaction_event_study", {"1", "2", "3"}),
+    4: ("disclosure_price_reaction_event_study", {"1", "2", "3", "4"}),
 }
 
 
@@ -257,6 +257,26 @@ def _view(
             "Price reactions do not establish comparable EBITDA/leverage changes or causality.",
             "",
         ]
+        if report.get("workflow_version") == "4":
+            lines += _table(
+                report.get("horizon_summaries"),
+                (
+                    "horizon",
+                    "event_count",
+                    "completed",
+                    "incomplete",
+                    "exclusions",
+                    "positive_stock_returns",
+                    "positive_benchmark_differences",
+                    "positive_sector_differences",
+                    "mean_stock_return",
+                    "median_stock_return",
+                    "mean_benchmark_difference",
+                    "median_benchmark_difference",
+                    "mean_sector_difference",
+                    "median_sector_difference",
+                ),
+            )
     if rendering_version == "2":
         lines += [
             "Chronological OOS labels do not certify an untouched holdout; outcomes inspected "

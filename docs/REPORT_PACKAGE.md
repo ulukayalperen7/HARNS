@@ -19,7 +19,7 @@ roles and up to4 performance runs:
 
 These are placeholders for the exact existing artifact reference/run identity, not
 values accepted by the parser. Role1 accepts catch-upv3/v4/v5/v6, role2 weekdayv1/v2, role3 the
-22-family technical cataloguev1/v2, and role4 disclosure reactionsv1/v2/v3. Performance
+22-family technical cataloguev1/v2, and role4 disclosure reactionsv1/v2/v3/v4. Performance
 views accept the separate reproduced-strategy-metricsv1 report. Unsupported roles,
 versions, duplicate runs or mismatched snapshot/run references fail explicitly.
 
@@ -71,6 +71,10 @@ fresh held-out validation; repeated export establishes reproducibility only.
 Catch-up6 views preserve both period blocks and their nominal intervals, without pooling
 counts or recomputing source measurements. Other accepted catch-up source contracts retain
 their own tables and reference definitions.
+Disclosure4 views additionally preserve the source's horizon-summary table: completed and
+excluded counts/reasons, strictly positive counts and mean/median return differences.
+These descriptive summaries do not identify comparable fundamental improvements or
+establish independent observations or causality. Disclosure1/2/3 views retain their tables.
 
 Even four supplied views retain course_complete=False and false point-in-time eligibility.
 Missing/blocked outcomes remain unavailable, not zero. Price reactions alone do not

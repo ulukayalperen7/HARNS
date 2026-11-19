@@ -1,5 +1,6 @@
 """Disclosure-window close returns over explicit availability and session inputs."""
 
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -14,6 +15,7 @@ from decimal import (
 )
 from statistics import median
 
+from harns.analytics.arithmetic import financial_arithmetic
 from harns.domain.reference import calendar_date, code, instant, text
 
 
@@ -135,6 +137,71 @@ class DisclosureReactionResult:
         "horizon_return_difference_not_daily_car_or_fitted_market_model",
         "no_significance_causality_or_executable_fill_claim",
     )
+
+
+@dataclass(frozen=True)
+class DisclosureHorizonSummary:
+    horizon: int
+    event_count: int
+    completed: int
+    incomplete: int
+    exclusions: tuple[tuple[str, int], ...]
+    positive_stock_returns: int
+    positive_benchmark_differences: int
+    positive_sector_differences: int
+    mean_stock_return: Decimal | None
+    median_stock_return: Decimal | None
+    mean_benchmark_difference: Decimal | None
+    median_benchmark_difference: Decimal | None
+    mean_sector_difference: Decimal | None
+    median_sector_difference: Decimal | None
+
+
+def summarize_disclosure_reactions(
+    result: DisclosureReactionResult, horizons: tuple[int, ...]
+) -> tuple[DisclosureHorizonSummary, ...]:
+    """Describe calculator-produced events; no fundamental or causal grouping is inferred."""
+    summaries = []
+    with financial_arithmetic():
+        for horizon in horizons:
+            excluded: Counter[str] = Counter()
+            values: list[tuple[Decimal, Decimal, Decimal]] = []
+            for event in result.events:
+                outcome = next(item for item in event.outcomes if item.horizon == horizon)
+                stock, benchmark, sector = (
+                    outcome.stock_return,
+                    outcome.benchmark_difference,
+                    outcome.sector_difference,
+                )
+                if outcome.reason is not None:
+                    excluded[outcome.reason] += 1
+                elif stock is None or benchmark is None or sector is None:
+                    excluded["unavailable_outcome_values"] += 1
+                else:
+                    values.append((stock, benchmark, sector))
+            stocks = [item[0] for item in values]
+            benchmarks = [item[1] for item in values]
+            sectors = [item[2] for item in values]
+            count = len(values)
+            summaries.append(
+                DisclosureHorizonSummary(
+                    horizon,
+                    len(result.events),
+                    count,
+                    len(result.events) - count,
+                    tuple(sorted(excluded.items())),
+                    sum(value > 0 for value in stocks),
+                    sum(value > 0 for value in benchmarks),
+                    sum(value > 0 for value in sectors),
+                    sum(stocks, Decimal(0)) / count if count else None,
+                    median(stocks) if count else None,
+                    sum(benchmarks, Decimal(0)) / count if count else None,
+                    median(benchmarks) if count else None,
+                    sum(sectors, Decimal(0)) / count if count else None,
+                    median(sectors) if count else None,
+                )
+            )
+    return tuple(summaries)
 
 
 def analyze_disclosure_reactions(

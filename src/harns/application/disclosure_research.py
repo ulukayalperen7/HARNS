@@ -11,6 +11,7 @@ from harns.analytics.disclosure import (
     DisclosureReactionConfig,
     SessionClose,
     analyze_disclosure_reactions,
+    summarize_disclosure_reactions,
 )
 from harns.application.disclosure_issuer import IssuerEvidenceBinding, assemble_issuer_evidence
 from harns.application.price_research import load_price_research
@@ -92,6 +93,7 @@ def run_disclosure_reaction(
     descriptive: bool = False,
     issuer_evidence: tuple[IssuerEvidenceBinding, ...] = (),
     compare_issuer_periods: bool = False,
+    include_summary: bool = False,
 ) -> CompletedRun:
     if compare_issuer_periods and not issuer_evidence:
         raise ValueError("issuer period changes require issuer evidence bindings")
@@ -243,6 +245,7 @@ def run_disclosure_reaction(
     if compare_issuer_periods:
         stages.insert(3, "ISSUER_PERIOD_CHANGES_CHECKED")
     measurements = None
+    horizon_summaries = None
     warnings = [warning for item in inputs for warning in item.warnings] + [
         "local_disclosure_source_authenticity_and_revisions_unverified",
         "explicit_issuer_to_stock_binding_unverified",
@@ -264,10 +267,16 @@ def run_disclosure_reaction(
             descriptive=descriptive,
         )
         measurements = asdict(result)
+        if include_summary:
+            horizon_summaries = [
+                asdict(item) for item in summarize_disclosure_reactions(result, config.horizons)
+            ]
         warnings.extend(result.warnings)
         warnings.append("displayed_time_and_session_closes_are_explicit_assumptions")
         stages.extend(("ANALYSIS_EXECUTED", "HISTORICAL_EVALUATION_EXECUTED"))
     stages.extend(("EVIDENCE_ASSEMBLED", "RISK_REVIEWED", "CLOSED"))
+    if include_summary:
+        warnings.append("horizon_summary_not_fundamental_improvement_grouping_or_causal_inference")
     report = {
         "workflow": "disclosure_price_reaction_event_study",
         "workflow_version": "1",
@@ -320,6 +329,11 @@ def run_disclosure_reaction(
     if compare_issuer_periods:
         report["workflow_version"] = "3"
         report["issuer_period_changes_requested"] = True
+    if include_summary:
+        report["workflow_version"] = "4"
+        report["calculation_version"] = "3"
+        report["horizon_summaries_requested"] = True
+        report["horizon_summaries"] = horizon_summaries
     report_ref = artifacts.put(canonical_json(report))
     artifacts.read(report_ref)
     return repository.save_run(CompletedRun(uuid4(), attempt_id, snapshot_ids, report_ref))

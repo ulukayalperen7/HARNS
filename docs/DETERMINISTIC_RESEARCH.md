@@ -312,6 +312,26 @@ and the explicit two-stock descriptive run has 32 events with identical retry/re
 
 ## Disclosure reaction workflow
 
+Optional `disclosure-reaction --include-summary` selects source4/calculation3. It adds
+per-horizon completed/incomplete counts, reason counts, strictly positive outcome counts
+and arithmetic means/medians of stock returns and configured benchmark/peer return differences.
+Only complete, available observations enter numeric denominators. With no completed
+observations, means/medians remain null; missing outcomes are never zero returns. Summary statistics
+describe the supplied events, not independent observations, cumulative abnormal returns,
+fundamental-improvement groups, stable effects or causality.
+
+Without the option, source1/2/3 reports preserve exact bytes. With it, original price
+outcomes, issuer attachments, comparison requests and strict gates remain fixed; a
+strictly blocked study retains null measurements and summaries. Report-package views
+display the stored summary without recalculating it. Source data and generated outputs
+remain private outside Git.
+
+Executed11-disclosure TUPRS proof retains all33 original1/5/20-session price outcomes;
+nine mean/median pairs independently match the retained outcome JSON. Strict summaries
+remain null. Both21-file packages preserve source JSON, exact source replay and idempotent
+exports. This is descriptive arithmetic verification, not comparable earnings grouping
+or historical source certification.
+
 `disclosure-reaction` joins saved `import-kap` manifests to pinned stock/index/peer
 snapshots. Use the same artifact root for source captures/evidence, prices and reports.
 The command fetches no data and invokes no model. A PostgreSQL connection via
