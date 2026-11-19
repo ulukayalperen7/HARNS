@@ -87,6 +87,16 @@ class PostgresLifecycleStore:
             ).fetchone()
         return LifecycleEvent.from_dict(row["record"]) if row is not None else None
 
+    def find_creation(self, attempt_id: UUID) -> HarnessRun | None:
+        with psycopg.connect(self.dsn, row_factory=dict_row) as connection:
+            row = connection.execute(
+                sql.SQL("SELECT record FROM {} WHERE creation_attempt = %s").format(
+                    self._table("harness_sessions")
+                ),
+                (attempt_id,),
+            ).fetchone()
+        return HarnessRun.from_dict(row["record"]) if row is not None else None
+
     def append(self, event: LifecycleEvent) -> LifecycleEvent:
         check_event(event)
         with psycopg.connect(self.dsn, row_factory=dict_row) as connection:

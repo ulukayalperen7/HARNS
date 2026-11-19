@@ -103,7 +103,10 @@ does not demonstrate offline operation. No external-client integration is implem
 
 ## Current implementation limit
 
-Step 1 supplies the lifecycle journal and `harns harness-history`. Trusted in-process
+Step 1 supplies the lifecycle journal and `harns harness-history`. The bounded first
+part of step2 adds [registered retained-scenario reviews](SCENARIO_RECIPES.md), with exact
+reproduction, quality stops, conservative reference admission and resumable receipts.
+It does not originate new financial calculations. Trusted in-process
 composition attributes transitions; the API is not an external authentication system.
 It checks order and artifact integrity, not the meaning of a financial proof artifact.
 Rules version 1 is pinned independently from a named recipe's version; unsupported rule
