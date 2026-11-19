@@ -13,7 +13,7 @@ from harns.application.verification import (
     require_fields,
     require_string,
 )
-from harns.data.cbrt import PARSER_VERSION, parse_cbrt_fx
+from harns.data.cbrt import MAX_PAYLOAD_BYTES, PARSER_VERSION, parse_cbrt_fx
 from harns.domain.macro import CbrtFxDataset
 from harns.domain.reference import instant
 
@@ -101,6 +101,8 @@ def load_cbrt_fx(
         artifact_ref(document["capture"]),
         artifact_ref(document["report"]),
     )
+    if imported.capture.size > MAX_PAYLOAD_BYTES or imported.report.size > 16 * 1024 * 1024:
+        raise ValueError("FX source artifact size limit")
     payload = artifacts.read(imported.capture)
     artifacts.read(imported.report)
     reproduced = import_cbrt_fx(

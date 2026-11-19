@@ -174,6 +174,9 @@ def build_policy_context(
 
 
 def load_policy_context(ref: ArtifactRef, artifacts: ArtifactStore) -> dict[str, Any]:
+    ref = artifact_ref(asdict(ref))
+    if ref.size > 16 * 1024 * 1024:
+        raise ValueError("policy context report size limit")
     report = read_json(artifacts.read(ref))
     if (
         not isinstance(report, dict)
@@ -191,7 +194,10 @@ def load_policy_context(ref: ArtifactRef, artifacts: ArtifactStore) -> dict[str,
     mode = require_string(report.get("mode"))
     if mode not in {"strict", "descriptive_assumed_latest_vintage"}:
         raise ValueError("unsupported policy context mode")
-    index = artifacts.read(artifact_ref(report.get("source_index")))
+    index_ref = artifact_ref(report.get("source_index"))
+    if index_ref.size > MAX_INDEX_BYTES:
+        raise ValueError("policy index size limit")
+    index = artifacts.read(index_ref)
     reproduced = build_policy_context(
         index,
         config,

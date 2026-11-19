@@ -1653,3 +1653,26 @@ the same blocked-source proof, matches103 packaged source modules and excludes p
 
 Actual publication/revision evidence, combined macro runtime and D/E strategies, full
 scenario/statistical validation and controlled harness/local-model delivery remain work.
+
+### Combined current macro evidence verification — 2026-11-19
+
+The bundle slice adds23 application/CLI checks. Integrated PostgreSQL verification passes
+1306 tests with Ruff lint/format and uncached strict mypy184. Missing module/command cases
+were observed RED before implementation. Tests check all five required components,
+missing CPI, strict suppression, FX age versus policy persistence, mode/cutoff/window
+mismatch, source/bundle forgery, oversized refs and read-only source/replay composition.
+Fresh review identified inherited FX/policy nested reads that preceded size checks. Eight
+source/context/index read-guard regressions were observed RED then GREEN; bounds apply
+before loading context reports, indexes, source captures or source reports. Source capture
+limits follow their existing parsers.
+
+Actual retained FX/policy/CPI sources reproduce at the same2026-09-10 cutoff. Four descriptive
+components are available; CPI without release-time assumptions remains unavailable and the
+combined report is ANALYSIS_UNSAFE. Strict exposes no component values. Identical repeats
+and read-only replay preserve all three context reports. No provider/model call or causal,
+complete-history or Strategy D performance claim follows. Private values and reports stay
+outside Git. Clean archived source also passes1306 PostgreSQL tests. An offline installed
+wheel reproduces actual composition and matches all105 packaged and installed source modules.
+
+Strategy D/E admission, complete source/time evidence, scenario/statistical evaluation and
+controlled harness/local-model delivery remain required work.

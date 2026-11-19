@@ -239,6 +239,9 @@ def build_macro_context(
 
 
 def load_macro_context(ref: ArtifactRef, artifacts: ArtifactStore) -> dict[str, Any]:
+    ref = artifact_ref(asdict(ref))
+    if ref.size > 16 * 1024 * 1024:
+        raise ValueError("macro context report size limit")
     report = read_json(artifacts.read(ref))
     if (
         not isinstance(report, dict)
@@ -256,7 +259,10 @@ def load_macro_context(ref: ArtifactRef, artifacts: ArtifactStore) -> dict[str, 
     mode = require_string(report.get("mode"))
     if mode not in {"strict", "descriptive_assumed_latest_vintage"}:
         raise ValueError("unsupported macro context mode")
-    index = artifacts.read(artifact_ref(report.get("source_index")))
+    index_ref = artifact_ref(report.get("source_index"))
+    if index_ref.size > MAX_INDEX_BYTES:
+        raise ValueError("macro index size limit")
+    index = artifacts.read(index_ref)
     reproduced = build_macro_context(
         index,
         config,

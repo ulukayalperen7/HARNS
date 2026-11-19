@@ -48,7 +48,7 @@ URL identifies intended origin, not authentication of a supplied local file.
   requires an account/key and current catalog verification. No credential or paid access
   is assumed. Its terms are not automatically the terms of the separate daily XML site.
 
-Runtime tool composition and combined strategy D remain in the implementation queue. Real source values/files
+Controlled tool exposure and combined strategy D remain in the implementation queue. Real source values/files
 stay private; source access/provenance is not equivalent to verified historical vintage.
 
 ## Retained as-of FX context
@@ -171,6 +171,33 @@ returns active values, counts and refs only; complete observations/exclusions st
 `load_inflation_context` reproduces the source and selection read-only. Actual retained CPI
 without availability bindings stays ANALYSIS_UNSAFE. This does not certify source revision
 history, reconcile conflicting base labels or complete D strategy/tool composition.
+
+## Combined current macro evidence
+
+`application.macro_bundle` reproduces FX, policy and CPI context reports read-only and
+requires identical start/cutoff/mode. Five required components are USD/TRY, EUR/TRY, CBRT
+one-week repo, Fed target range and CPI. FX summaries use TRY per one foreign unit and
+an explicit observation-age limit. Policy effective states persist until replaced under
+their source assumptions; they are not treated as daily observations. CPI keeps its own
+month-completion, availability and age gates.
+
+A missing/stale component makes the combined report ANALYSIS_UNSAFE while retaining
+available components and exclusion reasons. All five available gives INVESTIGATE only;
+historical eligibility stays false. This is current-context composition, not complete
+historical coverage, a stock-effect claim or a Strategy D trading rule. Underlying source
+warnings remain inspectable through the bundle and its pinned references.
+
+```shell
+uv run --locked harns macro-bundle --fx-ref /private/references/fx.ref.json \
+  --policy-ref /private/references/policy.ref.json \
+  --inflation-ref /private/references/inflation.ref.json \
+  --max-fx-age-days 3 --artifacts /private/references/macro-artifacts
+```
+
+Reference files contain only key/digest/size; CLI reads them with a4KiB bound. The3-day
+limit is an explicit research setting. Output contains five bounded components and refs,
+not full histories. `load_macro_bundle` reproduces all sources and composition without
+source writes. Actual unbound CPI leaves a four-of-five descriptive bundle unsafe.
 
 [CBRT direct-site terms](https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB%2BTR/Bottom%2BMenu/Diger/Kullanim%2BSartlari)
 require attribution and written permission for commercial use. These are separate from
