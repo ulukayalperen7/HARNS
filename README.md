@@ -22,7 +22,9 @@ measurements without certifying the imported evidence for historical use.
 
 A separate [issuer-measurement API and local import command](docs/ISSUER_METRICS.md) derive source-defined EBITDA
 margins from explicit transcriptions and preserves reported leverage separately from
-guarded twelve-month recomputations. It does not automatically extract or certify PDFs.
+guarded twelve-month recomputations. [Optional disclosure attachments](docs/DETERMINISTIC_RESEARCH.md#optional-issuer-evidence)
+link retained measurements through explicit unverified source-time/issuer assumptions.
+The importer does not automatically extract or certify PDFs.
 
 ## Run the Foundation
 

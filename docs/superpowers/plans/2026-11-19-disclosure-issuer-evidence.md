@@ -36,8 +36,8 @@ interfaces/disclosure_research.py, interfaces/cli.py; tests/test_disclosure_issu
 owning issuer/research/architecture/development/roadmap docs.
 **Interface:** IssuerEvidenceBinding(disclosure_id, issuer_ref, assumed_available_at, manifest)
 and optional tuple issuer_evidence passed to run_disclosure_reaction.
-- [ ] Author baseline/eligibility/identity/retry/CLI tests, observe RED.
-- [ ] Implement evidence-only policy and optional report fields; observe GREEN.
+- [x] Author baseline/eligibility/identity/retry/CLI tests, observe RED.
+- [x] Implement evidence-only policy and optional report fields; observe GREEN.
 - [ ] Full PG suite/Ruff/mypy; private probe, installed wheel proof, docs.
 - [ ] Fresh independent review and one RED/GREEN fix pass.
 - [ ] Authorized PR/current-head CI/merge/main fast-forward.

@@ -80,7 +80,9 @@ def test_every_source_chain_artifact_is_required(tmp_path: Path, case: str) -> N
         load_issuer_transcription(canonical_json(imported.to_dict()), store)
 
 
-@pytest.mark.parametrize("payload", [b"[]", b"{}", b"null", b"{", b"{}\xff"])
+@pytest.mark.parametrize(
+    "payload", [b"[]", b"{}", b"null", b"{", b"{}\xff", b"[" * 10000 + b"]" * 10000]
+)
 def test_malformed_manifests_fail_without_type_leak(tmp_path: Path, payload: bytes) -> None:
     with pytest.raises(ValueError):
         load_issuer_transcription(payload, LocalArtifacts(tmp_path))

@@ -199,12 +199,23 @@ class _RetainedArtifacts:
         return ref
 
 
+def _json_document(payload: bytes) -> object:
+    try:
+        return json.loads(
+            payload.decode("utf-8"),
+            object_pairs_hook=_unique,
+            parse_constant=_constant,
+        )
+    except RecursionError as error:
+        raise ValueError("issuer evidence JSON nesting limit") from error
+
+
 def load_issuer_transcription(
     manifest: bytes,
     artifacts: ArtifactStore,
 ) -> tuple[IssuerTranscriptionImport, dict[str, Any]]:
     document = _fields(
-        json.loads(manifest.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_constant),
+        _json_document(manifest),
         {"schema_version", "status", "transcription", "publication"},
     )
     if document["schema_version"] != "1" or document["status"] != "evidence_only":
@@ -227,7 +238,7 @@ def load_issuer_transcription(
         _artifact(document["transcription"]),
         IssuerMetricsPublication(_artifact(fields["report"]), *counts),
     )
-    packet = json.loads(artifacts.read(imported.publication.report))
+    packet = _json_document(artifacts.read(imported.publication.report))
     if not isinstance(packet, dict) or not isinstance(packet.get("sources"), list):
         raise ValueError("invalid issuer report")
     source_refs = tuple(

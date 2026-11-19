@@ -12,6 +12,7 @@ from harns.analytics.disclosure import (
     SessionClose,
     analyze_disclosure_reactions,
 )
+from harns.application.disclosure_issuer import IssuerEvidenceBinding, assemble_issuer_evidence
 from harns.application.price_research import load_price_research
 from harns.application.research import CompletedRun, ResearchRepository
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
@@ -89,6 +90,7 @@ def run_disclosure_reaction(
     calendar: MarketCalendar,
     assumptions: ReactionAssumptions | None = None,
     descriptive: bool = False,
+    issuer_evidence: tuple[IssuerEvidenceBinding, ...] = (),
 ) -> CompletedRun:
     if descriptive != (assumptions is not None):
         raise ValueError("descriptive mode and explicit clock assumptions must be paired")
@@ -99,6 +101,24 @@ def run_disclosure_reaction(
         raise ValueError("duplicate disclosure evidence")
     if len({source.issuer_path for _, source, _ in sources}) != 1:
         raise ValueError("disclosures must refer to one issuer")
+    assumed_disclosures = {
+        source.disclosure_id: (
+            _wall_time(
+                datetime.fromisoformat(source.reported_local_time),
+                ZoneInfo(assumptions.publication_timezone),
+            )
+            if assumptions is not None
+            else None
+        )
+        for _, source, _ in sources
+    }
+    attached = assemble_issuer_evidence(
+        issuer_evidence,
+        assumed_disclosures,
+        config.as_of,
+        artifacts,
+        descriptive=descriptive,
+    )
     snapshots = tuple(repository.get_snapshot(identity) for identity in snapshot_ids)
     selected = (config.symbol, config.benchmark, *config.peers)
     if (
@@ -173,6 +193,8 @@ def run_disclosure_reaction(
                 "issuer_and_peer_bindings_unverified",
             )
         )
+        if issuer_evidence:
+            blocked.append("issuer_evidence_publication_and_definition_unverified")
     metadata = [json.loads(item.snapshot.details_json) for item in inputs]
     if len({(item["currency"], item["basis"]) for item in metadata}) != 1:
         blocked.append("incompatible_cross_series_semantics")
@@ -186,12 +208,7 @@ def run_disclosure_reaction(
     events = []
     disclosures = []
     for ref, source, capture in sources:
-        assumed = None
-        if assumptions is not None:
-            assumed = _wall_time(
-                datetime.fromisoformat(source.reported_local_time),
-                ZoneInfo(assumptions.publication_timezone),
-            )
+        assumed = assumed_disclosures[source.disclosure_id]
         events.append(
             DisclosureEvent(
                 source.disclosure_id, ref.digest, None, None, assumed_available_at=assumed
@@ -217,6 +234,8 @@ def run_disclosure_reaction(
         "SNAPSHOTS_LOADED",
         "DATA_QUALITY_CHECKED",
     ]
+    if issuer_evidence:
+        stages.insert(2, "ISSUER_EVIDENCE_CHECKED")
     measurements = None
     warnings = [warning for item in inputs for warning in item.warnings] + [
         "local_disclosure_source_authenticity_and_revisions_unverified",
@@ -224,6 +243,9 @@ def run_disclosure_reaction(
         "fixed_peer_membership_and_classification_unverified",
         "no_fundamental_change_or_causal_earnings_assessment",
     ]
+    if issuer_evidence:
+        warnings.append("issuer_evidence_bindings_availability_and_definitions_unverified")
+        warnings.append("issuer_evidence_does_not_establish_fundamental_change_or_causality")
     if not blocked:
         result = analyze_disclosure_reactions(
             {
@@ -286,6 +308,9 @@ def run_disclosure_reaction(
             "HUMAN_REVIEW": "not_implemented",
         },
     }
+    if issuer_evidence:
+        report["workflow_version"] = "2"
+        report["issuer_evidence"] = attached
     report_ref = artifacts.put(canonical_json(report))
     artifacts.read(report_ref)
     return repository.save_run(CompletedRun(uuid4(), attempt_id, snapshot_ids, report_ref))

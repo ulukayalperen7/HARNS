@@ -104,6 +104,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     reaction.add_argument("--full-close", type=time.fromisoformat)
     reaction.add_argument("--half-close", type=time.fromisoformat)
     reaction.add_argument("--attempt-id", type=UUID)
+    reaction.add_argument(
+        "--issuer-evidence",
+        nargs=4,
+        action="append",
+        default=[],
+        metavar=("DISCLOSURE_ID", "ISSUER_REF", "ASSUMED_AVAILABLE_AT", "MANIFEST"),
+        help="Attach explicitly bound unverified issuer metrics with an aware assumed source time",
+    )
     reaction.add_argument("--artifacts", type=Path, required=True)
     replay = commands.add_parser("replay", help="Read a stored report without fetching source data")
     replay.add_argument("run_id", type=UUID)
