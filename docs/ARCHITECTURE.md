@@ -571,6 +571,14 @@ changing existing issuer imports. Optional disclosure composition preserves sour
 gates and baseline behavior. `domain/macro.py`, `data/cbrt.py` and `application/macro.py`
 separate FX definitions, captured XML parsing and immutable source publication.
 `interfaces/macro.py` owns bounded local file composition.
+
+`domain/policy.py` and `domain/inflation.py` separate effective annual-percent policy
+states from monthly/yearly CPI changes. Source-specific HTML decoders live in `data/`;
+application imports retain exact source/report refs. `application/policy_context.py`
+selects pinned policy seeds/changes under strict gates or explicit source-zone clocks;
+its replay verifies source reports read-only. `interfaces/policy.py` composes bounded
+offline commands. CPI import does not infer historical release availability or index
+levels from observation-month labels.
 `analytics/statistics.py` provides Wilson intervals and explicit-family Holm adjustment;
 scenario dependence and financial interpretation are outside those primitives. All these
 application functions remain independent of the subsequent desktop interface.

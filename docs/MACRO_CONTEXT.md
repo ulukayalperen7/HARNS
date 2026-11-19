@@ -48,7 +48,7 @@ URL identifies intended origin, not authentication of a supplied local file.
   requires an account/key and current catalog verification. No credential or paid access
   is assumed. Its terms are not automatically the terms of the separate daily XML site.
 
-FX/stock-return relationships, policy/CPI/Fed imports and
+FX/stock-return relationships, CPI availability selection and
 runtime tool composition remain in the implementation queue. Real source values/files
 stay private; source access/provenance is not equivalent to verified historical vintage.
 
@@ -85,5 +85,68 @@ the entire observation series. Operational failures return sanitized exit2. No d
 network or model is used. A private actual-history proof admits667 in-window bulletins
 under explicit time assumptions, retains one pre-window source exclusion and37 unavailable
 requests. Strict mode admits no values. Changes are descriptive endpoint comparisons,
-not causal relationships or executable FX returns; policy/CPI/Fed and stock relationships
-are separate queued work.
+not causal relationships or executable FX returns; stock relationships and runtime tool
+composition are separate queued work.
+
+## Policy history and effective-state context
+
+`data.policy` parses the source-specific CBRT one-week repo table and Fed target-range
+tables. CBRT levels are annual percentages; Fed lower/upper levels remain a range and
+source increase/decrease cells remain basis points. Fed table selection is bounded to
+2023–2026 and reports ignored year headings. Effective dates do not identify announcement
+times, unchanged decisions or surprises. Scheduled future effective dates can legitimately
+appear in a source captured before their effective date.
+
+`application.policy.import_policy` retains exact bytes and a deterministic report with
+unknown publication/known_at, unverified revisions and false eligibility. Capture/report
+refs and exact readback are checked. `load_policy` replays retained imports read-only;
+forged values, URLs, flags or counts fail.
+
+```shell
+uv run --locked harns import-policy --input /private/references/policy.html \
+  --source cbrt --retrieved-at 2026-11-19T12:00:00+03:00 \
+  --artifacts /private/references/macro-artifacts
+uv run --locked harns policy-context --index /private/references/policy-index.json \
+  --start 2024-01-01 --as-of 2026-09-10T23:59:59+03:00 \
+  --descriptive --assumed-effective-time 09:00 --artifacts /private/references/macro-artifacts
+```
+
+The version-1 index contains exactly schema_version and manifests (saved policy import
+manifests). Choose one explicit source vintage per series; duplicates fail. The assumed
+clock uses Europe/Istanbul for CBRT and America/New_York for Fed. DST ambiguity/nonexistent
+wall times fail. This is an effective-state assumption, never verified announcement or
+historical availability evidence. Strict mode exposes no levels and returns exit1.
+
+The retained report pins index/source artifacts, latest pre-window seed, in-window
+effective changes and active state. Future effective assumptions and superseded seeds
+have explicit exclusions. Missing seed is reported rather than invented. Persistence
+of an effective policy state is distinct from filling missing market observations.
+`load_policy_context` reproduces the exact report read-only. CLI stdout contains active
+levels and counts rather than complete histories; input is bounded and failures sanitized.
+
+## CPI percentage-change import
+
+The [CBRT Consumer Prices table](https://www.tcmb.gov.tr/wps/wcm/connect/EN/TCMB%2BEN/Main%2BMenu/Statistics/Inflation%2BData/Consumer%2BPrices)
+explicitly identifies TURKSTAT as statistical origin. This adapter records CBRT as
+publisher, not a direct TURKSTAT download. `data.inflation.parse_cbrt_cpi` preserves monthly
+and annual percentage changes, ascending observation months and exact heading/table
+summary labels. First-day dates identify observation months only, never release instants.
+
+```shell
+uv run --locked harns import-cbrt-cpi --input /private/references/cpi.html \
+  --retrieved-at 2026-11-19T12:00:00+03:00 --artifacts /private/references/macro-artifacts
+```
+
+The actual retained page has conflicting base-year labels. Both labels and a mismatch
+warning remain in the report; the parser neither chooses a base nor constructs index
+levels. All source rows can be archived, including months outside an eventual research
+window. Import does not admit these rows to historical analysis: release/vintage evidence
+and a separate time-aware selector are still required. Actual publication/known_at stays
+null and eligibility false. Exact capture/report integrity and Decimal serialization are
+checked; raw values/source files remain private.
+
+[CBRT direct-site terms](https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB%2BTR/Bottom%2BMenu/Diger/Kullanim%2BSartlari)
+require attribution and written permission for commercial use. These are separate from
+EVDS access terms. [Fed reuse terms](https://www.federalreserve.gov/disclaimer.htm) retain
+exceptions for marked third-party material. Capturing a source does not certify reuse
+rights for every deployment or model-training dataset.
