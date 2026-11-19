@@ -1269,3 +1269,9 @@ twelve-month EBITDA. Repeated identical publication returns the same ref/counts.
 No financial values or source documents enter Git. This is a source-claim/derivation
 proof, not automatic PDF ingestion, an independent EBITDA/net-debt definition audit or
 a point-in-time historical result; see [source feasibility](ISSUER_METRICS.md#bounded-source-feasibility).
+
+Clean tracked-source sdist/wheel builds preserve the three issuer modules byte-for-byte
+and exclude private source/generated/Finder files. An isolated installed wheel with
+offline dependencies reproduces both source probes with identical artifact bytes and
+counts, including a lowercase ambient Decimal capitalization setting. No database,
+provider request or model is required for this standalone API proof.

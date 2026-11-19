@@ -43,5 +43,5 @@ update relevant owning docs.
 ### Task 3: Review and package
 
 - [x] Fresh independent review and one RED→GREEN fix pass for important findings.
-- [ ] Clean tracked-source build and offline installed API proof.
+- [x] Clean tracked-source build and offline installed API proof.
 - Integration gate: push PR, verify current-head CI, merge and fast-forward main.

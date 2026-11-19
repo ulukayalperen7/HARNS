@@ -349,13 +349,13 @@ metrics JSON rendering is pinned locally in the importer. All derived values rem
 historically ineligible; availability and revisions are not inferred. The import command
 publishes a separate [linked artifact](DISCLOSURE_EVIDENCE.md#derived-margins-and-period-differences).
 
-### Implemented disclosure price-reaction core
-
 A separate [issuer-measurement API](ISSUER_METRICS.md) handles source-reported EBITDA
 and net-debt observations. It derives issuer-defined EBITDA margins and permits leverage
 recomputation only with compatible full twelve-month EBITDA. Reported leverage ratios
 stay separate, and unknown denominator/definition/source metadata is not inferred.
 This does not extend the KAP margin profile or certify a full EBITDA reconciliation.
+
+### Implemented disclosure price-reaction core
 
 `analytics/disclosure.py` provides a pure calculator over explicit aware session closes,
 source/version-identified disclosures, selected stock/benchmark/fixed peers and an aware
