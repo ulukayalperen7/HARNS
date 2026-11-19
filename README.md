@@ -10,11 +10,13 @@ HARNS is **not** a black-box BUY/SELL generator or an automated trading bot. It 
 
 An [offline KAP evidence importer](docs/DISCLOSURE_EVIDENCE.md) archives local rendered
 financial-disclosure HTML, raw table cells and bounded source-reported monetary
-observations. Canonical fundamentals, ratios and
-the stored Scenario 4 workflow remain implementation work. A pure
+observations. Canonical fundamentals, comparable ratios and complete Scenario 4 coverage
+remain implementation work. A pure
 [disclosure price-reaction calculator](docs/RESEARCH_AND_BACKTESTING.md#implemented-disclosure-price-reaction-core)
-is tested with explicit publication/availability, session-close and price inputs;
-it does not certify the imported evidence for historical use.
+is tested with explicit publication/availability, session-close and price inputs and
+composed into a [stored disclosure-reaction pilot](docs/DETERMINISTIC_RESEARCH.md#disclosure-reaction-workflow).
+Strict mode blocks unverified inputs; explicit descriptive clocks permit conditional
+measurements without certifying the imported evidence for historical use.
 
 ## Run the Foundation
 

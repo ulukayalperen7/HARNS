@@ -320,13 +320,20 @@ Required discipline:
 
 `analytics/disclosure.py` provides a pure calculator over explicit aware session closes,
 source/version-identified disclosures, selected stock/benchmark/fixed peers and an aware
-evaluation cutoff. It does not connect imported KAP observations to price snapshots.
-Publication and safe known time must be supplied; false eligibility or unknown/future
+evaluation cutoff. The [stored workflow](DETERMINISTIC_RESEARCH.md#disclosure-reaction-workflow)
+composes archived evidence and price snapshots. By default, publication and safe known
+time must be supplied; false eligibility or unknown/future
 availability produces reasons without measurements. Source/price/revision/peer-membership
 verification and complete session-close coverage remain caller prerequisites.
 
-The anchor is the last supplied close at or before known time. Horizon 1 ends at the
-first close strictly after known time; horizons 5/20 count subsequent supplied sessions.
+Calculation version 2 additionally permits a separate `assumed_available_at` only with
+explicit descriptive mode. Original published/known/eligibility fields remain unchanged.
+Output records the actual timestamp used and whether its basis is verified known time
+or assumed displayed time. Verified known time takes priority; an assumption cannot
+precede a supplied source timestamp. No assumption is invented by the calculator.
+
+The anchor is the last supplied close at or before the availability used. Horizon 1 ends at the
+first close strictly after that time; horizons 5/20 count subsequent supplied sessions.
 Intraday announcements use the preceding close; after-close announcements use that day's
 close; exact-close equality uses that close as baseline. A missing baseline blocks the
 event. No incomplete cutoff-day close or later price may enter the result. Intraday
@@ -343,7 +350,7 @@ These horizon return differences are not summed daily CAR, fitted market-model r
 significance tests or causal financial-statement effects. Event-window and normal-return
 model choices are distinct in [MacKinlay (1997), Event Studies in Economics and Finance](https://www.bu.edu/econ/files/2011/01/MacKinlay-1996-Event-Studies-in-Economics-and-Finance.pdf).
 Overlaps/other news may confound outcomes; the peer median is not an investable portfolio.
-Comparable financial changes, improvement-group comparisons, stored CLI workflow and MCP
+Comparable financial changes, improvement-group comparisons, complete course workflow and MCP
 integration remain unimplemented. The scheduled BIST calendar does not certify close
 times; the imported KAP observations remain historically ineligible.
 

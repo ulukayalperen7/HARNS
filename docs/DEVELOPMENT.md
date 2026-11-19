@@ -1168,3 +1168,43 @@ exclude private HTML/PDF/generated/Finder files. An isolated installed wheel wit
 dependencies reproduces the authored 10% stock return and 5-percentage-point benchmark/
 peer differences, leaves unfinished 5/20-session horizons empty, and blocks the retained
 20-observation KAP filing because publication/known time and eligibility are unverified.
+
+### Stored disclosure reaction verification — 2026-11-19
+
+The stored `disclosure-reaction` command binds archived KAP source evidence to exact
+stock/index/fixed-peer snapshots using existing ArtifactStore, price-quality loader,
+CompletedRun and replay. No dependency, SQL migration, financial-ratio calculation or
+model/provider call is introduced in the workflow. Schema-1 source evidence is reparsed
+from its pinned capture and compared before use. Source eligibility remains false;
+descriptive assumptions occupy separate fields from publication/known time.
+
+409 tests pass with isolated PostgreSQL 17; Ruff lint/format and strict uncached mypy
+pass. The pure/core and stored disclosure suites cover 75 tests, including explicit
+assumptions, source/price integrity, peer/role/currency/issuer gates, gaps, same-attempt
+retry/conflicts, safe bounded manifest parsing and report-only replay. PostgreSQL
+reconnection preserves report/run identity. Independent review passed 70 focused tests
+and identified strict cutoff-day validation, independent filing/cutoff coverage checks
+and ambiguous/nonexistent publication wall times. Five regressions were observed RED
+then GREEN with a conservative prior-session strict cutoff, pre-conversion range checks
+and UTC-round-trip/fold rejection. Each source date is checked independently.
+
+The bounded real-data CLI probe selects TUPRS, XU100 and illustrative PETKM/SASA peers;
+the peer classification and historical issuer binding are not certified. Captured daily
+data spans 2024-01-02 through 2026-09-10. Explicit missing-OHLC quarantine produces
+672/671/672 usable TUPRS/XU100/PETKM rows; SASA has 673. Parent captures/exclusions remain
+immutable. The two retained KAP DOM filings import into the same private artifact root.
+
+Under declared Europe/Istanbul publication timezone and 18:10/12:40 full/half-close
+assumptions, strict mode returns ANALYSIS_UNSAFE without measurements and descriptive
+mode returns INVESTIGATE. Both filings have complete 1/5/20-session windows; the 2026
+filing's 20-session endpoint is 1 September, within the 10 September cutoff. No later
+price is used. Matching-attempt retry and stored replay are identical. All captures,
+manifest selections, full reports and financial values remain ignored local artifacts.
+These are conditional event-study measurements, not verified historical conclusions,
+accounting-compatible financial changes or executable/causal trading results.
+
+Clean tracked-source sdist/wheel builds preserve the calculator/workflow/CLI source
+byte-for-byte and exclude private HTML/PDF/generated/Finder files. An isolated installed
+wheel with offline dependencies reproduces the real-data CLI attempt's exact run identity
+and report, and reads the identical stored replay. No network/provider/model is needed
+for either installed command; PostgreSQL and the private artifact root remain required.

@@ -289,3 +289,41 @@ def test_mutated_process_decimal_defaults_cannot_change_measurements(
 def test_source_references_must_be_serializable_clean_text(source: object) -> None:
     with pytest.raises(ValueError, match="source"):
         replace(event(), source_ref=cast(str, source))
+
+
+def test_assumed_availability_requires_descriptive_mode_and_preserves_source_unknowns() -> None:
+    at = clock(date(2026, 9, 4))
+    release = DisclosureEvent(1, "synthetic:assumed", None, None, assumed_available_at=at)
+    strict = analyze_disclosure_reactions(prices(), grid(), (release,), config()).events[0]
+    assert strict.reason == "unknown_disclosure_time"
+    item = analyze_disclosure_reactions(
+        prices(), grid(), (release,), config(), descriptive=True
+    ).events[0]
+    assert item.outcomes[0].stock_return == Decimal(".10")
+    assert item.published_at is item.known_at is None
+    assert item.point_in_time_eligible is False
+    assert item.availability_used_at == at
+    assert item.availability_basis == "assumed_reported_time"
+
+
+def test_descriptive_mode_does_not_invent_missing_assumptions() -> None:
+    release = replace(event(), published_at=None, known_at=None, point_in_time_eligible=False)
+    item = analyze_disclosure_reactions(
+        prices(), grid(), (release,), config(), descriptive=True
+    ).events[0]
+    assert item.reason == "unknown_disclosure_time"
+    assert item.availability_used_at is None
+
+
+def test_availability_assumption_cannot_precede_known_source_time() -> None:
+    with pytest.raises(ValueError, match="assum"):
+        replace(event(), assumed_available_at=clock(date(2026, 9, 3)))
+
+
+def test_verified_availability_takes_priority_over_descriptive_assumption() -> None:
+    release = replace(event(), assumed_available_at=clock(date(2026, 9, 8)))
+    item = analyze_disclosure_reactions(
+        prices(), grid(), (release,), config(), descriptive=True
+    ).events[0]
+    assert item.anchor_session == date(2026, 9, 4)
+    assert item.availability_basis == "verified_known_time"

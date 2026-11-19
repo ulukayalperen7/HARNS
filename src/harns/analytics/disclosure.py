@@ -39,6 +39,7 @@ class DisclosureEvent:
     published_at: datetime | None
     known_at: datetime | None
     point_in_time_eligible: bool = False
+    assumed_available_at: datetime | None = None
 
     def __post_init__(self) -> None:
         if type(self.disclosure_id) is not int or self.disclosure_id < 1:
@@ -46,7 +47,7 @@ class DisclosureEvent:
         text(self.source_ref, "source_ref")
         if type(self.point_in_time_eligible) is not bool:
             raise ValueError("disclosure eligibility must be explicit boolean")
-        for name in ("published_at", "known_at"):
+        for name in ("published_at", "known_at", "assumed_available_at"):
             value = getattr(self, name)
             if value is not None:
                 object.__setattr__(self, name, _utc(value))
@@ -56,6 +57,11 @@ class DisclosureEvent:
             and self.known_at < self.published_at
         ):
             raise ValueError("known time must not precede publication")
+        if self.assumed_available_at is not None and any(
+            value is not None and self.assumed_available_at < value
+            for value in (self.published_at, self.known_at)
+        ):
+            raise ValueError("availability assumption must not precede source times")
 
 
 @dataclass(frozen=True)
@@ -114,6 +120,8 @@ class DisclosureReaction:
     anchor_session: date | None
     outcomes: tuple[ReactionOutcome, ...]
     reason: str | None = None
+    availability_used_at: datetime | None = None
+    availability_basis: str | None = None
 
 
 @dataclass(frozen=True)
@@ -134,6 +142,8 @@ def analyze_disclosure_reactions(
     sessions: tuple[SessionClose, ...],
     disclosures: tuple[DisclosureEvent, ...],
     config: DisclosureReactionConfig,
+    *,
+    descriptive: bool = False,
 ) -> DisclosureReactionResult:
     if any(
         earlier.session_date >= later.session_date or earlier.closed_at >= later.closed_at
@@ -168,18 +178,28 @@ def analyze_disclosure_reactions(
         for disclosure in disclosures:
             reason = None
             anchor = None
-            if disclosure.published_at is None or disclosure.known_at is None:
+            available = None
+            basis = None
+            if (
+                disclosure.published_at is not None
+                and disclosure.known_at is not None
+                and disclosure.point_in_time_eligible
+            ):
+                available, basis = disclosure.known_at, "verified_known_time"
+            elif descriptive and disclosure.assumed_available_at is not None:
+                available, basis = disclosure.assumed_available_at, "assumed_reported_time"
+            elif disclosure.published_at is None or disclosure.known_at is None:
                 reason = "unknown_disclosure_time"
-            elif not disclosure.point_in_time_eligible:
-                reason = "ineligible_disclosure"
-            elif disclosure.known_at > config.as_of:
-                reason = "disclosure_after_cutoff"
             else:
+                reason = "ineligible_disclosure"
+            if available is not None and available > config.as_of:
+                reason = "disclosure_after_cutoff"
+            elif available is not None:
                 anchor = next(
                     (
                         index
                         for index in range(len(visible) - 1, -1, -1)
-                        if visible[index].closed_at <= disclosure.known_at
+                        if visible[index].closed_at <= available
                     ),
                     None,
                 )
@@ -203,6 +223,8 @@ def analyze_disclosure_reactions(
                     visible[anchor].session_date if anchor is not None else None,
                     outcomes,
                     reason,
+                    available,
+                    basis,
                 )
             )
     return DisclosureReactionResult(tuple(events))

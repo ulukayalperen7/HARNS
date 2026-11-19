@@ -2,7 +2,8 @@
 
 **Status:** Offline KAP financial HTML evidence import and bounded source-reported
 monetary observations are implemented. Canonical facts,
-financial ratios, revision/as-of selection and Scenario 4 price-reaction research are not.
+financial ratios, revision/as-of selection and complete Scenario 4 coverage are not.
+Stored descriptive price-reaction research requires explicit clock assumptions.
 
 ## Operation
 
@@ -105,6 +106,15 @@ Next: broader verified mappings and period/accounting/revision compatibility,
 explicit EBITDA/net-debt definitions, canonical publication and cutoff-controlled price
 reaction workflow. The [pure price-reaction core](RESEARCH_AND_BACKTESTING.md#implemented-disclosure-price-reaction-core)
 requires explicit session closes and eligible publication/known-time event inputs; it does
-not infer them from this evidence-only import. Instructor acceptance of official/free sources instead of Fintables and
+not infer them from this evidence-only import. The
+[stored descriptive workflow](DETERMINISTIC_RESEARCH.md#disclosure-reaction-workflow)
+uses explicit clock assumptions while preserving unknown source times and false
+eligibility. Instructor acceptance of official/free sources instead of Fintables and
 authorized retention/reuse remain open in [C4](OPEN_QUESTIONS.md#course-mvp).
 Local captures/full evidence stay outside Git.
+
+The retained 2026 HTML displays 18:24:32; the
+[official PDF cover](https://www.kap.org.tr/tr/api/BildirimPdf/1643116) labels publication
+as 18:24:31 on the same 4 August date. Preserve these as distinct source observations,
+not interchangeable certified timestamps. A clock assumption does not resolve their
+semantics or verify source timezone/revisions.

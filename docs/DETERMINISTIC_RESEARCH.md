@@ -256,6 +256,9 @@ verification remain the next data work. The slice does not claim Phase 4 or cour
 
 ## Scheduled calendar sources
 
+See [disclosure reaction workflow](#disclosure-reaction-workflow) for explicit assumed
+close clocks; the calendar sources below establish scheduled dates, not actual close times.
+
 The reviewed reference configuration is `src/harns/data/bist_holidays.json`; the pure
 calendar is in `domain/calendar.py` and its loader in `data/bist_calendar.py`. The local
 source PDFs remain ignored. The packaged file contains transcribed dates and source
@@ -275,3 +278,47 @@ unexpected date labels, but 22 responses contain null OHLC on scheduled sessions
 distinguishes missing source prices from holidays without filling them. Current live
 BIMAS/MAVI captures pin the same calendar hash; strict retail research still blocks MGROS,
 and the explicit two-stock descriptive run has 32 events with identical retry/replay.
+
+## Disclosure reaction workflow
+
+`disclosure-reaction` joins saved `import-kap` manifests to pinned stock/index/peer
+snapshots. Use the same artifact root for source captures/evidence, prices and reports.
+The command fetches no data and invokes no model. A PostgreSQL connection via
+`HARNS_DATABASE_URL` and initialized storage are required, as for other research commands.
+
+```shell
+uv run --locked harns disclosure-reaction \
+  --stock-snapshot STOCK_UUID --benchmark-snapshot INDEX_UUID \
+  --peer-snapshot PEER_ONE_UUID --peer-snapshot PEER_TWO_UUID \
+  --disclosure-manifest /private/references/filing.import.json \
+  --as-of 2026-09-10T23:59:59+03:00 --artifacts artifacts/research
+```
+
+Strict mode stores `ANALYSIS_UNSAFE` with no measurements because publication/revisions,
+price history, actual closes and issuer/peer bindings remain unverified. With no close
+clock, price validation stops at the preceding scheduled date, excluding the cutoff day.
+
+An explicit descriptive run additionally supplies `--descriptive --publication-timezone
+Europe/Istanbul --full-close 18:10 --half-close 12:40`. These example clocks are declared
+demonstration assumptions, not certified historical close times. All three are required;
+strict mode rejects them. Market timezone comes from the pinned calendar. The displayed
+source time is interpreted only as `assumed_available_at`; original `published_at` and
+`known_at` remain null and eligibility remains false. Ambiguous/nonexistent local wall
+times, out-of-coverage filing/cutoff dates and incompatible stock/index/peer semantics
+are rejected or blocked. Descriptive price validation stops at the last completed
+assumed session, including intraday cutoff handling.
+
+Repeat `--disclosure-manifest` for distinct filings from one issuer. Stock selection is an
+explicit unverified issuer binding; peer selection is fixed and unverified historically.
+Source evidence/capture hashes are read-verified and exact capture bytes are reparsed
+before measurement. Report references preserve the source chain. Rejected prices are not
+silently repaired; explicit quarantine retains parent/exclusion lineage, and missing
+intermediate prices still exclude their horizon. No EBITDA, ratio, fundamental change,
+causal effect or significance assessment is produced.
+
+Output includes the run ID, assumptions, metadata, quality gates and per-event 1/5/20
+session returns and benchmark/peer-median differences where complete. The permitted
+descriptive state is `INVESTIGATE`; exit 1 indicates `ANALYSIS_UNSAFE`, exit 2 a safe
+input/storage failure. Reuse `--attempt-id` for identical retry; changed assumptions or
+inputs conflict. Existing `harns replay RUN_UUID --artifacts artifacts/research` needs
+only the report artifact and database metadata, without fetching original inputs.
