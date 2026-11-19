@@ -1,0 +1,49 @@
+# Course implementation status
+
+This is the current execution checklist. The user requests continuous implementation of
+the full course scope, deterministic workflows before model work, local MLX-LM training
+and offline final inference. Desktop delivery follows the course core; UI technology is
+not selected. Application/domain modules stay independent of the future desktop shell.
+
+## Implemented foundations
+
+- Installable Python package, locked environment, structured logging, tests and CI.
+- In-memory instruments/universe revisions; captured price normalization/quality checks.
+- PostgreSQL immutable snapshot/run metadata, local content-addressed artifacts and replay.
+- Bounded BIST schedule, explicit missing-OHLC quarantine and provenance.
+- Stored catch-up, weekday and lower-Bollinger reversal pilots.
+- KAP evidence/facts/margins, disclosure reaction pilot, source-reported issuer metrics.
+- Strict local issuer transcription import and read-only replay verification.
+- Explicit unverified issuer/time attachments with strict/cutoff exclusion gates.
+
+Latest integrated verification: 642 tests with isolated PostgreSQL; Linux/Windows/PG CI.
+This is implementation evidence, not certification of provider data or course completion.
+
+## Execution queue
+
+| Order | Deliverable | State / acceptance |
+|---|---|---|
+| 1 | Issuer period changes | Implemented guarded prior-year differences and optional artifacts; real-source comparability remains unresolved |
+| 2 | Macro/context inputs | FX XML import implemented; historical context/return relationships and policy/inflation/Fed adapters pending |
+| 3 | News and speech | Pending: local/approved-source ingestion, claims/timestamps/provenance, approval status explicit; no instructor-approved list supplied |
+| 4 | Scenario completion | Pending: complete required indicator/event coverage, cohort/sector bindings, fundamentals and macro integration |
+| 5 | Statistical evaluation | Wilson/Holm primitives implemented; scenario samples/splits, dependence, regimes and report integration pending |
+| 6 | Strategy backtests | Pending: explicit rule variants, fills/sizing/costs/risk/benchmarks; independent numerical validation |
+| 7 | Harness and MCP | Pending: deterministic workflow catalogue, validation/state permissions, committed evidence, safe actions and bounded tool adapters |
+| 8 | Review and memory | Pending: append-only human review/events and temporal/episodic/procedural evidence with replay |
+| 9 | Local LLM data/evaluation | Pending: document/time-aware splits, held-out permutations, numerical/tool/rule metrics, unchanged base-model baseline |
+| 10 | Local fine-tuning | Pending: isolated MLX-LM environment, pinned permitted weights, measured LoRA pilot and base-versus-tuned results |
+| 11 | End-to-end experiments | Pending: separate strategy/model/harness comparisons, offline integration and unseen-question checks |
+| 12 | Delivery | Pending: four reports, data dictionary, technical report, live demo and submission packaging |
+| 13 | Desktop application | Subsequent target: thin interface over the same application services; no UI financial logic |
+
+## Source and completion gates
+
+Actual publication/revision history, corporate-action semantics, historical identity and
+full source coverage are incomplete. Explicit descriptive assumptions do not upgrade
+strict eligibility. Missing external evidence is reported, not invented. Source documents,
+private financial values, weights and generated artifacts remain outside Git.
+
+A module is complete only with executed validation and inspectable output. A full-course
+claim additionally requires real coverage, actual training/evaluation evidence and the
+required reports/demo; tests or adapters alone do not prove these.

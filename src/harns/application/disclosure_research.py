@@ -91,7 +91,10 @@ def run_disclosure_reaction(
     assumptions: ReactionAssumptions | None = None,
     descriptive: bool = False,
     issuer_evidence: tuple[IssuerEvidenceBinding, ...] = (),
+    compare_issuer_periods: bool = False,
 ) -> CompletedRun:
+    if compare_issuer_periods and not issuer_evidence:
+        raise ValueError("issuer period changes require issuer evidence bindings")
     if descriptive != (assumptions is not None):
         raise ValueError("descriptive mode and explicit clock assumptions must be paired")
     if not evidence_refs:
@@ -118,6 +121,7 @@ def run_disclosure_reaction(
         config.as_of,
         artifacts,
         descriptive=descriptive,
+        compare_periods=compare_issuer_periods,
     )
     snapshots = tuple(repository.get_snapshot(identity) for identity in snapshot_ids)
     selected = (config.symbol, config.benchmark, *config.peers)
@@ -236,6 +240,8 @@ def run_disclosure_reaction(
     ]
     if issuer_evidence:
         stages.insert(2, "ISSUER_EVIDENCE_CHECKED")
+    if compare_issuer_periods:
+        stages.insert(3, "ISSUER_PERIOD_CHANGES_CHECKED")
     measurements = None
     warnings = [warning for item in inputs for warning in item.warnings] + [
         "local_disclosure_source_authenticity_and_revisions_unverified",
@@ -311,6 +317,9 @@ def run_disclosure_reaction(
     if issuer_evidence:
         report["workflow_version"] = "2"
         report["issuer_evidence"] = attached
+    if compare_issuer_periods:
+        report["workflow_version"] = "3"
+        report["issuer_period_changes_requested"] = True
     report_ref = artifacts.put(canonical_json(report))
     artifacts.read(report_ref)
     return repository.save_run(CompletedRun(uuid4(), attempt_id, snapshot_ids, report_ref))

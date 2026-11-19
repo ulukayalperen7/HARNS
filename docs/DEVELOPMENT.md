@@ -1347,3 +1347,24 @@ isolated installed wheel reproduces the real attachment attempt with identical r
 and report, and identical stored replay. Installed policy/loader bytes match reviewed
 source. These commands require PostgreSQL plus retained artifacts but no provider/model
 request; source authenticity and historical eligibility remain unverified.
+
+### Financial evidence expansion verification — 2026-11-19
+
+642 tests pass with isolated PostgreSQL17; Ruff lint/format and strict uncached mypy
+pass across 100 source/test files. Issuer prior-year changes retain missing/ambiguous/
+incompatible inputs, fixed arithmetic and source refs in separate artifacts. Explicit
+disclosure comparison mode preserves strict/future gates; baseline version1/2 outputs
+remain identical. The retained real source pair produces zero numeric changes because
+price-level metadata is unknown, rather than inferring comparability. Authored compatible
+inputs verify an independent margin difference; no source financial values enter Git.
+
+The FX layer passes32 authored parser/domain/publication cases plus CLI/chronology checks.
+Two actual official dated XML samples parse USD/EUR, retain exact source bytes and
+reproduce identical API/CLI manifests for matching retrieval instants. Unit/source-time/
+indicative/vintage limitations are explicit; source publication clocks remain unknown.
+Wilson/Holm primitives pass30 authored numerical/invalid-input/context cases and do not
+certify event independence, family selection or scenario significance.
+
+Comparison/CLI missing-feature tests, original FX parser tests and future-observation
+chronology checks were observed RED before their implementations. Source files, actual
+financial values and generated reports stay private ignored artifacts.

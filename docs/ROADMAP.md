@@ -4,6 +4,9 @@
 
 Owns sequencing and milestones. [VISION_SCOPE](VISION_SCOPE.md) owns requirements; later capability ideas are not current implementation commitments.
 
+See [current implementation queue](IMPLEMENTATION_STATUS.md) for the user-authorized
+execution order and the subsequent desktop target.
+
 ## Planning Exit
 
 Use the reconciled documentation and accepted [ADR records](adr/README.md) as the implementation baseline. Resolve the relevant [OPEN_QUESTIONS](OPEN_QUESTIONS.md#course-mvp) before dependent work and obtain implementation approval before starting application code. Documentation reconciliation does not imply that the planned infrastructure or model is already deployed.
@@ -14,16 +17,16 @@ The **group-developed LLM** is in course scope based on the user-reported announ
 
 Begin Scenario 4 source/publication-history feasibility and course-policy clarification alongside M1 and M-LLM, not after technical research is complete. Define experiment inputs and acceptance checks early; implement only the contracts and fixtures needed by each slice. Minimal run state, evidence and gates start in M1 and expand in M5. These prerequisites remain unverified.
 
-## Parallel Course LLM Track
+## Local Course LLM Track
 
-**M-LLM — Produce a reproducible, testable group-developed financial LLM.** Begin this work alongside M1 rather than waiting for M1–M4 to finish. Training is an offline experiment; ordinary HARNS research runs call only a selected, versioned inference model.
+**M-LLM — Produce a reproducible, testable group-developed financial LLM.** Follow the user-selected execution order: deterministic services/workflows first, then local model work. Training is an offline experiment; ordinary HARNS research runs call only a selected, versioned inference model.
 
 1. Define bounded tasks: financial text/disclosure understanding, interpretation of supplied structured evidence, and handling missing/contradictory claims. Do not train the model to memorize live prices or substitute for Python calculations.
 2. Inspect candidate datasets (for example, FinGPT, FinQA and Turkish KAP examples) for task fit, provenance, rights, annotation quality and duplicates. Create source-document-aware, where relevant time-aware, train/validation/held-out test splits **before** tuning.
 3. Run an unchanged base-model baseline on a frozen evaluation set. Qwen3-4B-Instruct is the primary model candidate; continued tuning of BIST-Financial-Qwen-7B is an alternative only if weights, permissions, compute and baseline results justify it.
 4. Fine-tune using a documented SFT + LoRA/QLoRA workflow if feasible on available GPU resources; record source model revision, training code/configuration, split manifests, adapter/checkpoint and failures. Do not assume free, persistent GPU access.
 5. Compare base and fine-tuned outputs on the **same held-out tasks**, including factual support, numerical claim discipline, structured-output validity and uncertainty handling. Report regressions as well as improvements.
-6. Expose the chosen version through the `LLMProvider` boundary for course integration. Prefer authenticated shared remote inference for both contributors when feasible, with a documented local fallback; do not commit model weights or secrets to Git.
+6. Expose the chosen version through the `LLMProvider` boundary for course integration. Use local MLX-LM training and fully local offline final inference; do not commit model weights or secrets to Git.
 
 **Completion evidence:** a runnable model/adapter with reproducible training metadata, a frozen evaluation set, baseline-versus-tuned results and an endpoint or local serving procedure. [MODEL_TRAINING_AND_EVALUATION](MODEL_TRAINING_AND_EVALUATION.md) owns the proposed training protocol; [AI_AND_HARNESS](AI_AND_HARNESS.md#22-course-llm-development-and-future-machine-learning) owns runtime control.
 
@@ -43,7 +46,7 @@ Work in this dependency order:
 
 Do not build every technical indicator before this scenario. A trading simulation or AI explanation is not required for the first slice.
 
-**Next bounded implementation phase:** Phase 4 — Storage & Research History. Phase 3 acquisition hardening and the cohort coverage probe are complete; see DATA_AND_PROVENANCE for unresolved research-readiness gates. Resolve the relevant source-access, identity and time-policy prerequisites before calling data research-ready. Phase 4 will implement PostgreSQL persistence and historical snapshot storage. Phase 3 adapters may be developed and tested before durable publication exists, but completing the M1 published research path still requires that persistence. Phases 1–2 do not complete M1 or verify providers, current index membership, storage or model integration.
+**Current implementation boundary:** Local PostgreSQL persistence and immutable snapshot/report storage are implemented. Remaining Phase 4/M1 work includes shared deployment, authoritative reference integration and the research-readiness gates in DATA_AND_PROVENANCE. The current queue prioritizes completing deterministic scenario inputs/evaluation before local model work.
 
 ### M1 acceptance
 
@@ -69,7 +72,7 @@ scenario evidence/evaluation requirements below.
 
 ## Course MVP Expansion
 
-Only start each dependent part after its input contracts and prerequisites are verified. **M-LLM progresses in parallel**; its inference adapter is integrated into the harness after the first working deterministic research path.
+Only start each dependent part after its input contracts and prerequisites are verified. **M-LLM follows the deterministic core** using local MLX-LM training; final inference must work offline.
 
 | Milestone | Prerequisites and implementation scope | Completion evidence |
 |---|---|---|
@@ -161,5 +164,5 @@ in-memory library captures, canonical conversion, quality diagnostics, bounded r
 compatible fallback, simulator tests and a live CLI are implemented. Limited live
 THYAO.IS and XU100.IS checks succeeded. Official calendars, verified corporate-action
 history, original publication timing and second-provider entitlements remain unresolved;
-these outputs are not point-in-time research-ready. Phase 4 persistence is the next
-implementation boundary, with publication quality gates still required.
+these outputs are not point-in-time research-ready. Local persistence is implemented;
+publication quality gates and shared/reference integration remain required.

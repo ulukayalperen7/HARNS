@@ -61,7 +61,7 @@ def _constant(value: str) -> object:
     raise ValueError("nonstandard JSON constant")
 
 
-def _measure(value: object) -> ReportedMeasure:
+def parse_issuer_measure(value: object) -> ReportedMeasure:
     item = _fields(
         value,
         {
@@ -135,7 +135,7 @@ def import_issuer_transcription(
     raw_sources, raw_measures = document["sources"], document["measures"]
     if not isinstance(raw_sources, list) or not isinstance(raw_measures, list) or not raw_measures:
         raise ValueError("sources and nonempty measures must be arrays")
-    data = tuple(_measure(item) for item in raw_measures)
+    data = tuple(parse_issuer_measure(item) for item in raw_measures)
     declared: dict[str, str] = {}
     for raw in raw_sources:
         item = _fields(raw, {"url", "digest"})

@@ -1,8 +1,10 @@
 """Explicit source-claim attachments; no historical eligibility is inferred."""
 
+import json
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 
+from harns.application.issuer_changes import publish_issuer_changes
 from harns.application.issuer_transcription import load_issuer_transcription
 from harns.application.snapshots import ArtifactStore
 from harns.domain.reference import instant, text
@@ -31,6 +33,7 @@ def assemble_issuer_evidence(
     artifacts: ArtifactStore,
     *,
     descriptive: bool,
+    compare_periods: bool = False,
 ) -> list[dict[str, object]]:
     if len({item.disclosure_id for item in bindings}) != len(bindings):
         raise ValueError("duplicate issuer evidence disclosure binding")
@@ -77,4 +80,12 @@ def assemble_issuer_evidence(
                 "report": None if reason else report,
             }
         )
+        if compare_periods:
+            attached[-1]["period_changes"] = None
+            if reason is None:
+                publication = publish_issuer_changes(binding.manifest, artifacts, descriptive=True)
+                attached[-1]["period_changes"] = {
+                    "publication": asdict(publication),
+                    "report": json.loads(artifacts.read(publication.report)),
+                }
     return attached

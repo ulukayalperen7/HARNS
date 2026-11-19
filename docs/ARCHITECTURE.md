@@ -562,3 +562,15 @@ Daily price acquisition now follows `application/acquisition.py` through the sma
 `application/price_demo.py`. Snapshot metadata and local artifact publication use the
 storage adapters described above. Unknown session-end/availability and adjustment evidence
 block strict historical use; shared deployment and complete Phase 4 work remain pending.
+
+## Additional deterministic evidence modules
+
+`analytics/issuer_changes.py` owns same-vintage prior-year ratio differences;
+`application/issuer_changes.py` publishes a separate source-linked artifact without
+changing existing issuer imports. Optional disclosure composition preserves source-time
+gates and baseline behavior. `domain/macro.py`, `data/cbrt.py` and `application/macro.py`
+separate FX definitions, captured XML parsing and immutable source publication.
+`interfaces/macro.py` owns bounded local file composition.
+`analytics/statistics.py` provides Wilson intervals and explicit-family Holm adjustment;
+scenario dependence and financial interpretation are outside those primitives. All these
+application functions remain independent of the subsequent desktop interface.

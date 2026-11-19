@@ -366,3 +366,9 @@ comparison, causal effect, comparable-quarter classification or investment advic
 produced. Source availability, issuer bindings, definition reconciliation and accounting
 comparability remain prerequisites for full Scenario 4. Changed attachment inputs or
 assumptions conflict on the same attempt ID; stored replay needs only report bytes.
+
+`--compare-issuer-periods` additionally requests the separate [guarded changes artifact](ISSUER_METRICS.md#guarded-prior-year-period-changes)
+for admitted issuer attachments. It requires at least one issuer binding. The explicit
+mode uses workflow version3 and retains comparison refs/results under period_changes;
+strict/future excluded attachments keep period_changes null. Without the flag the
+version1/2 baseline report bytes are unchanged.

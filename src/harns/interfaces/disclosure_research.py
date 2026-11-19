@@ -63,6 +63,7 @@ def run_reaction(
         assumptions=assumptions,
         descriptive=arguments.descriptive,
         issuer_evidence=tuple(read_issuer_binding(values) for values in arguments.issuer_evidence),
+        compare_issuer_periods=arguments.compare_issuer_periods,
     )
     report = replay_run(run.run_id, artifacts, repository)
     print(json.dumps({"run_id": str(run.run_id), "report": report}))
