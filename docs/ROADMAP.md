@@ -134,8 +134,10 @@ Shared PostgreSQL and private object storage are part of the near-term collabora
 
 Scenario 4 source feasibility has a bounded offline KAP financial-disclosure evidence
 importer. Two rendered filing shapes are tested; exact bytes, source-local time labels,
-per-table unit/scope and ordered raw cells are preserved. Canonical facts, numeric/period/
-revision mapping, ratios, price reaction and strict eligibility remain pending. See
+per-table unit/scope and ordered raw cells are preserved. A bounded two-statement,
+seven-concept monetary profile extracts source-reported observations with exact units,
+dated contexts and explicit exclusions. Canonical facts, broader coverage, accounting/
+revision compatibility, ratios, price reaction and strict eligibility remain pending. See
 [source/access limits and next steps](DISCLOSURE_EVIDENCE.md); C4 remains open.
 
 Update sequencing when a prerequisite fails, a course requirement changes or a deferred capability becomes concrete. Link the decision and affected contract, preserving the accepted ADRs and dataset-publication guarantees. Do not replace missing data with invented assumptions to keep a milestone on schedule.

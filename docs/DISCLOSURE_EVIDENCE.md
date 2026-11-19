@@ -1,6 +1,7 @@
 # Local financial disclosure evidence
 
-**Status:** Offline KAP financial HTML evidence import is implemented. Canonical facts,
+**Status:** Offline KAP financial HTML evidence import and bounded source-reported
+monetary observations are implemented. Canonical facts,
 financial ratios, revision/as-of selection and Scenario 4 price-reaction research are not.
 
 ## Operation
@@ -15,7 +16,8 @@ uv run --locked harns import-kap --input /private/references/financial-report.do
 ```
 
 This command needs no database, provider credentials, network or model. Exit 0 returns
-an `evidence_only` manifest with source/evidence SHA-256 references and table/row counts.
+an `evidence_only` schema-2 manifest with source/evidence/reported-facts SHA-256 references
+and table/row/fact/exclusion counts.
 Exit 2 reports a safe failure category without source content or paths. Inputs are bounded
 at 10 MiB and 128 element nesting levels. Unsupported/ambiguous shapes fail; success does
 not certify source authenticity or retention rights.
@@ -39,8 +41,42 @@ Each table keeps its role and own immediately preceding unit/scope header, order
 rows/cells, taxonomy keys, Turkish text, classes, cell/descendant titles, positions and spans. Nested label
 rows are excluded. Hidden English, hidden-attribute and inert subtrees cannot establish
 evidence. Zero source spans are retained without expanding a grid. Empty and zero values
-stay distinct. No number, currency scale, YTD/quarter basis, inflation adjustment, EBITDA
-or net-debt formula is inferred from column positions.
+stay distinct. Raw evidence retains source representations without numeric interpretation.
+
+## Reported monetary observations
+
+The same command normalizes seven exact concepts from consolidated industrial balance
+sheets (`tbl_general_role_210015`) and income statements (`tbl_general_role_310000`):
+
+- `ifrs-full_CashAndCashEquivalents`
+- `kap-fr_CurrentBorowings` (source spelling)
+- `kap-fr_CurrentPortionOfNoncurrentBorrowings`
+- `ifrs-full_LongtermBorrowings`
+- `ifrs-full_Revenue`
+- `ifrs-full_ProfitLossFromOperatingActivities`
+- `ifrs-full_ProfitLoss`
+
+Only explicit `TL` and `1.000 TL` units map to TRY at scale 1 or 1000. Turkish grouped
+numbers and decimal commas are parsed exactly and checked against numeric titles; unit
+scaling does not depend on ambient Decimal precision. Blank/dash values remain missing.
+One simple positive-span header binds dated contexts to explicit value-column IDs.
+Rows require an empty nondimensional context and a supported taxonomy label role;
+segment/dimensional or ambiguous rows are excluded instead of becoming company totals.
+Exact context labels/dates distinguish instant, calendar-quarter, YTD and annual windows.
+An explicit three-month label cannot describe a six-month window. No YTD subtraction,
+child-total addition, EPS/ratio normalization, EBITDA or net-debt calculation is performed.
+
+Each observation preserves the disclosure identity/time, issuer route, full taxonomy key,
+row/cell/context positions, raw text/unit, period dates/basis and exact reported/base-unit
+values. Comparative figures remain attached to the filing that contains them. Accounting
+basis and publication/known times remain unknown; revisions are unverified and historical
+eligibility remains false. Operating profit is not treated as EBITDA.
+
+A separate version-1 reported-facts artifact links the exact capture and schema-1 source
+evidence references. Existing source/evidence bytes remain immutable. Unsupported roles,
+ambiguous layouts and invalid values have explicit exclusions; nonselected populated
+concepts are listed as unmapped. This bounded profile does not certify complete coverage
+or produce a canonical fundamental snapshot.
 
 ## Source feasibility
 
@@ -65,7 +101,7 @@ The BIST scheduled grid has 27 sessions after the displayed 4 August 2026 date t
 availability or eligible entry. Do not label every Q2 window incomplete merely because
 the course example says it may be incomplete.
 
-Next: verified numeric/column mappings, units, period/accounting/revision compatibility,
+Next: broader verified mappings and period/accounting/revision compatibility,
 explicit EBITDA/net-debt definitions, canonical publication and cutoff-controlled price
 reaction. Instructor acceptance of official/free sources instead of Fintables and
 authorized retention/reuse remain open in [C4](OPEN_QUESTIONS.md#course-mvp).
