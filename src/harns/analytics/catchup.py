@@ -72,7 +72,10 @@ class OutcomeSummary:
     positive: int
     nonpositive: int
     closed_gaps: int
-    hit_rate: Decimal | None
+    unclosed_gaps: int
+    positive_relative_return_rate: Decimal | None
+    gap_closure_rate: Decimal | None
+    unclosed_gap_rate: Decimal | None
     mean_relative_return: Decimal | None
     median_relative_return: Decimal | None
 
@@ -183,6 +186,7 @@ def _measure_catchup(
                 if outcome.relative_return is not None
             ]
             positive = sum(value > 0 for value in values)
+            closed = sum(outcome.gap_closed is True for outcome in outcomes)
             summaries.append(
                 OutcomeSummary(
                     symbol,
@@ -191,8 +195,11 @@ def _measure_catchup(
                     len(outcomes) - len(values),
                     positive,
                     len(values) - positive,
-                    sum(outcome.gap_closed is True for outcome in outcomes),
+                    closed,
+                    len(values) - closed,
                     Decimal(positive) / len(values) if values else None,
+                    Decimal(closed) / len(values) if values else None,
+                    Decimal(len(values) - closed) / len(values) if values else None,
                     sum(values, Decimal(0)) / len(values) if values else None,
                     median(values) if values else None,
                 )

@@ -48,7 +48,8 @@ def test_historical_outperformance_and_full_gap_closure_are_separate() -> None:
     assert summary.completed == 1
     assert summary.positive == 1
     assert summary.nonpositive == 0
-    assert summary.hit_rate == Decimal(1)
+    assert summary.positive_relative_return_rate == Decimal(1)
+    assert summary.gap_closure_rate == Decimal(1)
 
 
 def test_incomplete_horizons_are_retained_but_excluded_from_statistics() -> None:
@@ -61,7 +62,8 @@ def test_incomplete_horizons_are_retained_but_excluded_from_statistics() -> None
     summary = next(item for item in result.summaries if item.symbol == "A" and item.horizon == 2)
     assert summary.completed == 0
     assert summary.incomplete == 1
-    assert summary.hit_rate is None
+    assert summary.positive_relative_return_rate is None
+    assert summary.gap_closure_rate is None and summary.unclosed_gap_rate is None
 
 
 def test_future_prices_do_not_change_past_report() -> None:
@@ -115,8 +117,25 @@ def test_nonpositive_outcomes_count_as_false_positives() -> None:
     summary = next(item for item in result.summaries if item.symbol == "A")
     assert summary.completed == 1
     assert summary.nonpositive == 1
-    assert summary.hit_rate == Decimal(0)
+    assert summary.positive_relative_return_rate == Decimal(0)
     assert summary.mean_relative_return == Decimal("-0.1")
+
+
+def test_small_relative_gain_is_not_a_closed_gap() -> None:
+    sessions, _ = fixture()
+    prices = {
+        "A": dict(zip(sessions[:4], map(Decimal, (100, 90, 91, 91)), strict=True)),
+        "B": dict(zip(sessions[:4], map(Decimal, (100, 110, 110, 110)), strict=True)),
+    }
+    result = analyze_catchup(
+        prices, sessions[:4], CatchUpConfig(sessions[0], sessions[2], lookback=1, horizons=(1,))
+    )
+    summary = next(s for s in result.summaries if s.symbol == "A")
+    assert summary.completed == 1 and summary.positive == 1
+    assert summary.positive_relative_return_rate == 1
+    assert summary.closed_gaps == 0 and summary.unclosed_gaps == 1
+    assert summary.gap_closure_rate == 0 and summary.unclosed_gap_rate == 1
+    assert summary.mean_relative_return is not None and summary.mean_relative_return > 0
 
 
 def test_positive_relative_return_does_not_imply_original_gap_closed() -> None:

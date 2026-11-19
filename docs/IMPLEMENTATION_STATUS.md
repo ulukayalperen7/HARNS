@@ -16,7 +16,12 @@ not selected. Application/domain modules stay independent of the future desktop 
 - Strict local issuer transcription import and read-only replay verification.
 - Explicit unverified issuer/time attachments with strict/cutoff exclusion gates.
 
-Latest local verification: 1486 tests with isolated PostgreSQL; Linux/Windows/PG CI
+The [executed fixed-cohort readiness check](COURSE_DATA_READINESS.md) covers all 30
+declared stocks: technical/weekday calculations and 2026 OOS A paths execute for all;
+21 series retain the same missing scheduled observation, so only 9 full A paths complete.
+Source availability does not establish historical eligibility or comparable fundamentals.
+
+Latest local verification: 1488 tests with isolated PostgreSQL; Linux/Windows/PG CI
 is required on each proposed merge.
 This is implementation evidence, not certification of provider data or course completion.
 

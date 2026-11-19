@@ -39,7 +39,7 @@ def test_stored_catalogue_strict_blocks_and_descriptive_retry_replays(tmp_path: 
     assert replay_run(run.run_id, store, repository) == report
     assert report["analytical_state"] == "INVESTIGATE"
     assert report["parameters"]["split"] == "2026-01-15"
-    assert len(report["measurements"]["summaries"]) == 528
+    assert len(report["measurements"]["summaries"]) == 552
     assert report["point_in_time_eligible"] is False
     assert "HINDSIGHT" not in store.read(run.report).decode()
     assert (

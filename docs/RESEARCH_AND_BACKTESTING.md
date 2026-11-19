@@ -816,6 +816,11 @@ These **strategy variants A–E** are not the **harness experiments A–E** defi
 
 ## 29. Performance Metrics
 
+[Explicit event rates](EVENT_OUTCOME_RATES.md) distinguish positive peer-relative return
+from full gap closure, and positive weekday endpoint return from a complete two-day
+pattern. Counts and rates use completed selected observations; incomplete windows remain
+visible and do not become failures or forecast-probability estimates.
+
 Potential metrics include:
 
 - cumulative return,

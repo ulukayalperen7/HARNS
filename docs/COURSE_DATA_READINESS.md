@@ -1,0 +1,52 @@
+# Fixed-cohort data and calculation readiness
+
+Executed against the declared 30-stock course selection over 2024-01-01–2026-09-10,
+with chronological split 2026-01-01. Captures/normalized inputs, calculation reports
+and generated proof indexes remain private local artifacts, outside Git.
+
+| Check | Executed result |
+|---|---|
+| Declared stock sources with usable normalized rows | 30/30 |
+| Complete scheduled daily series | 9/30 |
+| Series retaining a scheduled gap | 21/30; each lacks 2024-04-09 |
+| Scheduled sessions in the requested window | 673 |
+| Technical catalogue measurements | 30/30 |
+| Weekday measurements | 30/30 |
+| Strategy A full-period complete price paths | 9/30 |
+| Strategy A 2026 OOS complete price paths | 30/30 |
+| Fixed-course sector peer groups | Six pairs; 12 stocks have a peer, 18 are singletons |
+
+Missing-OHLC captures are archived and explicitly quarantined into derived inputs.
+Missing dates remain gaps; original source captures and exclusion lineage remain.
+Event studies omit affected/incomplete forward windows and reset indicator histories.
+The trading engine withholds incomplete-period equity metrics; an independently valid
+OOS period can remain inspectable. A missing period is not a zero-return strategy.
+
+These are descriptive latest-vintage provider results, not certification of historical
+identity, tradability, adjustments, original-time availability or complete course evidence.
+All corresponding eligibility flags remain false. Singletons cannot acquire an invented
+peer; the sample-question BIMAS/MGROS/MAVI comparison is an explicit research group,
+not an automatic change to the instructor's sector taxonomy.
+
+## Frozen pilot conventions
+
+The A pilot uses 20/50 SMA, independent flat 100000 TRY initial capital per partition,
+commission 10 bps and slippage 5 bps per side, an 8% stop and next-scheduled-open execution.
+The B pilot adds the fixed-course peer 20-session/5% lag filter. These are declared
+experiments, not optimized rules or verified broker fees. Weekday cost sensitivity
+uses 10 bps per side; it is not a trading simulation. Risk metrics use an explicit 252
+session annualization convention and no inferred risk-free reference.
+
+## Remaining source/research boundaries
+
+The 21 missing historical observations need a separately sourced, economically compatible
+price/adjustment basis before full-period trading paths can be complete. Do not interpolate
+or splice incomparable prices. Comparable quarterly issuer definitions/periods, complete
+disclosure coverage and original publication/vintage evidence remain unresolved.
+Strict macro/news/speech admission also requires verified timing/approval evidence;
+source consistency alone does not supply it. C/D strategy gates and E admission may
+therefore remain blocked. Regime/dependence-aware inference is not established by
+descriptive event proportions or nominal intervals.
+
+Harness integration and local LLM work are scheduled separately by the user. This
+readiness record covers deterministic services and executed data checks, not those phases.

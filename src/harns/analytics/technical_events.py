@@ -101,6 +101,9 @@ class TechnicalEvent:
     level: Decimal | None
     level_confirmed_on: date | None
     outcomes: tuple[TechnicalOutcome, ...]
+    rsi_volume: bool | None
+    bearish_cloud: bool | None
+    rsi_pivot_on: date | None
 
 
 @dataclass(frozen=True)
@@ -297,6 +300,16 @@ def _analyze(
             if point.relative_volume is not None
             else None
         )
+        rsi_volume = (
+            point.rsi_trough_confirmed and volume
+            if point.rsi_trough_confirmed is not None and volume is not None
+            else None
+        )
+        bearish_cloud = (
+            point.supertrend_direction == "down" and bar.close < point.cloud_lower
+            if point.supertrend_direction is not None and point.cloud_lower is not None
+            else None
+        )
         for family, (pivot_on, level, confirmed_on) in sorted(signals.items()):
             direction = FAMILIES[family]
             outcomes = []
@@ -328,7 +341,17 @@ def _analyze(
                     )
             events.append(
                 TechnicalEvent(
-                    family, day, direction, volume, pivot_on, level, confirmed_on, tuple(outcomes)
+                    family,
+                    day,
+                    direction,
+                    volume,
+                    pivot_on,
+                    level,
+                    confirmed_on,
+                    tuple(outcomes),
+                    rsi_volume,
+                    bearish_cloud,
+                    point.rsi_pivot_on,
                 )
             )
     summaries = _summarize(events, tuple(p.session_date for p in points), config)
@@ -346,7 +369,10 @@ def _summarize(
     grid = {day: i for i, day in enumerate(sessions)}
     result = []
     for family, direction in sorted(FAMILIES.items()):
-        for cohort in ("all", "high_volume"):
+        cohorts: tuple[str, ...] = ("all", "high_volume")
+        if family == "bollinger_lower_touch":
+            cohorts += ("confirmed_rsi_trough_high_volume", "bearish_supertrend_below_cloud")
+        for cohort in cohorts:
             for period in ("full", "in_sample", "out_of_sample"):
                 candidates = [
                     e
@@ -358,10 +384,16 @@ def _summarize(
                         or (period == "out_of_sample" and e.detected_on >= config.split)
                     )
                 ]
-                chosen = [e for e in candidates if cohort == "all" or e.high_volume is True]
-                unknown = (
-                    sum(e.high_volume is None for e in candidates) if cohort == "high_volume" else 0
-                )
+                if cohort == "all":
+                    flags: list[bool | None] = [True for e in candidates]
+                elif cohort == "high_volume":
+                    flags = [e.high_volume for e in candidates]
+                elif cohort == "confirmed_rsi_trough_high_volume":
+                    flags = [e.rsi_volume for e in candidates]
+                else:
+                    flags = [e.bearish_cloud for e in candidates]
+                chosen = [e for e, flag in zip(candidates, flags, strict=True) if flag is True]
+                unknown = sum(flag is None for flag in flags)
                 for horizon in config.horizons:
                     completed = []
                     nonoverlap_windows = []
