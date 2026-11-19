@@ -52,6 +52,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     fx_stock.add_argument("--assumed-half-close-time", type=time.fromisoformat)
     fx_stock.add_argument("--attempt-id", type=UUID)
     fx_stock.add_argument("--artifacts", type=Path, required=True)
+    indicators = commands.add_parser(
+        "indicators", help="Store a pinned daily technical indicator study"
+    )
+    indicators.add_argument("--snapshot", type=UUID, required=True)
+    indicators.add_argument("--start", type=date.fromisoformat, required=True)
+    indicators.add_argument("--as-of", type=date.fromisoformat, required=True)
+    indicators.add_argument("--descriptive", action="store_true")
+    indicators.add_argument("--attempt-id", type=UUID)
+    indicators.add_argument("--artifacts", type=Path, required=True)
     prices = commands.add_parser("prices", help="Acquire and validate daily Yahoo history")
     prices.add_argument("symbol")
     prices.add_argument("--start", type=date.fromisoformat, required=True)
@@ -270,6 +279,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "disclosure-reaction",
         "replay",
         "fx-stock-relationship",
+        "indicators",
     }:
         from harns.interfaces.research import run_command
 

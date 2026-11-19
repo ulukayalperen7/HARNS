@@ -33,6 +33,10 @@ def run_command(arguments: argparse.Namespace) -> int:
             print(json.dumps({"status": "initialized", "schema": "harns"}))
             return 0
         artifacts = LocalArtifacts(arguments.artifacts)
+        if arguments.command == "indicators":
+            from harns.interfaces.indicators import run_indicators
+
+            return run_indicators(arguments, artifacts, repository)
         if arguments.command == "fx-stock-relationship":
             from harns.interfaces.fx_stock import run_relationship
 

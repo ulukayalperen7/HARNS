@@ -586,6 +586,13 @@ macro verification, completed-session clocks, shared price gates and immutable r
 publication. Its CLI adapter returns bounded summaries; source values and full paired
 series remain retained artifacts. This does not implement policy/CPI causal attribution,
 forecasting or the controlled harness catalogue.
+
+`analytics/trend.py` holds fixed-context SMA/EMA/KAMA/MACD and confirmation-date pivots.
+`application/indicator_research.py` combines trend and OHLC evidence from shared price
+quality gates with archived warm-up before output filtering. Its report pins configuration,
+snapshot fingerprint, calendar and formula versions. `interfaces/indicators.py` exposes
+bounded latest-point output. Date-only observations do not certify intraday availability;
+see [technical observations](TECHNICAL_INDICATORS.md).
 `analytics/statistics.py` provides Wilson intervals and explicit-family Holm adjustment;
 scenario dependence and financial interpretation are outside those primitives. All these
 application functions remain independent of the subsequent desktop interface.
