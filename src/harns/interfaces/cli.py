@@ -238,6 +238,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     stability.add_argument("--descriptive", action="store_true")
     stability.add_argument("--attempt-id", type=UUID)
     stability.add_argument("--artifacts", type=Path, required=True)
+    regimes = commands.add_parser(
+        "strategy-market-regimes", help="Compare reproduced returns under prior index conditions"
+    )
+    regimes.add_argument("--source-run", type=UUID, required=True)
+    regimes.add_argument("--index-snapshot", type=UUID, required=True)
+    regimes.add_argument("--lookback", type=int, required=True)
+    regimes.add_argument("--trend-band", type=_finite_decimal, required=True)
+    regimes.add_argument("--high-volatility", type=_finite_decimal, required=True)
+    regimes.add_argument("--sessions-per-year", type=int, required=True)
+    regimes.add_argument("--descriptive", action="store_true")
+    regimes.add_argument("--attempt-id", type=UUID)
+    regimes.add_argument("--artifacts", type=Path, required=True)
     package = commands.add_parser(
         "report-package", help="Preserve/export source-pinned scenario views and coverage"
     )
@@ -469,6 +481,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "technical-events",
         "strategy-metrics",
         "strategy-stability",
+        "strategy-market-regimes",
         "report-package",
         "disclosure-reaction",
         "replay",
