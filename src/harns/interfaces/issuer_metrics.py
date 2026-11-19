@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 from harns.application.issuer_transcription import import_issuer_transcription
@@ -34,4 +35,28 @@ def run_import(arguments: argparse.Namespace) -> int:
                 }
             )
         )
+        return 2
+
+
+def run_changes(arguments: argparse.Namespace) -> int:
+    from harns.application.issuer_changes import publish_issuer_changes
+
+    try:
+        artifacts = LocalArtifacts(arguments.artifacts)
+        publication = publish_issuer_changes(
+            _read(arguments.manifest, 65536),
+            artifacts,
+            descriptive=arguments.descriptive,
+        )
+        print(
+            json.dumps(
+                {
+                    "publication": asdict(publication),
+                    "report": json.loads(artifacts.read(publication.report)),
+                }
+            )
+        )
+        return 0
+    except (ValueError, OSError) as error:
+        print(json.dumps({"error": "issuer_changes_failed", "category": type(error).__name__}))
         return 2

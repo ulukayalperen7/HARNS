@@ -172,3 +172,33 @@ The [optional disclosure attachment](DETERMINISTIC_RESEARCH.md#optional-issuer-e
 uses this loader, with explicit unverified issuer/filing/time bindings and strict or
 descriptive value inclusion gates. It does not establish canonical issuer definitions,
 source publication times or point-in-time eligibility.
+
+## Guarded prior-year period changes
+
+`analytics.issuer_changes.compare_issuer_metrics(metrics, descriptive=False)` pairs exact
+prior-year calendar windows within one source vintage/issuer/scope/currency/period basis.
+It preserves missing/ambiguous/unavailable inputs and incompatible or unknown declared
+accounting/inflation bases as exclusions. Strict mode emits no numeric differences.
+Explicit descriptive mode can subtract compatible source-defined margin fractions or
+leverage multiples; outputs remain accounting_comparable=false and historically ineligible.
+Differences are fraction_points/multiple_points, never relative percentage growth or
+certified improvement labels. An annual/YTD window is not relabelled as a quarter.
+
+`publish_issuer_changes(manifest, artifacts, descriptive=False)` read-verifies the retained
+issuer chain and publishes a separate version-1 evidence-only artifact. Source issuer
+report bytes/manifest schemas are unchanged. The report references the exact base report
+and transcription, records the mode, exclusions and calculation version.
+
+```shell
+uv run --locked harns issuer-changes --manifest /private/references/issuer.import.json \
+  --descriptive --artifacts /private/references/issuer-artifacts
+```
+
+Input manifests are bounded to 64 KiB; no database/provider/model is used. Add
+`--compare-issuer-periods` to disclosure-reaction with issuer bindings to attach this
+separate evidence. Only attachments already admitted by descriptive source-time/period
+gates receive changes; strict/future attachments contain no changes. This optional mode
+uses workflow version3; without it baseline version1/2 bytes remain unchanged. Price
+measurements and analytical states are unchanged. Missing price-level declarations in
+the two retained real presentations exclude numeric differences; no metadata is inferred
+to make the real-data example pass. Independent authored compatible examples verify math.

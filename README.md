@@ -26,6 +26,10 @@ guarded twelve-month recomputations. [Optional disclosure attachments](docs/DETE
 link retained measurements through explicit unverified source-time/issuer assumptions.
 The importer does not automatically extract or certify PDFs.
 
+Guarded same-source [period changes](docs/ISSUER_METRICS.md#guarded-prior-year-period-changes),
+local [official FX import](docs/MACRO_CONTEXT.md) and [statistical primitives](docs/STATISTICAL_EVALUATION.md)
+extend the deterministic core. See the [current execution queue](docs/IMPLEMENTATION_STATUS.md).
+
 ## Run the Foundation
 
 From the repository root, with Python available to bootstrap the pinned development tool:

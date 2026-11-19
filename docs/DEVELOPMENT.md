@@ -1347,3 +1347,39 @@ isolated installed wheel reproduces the real attachment attempt with identical r
 and report, and identical stored replay. Installed policy/loader bytes match reviewed
 source. These commands require PostgreSQL plus retained artifacts but no provider/model
 request; source authenticity and historical eligibility remain unverified.
+
+### Financial evidence expansion verification — 2026-11-19
+
+647 tests pass with isolated PostgreSQL17; Ruff lint/format and strict uncached mypy
+pass across 100 source/test files. Issuer prior-year changes retain missing/ambiguous/
+incompatible inputs, fixed arithmetic and source refs in separate artifacts. Explicit
+disclosure comparison mode preserves strict/future gates; baseline version1/2 outputs
+remain identical. The retained real source pair produces zero numeric changes because
+price-level metadata is unknown, rather than inferring comparability. Authored compatible
+inputs verify an independent margin difference; no source financial values enter Git.
+
+The FX layer passes32 authored parser/domain/publication cases plus CLI/chronology checks.
+Two actual official dated XML samples parse USD/EUR, retain exact source bytes and
+reproduce identical API/CLI manifests for matching retrieval instants. Unit/source-time/
+indicative/vintage limitations are explicit; source publication clocks remain unknown.
+Wilson/Holm primitives pass30 authored numerical/invalid-input/context cases and do not
+certify event independence, family selection or scenario significance.
+
+Comparison/CLI missing-feature tests, original FX parser tests and future-observation
+chronology checks were observed RED before their implementations. Source files, actual
+financial values and generated reports stay private ignored artifacts.
+
+Independent financial-batch review ran101 focused cases and identified unknown XML
+charset exceptions and Holm rounding/underflow for high-precision/tiny probabilities.
+Five regression cases were observed RED then GREEN. XML encoding failures normalize to
+ValueError; Holm integer products are exact and singleton probabilities are preserved.
+The immutable period-change artifact also records computed/excluded counts; its missing
+count assertion was observed RED before the stored-count implementation.
+
+Clean tracked-source package verification passes647 PG tests and strict mypy100; this
+archive excludes in-progress untracked context work. The sdist/wheel preserves affected
+module bytes and excludes private source/generated files. An offline isolated installed
+CLI reproduces both actual FX manifests, the version3 comparison run and the retained
+version2 baseline identically. The private full FX capture requested705 weekday dates,
+including a warm-up date, and retained668 valid bulletins with37 unavailable requests;
+no missing date is filled or classified as a holiday solely from HTTP failure.

@@ -90,6 +90,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     issuer.add_argument("--input", type=Path, required=True)
     issuer.add_argument("--source", type=Path, action="append", required=True)
     issuer.add_argument("--artifacts", type=Path, required=True)
+    changes = commands.add_parser(
+        "issuer-changes", help="Publish guarded same-source period changes"
+    )
+    changes.add_argument("--manifest", type=Path, required=True)
+    changes.add_argument("--artifacts", type=Path, required=True)
+    changes.add_argument("--descriptive", action="store_true")
+    fx = commands.add_parser("import-cbrt-fx", help="Archive a captured official daily FX XML file")
+    fx.add_argument("--input", type=Path, required=True)
+    fx.add_argument("--date", type=date.fromisoformat, required=True)
+    fx.add_argument("--retrieved-at", type=datetime.fromisoformat)
+    fx.add_argument("--artifacts", type=Path, required=True)
     reaction = commands.add_parser(
         "disclosure-reaction", help="Run a stored disclosure-window event study"
     )
@@ -104,6 +115,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     reaction.add_argument("--full-close", type=time.fromisoformat)
     reaction.add_argument("--half-close", type=time.fromisoformat)
     reaction.add_argument("--attempt-id", type=UUID)
+    reaction.add_argument("--compare-issuer-periods", action="store_true")
     reaction.add_argument(
         "--issuer-evidence",
         nargs=4,
@@ -126,6 +138,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     configure_logging(settings.log_level)
+    if arguments.command == "import-cbrt-fx":
+        from harns.interfaces.macro import run_import as run_macro_import
+
+        return run_macro_import(arguments)
+    if arguments.command == "issuer-changes":
+        from harns.interfaces.issuer_metrics import run_changes
+
+        return run_changes(arguments)
     if arguments.command == "import-issuer-metrics":
         from harns.interfaces.issuer_metrics import run_import as run_issuer_import
 

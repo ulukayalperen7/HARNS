@@ -306,3 +306,68 @@ def test_one_issuer_study_cannot_attach_two_declared_issuers(tmp_path: Path) -> 
             a,
             descriptive=True,
         )
+
+
+def test_optional_period_changes_preserve_baseline_and_exclude_strict_or_future_values(
+    tmp_path: Path,
+) -> None:
+    a, r, ids, refs, cfg, assumptions = inputs(tmp_path)
+    chosen = binding(a)
+    common = {"calendar": bist_calendar(), "descriptive": True, "assumptions": assumptions}
+    baseline = run_disclosure_reaction(
+        uuid4(),
+        ids,
+        refs,
+        cfg,
+        a,
+        r,
+        issuer_evidence=(chosen,),
+        **common,
+    )
+    run = run_disclosure_reaction(
+        uuid4(),
+        ids,
+        refs,
+        cfg,
+        a,
+        r,
+        issuer_evidence=(chosen,),
+        compare_issuer_periods=True,
+        **common,
+    )
+    report = json.loads(a.read(run.report))
+    assert report["workflow_version"] == "3"
+    assert report["measurements"] == json.loads(a.read(baseline.report))["measurements"]
+    assert "period_changes" not in json.loads(a.read(baseline.report))["issuer_evidence"][0]
+    changes = report["issuer_evidence"][0]["period_changes"]
+    assert changes["report"]["source_report"] == report["issuer_evidence"][0]["metric_report_ref"]
+    assert all(not item["accounting_comparable"] for item in changes["report"]["comparisons"])
+    for mode, item in (
+        (False, chosen),
+        (True, replace(chosen, assumed_available_at=datetime(2026, 1, 24, tzinfo=UTC))),
+    ):
+        excluded = run_disclosure_reaction(
+            uuid4(),
+            ids,
+            refs,
+            cfg,
+            a,
+            r,
+            issuer_evidence=(item,),
+            compare_issuer_periods=True,
+            calendar=bist_calendar(),
+            descriptive=mode,
+            assumptions=assumptions if mode else None,
+        )
+        assert json.loads(a.read(excluded.report))["issuer_evidence"][0]["period_changes"] is None
+    with pytest.raises(ValueError):
+        run_disclosure_reaction(
+            uuid4(),
+            ids,
+            refs,
+            cfg,
+            a,
+            r,
+            compare_issuer_periods=True,
+            **common,
+        )

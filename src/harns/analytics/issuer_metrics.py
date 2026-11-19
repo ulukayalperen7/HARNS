@@ -52,7 +52,7 @@ def _divide(numerator: Decimal, denominator: Decimal) -> tuple[Decimal | None, s
         return None, "numeric_range_exceeded"
 
 
-def _same_basis(left: MeasureContext, right: MeasureContext) -> bool:
+def same_measurement_basis(left: MeasureContext, right: MeasureContext) -> bool:
     if not left.accounting_basis or left.accounting_basis != right.accounting_basis:
         return False
     if left.accounting_basis.casefold() in {
@@ -137,7 +137,9 @@ def analyze_issuer_measures(measures: tuple[ReportedMeasure, ...]) -> IssuerMetr
                     ),
                     [],
                 )
-                compatible = [item for item in candidates if _same_basis(context, item.context)]
+                compatible = [
+                    item for item in candidates if same_measurement_basis(context, item.context)
+                ]
                 reason = None
                 value = None
                 if len(debt) != 1:
