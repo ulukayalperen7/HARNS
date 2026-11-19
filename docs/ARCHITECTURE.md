@@ -633,6 +633,10 @@ source trades. Thin course/index CLI adapters return bounded refs/metrics. See
 scenario dependence and financial interpretation are outside those primitives. All these
 application functions remain independent of the subsequent desktop interface.
 
+`analytics/arithmetic.py` pins all Decimal context fields at the catch-up, weekday and
+reversal calculation boundaries. Mutable process defaults cannot change those event-study
+results; unsupported arithmetic ranges fail with ValueError before report publication.
+
 `application/verification.py` owns shared strict JSON/reference validation and read-only
 existing-artifact replay. Issuer and FX loaders reuse it without changing their source
 report contracts. `application/macro_context.py` owns bounded as-of source selection and

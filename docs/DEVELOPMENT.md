@@ -1617,3 +1617,20 @@ defects. Private captures, financial values and generated outputs stay outside G
 
 Complete actual issuer/accounting evidence, D/E filters, full scenario/statistical/risk
 validation and controlled harness/local-model delivery remain required work.
+
+### Event-study arithmetic isolation verification — 2026-11-19
+
+Five regressions were observed RED before correction: catch-up/weekday/reversal inherited
+mutable DefaultContext traps/rounding/exponent bounds, and two extreme-return cases exposed
+raw Decimal overflow. One shared boundary pins all context fields and converts unsupported
+Decimal arithmetic to controlled ValueError. The focused50 event checks and full1244
+isolated PostgreSQL checks pass, with Ruff lint/format and uncached strict mypy176.
+
+Actual retained catch-up, THYAO weekday and ASELS reversal reports reproduce byte-for-byte
+through read-only artifact/repository ports. No source metadata/object writes, provider
+refetch or model calls occur. Formulas, event selection, source eligibility and report
+schemas retain their contracts. Clean archived source also passes1244 PostgreSQL tests;
+an offline installed wheel reproduces all three actual reports and matches101 packaged
+source modules. Fresh independent review found no actionable defects. This validates
+deterministic execution, not significance,
+profitability or full course completion.

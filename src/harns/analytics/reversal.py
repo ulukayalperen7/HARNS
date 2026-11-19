@@ -3,9 +3,10 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
-from decimal import Context, Decimal, localcontext
+from decimal import Decimal
 from statistics import median
 
+from harns.analytics.arithmetic import financial_arithmetic
 from harns.analytics.indicators import IndicatorConfig, calculate_indicators
 from harns.domain.prices import PriceBar
 from harns.domain.reference import calendar_date
@@ -88,7 +89,7 @@ class ReversalResult:
 def analyze_reversals(
     bars: Mapping[date, PriceBar], sessions: tuple[date, ...], config: ReversalConfig
 ) -> ReversalResult:
-    with localcontext(Context(prec=28)):
+    with financial_arithmetic():
         points = calculate_indicators(bars, sessions, config.as_of, config.indicators)
         events = []
         excluded = []
