@@ -35,7 +35,7 @@ and run_buy_and_hold(bars,sessions,config) return DailyBacktestResult.
 ### Task 2: Integration milestone
 
 - [x] Document exact API, assumptions and hand-checked results.
-- [ ] Full PG/lint/types, clean package verification, current-head CI and authorized merge.
+- [x] Full PG/lint/types, clean package verification, current-head CI and authorized merge.
 
 Rule generation, retained application workflows, chronological OOS and A–E evidence
 filters require a subsequent explicit plan; engine-only output does not complete backtests.

@@ -605,6 +605,14 @@ independent full/research/OOS daily simulations with shared source-quality gates
 reports retain per-window ledgers and compatible buy-and-hold results, configuration and
 input refs. `interfaces/backtest.py` emits bounded metrics. The technical Strategy A pilot
 does not implement cumulative B–E evidence filters or an investable sector/index portfolio.
+
+`domain/course_cohort.py` freezes the exact declared course peer labels with explicit
+historical/PIT limitations. Its application publisher/loader retains and reproduces
+canonical configuration. `analytics/index_benchmark.py` separates endpoint-price return
+from full path/drawdown availability. `application/index_research.py` reproduces a stored
+SMA source run read-only before publishing a distinct index comparison; it never changes
+source trades. Thin course/index CLI adapters return bounded refs/metrics. See
+[course and index evidence](COURSE_AND_INDEX.md).
 `analytics/statistics.py` provides Wilson intervals and explicit-family Holm adjustment;
 scenario dependence and financial interpretation are outside those primitives. All these
 application functions remain independent of the subsequent desktop interface.

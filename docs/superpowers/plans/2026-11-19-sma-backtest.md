@@ -33,4 +33,4 @@ run_sma_backtest(attempt_id,snapshot_id,config,artifacts,repository,calendar=...
 **Files:** interfaces/backtest.py, cli.py, research.py, tests/test_backtest_cli.py and documentation.
 - [x] Author bounded/sanitized CLI checks, observe RED, implement GREEN.
 - [x] Private actual snapshot run/retry/replay; independent engine arithmetic fixtures.
-- [ ] Full PG/lint/types, clean package, fresh whole-branch review, CI and authorized merge.
+- [x] Full PG/lint/types, clean package, fresh whole-branch review, CI and authorized merge.

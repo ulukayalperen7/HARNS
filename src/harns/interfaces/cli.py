@@ -87,6 +87,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     backtest.add_argument("--descriptive", action="store_true")
     backtest.add_argument("--attempt-id", type=UUID)
     backtest.add_argument("--artifacts", type=Path, required=True)
+    cohort = commands.add_parser(
+        "course-cohort", help="Freeze the exact declared course study selection"
+    )
+    cohort.add_argument("--start", type=date.fromisoformat, required=True)
+    cohort.add_argument("--as-of", type=date.fromisoformat, required=True)
+    cohort.add_argument("--frozen-at", type=datetime.fromisoformat, required=True)
+    cohort.add_argument("--symbol")
+    cohort.add_argument("--artifacts", type=Path, required=True)
+    comparison = commands.add_parser(
+        "index-comparison", help="Compare a retained SMA evaluation with explicit index prices"
+    )
+    comparison.add_argument("--source-run", type=UUID, required=True)
+    comparison.add_argument("--index-snapshot", type=UUID, required=True)
+    comparison.add_argument("--descriptive", action="store_true")
+    comparison.add_argument("--attempt-id", type=UUID)
+    comparison.add_argument("--artifacts", type=Path, required=True)
     prices = commands.add_parser("prices", help="Acquire and validate daily Yahoo history")
     prices.add_argument("symbol")
     prices.add_argument("--start", type=date.fromisoformat, required=True)
@@ -241,6 +257,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     configure_logging(settings.log_level)
+    if arguments.command == "course-cohort":
+        from harns.interfaces.course import run_course
+
+        return run_course(arguments)
     if arguments.command in {"import-policy", "import-cbrt-cpi"}:
         from harns.interfaces.policy import run_import as run_policy_import
 
@@ -307,6 +327,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "fx-stock-relationship",
         "indicators",
         "backtest-sma",
+        "index-comparison",
     }:
         from harns.interfaces.research import run_command
 
