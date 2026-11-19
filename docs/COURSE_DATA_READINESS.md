@@ -28,6 +28,28 @@ All corresponding eligibility flags remain false. Singletons cannot acquire an i
 peer; the sample-question BIMAS/MGROS/MAVI comparison is an explicit research group,
 not an automatic change to the instructor's sector taxonomy.
 
+## Bounded missing-session requery
+
+Six additional latest-vintage Yahoo/yfinance queries checked ASELS, THYAO and control
+BIMAS with both 2024-04-08–2024-04-16 and 2024-04-09–2024-04-10 end-exclusive windows.
+Adjustment, repair and rounding were disabled; actions and missing rows were retained.
+ASELS and THYAO each returned one April9 row with incomplete OHLC in the wider query
+and `YFPricesMissingError` in the single-session query. BIMAS returned complete April9
+OHLC in both windows. Thus narrowing the request did not recover the two sampled gaps;
+this check does not isolate Yahoo from SDK behavior or verify the other19 affected series.
+Private records preserve query windows and either capture time, returned rows and metadata,
+or the error category.
+No source rows, calendar entries or published snapshots were replaced.
+
+## Research use of the chronological test partition
+
+The2026 partition has been repeatedly inspected during engineering and acceptance work.
+Its OOS label denotes chronological position; it does not certify an untouched holdout or
+independent predictive skill. Retain all inspected configurations and failures. A fresh
+validation claim requires a frozen rule/selection protocol and genuinely uninspected
+outcomes, subject to source eligibility. Replaying these same inputs verifies calculation
+reproducibility, not fresh predictive validation.
+
 ## Frozen pilot conventions
 
 The A pilot uses 20/50 SMA, independent flat 100000 TRY initial capital per partition,

@@ -23,6 +23,9 @@ The [executed fixed-cohort readiness check](COURSE_DATA_READINESS.md) covers all
 declared stocks: technical/weekday calculations and 2026 OOS A paths execute for all;
 21 series retain the same missing scheduled observation, so only 9 full A paths complete.
 Source availability does not establish historical eligibility or comparable fundamentals.
+Bounded single-session/wider-window requeries retain the April9 gaps for two sampled
+affected stocks, with a complete control; provider-versus-SDK cause remains unresolved.
+The inspected2026 partition is chronological OOS, not a certified untouched holdout.
 
 Latest local verification: 1527 tests with isolated PostgreSQL; Linux/Windows/PG CI
 is required on each proposed merge.
