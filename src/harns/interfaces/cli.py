@@ -222,6 +222,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     metrics.add_argument("--descriptive", action="store_true")
     metrics.add_argument("--attempt-id", type=UUID)
     metrics.add_argument("--artifacts", type=Path, required=True)
+    stability = commands.add_parser(
+        "strategy-stability", help="Diagnose reproduced daily returns under explicit lag/lookback"
+    )
+    stability.add_argument("--source-run", type=UUID, required=True)
+    stability.add_argument("--max-lag", type=int, required=True)
+    stability.add_argument("--lookback", type=int, required=True)
+    stability.add_argument("--descriptive", action="store_true")
+    stability.add_argument("--attempt-id", type=UUID)
+    stability.add_argument("--artifacts", type=Path, required=True)
     package = commands.add_parser(
         "report-package", help="Preserve/export source-pinned scenario views and coverage"
     )
@@ -451,6 +460,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "reversal",
         "technical-events",
         "strategy-metrics",
+        "strategy-stability",
         "report-package",
         "disclosure-reaction",
         "replay",

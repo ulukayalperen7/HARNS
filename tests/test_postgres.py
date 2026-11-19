@@ -321,6 +321,47 @@ def test_strategy_metrics_cli_persists_without_an_implicit_risk_free_rate(
     assert first["report"]["periods"]["full"]["buy_and_hold"] is not None
 
 
+def test_stability_cli_reproduces_published_performance_and_retries(
+    postgres_store: PostgresResearchStore,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import json
+
+    import harns.interfaces.research as composition
+    from harns.interfaces.cli import main
+    from tests.test_stability_research import performance
+
+    _, memory, source = performance(tmp_path)
+    for snapshot in memory.records.values():
+        postgres_store.publish(snapshot)
+    for record in memory.runs.values():
+        postgres_store.save_run(record)
+    monkeypatch.setenv("HARNS_DATABASE_URL", postgres_store.dsn)
+    monkeypatch.setattr(composition, "PostgresResearchStore", lambda dsn: postgres_store)
+    args = [
+        "strategy-stability",
+        "--source-run",
+        str(source.run_id),
+        "--max-lag",
+        "1",
+        "--lookback",
+        "2",
+        "--attempt-id",
+        str(uuid4()),
+        "--descriptive",
+        "--artifacts",
+        str(tmp_path),
+    ]
+    assert main(args) == 0
+    first = json.loads(capsys.readouterr().out)
+    assert main(args) == 0
+    assert json.loads(capsys.readouterr().out) == first
+    assert first["report"]["uncertainty"]["finite_sample_correction"] is False
+    assert first["report"]["periods"]["full"]["stability"]["strategy"] is not None
+
+
 def test_report_package_cli_reuses_published_sources_and_exports_views(
     postgres_store: PostgresResearchStore,
     tmp_path: Path,

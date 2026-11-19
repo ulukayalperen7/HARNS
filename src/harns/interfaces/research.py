@@ -109,6 +109,22 @@ def run_command(arguments: argparse.Namespace) -> int:
             report = replay_run(run.run_id, artifacts, repository)
             print(json.dumps({"run_id": str(run.run_id), "report": report}))
             return 1 if report["analytical_state"] == "ANALYSIS_UNSAFE" else 0
+        if arguments.command == "strategy-stability":
+            from harns.analytics.stability import StabilityConfig
+            from harns.application.stability_research import run_stability
+
+            run = run_stability(
+                arguments.attempt_id or uuid4(),
+                arguments.source_run,
+                StabilityConfig(arguments.max_lag, arguments.lookback),
+                artifacts,
+                repository,
+                calendar=bist_calendar(),
+                descriptive=arguments.descriptive,
+            )
+            report = replay_run(run.run_id, artifacts, repository)
+            print(json.dumps({"run_id": str(run.run_id), "report": report}))
+            return 1 if report["analytical_state"] == "ANALYSIS_UNSAFE" else 0
         if arguments.command == "technical-events":
             from harns.analytics.technical_events import TechnicalEventConfig
             from harns.application.technical_event_research import run_technical_events

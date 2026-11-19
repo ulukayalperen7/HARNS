@@ -1,5 +1,25 @@
 # HARNS — Development
 
+## Reproduced strategy stability verification — 2026-11-19
+
+The stability slice adds32 pure/application/PostgreSQL CLI checks. Missing analytics,
+application and CLI entry were observed RED before implementation. Tests cover hand-computed
+Bartlett covariance, negative serial covariance, short/constant inputs, explicit bounds,
+paired arithmetic differences, past-only conditions, warmup, forged values/identities,
+source-mode/size boundaries, A–D source reproduction, blocked results and immutable retries.
+Working and clean-archive PostgreSQL suites pass1520 tests; Ruff lint/format and uncached
+strict mypy pass218 files. Fresh independent review executed32 focused checks and found
+no actionable findings. An offline isolated wheel matches all123 source modules and the
+packaged dictionary byte-for-byte.
+
+Actual fixed-cohort studies retain every lag1/5/20 sensitivity, plus A–D strict/descriptive
+pilots:98 diagnostic runs reproduce unchanged. Nine stocks have complete full-period
+strategy paths and30 have complete OOS paths. Strict sources and actual C/D strategy
+results remain blocked. Same-stock benchmark conditions are descriptive and past-only;
+nominal mean intervals do not verify stationarity, selection validity or a market regime.
+Private source values/reports stay outside Git. Harness integration and LLM work remain
+separately scheduled.
+
 ## Explicit event rates and combined cohorts — 2026-11-19
 
 Catch-up summaries distinguish positive relative returns from full gap closure; weekday

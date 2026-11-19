@@ -48,5 +48,9 @@ source consistency alone does not supply it. C/D strategy gates and E admission 
 therefore remain blocked. Regime/dependence-aware inference is not established by
 descriptive event proportions or nominal intervals.
 
+[Reproduced strategy stability](STRATEGY_STABILITY.md) measures daily means with an explicit
+Bartlett covariance lag and past-only same-stock benchmark conditions. This is a separate
+bounded diagnostic, not verification of stationarity or general market-regime inference.
+
 Harness integration and local LLM work are scheduled separately by the user. This
 readiness record covers deterministic services and executed data checks, not those phases.
