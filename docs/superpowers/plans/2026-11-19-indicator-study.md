@@ -36,4 +36,4 @@ run_indicator_study(attempt_id,snapshot_id,config,artifacts,repository,calendar=
 relevant technical/status/development documentation.
 - [x] CLI tests RED then bounded result composition GREEN.
 - [x] Actual private snapshot proof; full PG/lint/types and installed package checks.
-- [ ] Fresh review, one fix pass, PR/current-head CI and authorized merge.
+- [x] Fresh review, one fix pass, PR/current-head CI and authorized merge.

@@ -1487,3 +1487,31 @@ Confirmed pivots require right neighbors and are emitted only on confirmation; g
 reset histories and insufficient warm-up remains null. The date-only command does not
 certify intraday publication/close availability. Indicator evidence does not complete
 all event families, strategy execution, scenario statistics or controlled harness work.
+
+### Daily execution and stored Strategy A verification — 2026-11-19
+
+The execution/SMA slice adds58 authored checks. Clean tracked source, explicitly imported
+from its archived src directory, passes997 PostgreSQL tests, Ruff lint/format and strict
+mypy146. Source-missing engine/application/CLI cases were observed RED before code. Pure
+fixtures hand-check next-open fills, both actual fee sides, adverse slippage, gaps/stops,
+terminal holdings, pending orders, missing sessions and initial-capital drawdown. Funding
+rounding cannot authorize an unaffordable purchase or manufacture a flat-period gain.
+
+Fresh core review found an aggregate fee affordability boundary; its24-unit synthetic
+case was observed RED then GREEN and quantity correction checks both directions. Whole
+branch review identified maximum-date endpoint overflow; the regression was observed RED
+then GREEN and coverage is checked before date increment. Index points cannot be bought
+as shares; that source gate and the net benchmark-return difference were observed RED
+then GREEN. App tests keep research/OOS flat, preserve full warm-up and isolate future
+valid price changes from research measurements. CLI retains ledgers in artifacts.
+
+A private parameter freeze selects one unoptimized20/50 SMA experiment before its first
+execution. Actual retained EREGL completes full/research/OOS evaluations with7/5/2 closed
+trades. Costs/capital/stop/split are explicit; strict mode suppresses measurements. Matching
+retries/replay and an offline installed wheel reproduce the same selected output. No
+source financial values, performance amounts, raw captures or generated reports enter Git.
+Wheel source bytes match tracked modules and exclude raw/private generated artifacts.
+
+This is a declared technical Strategy A pilot, not a pristine holdout or statistical/
+profitability claim. B–E filters, XU100 comparison, multi-instrument portfolio policy,
+full risk/evaluation and controlled harness/model delivery remain required work.
