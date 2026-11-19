@@ -27,7 +27,7 @@ Bounded single-session/wider-window requeries retain the April9 gaps for two sam
 affected stocks, with a complete control; provider-versus-SDK cause remains unresolved.
 The inspected2026 partition is chronological OOS, not a certified untouched holdout.
 
-Latest local verification: 1631 tests with isolated PostgreSQL; Linux/Windows/PG CI
+Latest local verification: 1668 tests with isolated PostgreSQL; Linux/Windows/PG CI
 is required on each proposed merge.
 This is implementation evidence, not certification of provider data or course completion.
 
@@ -55,8 +55,10 @@ Fixed-capital [sleeve portfolios](FIXED_CAPITAL_PORTFOLIO.md) sum verified net w
 without missing-member fill or cash transfers. The30-stock full path is unavailable;
 all30 inspected2026 paths aggregate. This does not implement shared portfolio risk rules.
 
-The user schedules harness integration and LLM training separately. Finish deterministic
-scenario coverage, statistical/backtest evaluation and inspectable research reports first.
+Harness integration is active through a durable lifecycle foundation following the
+five-question rehearsal. The [HARNS-owned runtime design](HARNS_HARNESS.md) stages domain
+recipes, evidence/review, the local-model loop and external coding-agent clients. LLM
+training remains separate. Deterministic source coverage and acceptance gates persist.
 External source approval, historical vintages and comparability cannot be inferred to make
 reports pass. Desktop delivery remains subsequent work.
 
@@ -70,7 +72,7 @@ reports pass. Desktop delivery remains subsequent work.
 | 4 | Scenario completion | Stored indicators, exact frozen course peers and complete22-family causal technical catalogue implemented; historical identity bindings, integrated fundamentals/macro and four complete reports pending |
 | 5 | Statistical evaluation | Wilson/Holm primitives, technical IS/OOS censoring/nominal bounds/nonoverlap sensitivity, catch-up chronology, reproduced strategy Newey–West diagnostics and prior index trend/volatility groups implemented; other scenario inference and full market-regime validation pending |
 | 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer B, temporal C, macro D, buy-and-hold, A/index, reproduced-ledger diagnostics and fixed-capital sleeve aggregation implemented; actual C/D evidence remains blocked, E, shared portfolio risk rules and full market-regime validation pending |
-| 7 | Harness and MCP | Bounded in-process pinned tool execution and real context admission audit implemented; durable lifecycle, scenario catalogue, state permissions, committed evidence, safe actions and MCP remain pending |
+| 7 | Harness and MCP | In-process pinned tools, context admission audit and transactional versioned lifecycle journal/read-only inspection implemented; full ResearchRun integration, trusted scenario catalogue/permissions, committed evidence, own model runtime and MCP remain pending |
 | 8 | Review and memory | Pending: append-only human review/events and temporal/episodic/procedural evidence with replay |
 | 9 | Local LLM data/evaluation | Pending: document/time-aware splits, held-out permutations, numerical/tool/rule metrics, unchanged base-model baseline |
 | 10 | Local fine-tuning | Pending: isolated MLX-LM environment, pinned permitted weights, measured LoRA pilot and base-versus-tuned results |

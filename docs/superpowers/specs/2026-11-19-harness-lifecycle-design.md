@@ -16,7 +16,9 @@ exactly-once external side effects. Existing sequential tool control remains int
 ## Contract
 
 An immutable run identity pins a bounded configuration artifact and a named/versioned
-policy with explicit history/AI requirements. A current header records lifecycle revision
+policy with explicit history/AI requirements and transition-rules version1. Unsupported
+rule versions are rejected; subsequent rule changes must retain their pinned replay behavior.
+A current header records lifecycle revision
 and a separate optional research assessment. Every change appends an immutable event
 containing actor, timestamp, attempt, before/after header, artifact and skip reason.
 The canonical stage sequence follows AI_AND_HARNESS. FAILED/CANCELLED are terminal.
@@ -24,15 +26,19 @@ HUMAN_REVIEW_PENDING is the final normal stage of this slice: human-review/closu
 authorization is a separate adapter, so CLOSED cannot be self-issued here.
 
 Normal progression cannot jump stages. History can skip only under a policy omitting
-history; AI/explanation verification can skip only when AI is omitted. A quality-blocked
-assessment requires skipping analysis/history but retains diagnostics for evidence/risk
-and review. Skips remain explicit events. Assessment is assigned only by trusted quality
+history; AI/explanation verification skip when AI is omitted. A quality-blocked
+assessment requires skipping dependent analysis/history/AI/claim-generation stages even
+when the policy requires them, retaining deterministic diagnostics for evidence/risk
+and review. Exact skip reasons distinguish policy omission from a data block. Risk review
+may discover a data problem after analysis; it records a blocked assessment without
+rewriting earlier stages. Skips remain explicit events. Assessment is assigned only by trusted quality
 or risk composition; a blocked assessment cannot be upgraded. No source eligibility field
 is writable through this API. Actor metadata is audit attribution, not authentication;
 there is no untrusted endpoint. New-plan approval attribution requires human or policy,
 while normal stage completion is a harness action.
 
-Each attempt is globally unique. An identical retry returns its original event even if
+Each creation/transition attempt is unique within the lifecycle repository, independently
+of snapshot/completed-run operation namespaces. An identical retry returns its original event even if
 the run advanced later; changed payload or reuse across runs conflicts. Timestamp is part
 of the pinned command. Concurrent commands for one revision yield at most one transition.
 Header update and event insertion commit atomically using a row lock. Events cannot be
@@ -40,7 +46,9 @@ updated/deleted. Configuration and event artifact references are size/hash-verif
 application boundaries, including retry and history reads. These prove integrity, not truth.
 The application receives an aware UTC timestamp and bounded actor/reason identifiers.
 Configuration is a JSON object up to64KiB; stage artifacts are at most16MiB. Header replay
-must equal the event chain. No existing immutable migration is edited.
+must equal the event chain. A repeatable-read, read-only transaction returns a consistent
+header/journal snapshot without taking an update-capable row lock. The inspection CLI
+requires an existing artifact directory. No existing immutable migration is edited.
 
 ## Acceptance
 

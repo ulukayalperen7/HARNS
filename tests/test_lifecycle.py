@@ -288,3 +288,109 @@ def test_event_timestamps_cannot_move_backwards(tmp_path: Path) -> None:
     ).after
     with pytest.raises(ValueError, match="time"):
         service.advance(run.run_id, command(run, store, "PLAN_APPROVED"))
+
+
+def test_identical_request_committed_between_attempt_lookup_and_header_read(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service, repo, store, run = setup(tmp_path)
+    request = command(run, store, "QUESTION_VALIDATED")
+    get = repo.get
+    interleave = True
+
+    def racing_get(identity: Any) -> Any:
+        nonlocal interleave
+        if interleave:
+            interleave = False
+            service.advance(identity, request)
+        return get(identity)
+
+    monkeypatch.setattr(repo, "get", racing_get)
+    event = service.advance(run.run_id, request)
+    assert event == repo.events[request.attempt_id]
+    assert len(repo.events) == 1 and repo.runs[run.run_id].revision == 1
+
+
+def test_data_block_overrides_required_history_and_ai_with_explicit_reasons(tmp_path: Path) -> None:
+    from harns.application.lifecycle import HarnessPolicy
+
+    service, _, store, _ = setup(tmp_path)
+    run = service.create(
+        uuid4(),
+        store.put(b'{"question":"blocked-full-policy"}'),
+        HarnessPolicy("full", "1", True, True),
+        at=NOW,
+    )
+    for target in ("QUESTION_VALIDATED", "PLAN_APPROVED", "DATA_ACQUIRED", "DATA_QUALITY_CHECKED"):
+        args = {"assessment": "BLOCKED_BY_DATA_QUALITY"} if target == "DATA_QUALITY_CHECKED" else {}
+        run = service.advance(run.run_id, command(run, store, target, **args)).after
+    for target in (
+        "ANALYSIS_EXECUTED",
+        "HISTORICAL_EVALUATION_EXECUTED",
+        "EVIDENCE_ASSEMBLED",
+        "RISK_REVIEWED",
+        "AI_EXPLANATION_GENERATED",
+        "CLAIMS_VERIFIED",
+    ):
+        blocked_stage = target in {
+            "ANALYSIS_EXECUTED",
+            "HISTORICAL_EVALUATION_EXECUTED",
+            "AI_EXPLANATION_GENERATED",
+            "CLAIMS_VERIFIED",
+        }
+        if blocked_stage:
+            with pytest.raises(ValueError, match="skip"):
+                service.advance(run.run_id, command(run, store, target))
+            with pytest.raises(ValueError, match="reason"):
+                service.advance(
+                    run.run_id, command(run, store, target, skip_reason="policy_omits_stage")
+                )
+        args = {"skip_reason": "quality_block"} if blocked_stage else {}
+        run = service.advance(run.run_id, command(run, store, target, **args)).after
+    assert run.assessment == "BLOCKED_BY_DATA_QUALITY"
+
+
+def test_risk_can_discover_a_data_block_without_rewriting_completed_analysis(
+    tmp_path: Path,
+) -> None:
+    from harns.application.lifecycle import HarnessPolicy
+
+    service, _, store, _ = setup(tmp_path)
+    run = service.create(
+        uuid4(),
+        store.put(b'{"question":"late-data-block"}'),
+        HarnessPolicy("full", "1", True, True),
+        at=NOW,
+    )
+    for target in (
+        "QUESTION_VALIDATED",
+        "PLAN_APPROVED",
+        "DATA_ACQUIRED",
+        "DATA_QUALITY_CHECKED",
+        "ANALYSIS_EXECUTED",
+        "HISTORICAL_EVALUATION_EXECUTED",
+        "EVIDENCE_ASSEMBLED",
+    ):
+        run = service.advance(run.run_id, command(run, store, target)).after
+    prior = service.history(run.run_id)
+    run = service.advance(
+        run.run_id, command(run, store, "RISK_REVIEWED", assessment="BLOCKED_BY_DATA_QUALITY")
+    ).after
+    assert service.history(run.run_id)[: len(prior)] == prior
+    for target in ("AI_EXPLANATION_GENERATED", "CLAIMS_VERIFIED"):
+        run = service.advance(
+            run.run_id, command(run, store, target, skip_reason="quality_block")
+        ).after
+    assert run.assessment == "BLOCKED_BY_DATA_QUALITY"
+
+
+def test_unknown_transition_rules_are_not_silently_replayed(tmp_path: Path) -> None:
+    from harns.application.lifecycle import HarnessRun
+
+    _, _, _, run = setup(tmp_path)
+    serialized = run.to_dict()
+    assert serialized["policy"]["rules_version"] == "1"
+    serialized["policy"]["rules_version"] = "unsupported"
+    with pytest.raises(ValueError, match="rules"):
+        HarnessRun.from_dict(serialized)

@@ -189,6 +189,7 @@ The Markdown files under [`docs/`](docs/) are the source of truth for their resp
 - [Research and backtesting](docs/RESEARCH_AND_BACKTESTING.md)
 - [Deterministic research commands and current limits](docs/DETERMINISTIC_RESEARCH.md)
 - [AI and harness](docs/AI_AND_HARNESS.md)
+- [HARNS-owned harness and external-client design](docs/HARNS_HARNESS.md)
 - [Model training and evaluation](docs/MODEL_TRAINING_AND_EVALUATION.md)
 - [Development and collaboration](docs/DEVELOPMENT.md)
 - [Implementation roadmap](docs/ROADMAP.md)

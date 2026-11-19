@@ -45,3 +45,35 @@ This does not implement the canonical persisted ResearchRun lifecycle, human app
 evidence commitment, a general scenario tool catalogue, MCP or Strategy E backtests.
 Those adapters must consume the same application controls; they cannot treat this audit's
 operational result as an upgraded research assessment.
+
+## Durable lifecycle foundation
+
+`application.lifecycle` journals trusted stage transitions separately from the in-process
+tool controller. A run pins configuration, named policy and transition-rules version1;
+unsupported rule versions cannot be silently replayed. `storage.lifecycle` atomically
+appends the event and updates the header with PostgreSQL row locking and revision checks.
+Creation/transition attempt IDs share one lifecycle namespace; snapshot/calculation attempts
+remain separate. Same-request event retries return their original event after later progress.
+A matching creation retry returns the current progressed header without resetting it.
+
+Stage order is fixed. Policy omissions and quality-blocked dependencies use exact explicit
+skip reasons. A block skips dependent analysis/history/AI/claims even when normally required.
+Risk review can discover a later data block while preserving completed measurements and
+events. Recorded assessment cannot be upgraded after a block. Normal progression stops
+at HUMAN_REVIEW_PENDING; the human-review closure adapter is pending. FAILED/CANCELLED
+are terminal, with prior artifacts retained.
+
+```sh
+harns harness-history --run-id HARNESS_RUN_UUID --artifacts EXISTING_PRIVATE_DIRECTORY
+```
+
+Inspection verifies configuration/stage artifact sizes and hashes and reproduces the
+versioned transition chain against a coherent repeatable-read, read-only database snapshot.
+Configuration is bounded64KiB JSON, stage artifacts16MiB. An absent artifact directory is
+rejected. No tools, model, recomputation, migration or lifecycle mutation are invoked.
+
+Actor fields are audit attribution from trusted application composition, not authenticated
+external permissions. No lifecycle mutation API is exposed through CLI or MCP. Journal
+integrity does not establish financial truth, evidence approval or exactly-once tool effects.
+The [HARNS-owned harness design](HARNS_HARNESS.md) records the staged own-runtime and
+external-client architecture and its primary-source research.

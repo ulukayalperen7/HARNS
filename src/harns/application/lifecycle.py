@@ -66,21 +66,27 @@ class HarnessPolicy:
     version: str
     require_history: bool
     require_ai: bool
+    rules_version: str = "1"
 
     def __post_init__(self) -> None:
         _code(self.name)
         _code(self.version)
         if type(self.require_history) is not bool or type(self.require_ai) is not bool:
             raise ValueError("explicit boolean stage policies required")
+        if self.rules_version != "1":
+            raise ValueError("unsupported lifecycle transition rules version")
 
     @classmethod
     def from_dict(cls, value: object) -> Self:
-        v = require_fields(value, {"name", "version", "require_history", "require_ai"})
+        v = require_fields(
+            value, {"name", "version", "require_history", "require_ai", "rules_version"}
+        )
         return cls(
             require_string(v["name"]),
             require_string(v["version"]),
             _boolean(v["require_history"]),
             _boolean(v["require_ai"]),
+            require_string(v["rules_version"]),
         )
 
 
@@ -271,6 +277,9 @@ def next_run(current: HarnessRun, command: LifecycleCommand) -> HarnessRun:
     }
     if (command.skip_reason is not None) != (omitted or blocked_stage):
         raise ValueError("stage skip must match pinned policy or data block")
+    expected_reason = "quality_block" if blocked_stage else "policy_omits_stage"
+    if command.skip_reason is not None and command.skip_reason != expected_reason:
+        raise ValueError("stage skip reason differs from its cause")
     assessment = current.assessment
     if command.assessment is not None:
         if (
@@ -361,22 +370,35 @@ class LifecycleService:
             raise ValueError("typed lifecycle command required")
         existing = self.repository.find_event(command.attempt_id)
         if existing is not None:
-            if existing.before.run_id != run_id or existing.command != command:
-                raise ValueError("lifecycle attempt conflict")
-            check_event(existing)
-            self._verify(existing.before.configuration, configuration=True)
-            if existing.command.artifact is not None:
-                self._verify(existing.command.artifact)
-            return existing
+            return self._retry(run_id, command, existing)
         current = self.repository.get(run_id)
         if current.run_id != run_id:
             raise ValueError("lifecycle run identity mismatch")
         self._verify(current.configuration, configuration=True)
         if command.artifact is not None:
             self._verify(command.artifact)
-        return self.repository.append(LifecycleEvent(command, current, next_run(current, command)))
+        try:
+            return self.repository.append(
+                LifecycleEvent(command, current, next_run(current, command))
+            )
+        except ValueError:
+            retained = self.repository.find_event(command.attempt_id)
+            if retained is None:
+                raise
+            return self._retry(run_id, command, retained)
 
-    def history(self, run_id: UUID) -> tuple[LifecycleEvent, ...]:
+    def _retry(
+        self, run_id: UUID, command: LifecycleCommand, event: LifecycleEvent
+    ) -> LifecycleEvent:
+        if event.before.run_id != run_id or event.command != command:
+            raise ValueError("lifecycle attempt conflict")
+        check_event(event)
+        self._verify(event.before.configuration, configuration=True)
+        if event.command.artifact is not None:
+            self._verify(event.command.artifact)
+        return event
+
+    def inspect(self, run_id: UUID) -> tuple[HarnessRun, tuple[LifecycleEvent, ...]]:
         identifier(run_id)
         current, events = self.repository.history(run_id)
         if current.run_id != run_id:
@@ -394,4 +416,7 @@ class LifecycleService:
             expected = event.after
         if expected != current:
             raise ValueError("lifecycle header and history differ")
-        return events
+        return current, events
+
+    def history(self, run_id: UUID) -> tuple[LifecycleEvent, ...]:
+        return self.inspect(run_id)[1]
