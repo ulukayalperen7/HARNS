@@ -313,8 +313,9 @@ explicit unverified issuer binding; peer selection is fixed and unverified histo
 Source evidence/capture hashes are read-verified and exact capture bytes are reparsed
 before measurement. Report references preserve the source chain. Rejected prices are not
 silently repaired; explicit quarantine retains parent/exclusion lineage, and missing
-intermediate prices still exclude their horizon. No EBITDA, ratio, fundamental change,
-causal effect or significance assessment is produced.
+intermediate prices still exclude their horizon. The price calculation produces no
+EBITDA, ratio, fundamental change, causal effect or significance assessment. Optional
+source-measurement attachments are described below.
 
 Output includes the run ID, assumptions, metadata, quality gates and per-event 1/5/20
 session returns and benchmark/peer-median differences where complete. The permitted
@@ -322,3 +323,46 @@ descriptive state is `INVESTIGATE`; exit 1 indicates `ANALYSIS_UNSAFE`, exit 2 a
 input/storage failure. Reuse `--attempt-id` for identical retry; changed assumptions or
 inputs conflict. Existing `harns replay RUN_UUID --artifacts artifacts/research` needs
 only the report artifact and database metadata, without fetching original inputs.
+
+### Optional issuer evidence
+
+Repeat this option to attach a saved `import-issuer-metrics` manifest to a selected
+filing, with an explicit issuer reference and aware assumed source availability:
+
+```shell
+# Add to disclosure-reaction with its existing stock/index/peer/disclosure options:
+--issuer-evidence 1643116 issuer:tupras 2026-08-05T00:00:00+03:00 /private/references/issuer.import.json
+```
+
+The timestamp above is an explicit demonstration assumption, not verified publication
+metadata. Each filing accepts one attachment; all attachments declare one issuer, and
+every transcribed observation must match that issuer reference. This is an unverified
+issuer-to-filing/stock binding; it does not establish legal identity or document linkage.
+The command reads each manifest up to 64 KiB and never writes local paths to the report.
+
+Before use, the [issuer loader](ISSUER_METRICS.md#read-only-evidence-verification) verifies
+manifest types/counts and every referenced artifact, reproduces the existing report from
+its exact retained transcription and sources, and requires identical references/counts.
+Missing/corrupt/forged inputs fail without a completed run or new artifact writes by
+verification. Source authenticity, transcription, accounting definitions and historical
+vintages remain unverified even when artifact integrity passes.
+
+With attachments, workflow version 2 adds `ISSUER_EVIDENCE_CHECKED` and `issuer_evidence`.
+Without the option, version 1 retains identical report bytes and retry identity.
+Price-return calculations and permitted analytical states are unchanged.
+
+Strict mode retains only references/exclusions and remains `ANALYSIS_UNSAFE`. Descriptive
+mode includes the source-claim report only when the assumed source time is on/after the
+assumed filing time and on/before the analysis cutoff. Every observation period-end and
+non-null inflation price-level date must also be on/before the assumed source date in
+the filing’s assumed timezone. Failing any condition excludes the entire attachment’s
+values; the independent descriptive price study can still run. References are retained
+for audit, with an exclusion reason. Boundary comparisons use aware instants.
+
+Included reports stay `descriptive_unverified`, `binding_verified=false` and
+`point_in_time_eligible=false`. They do not become features known at the original event
+anchor: source availability can be later than the filing. No fundamental-change
+comparison, causal effect, comparable-quarter classification or investment advice is
+produced. Source availability, issuer bindings, definition reconciliation and accounting
+comparability remain prerequisites for full Scenario 4. Changed attachment inputs or
+assumptions conflict on the same attempt ID; stored replay needs only report bytes.

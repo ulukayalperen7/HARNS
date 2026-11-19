@@ -3,10 +3,12 @@
 import argparse
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
 from harns.analytics.disclosure import DisclosureReactionConfig
+from harns.application.disclosure_issuer import IssuerEvidenceBinding
 from harns.application.disclosure_research import ReactionAssumptions, run_disclosure_reaction
 from harns.application.research import ResearchRepository, replay_run
 from harns.application.snapshots import ArtifactRef, ArtifactStore
@@ -60,7 +62,22 @@ def run_reaction(
         calendar=bist_calendar(),
         assumptions=assumptions,
         descriptive=arguments.descriptive,
+        issuer_evidence=tuple(read_issuer_binding(values) for values in arguments.issuer_evidence),
     )
     report = replay_run(run.run_id, artifacts, repository)
     print(json.dumps({"run_id": str(run.run_id), "report": report}))
     return 1 if report["analytical_state"] == "ANALYSIS_UNSAFE" else 0
+
+
+def read_issuer_binding(values: list[str]) -> IssuerEvidenceBinding:
+    identity, issuer_ref, available_at, path = values
+    with Path(path).open("rb") as stream:
+        payload = stream.read(65537)
+    if len(payload) > 65536:
+        raise ValueError("issuer manifest size limit")
+    return IssuerEvidenceBinding(
+        int(identity),
+        issuer_ref,
+        datetime.fromisoformat(available_at),
+        payload,
+    )

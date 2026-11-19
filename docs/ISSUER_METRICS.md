@@ -2,7 +2,7 @@
 
 **Status:** A bounded Python API calculates ratios from explicitly transcribed issuer
 measurements and publishes a standalone immutable source-claim artifact. It does not
-parse PDFs, certify transcriptions/definitions or join these inputs to historical runs.
+parse PDFs, certify transcriptions/definitions or grant these inputs historical eligibility.
 The KAP importer and its schema-3 manifests remain independent.
 
 ## API and source contract
@@ -68,7 +68,7 @@ report_bytes = artifacts.read(publication.report)
 ```
 
 Automatic PDF extraction, historical source selection, independently verified issuer
-definitions, full EBITDA reconciliation and Scenario 4 integration remain separate work.
+definitions, full EBITDA reconciliation and complete Scenario 4 integration remain separate work.
 
 ## Local transcription command
 
@@ -158,3 +158,17 @@ leverage observations and blocks two leverage recomputations per source for miss
 twelve-month EBITDA. Source rights, transcription accuracy, historical vintages and
 complete definition reconciliation remain unverified. Source bytes, transcriptions,
 financial values and generated reports stay outside Git.
+
+## Read-only evidence verification
+
+`load_issuer_transcription(manifest_bytes, artifacts)` accepts the saved version-1 import
+manifest, validates exact fields/types/counts and read-verifies all source/transcription/
+report bytes. It reproduces the importer against a read-only existing-object adapter: a
+computed artifact must already exist with its exact hash/size. Modified result values,
+verification flags or manifest counts fail. Verification performs no artifact writes or
+network/model/database calls. Integrity/reproducibility do not certify financial facts.
+
+The [optional disclosure attachment](DETERMINISTIC_RESEARCH.md#optional-issuer-evidence)
+uses this loader, with explicit unverified issuer/filing/time bindings and strict or
+descriptive value inclusion gates. It does not establish canonical issuer definitions,
+source publication times or point-in-time eligibility.

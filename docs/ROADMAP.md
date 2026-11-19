@@ -141,9 +141,11 @@ Derived operating/net profit margins preserve their input observations; numeric 
 differences remain blocked by default or explicitly descriptive within a filing.
 A separate source-claim API computes issuer-defined EBITDA margins and guards twelve-month
 leverage, preserving reported ratios separately. Automatic PDF extraction, independently
-reconciled definitions, historical selection and Scenario 4 integration remain pending;
+reconciled definitions, historical selection and complete Scenario 4 integration remain pending;
 A strict offline JSON/source import command makes this API accessible without a custom
-Python script; see [issuer-measurement limits](ISSUER_METRICS.md).
+Python script. Optional disclosure attachments verify the source chain by read-only
+replay and gate values under explicit source-time/issuer assumptions; strict eligibility
+and fundamental-change assessment remain incomplete. See [issuer-measurement limits](ISSUER_METRICS.md).
 Canonical facts, broader coverage, accounting/
 revision compatibility, comparable ratios, complete Scenario 4 and strict eligibility remain
 pending. A pure price-reaction core and stored CLI pilot over pinned KAP/price artifacts

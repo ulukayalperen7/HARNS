@@ -1310,3 +1310,40 @@ and exclude private source/generated/Finder files. An offline isolated installed
 reproduces both real-source command manifests and report bytes, including identical
 retries from outside the repository with an unusable database URL. Installed importer
 bytes match the reviewed/fixed source, without a database/provider/model request.
+
+### Disclosure issuer-evidence verification — 2026-11-19
+
+The optional attachment composes retained issuer source claims into disclosure reaction
+reports through explicit unverified issuer/filing/source-time bindings. Strict and future
+attachments remain reference-only; descriptive values require inclusive aware cutoff and
+filing-time bounds and nonfuture observation/price-level dates. One study declares one
+issuer. No accounting comparability, source publication or historical eligibility is
+inferred; price-return calculations and analytical states are unchanged.
+
+556 tests pass with isolated PostgreSQL 17; Ruff lint/format and strict uncached mypy
+pass for 87 source/test files. The 32 new cases verify read-only reproduction, forged
+results/flags/counts, missing artifacts, strict/future/pre-filing exclusions, price-level
+dates, issuer bindings, inclusive aware boundaries, retry conflict/replay and CLI size/
+malformed/deep JSON handling. Missing loader/attachment imports and the missing CLI option
+were observed RED before implementation. Deep JSON and cross-issuer study regressions
+were also observed RED then GREEN. Reproduction performs no artifact writes.
+
+A private real-source command probe attaches the two retained presentations to the two
+selected KAP filings with explicit assumed source times. It includes eight issuer EBITDA
+margins and blocks four leverage recomputations for unavailable twelve-month EBITDA.
+Strict attachments and a source assumed after the cutoff expose no measurement values.
+Without attachments the retained baseline attempt/run/report are identical. Attachment
+retries and replay are identical, and price measurements match the baseline. Original
+source bytes, full financial values and generated reports remain ignored local artifacts.
+
+Fresh independent review ran 57 focused cases and identified an uncaught recursion failure
+when replaying a malformed retained transcription. Application and CLI regressions were
+observed RED then GREEN with shared strict JSON parsing for original/replayed inputs.
+The combined issuer-evidence/attachment/disclosure suites pass 58 cases.
+
+Clean tracked-source sdist/wheel builds preserve the five affected application/interface
+modules byte-for-byte and exclude private source/generated/Finder files. An offline
+isolated installed wheel reproduces the real attachment attempt with identical run ID
+and report, and identical stored replay. Installed policy/loader bytes match reviewed
+source. These commands require PostgreSQL plus retained artifacts but no provider/model
+request; source authenticity and historical eligibility remain unverified.

@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
+from typing import Any
 from urllib.parse import urlsplit
 
 from harns.application.issuer_metrics import IssuerMetricsPublication, publish_issuer_metrics
@@ -126,7 +127,7 @@ def import_issuer_transcription(
     artifacts: ArtifactStore,
 ) -> IssuerTranscriptionImport:
     document = _fields(
-        json.loads(payload.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_constant),
+        _json_document(payload),
         {"schema_version", "sources", "measures"},
     )
     if document["schema_version"] != "1":
@@ -166,3 +167,88 @@ def import_issuer_transcription(
     transcription = artifacts.put(payload)
     artifacts.read(transcription)
     return IssuerTranscriptionImport(transcription, publication)
+
+
+def _artifact(value: object) -> ArtifactRef:
+    fields = _fields(value, {"key", "digest", "size"})
+    key = _string(fields["key"])
+    size = fields["size"]
+    if (
+        re.fullmatch(r"[0-9a-f]{64}", key) is None
+        or fields["digest"] != key
+        or type(size) is not int
+        or size <= 0
+    ):
+        raise ValueError("invalid artifact reference")
+    return ArtifactRef(key, key, size)
+
+
+class _RetainedArtifacts:
+    """Replay publications against existing objects, without writing new objects."""
+
+    def __init__(self, artifacts: ArtifactStore) -> None:
+        self.artifacts = artifacts
+
+    def read(self, ref: ArtifactRef) -> bytes:
+        return self.artifacts.read(ref)
+
+    def put(self, payload: bytes) -> ArtifactRef:
+        digest = sha256(payload).hexdigest()
+        ref = ArtifactRef(digest, digest, len(payload))
+        self.artifacts.read(ref)
+        return ref
+
+
+def _json_document(payload: bytes) -> object:
+    try:
+        return json.loads(
+            payload.decode("utf-8"),
+            object_pairs_hook=_unique,
+            parse_constant=_constant,
+        )
+    except RecursionError as error:
+        raise ValueError("issuer evidence JSON nesting limit") from error
+
+
+def load_issuer_transcription(
+    manifest: bytes,
+    artifacts: ArtifactStore,
+) -> tuple[IssuerTranscriptionImport, dict[str, Any]]:
+    document = _fields(
+        _json_document(manifest),
+        {"schema_version", "status", "transcription", "publication"},
+    )
+    if document["schema_version"] != "1" or document["status"] != "evidence_only":
+        raise ValueError("unsupported issuer import manifest")
+    count_names = (
+        "source_count",
+        "measure_count",
+        "computed_count",
+        "excluded_count",
+        "reported_ratio_count",
+    )
+    fields = _fields(document["publication"], {"report", *count_names})
+    counts = []
+    for name in count_names:
+        count = fields[name]
+        if type(count) is not int or count < 0:
+            raise ValueError("invalid publication count")
+        counts.append(count)
+    imported = IssuerTranscriptionImport(
+        _artifact(document["transcription"]),
+        IssuerMetricsPublication(_artifact(fields["report"]), *counts),
+    )
+    packet = _json_document(artifacts.read(imported.publication.report))
+    if not isinstance(packet, dict) or not isinstance(packet.get("sources"), list):
+        raise ValueError("invalid issuer report")
+    source_refs = tuple(
+        _artifact(_fields(source, {"url", "artifact"})["artifact"]) for source in packet["sources"]
+    )
+    reproduced = import_issuer_transcription(
+        artifacts.read(imported.transcription),
+        tuple(artifacts.read(ref) for ref in source_refs),
+        _RetainedArtifacts(artifacts),
+    )
+    if reproduced.to_dict() != imported.to_dict():
+        raise ValueError("issuer manifest differs from reproduced publication")
+    return imported, packet
