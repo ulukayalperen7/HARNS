@@ -1,5 +1,28 @@
 # HARNS — Development
 
+## Course question reference verification — 2026-11-19
+
+The five question contracts pin calculation meanings separately from evidence completeness.
+Catch-up exposes target-excluded peers and the inclusive selected group as explicit
+references; current source5/calculation3 uses canonical reference_return. Default numeric
+peer rules and Strategy B stay unchanged. All selection, forward and cumulative closure
+windows share the chosen reference.
+
+Missing reference/field and CLI/source5 cases were observed RED then GREEN. Seven additional
+cases cover inclusive median arithmetic, strength gates, future/missing guards, invalid
+choice, CLI persistence/retry and source5 rendering. Working and clean-archive PostgreSQL
+suites pass1527 tests; Ruff and strict mypy pass218 files. Independent review executed46
+focused tests with no actionable findings. The isolated wheel matches123 source modules
+and the packaged dictionary. Four real strict/descriptive retail/reference runs and four
+new package exports reproduce from both working and installed code. Original contract3
+and4 package exports retain exact source/view bytes. Descriptive MAVI gaps differ between
+reference populations as expected; no candidate/source eligibility is upgraded.
+
+Official TUPRS financial-statement inventory captures11 candidate period documents from
+2023 year-end through2026 half-year with hashes and extracted page locators in the private
+store. Period coverage is not verified publication/revision history or metric extraction.
+KAP availability matching and accounting/EBITDA denominator reconciliation remain required.
+
 ## Reproduced strategy stability verification — 2026-11-19
 
 The stability slice adds32 pure/application/PostgreSQL CLI checks. Missing analytics,

@@ -24,8 +24,9 @@ Selection remains Monday–Tuesday–Wednesday strictly down, known on Wednesday
 A positive two-day total does not require both individual days to be positive.
 Cost-sensitivity returns remain separate; these endpoint rates concern gross prices.
 
-Current stored contracts are catch-up workflow 4/calculation 2 and weekday
-workflow 2/calculation 2. The report package also reads retained catch-up 3/weekday 1 artifacts
+Current stored contracts are catch-up workflow 5/calculation 3 and weekday
+workflow 2/calculation 2. Catch-up explicitly selects other peers or the entire selected group;
+see [question definitions](COURSE_QUESTION_CONTRACTS.md). The report package also reads retained catch-up 3/4 and weekday 1 artifacts
 with their original column recipes. No compatibility aliases remain on current summary
 dataclasses, and stored source reports are not rewritten.
 

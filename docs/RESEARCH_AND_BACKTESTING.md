@@ -110,6 +110,12 @@ Before the first scenario evaluation, record a versioned research specification 
 
 For sector catch-up, measure the target's forward return minus its declared peer-median return over the same horizon; XU100 comparison is separate. A peer median is a descriptive comparator, not automatically an investable portfolio. If a simulated benchmark portfolio is used, specify weights, rebalancing and costs separately.
 
+The [course sample-question contract](COURSE_QUESTION_CONTRACTS.md) explicitly requests
+the median of the entire selected retail group, including the target. Catch-up research
+records this `selected_group` reference separately from the default `other_peers` rule;
+both selection and outcome windows use the same declared reference. Strategy B retains
+its frozen-peer definition. Rates from different references are not interchangeable.
+
 A close-based signal is available only after that completed bar and any confirmation delay. Event returns from the detection close are descriptive measurements; do not present them as achievable fills. Initial daily strategy simulation uses the next eligible session open plus stated costs/slippage, subject to tradability. No same-close fill from a signal first computed after that close.
 
 Before a position-based backtest, specify initial capital, sizing, long/short permissions, concurrent-position limits, cash handling, entry/exit timing, stop/gap handling, ambiguous intrabar ordering, suspensions/untradable bars, and end-of-period liquidation policy. Unknown intrabar sequence uses a declared conservative rule or exclusion, not whichever ordering improves returns.

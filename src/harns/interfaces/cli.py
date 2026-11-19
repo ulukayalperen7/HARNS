@@ -187,6 +187,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     catchup.add_argument("--lookback", type=int, default=20)
     catchup.add_argument("--horizons", type=int, nargs="+", default=[5, 10, 20])
     catchup.add_argument("--threshold", type=Decimal, default=Decimal("0.05"))
+    catchup.add_argument(
+        "--reference",
+        choices=("other_peers", "selected_group"),
+        default="other_peers",
+        help="Median of other peers or all selected stocks including the target",
+    )
     catchup.add_argument("--descriptive", action="store_true")
     catchup.add_argument("--attempt-id", type=UUID)
     catchup.add_argument("--artifacts", type=Path, required=True)

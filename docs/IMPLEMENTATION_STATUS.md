@@ -21,11 +21,15 @@ declared stocks: technical/weekday calculations and 2026 OOS A paths execute for
 21 series retain the same missing scheduled observation, so only 9 full A paths complete.
 Source availability does not establish historical eligibility or comparable fundamentals.
 
-Latest local verification: 1520 tests with isolated PostgreSQL; Linux/Windows/PG CI
+Latest local verification: 1527 tests with isolated PostgreSQL; Linux/Windows/PG CI
 is required on each proposed merge.
 This is implementation evidence, not certification of provider data or course completion.
 
 ## Active scope
+
+The [five sample-question contracts](COURSE_QUESTION_CONTRACTS.md) fix calculation
+definitions and acceptance boundaries. Catch-up explicitly distinguishes inclusive
+selected-group medians from target-excluded peer medians; their rates are separate.
 
 The user schedules harness integration and LLM training separately. Finish deterministic
 scenario coverage, statistical/backtest evaluation and inspectable research reports first.
