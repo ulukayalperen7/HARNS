@@ -593,6 +593,12 @@ quality gates with archived warm-up before output filtering. Its report pins con
 snapshot fingerprint, calendar and formula versions. `interfaces/indicators.py` exposes
 bounded latest-point output. Date-only observations do not certify intraday availability;
 see [technical observations](TECHNICAL_INDICATORS.md).
+
+`domain/strategies.py` defines explicit daily execution inputs. `analytics/backtest.py`
+implements the bounded single-instrument next-open engine and same-cost buy-and-hold
+comparator, with cash/fill/trade/equity accounting and incomplete-data results. Source
+eligibility, rule generation and portfolio/benchmark composition remain application
+responsibilities; see [daily execution](BACKTEST_ENGINE.md).
 `analytics/statistics.py` provides Wilson intervals and explicit-family Holm adjustment;
 scenario dependence and financial interpretation are outside those primitives. All these
 application functions remain independent of the subsequent desktop interface.
