@@ -55,6 +55,15 @@ def _divide(numerator: Decimal, denominator: Decimal) -> tuple[Decimal | None, s
 def _same_basis(left: MeasureContext, right: MeasureContext) -> bool:
     if not left.accounting_basis or left.accounting_basis != right.accounting_basis:
         return False
+    if left.accounting_basis.casefold() in {
+        "unknown",
+        "undisclosed",
+        "unverified",
+        "not_disclosed",
+        "n/a",
+        "-",
+    }:
+        return False
     if left.measurement_basis != right.measurement_basis or left.measurement_basis is None:
         return False
     if left.measurement_basis == "inflation_adjusted" and left.price_level_date is None:

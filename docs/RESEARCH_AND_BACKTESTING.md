@@ -351,6 +351,12 @@ publishes a separate [linked artifact](DISCLOSURE_EVIDENCE.md#derived-margins-an
 
 ### Implemented disclosure price-reaction core
 
+A separate [issuer-measurement API](ISSUER_METRICS.md) handles source-reported EBITDA
+and net-debt observations. It derives issuer-defined EBITDA margins and permits leverage
+recomputation only with compatible full twelve-month EBITDA. Reported leverage ratios
+stay separate, and unknown denominator/definition/source metadata is not inferred.
+This does not extend the KAP margin profile or certify a full EBITDA reconciliation.
+
 `analytics/disclosure.py` provides a pure calculator over explicit aware session closes,
 source/version-identified disclosures, selected stock/benchmark/fixed peers and an aware
 evaluation cutoff. The [stored workflow](DETERMINISTIC_RESEARCH.md#disclosure-reaction-workflow)

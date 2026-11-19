@@ -27,21 +27,21 @@
 
 **Files:** Create domain/issuer_metrics.py, analytics/issuer_metrics.py,
 tests/test_issuer_metrics.py.
-- [ ] Write independent values and boundary tests; observe RED.
-- [ ] Implement validated source observations and guarded ratio calculations; observe GREEN.
-- [ ] Full tests/lint/types and cohesive commit.
+- [x] Write independent values and boundary tests; observe RED.
+- [x] Implement validated source observations and guarded ratio calculations; observe GREEN.
+- [x] Full tests/lint/types and cohesive commit.
 
 ### Task 2: Immutable evidence publication
 
 **Files:** Create application/issuer_metrics.py, tests/test_issuer_metrics_import.py;
 update relevant owning docs.
-- [ ] Test artifact integrity/source linkage and stable rendering; observe RED.
-- [ ] Implement standalone source-claim publication; observe GREEN.
-- [ ] Private official-source probe with explicit transcription/definition limits.
-- [ ] Full PG suite, Ruff, strict uncached mypy and docs/commit.
+- [x] Test artifact integrity/source linkage and stable rendering; observe RED.
+- [x] Implement standalone source-claim publication; observe GREEN.
+- [x] Private official-source probe with explicit transcription/definition limits.
+- [x] Full PG suite, Ruff, strict uncached mypy and docs/commit.
 
 ### Task 3: Review and package
 
-- [ ] Fresh independent review and one RED→GREEN fix pass for important findings.
+- [x] Fresh independent review and one RED→GREEN fix pass for important findings.
 - [ ] Clean tracked-source build and offline installed API proof.
 - Integration gate: push PR, verify current-head CI, merge and fast-forward main.

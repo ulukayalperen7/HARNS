@@ -193,6 +193,12 @@ The importer publishes a separate linked metrics artifact with explicit unsuppor
 EBITDA/leverage coverage. Source/fact schemas and the stored price-reaction contract
 remain independent of derived metrics; no canonical accounting eligibility is granted.
 
+`domain/issuer_metrics.py` holds explicitly transcribed source-measure/context records.
+`analytics/issuer_metrics.py` derives same-source EBITDA margins and guarded full-year/TTM
+leverage while preserving reported ratios separately. `application/issuer_metrics.py`
+read-verifies pinned source documents and publishes a standalone evidence-only artifact.
+This Python API does not add a PDF parser, change KAP imports or join historical workflows.
+
 `analytics/disclosure.py` measures horizon close returns from explicit session-close
 instants and publication/known-time event inputs. It has no provider, artifact or SQL
 dependency and grants no source eligibility. `application/disclosure_research.py` binds

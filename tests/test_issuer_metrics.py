@@ -219,3 +219,13 @@ def test_decimal_settings_and_range_failures_are_isolated(monkeypatch: pytest.Mo
     result = analyze_issuer_measures(extreme)
     assert any(m.reason == "numeric_range_exceeded" for m in result.metrics)
     assert next(m for m in result.metrics if m.name == "net_debt_to_ebitda").value == Decimal(".5")
+
+
+@pytest.mark.parametrize("basis", ["unknown", "undisclosed", "UNVERIFIED", "n/a", "-"])
+def test_explicit_unknown_accounting_markers_do_not_allow_leverage(basis: str) -> None:
+    data = tuple(replace(m, context=replace(m.context, accounting_basis=basis)) for m in measures())
+    leverage = next(
+        m for m in analyze_issuer_measures(data).metrics if m.name == "net_debt_to_ebitda"
+    )
+    assert leverage.value is None
+    assert leverage.reason == "accounting_basis_unverified_or_incompatible"

@@ -26,6 +26,12 @@ def test_publication_pins_sources_and_claims_without_certifying_transcription(
         for m in measures()
     )
     sources = {"https://example.invalid/report": source}
+    data = tuple(
+        replace(m, value=type(m.value)("1E+3"))
+        if m.name == "revenue" and m.context.period_basis == "quarter"
+        else m
+        for m in data
+    )
     result = publish_issuer_metrics(data, sources, store)
     assert result.computed_count == 3 and result.excluded_count == 0
     assert result.measure_count == 6 and result.reported_ratio_count == 1
@@ -35,6 +41,7 @@ def test_publication_pins_sources_and_claims_without_certifying_transcription(
     assert document["sources"][0]["artifact"]["digest"] == source.digest
     assert document["sources"][0]["url"] == "https://example.invalid/report"
     assert len(document["measures"]) == 6
+    assert document["measures"][0]["value"] == "1E+3"
     assert len(document["result"]["reported_ratios"]) == 1
     assert publish_issuer_metrics(data, sources, store) == result
     with localcontext() as context:
