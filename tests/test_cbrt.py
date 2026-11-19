@@ -99,3 +99,11 @@ def test_duplicate_currency_is_rejected_even_with_identical_values() -> None:
     )
     with pytest.raises(ValueError, match="duplicate"):
         parse_cbrt_fx(payload, date(2026, 9, 10))
+
+
+def test_unknown_declared_xml_encoding_is_a_validation_failure() -> None:
+    with pytest.raises(ValueError):
+        parse_cbrt_fx(
+            bulletin().replace(b'encoding="UTF-8"', b'encoding="unknown-charset"'),
+            date(2026, 9, 10),
+        )

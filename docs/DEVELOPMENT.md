@@ -1350,7 +1350,7 @@ request; source authenticity and historical eligibility remain unverified.
 
 ### Financial evidence expansion verification — 2026-11-19
 
-642 tests pass with isolated PostgreSQL17; Ruff lint/format and strict uncached mypy
+647 tests pass with isolated PostgreSQL17; Ruff lint/format and strict uncached mypy
 pass across 100 source/test files. Issuer prior-year changes retain missing/ambiguous/
 incompatible inputs, fixed arithmetic and source refs in separate artifacts. Explicit
 disclosure comparison mode preserves strict/future gates; baseline version1/2 outputs
@@ -1368,3 +1368,10 @@ certify event independence, family selection or scenario significance.
 Comparison/CLI missing-feature tests, original FX parser tests and future-observation
 chronology checks were observed RED before their implementations. Source files, actual
 financial values and generated reports stay private ignored artifacts.
+
+Independent financial-batch review ran101 focused cases and identified unknown XML
+charset exceptions and Holm rounding/underflow for high-precision/tiny probabilities.
+Five regression cases were observed RED then GREEN. XML encoding failures normalize to
+ValueError; Holm integer products are exact and singleton probabilities are preserved.
+The immutable period-change artifact also records computed/excluded counts; its missing
+count assertion was observed RED before the stored-count implementation.

@@ -35,6 +35,8 @@ def test_standalone_publication_retains_source_chain_and_existing_report(tmp_pat
     descriptive = publish_issuer_changes(canonical_json(base.to_dict()), store, descriptive=True)
     packet = json.loads(store.read(descriptive.report))
     assert descriptive.computed_count == 1
+    assert packet["computed_count"] == descriptive.computed_count
+    assert packet["excluded_count"] == descriptive.excluded_count
     assert packet["comparisons"][0]["difference"] == "0.05"
     assert packet["source_report"]["digest"] == base.publication.report.digest
     assert packet["point_in_time_eligible"] is False

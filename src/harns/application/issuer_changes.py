@@ -28,6 +28,8 @@ def publish_issuer_changes(
     changes = compare_issuer_metrics(
         analyze_issuer_measures(measures).metrics, descriptive=descriptive
     )
+    computed = sum(item.difference is not None for item in changes)
+    excluded = sum(item.difference is None for item in changes)
     with localcontext() as context:
         context.capitals = 1
         payload = canonical_json(
@@ -40,6 +42,8 @@ def publish_issuer_changes(
                 "source_report": asdict(imported.publication.report),
                 "source_transcription": asdict(imported.transcription),
                 "comparisons": [asdict(item) for item in changes],
+                "computed_count": computed,
+                "excluded_count": excluded,
                 "warnings": [
                     "same_source_declared_basis_not_independently_verified",
                     "prior_year_same_window_not_sequential_quarter_growth",
@@ -54,6 +58,6 @@ def publish_issuer_changes(
     return IssuerChangesPublication(
         ref,
         imported.publication.report,
-        sum(item.difference is not None for item in changes),
-        sum(item.difference is None for item in changes),
+        computed,
+        excluded,
     )

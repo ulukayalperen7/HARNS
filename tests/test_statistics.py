@@ -132,3 +132,19 @@ def test_calculations_isolate_the_complete_decimal_context() -> None:
         assert wilson_interval(5, 17) == expected_interval
         assert holm_adjust(inputs) == expected_adjustments
         assert str(context) == str(before)
+
+
+@pytest.mark.parametrize(
+    "probability",
+    [
+        Decimal("0.050000000000000000000000000001"),
+        Decimal("1E-1000027"),
+    ],
+)
+def test_holm_singleton_preserves_exact_probability_and_threshold(probability: Decimal) -> None:
+    assert holm_adjust({"a": probability}) == {"a": probability}
+
+
+def test_holm_integer_product_cannot_round_probability_down() -> None:
+    result = holm_adjust({"a": Decimal(".025000000000000000000000000001"), "b": Decimal(".3")})
+    assert result == {"a": Decimal(".050000000000000000000000000002"), "b": Decimal(".3")}

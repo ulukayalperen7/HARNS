@@ -12,7 +12,9 @@ unique, trimmed and nonempty. Ties are deterministic; the result is ordered by I
 [Official R method](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/p.adjust.html)
 and [reference recurrence](https://svn.r-project.org/R/trunk/src/library/stats/R/p.adjust.R).
 
-Both calculations isolate the full Decimal context at precision28/HALF_EVEN. These
+Wilson isolates the full Decimal context at precision28/HALF_EVEN. Holm integer products
+use exact coefficient arithmetic, preserve singleton inputs and do not round a supplied
+probability down across a decision threshold. These
 primitives do not create p-values, choose a family, establish independent trials or
 certify significance. Overlapping/selected market events are not automatically independent
 Bernoulli draws. Scenario-specific assumptions, resampling/regime protocols and report

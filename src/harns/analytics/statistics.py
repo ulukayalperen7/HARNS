@@ -79,6 +79,23 @@ def wilson_interval(successes: int, total: int) -> WilsonInterval:
         return WilsonInterval(p, lower, upper, None)
 
 
+def _integer_product(probability: Decimal, factor: int) -> Decimal:
+    if factor == 1:
+        return probability
+    parts = probability.as_tuple()
+    assert isinstance(parts.exponent, int)
+    digits = []
+    carry = 0
+    # Exact coefficient multiplication avoids rounding across a testing threshold.
+    for digit in reversed(parts.digits):
+        carry, value = divmod(digit * factor + carry, 10)
+        digits.append(value)
+    while carry:
+        carry, value = divmod(carry, 10)
+        digits.append(value)
+    return Decimal((parts.sign, tuple(reversed(digits)), parts.exponent))
+
+
 def holm_adjust(pvalues: Mapping[str, Decimal]) -> dict[str, Decimal]:
     """Adjust an explicitly supplied hypothesis family using Holm step-down.
 
@@ -107,6 +124,7 @@ def holm_adjust(pvalues: Mapping[str, Decimal]) -> dict[str, Decimal]:
         previous = Decimal(0)
         ordered = sorted(validated.items(), key=lambda item: (item[1], item[0]))
         for index, (hypothesis, probability) in enumerate(ordered):
-            previous = min(Decimal(1), max(previous, (len(ordered) - index) * probability))
+            product = _integer_product(probability, len(ordered) - index)
+            previous = min(Decimal(1), max(previous, product))
             adjusted[hypothesis] = previous
     return {hypothesis: adjusted[hypothesis] for hypothesis in sorted(adjusted)}

@@ -34,7 +34,7 @@ def parse_cbrt_fx(payload: bytes, expected_date: date) -> CbrtFxDataset:
         raise ValueError("CBRT XML declarations or encoding are unsupported")
     try:
         root = ElementTree.fromstring(payload)
-    except (ElementTree.ParseError, ValueError) as error:
+    except (ElementTree.ParseError, ValueError, LookupError) as error:
         raise ValueError("malformed CBRT XML") from error
     if root.tag != "Tarih_Date":
         raise ValueError("unexpected CBRT XML root")

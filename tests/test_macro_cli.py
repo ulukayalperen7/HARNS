@@ -42,7 +42,7 @@ def test_import_command_preserves_fx_units_without_database(
     assert "private-fx" not in failed and "unused-private" not in failed
 
 
-@pytest.mark.parametrize("case", ["large", "wrong_date", "naive"])
+@pytest.mark.parametrize("case", ["large", "wrong_date", "naive", "charset"])
 def test_macro_import_rejects_oversize_or_invalid_metadata(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -50,6 +50,8 @@ def test_macro_import_rejects_oversize_or_invalid_metadata(
 ) -> None:
     source = tmp_path / "private-source.xml"
     source.write_bytes(bulletin())
+    if case == "charset":
+        source.write_bytes(bulletin().replace(b'encoding="UTF-8"', b'encoding="unknown-charset"'))
     if case == "large":
         with source.open("wb") as stream:
             stream.truncate(2 * 1024 * 1024 + 1)
