@@ -38,7 +38,9 @@ class PostgresResearchStore:
             )
             connection.execute("""CREATE TABLE IF NOT EXISTS schema_migrations (
                 version integer PRIMARY KEY, digest text NOT NULL)""")
-            for version, filename in enumerate(("schema.sql", "research.sql"), start=1):
+            for version, filename in enumerate(
+                ("schema.sql", "research.sql", "lifecycle.sql"), start=1
+            ):
                 migration = files("harns.storage").joinpath(filename).read_text()
                 digest = sha256(migration.encode()).hexdigest()
                 existing = connection.execute(

@@ -220,6 +220,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     technical.add_argument("--descriptive", action="store_true")
     technical.add_argument("--attempt-id", type=UUID)
     technical.add_argument("--artifacts", type=Path, required=True)
+    history = commands.add_parser(
+        "harness-history", help="Inspect a verified durable lifecycle journal"
+    )
+    history.add_argument("--run-id", type=UUID, required=True)
+    history.add_argument("--artifacts", type=Path, required=True)
     metrics = commands.add_parser(
         "strategy-metrics", help="Measure reproduced A-D ledgers under explicit risk conventions"
     )
@@ -480,6 +485,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if arguments.command in {
         "storage-init",
+        "harness-history",
         "capture",
         "quarantine",
         "catch-up",

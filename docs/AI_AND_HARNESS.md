@@ -1,6 +1,6 @@
 # HARNS — AI and Harness
 
-**Status:** Reconciled planning baseline; harness and model integration not yet implemented
+**Status:** In-process tool control and durable lifecycle foundation implemented; full harness and model integration pending
 
 Owns harness states, agent/evidence workflow, verification, memory and replay. [DOMAIN_MODEL](DOMAIN_MODEL.md#canonical-terminology) owns canonical meanings and [ARCHITECTURE](ARCHITECTURE.md#5-recommended-module-boundaries) owns module boundaries.
 
@@ -61,6 +61,13 @@ The [implemented tool controller](WORKFLOW_CONTROL.md) enforces pinned sequentia
 gate stops and immutable receipts in one process, with a real retained-context admission
 audit. It does not implement the persisted lifecycle, evidence commitment or MCP surface
 defined below; unverified source approval still blocks context admission.
+
+The [durable lifecycle foundation](WORKFLOW_CONTROL.md#durable-lifecycle-foundation)
+adds transactional transition/event history, bounded artifact verification and read-only
+inspection. It stops before authenticated review/closure, semantic evidence checks and
+tool scheduling. The [HARNS-owned runtime plan](HARNS_HARNESS.md) keeps financial authority
+shared by the future local-model runtime and external coding-agent clients; client hooks,
+session IDs and role strings cannot grant permissions.
 
 A strong conclusion should not be generated if required validation failed.
 
