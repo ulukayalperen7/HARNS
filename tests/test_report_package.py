@@ -210,7 +210,7 @@ def test_partitioned_catchup_view_exposes_periods_uncertainty_and_declared_split
     assert (target / "scenario_1.json").read_bytes() == store.read(partitioned.report)
 
 
-def package_inputs(tmp_path: Path, *, all_scenarios: bool = False):  # type: ignore[no-untyped-def]
+def package_inputs(tmp_path: Path, *, all_scenarios: bool = False, include_summary: bool = False):  # type: ignore[no-untyped-def]
     store, repo, ids, refs, config, assumptions = inputs(tmp_path)
     names = ("TUPRS", "XU100", "EREGL", "KRDMD")
     for identity, name in zip(ids, names, strict=True):
@@ -226,6 +226,7 @@ def package_inputs(tmp_path: Path, *, all_scenarios: bool = False):  # type: ign
         calendar=bist_calendar(),
         descriptive=True,
         assumptions=assumptions,
+        include_summary=include_summary,
     )
     cohort = publish_course_cohort(
         course_cohort(date(2024, 1, 1), date(2026, 1, 24), datetime(2026, 11, 19, tzinfo=UTC)),
@@ -273,6 +274,17 @@ def package_inputs(tmp_path: Path, *, all_scenarios: bool = False):  # type: ign
         }
     )
     return store, repo, index, reaction
+
+
+def test_disclosure_summary_view_preserves_source_statistics(tmp_path: Path) -> None:
+    store, repo, index, source = package_inputs(tmp_path, include_summary=True)
+    run = build_report_package(uuid4(), index, store, repo)
+    target = tmp_path / "summary-export"
+    export_report_package(run.run_id, store, repo, target)
+    view = (target / "scenario_4.md").read_text()
+    assert "completed" in view and "exclusions" in view
+    assert "mean_benchmark_difference" in view and "median_sector_difference" in view
+    assert (target / "scenario_4.json").read_bytes() == store.read(source.report)
 
 
 def test_peer_inputs_are_not_counted_as_analyzed_targets(tmp_path: Path) -> None:

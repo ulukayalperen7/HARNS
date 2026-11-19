@@ -342,8 +342,12 @@ def test_missing_intermediate_peer_bar_excludes_longer_horizons(tmp_path: Path) 
     assert event["outcomes"][1]["missing_symbols"] == ["P2"]
 
 
+@pytest.mark.parametrize("include_summary", [False, True])
 def test_cli_stores_descriptive_run_and_safely_rejects_missing_assumptions(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    include_summary: bool,
 ) -> None:
     import harns.interfaces.research as composition
     from harns.interfaces.cli import main
@@ -379,6 +383,8 @@ def test_cli_stores_descriptive_run_and_safely_rejects_missing_assumptions(
         str(tmp_path),
         "--descriptive",
     ]
+    if include_summary:
+        args.append("--include-summary")
     assert main(args) == 2
     output = capsys.readouterr().out
     assert json.loads(output)["error"] == "storage_operation_failed"
@@ -397,6 +403,8 @@ def test_cli_stores_descriptive_run_and_safely_rejects_missing_assumptions(
     report = json.loads(capsys.readouterr().out)["report"]
     assert report["analytical_state"] == "INVESTIGATE"
     assert report["assumptions"]["publication_timezone"] == "Europe/Istanbul"
+    assert report["workflow_version"] == ("4" if include_summary else "1")
+    assert ("horizon_summaries" in report) is include_summary
 
 
 @pytest.mark.parametrize("payload", [b"[]", b"{}", b"private malformed json", b" " * 65537])
