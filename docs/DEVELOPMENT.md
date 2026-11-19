@@ -1236,3 +1236,10 @@ local artifacts. EBITDA margin and Net Debt/EBITDA are explicitly unsupported.
 
 Comparison pairing scans the bounded context set. Indexing for very wide custom
 statements is deferred; the observed four-context filing profile does not require it.
+
+Clean tracked-source sdist/wheel builds preserve the domain/normalizer/calculator/import
+modules byte-for-byte and exclude private HTML/PDF/generated/Finder files. An isolated
+installed wheel with offline dependencies imports the retained 2026 filing with 8 margins
+and 4 descriptive differences. Recomputing the recorded price-reaction attempt using
+schema-3 manifests preserves its exact run identity/report; stored replay is identical.
+This verifies the existing reaction contract alongside the additional metrics artifact.

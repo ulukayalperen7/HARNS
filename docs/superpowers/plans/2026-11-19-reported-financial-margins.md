@@ -42,6 +42,6 @@ relevant import/CLI tests and owning docs.
 ### Task 3: Review and package
 
 - [x] Fresh whole-branch review and one RED→GREEN fix pass for important findings.
-- [ ] Clean tracked-source build and isolated offline installed import/replay proof.
+- [x] Clean tracked-source build and isolated offline installed import/replay proof.
 - Integration gate: push PR, check current-head CI, merge and fast-forward main under
   the user's existing authorization.
