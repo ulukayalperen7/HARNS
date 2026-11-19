@@ -1243,3 +1243,35 @@ installed wheel with offline dependencies imports the retained 2026 filing with 
 and 4 descriptive differences. Recomputing the recorded price-reaction attempt using
 schema-3 manifests preserves its exact run identity/report; stored replay is identical.
 This verifies the existing reaction contract alongside the additional metrics artifact.
+
+### Issuer-measurement verification — 2026-11-19
+
+The bounded Python API accepts typed, explicitly transcribed source measurements and
+publishes a standalone hash-verified evidence artifact. No PDF parser, CLI, SQL migration,
+dependency, KAP schema or price-reaction contract is changed. Definitions, page accuracy,
+publication/vintages and transcription remain unverified; all derived eligibility is false.
+
+478 tests pass with isolated PostgreSQL 17; Ruff lint/format and strict uncached mypy
+pass. The issuer suites cover 36 authored cases: independent EBITDA margins and TTM
+leverage, negative net debt, loss EBITDA, full annual windows, quarter/YTD rejection,
+source/scope/currency/accounting/price-level mismatch, ambiguous/missing inputs, arithmetic
+range/default isolation and source/report integrity. Independent review passed 31 focused
+tests and identified matching literal unknown accounting labels permitting leverage;
+five marker regressions were observed RED then GREEN with explicit unknown-label gating.
+The scientific-notation publication test was observed RED with capitalization pinning
+removed, then GREEN when restored, verifying actual byte/digest independence.
+
+Two bounded official Q2 presentations are retained privately with 28/27 pages for
+2025/2026. Local text extraction and visual table review prepare twelve explicit source
+observations per document. Each artifact produces four EBITDA margins, preserves two
+reported leverage observations and blocks two leverage recomputations for missing
+twelve-month EBITDA. Repeated identical publication returns the same ref/counts.
+No financial values or source documents enter Git. This is a source-claim/derivation
+proof, not automatic PDF ingestion, an independent EBITDA/net-debt definition audit or
+a point-in-time historical result; see [source feasibility](ISSUER_METRICS.md#bounded-source-feasibility).
+
+Clean tracked-source sdist/wheel builds preserve the three issuer modules byte-for-byte
+and exclude private source/generated/Finder files. An isolated installed wheel with
+offline dependencies reproduces both source probes with identical artifact bytes and
+counts, including a lowercase ambient Decimal capitalization setting. No database,
+provider request or model is required for this standalone API proof.

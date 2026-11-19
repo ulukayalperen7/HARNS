@@ -139,6 +139,10 @@ seven-concept monetary profile extracts source-reported observations with exact 
 dated contexts and explicit exclusions.
 Derived operating/net profit margins preserve their input observations; numeric period
 differences remain blocked by default or explicitly descriptive within a filing.
+A separate source-claim API computes issuer-defined EBITDA margins and guards twelve-month
+leverage, preserving reported ratios separately. Automatic PDF extraction, independently
+reconciled definitions, historical selection and Scenario 4 integration remain pending;
+see [issuer-measurement limits](ISSUER_METRICS.md).
 Canonical facts, broader coverage, accounting/
 revision compatibility, comparable ratios, complete Scenario 4 and strict eligibility remain
 pending. A pure price-reaction core and stored CLI pilot over pinned KAP/price artifacts
