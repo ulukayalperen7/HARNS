@@ -223,6 +223,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         policy_import.add_argument("--artifacts", type=Path, required=True)
         if name == "import-policy":
             policy_import.add_argument("--source", choices=("cbrt", "fed"), required=True)
+    inflation_context = commands.add_parser(
+        "inflation-context", help="Select retained CPI observations with explicit availability"
+    )
+    inflation_context.add_argument("--index", type=Path, required=True)
+    inflation_context.add_argument("--start-month", type=date.fromisoformat, required=True)
+    inflation_context.add_argument("--as-of", type=datetime.fromisoformat, required=True)
+    inflation_context.add_argument("--max-age-days", type=int, required=True)
+    inflation_context.add_argument("--descriptive", action="store_true")
+    inflation_context.add_argument("--artifacts", type=Path, required=True)
     policy_context = commands.add_parser(
         "policy-context", help="Select retained effective policy states"
     )
@@ -304,6 +313,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         from harns.interfaces.policy import run_import as run_policy_import
 
         return run_policy_import(arguments)
+    if arguments.command == "inflation-context":
+        from harns.interfaces.inflation_context import run_context
+
+        return run_context(arguments)
     if arguments.command == "policy-context":
         from harns.interfaces.policy import run_context as run_policy_context
 

@@ -5,8 +5,16 @@ from datetime import UTC, datetime
 from decimal import localcontext
 
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
-from harns.application.verification import retain_verified
-from harns.data.inflation import PARSER_VERSION, parse_cbrt_cpi
+from harns.application.verification import (
+    RetainedArtifacts,
+    artifact_ref,
+    read_json,
+    require_fields,
+    require_string,
+    retain_verified,
+)
+from harns.data.inflation import MAX_PAYLOAD_BYTES, PARSER_VERSION, parse_cbrt_cpi
+from harns.domain.inflation import InflationHistory
 from harns.domain.reference import instant
 
 SOURCE_URL = (
@@ -75,3 +83,46 @@ def import_cbrt_cpi(
         capture,
         report,
     )
+
+
+def load_cbrt_cpi(
+    manifest: bytes, artifacts: ArtifactStore
+) -> tuple[InflationImport, InflationHistory]:
+    """Reproduce the exact import against retained objects without publishing sources."""
+    if not manifest or len(manifest) > 65536:
+        raise ValueError("CPI manifest size limit")
+    fields = require_fields(
+        read_json(manifest),
+        {
+            "schema_version",
+            "point_in_time_eligible",
+            "retrieved_at",
+            "source_url",
+            "row_count",
+            "base_label_mismatch",
+            "capture",
+            "report",
+        },
+    )
+    if fields["schema_version"] != "1" or fields["point_in_time_eligible"] is not False:
+        raise ValueError("unsupported CPI import manifest")
+    count, mismatch = fields["row_count"], fields["base_label_mismatch"]
+    if type(count) is not int or count < 1 or type(mismatch) is not bool:
+        raise ValueError("invalid CPI manifest counts or label status")
+    imported = InflationImport(
+        require_string(fields["retrieved_at"]),
+        require_string(fields["source_url"]),
+        count,
+        mismatch,
+        artifact_ref(fields["capture"]),
+        artifact_ref(fields["report"]),
+    )
+    if imported.capture.size > MAX_PAYLOAD_BYTES or imported.report.size > 8 * 1024 * 1024:
+        raise ValueError("CPI import artifact size limit")
+    payload = artifacts.read(imported.capture)
+    reproduced = import_cbrt_cpi(
+        payload, datetime.fromisoformat(imported.retrieved_at), RetainedArtifacts(artifacts)
+    )
+    if reproduced != imported:
+        raise ValueError("CPI manifest differs from reproduced source import")
+    return imported, parse_cbrt_cpi(payload)

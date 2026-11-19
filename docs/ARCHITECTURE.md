@@ -580,6 +580,12 @@ its replay verifies source reports read-only. `interfaces/policy.py` composes bo
 offline commands. CPI import does not infer historical release availability or index
 levels from observation-month labels.
 
+`application/inflation_context.py` reproduces CPI imports read-only and selects explicitly
+assumed available monthly changes with cutoff, month-completion and age gates. Its loader
+verifies source/selection reproduction; `interfaces/inflation_context.py` returns bounded
+active summaries. Unknown release times and stale active observations cannot supply current
+CPI evidence. Historical eligibility remains false.
+
 `analytics/fx_relationship.py` computes paired adjacent-session simple returns and guarded
 descriptive Pearson association. `application/fx_stock_research.py` composes retained
 macro verification, completed-session clocks, shared price gates and immutable run
