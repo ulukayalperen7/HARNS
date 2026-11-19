@@ -1162,3 +1162,9 @@ pinning all Decimal context fields/traps and applying the existing source text v
 they pass with the fixes. Process defaults, ambient precision, rounding, exponent bounds,
 flags and Inexact traps cannot alter the measurements. Source references reject bytes,
 outer whitespace and control characters before reaching report serialization.
+
+Clean tracked-source sdist/wheel builds preserve the calculator source byte-for-byte and
+exclude private HTML/PDF/generated/Finder files. An isolated installed wheel with offline
+dependencies reproduces the authored 10% stock return and 5-percentage-point benchmark/
+peer differences, leaves unfinished 5/20-session horizons empty, and blocks the retained
+20-observation KAP filing because publication/known time and eligibility are unverified.
