@@ -1386,7 +1386,7 @@ no missing date is filled or classified as a holiday solely from HTTP failure.
 
 ### Macro/context composition verification — 2026-11-19
 
-The tracked macro/context slice adds67 authored checks to the647-test baseline. It
+The tracked macro/context slice adds72 authored checks to the647-test baseline. It
 extracts shared strict JSON/ref/read-only verification without changing issuer report
 bytes; FX imports and context reports are reproduced from retained sources without
 writes. Selection pins exact index bytes, gates strict/future/intraday observations,
@@ -1414,3 +1414,9 @@ metadata is serialized once with cue references; markup detection excludes neste
 from each scan, invalid durations become sanitized argument errors, and final cue spaces/
 tabs survive record separation. The tracked slice has719 tests; additional untracked
 trend/FX-relationship/policy work remains outside this publication boundary.
+
+Clean tracked archive verification passes719 PostgreSQL tests, Ruff lint/format and
+uncached strict mypy across111 source/test files. Offline installation from the built
+wheel reproduces strict/descriptive actual FX reports, both actual context manifests
+and retained issuer version2/3 outputs identically. The wheel matches tracked Python
+module bytes and excludes raw source documents/captions and generated private artifacts.

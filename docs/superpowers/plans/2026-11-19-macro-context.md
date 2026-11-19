@@ -27,7 +27,7 @@ No unrequested model/desktop/dependency/SQL changes; existing report bytes prese
 application/macro_context.py; tests/test_macro_context.py, test_macro_verification.py.
 - [x] Write source/selection/summary tests and observe RED.
 - [x] Implement shared read-only replay, selection and fixed summaries; observe GREEN.
-- [ ] Verify issuer baseline and source artifacts unchanged.
+- [x] Verify issuer baseline and source artifacts unchanged.
 
 ### Task 2: Context claims and CLI
 
@@ -36,5 +36,5 @@ tests/test_context.py,test_context_import.py; root-owned interfaces/context.py,
 interfaces/macro.py,interfaces/cli.py and CLI tests/docs.
 - [x] Integrate worker's47 RED/GREEN parser/import tests; review contract.
 - [x] Write bounded CLI tests and implement after observed RED.
-- [ ] Full tests/lint/types; actual-source and installed package proofs.
+- [x] Full tests/lint/types; actual-source and installed package proofs.
 - [ ] Fresh review, one fix pass, PR/current-head CI/authorized merge.
