@@ -579,6 +579,13 @@ selects pinned policy seeds/changes under strict gates or explicit source-zone c
 its replay verifies source reports read-only. `interfaces/policy.py` composes bounded
 offline commands. CPI import does not infer historical release availability or index
 levels from observation-month labels.
+
+`analytics/fx_relationship.py` computes paired adjacent-session simple returns and guarded
+descriptive Pearson association. `application/fx_stock_research.py` composes retained
+macro verification, completed-session clocks, shared price gates and immutable run
+publication. Its CLI adapter returns bounded summaries; source values and full paired
+series remain retained artifacts. This does not implement policy/CPI causal attribution,
+forecasting or the controlled harness catalogue.
 `analytics/statistics.py` provides Wilson intervals and explicit-family Holm adjustment;
 scenario dependence and financial interpretation are outside those primitives. All these
 application functions remain independent of the subsequent desktop interface.

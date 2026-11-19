@@ -37,6 +37,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser(
         "reference-demo", help="Exercise instrument and universe rules with synthetic data"
     )
+    fx_stock = commands.add_parser(
+        "fx-stock-relationship",
+        help="Store descriptive paired FX/stock returns from pinned evidence",
+    )
+    fx_stock.add_argument("--snapshot", type=UUID, required=True)
+    fx_stock.add_argument("--macro-report", type=Path, required=True)
+    fx_stock.add_argument("--start", type=date.fromisoformat, required=True)
+    fx_stock.add_argument("--as-of", type=datetime.fromisoformat, required=True)
+    fx_stock.add_argument("--currency", choices=("USD", "EUR"), default="USD")
+    fx_stock.add_argument("--minimum-pairs", type=int, default=20)
+    fx_stock.add_argument("--descriptive", action="store_true")
+    fx_stock.add_argument("--assumed-full-close-time", type=time.fromisoformat)
+    fx_stock.add_argument("--assumed-half-close-time", type=time.fromisoformat)
+    fx_stock.add_argument("--attempt-id", type=UUID)
+    fx_stock.add_argument("--artifacts", type=Path, required=True)
     prices = commands.add_parser("prices", help="Acquire and validate daily Yahoo history")
     prices.add_argument("symbol")
     prices.add_argument("--start", type=date.fromisoformat, required=True)
@@ -254,6 +269,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "reversal",
         "disclosure-reaction",
         "replay",
+        "fx-stock-relationship",
     }:
         from harns.interfaces.research import run_command
 

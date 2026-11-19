@@ -48,7 +48,7 @@ URL identifies intended origin, not authentication of a supplied local file.
   requires an account/key and current catalog verification. No credential or paid access
   is assumed. Its terms are not automatically the terms of the separate daily XML site.
 
-FX/stock-return relationships, CPI availability selection and
+CPI availability selection and
 runtime tool composition remain in the implementation queue. Real source values/files
 stay private; source access/provenance is not equivalent to verified historical vintage.
 
@@ -85,7 +85,7 @@ the entire observation series. Operational failures return sanitized exit2. No d
 network or model is used. A private actual-history proof admits667 in-window bulletins
 under explicit time assumptions, retains one pre-window source exclusion and37 unavailable
 requests. Strict mode admits no values. Changes are descriptive endpoint comparisons,
-not causal relationships or executable FX returns; stock relationships and runtime tool
+not causal relationships or executable FX returns; runtime tool
 composition are separate queued work.
 
 ## Policy history and effective-state context
@@ -150,3 +150,44 @@ require attribution and written permission for commercial use. These are separat
 EVDS access terms. [Fed reuse terms](https://www.federalreserve.gov/disclaimer.htm) retain
 exceptions for marked third-party material. Capturing a source does not certify reuse
 rights for every deployment or model-training dataset.
+
+## Stored FX/stock association
+
+`analytics.fx_relationship.analyze_fx_relationship` pairs simple fractional stock and FX
+returns across adjacent scheduled sessions. It requires both levels for both endpoints;
+missing fixings/prices exclude affected pairs without filling or bridging. Pearson
+correlation requires the configured minimum pair count and nonzero variance. Otherwise
+the result preserves an explicit reason and no correlation. Positive/negative/zero
+quadrants are separate; the calculation does not certify independent observations.
+
+`application.fx_stock_research.run_fx_stock_relationship` verifies the retained macro
+report, exact query cutoff, window coverage and matching mode. It loads one pinned TRY
+per-share stock snapshot, normalizes no additional FX units and uses the report's selected
+buying-per-unit currency. Full/half-day assumed clocks determine completed sessions before
+price validation; unknown future-close values cannot influence intraday measurements.
+Calendar source-zone DST ambiguity/nonexistent wall times fail.
+
+```shell
+uv run --locked harns fx-stock-relationship --snapshot SNAPSHOT_UUID \
+  --macro-report /private/references/macro-report-ref.json \
+  --start 2024-01-01 --as-of 2026-09-10T23:59:59+03:00 --currency USD \
+  --minimum-pairs 20 --descriptive --assumed-full-close-time 18:10 \
+  --assumed-half-close-time 12:40 --artifacts /private/references/research-artifacts
+```
+
+The reference file contains exactly key, digest and size for an existing macro report;
+the CLI reads at most4 KiB plus a sentinel. All source objects must be present in the same
+artifact store. PostgreSQL configuration uses HARNS_DATABASE_URL. Clock values above are
+explicit assumptions, not certified exchange publication times. No network/model call
+occurs during this command. CLI stdout contains run/report refs, pair/exclusion counts,
+means, correlation/reason and quadrants; full paired observations remain in the artifact.
+
+Strict mode requires a strict macro report and no close clocks. Current unverified sources
+block measurements and return ANALYSIS_UNSAFE/exit1. Explicit descriptive mode retains
+all source/corporate-action/vintage limitations and returns INVESTIGATE, never buy/target
+advice. CBRT fixing and stock close are nonsynchronous; descriptive association does not
+establish causation, predictive stability or executable FX/trading returns. Policy/CPI
+and finance-commentary corroboration remain separate runtime composition work.
+
+A private actual EREGL/CBRT proof produces660 pairs and13 exclusions, with identical stored
+retry/replay results. These counts document execution, not a validated investment signal.
