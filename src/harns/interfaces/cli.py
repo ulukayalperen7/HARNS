@@ -199,6 +199,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     weekday.add_argument("--descriptive", action="store_true")
     weekday.add_argument("--attempt-id", type=UUID)
     weekday.add_argument("--artifacts", type=Path, required=True)
+    technical = commands.add_parser(
+        "technical-events", help="Run a causal multi-family technical study with separate samples"
+    )
+    technical.add_argument("--snapshot", type=UUID, required=True)
+    technical.add_argument("--start", type=date.fromisoformat, required=True)
+    technical.add_argument("--split", type=date.fromisoformat, required=True)
+    technical.add_argument("--as-of", type=date.fromisoformat, required=True)
+    technical.add_argument("--horizons", type=int, nargs="+", default=[1, 3, 5, 10])
+    technical.add_argument("--high-volume-ratio", type=_finite_decimal, default=Decimal("1.5"))
+    technical.add_argument("--min-sample", type=int, default=20)
+    technical.add_argument("--persistence", type=int, default=3)
+    technical.add_argument("--descriptive", action="store_true")
+    technical.add_argument("--attempt-id", type=UUID)
+    technical.add_argument("--artifacts", type=Path, required=True)
     reversal = commands.add_parser("reversal", help="Run a pinned lower-band technical event study")
     reversal.add_argument("--snapshot", type=UUID, required=True)
     reversal.add_argument("--start", type=date.fromisoformat, required=True)
@@ -419,6 +433,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "catch-up",
         "weekday",
         "reversal",
+        "technical-events",
         "disclosure-reaction",
         "replay",
         "fx-stock-relationship",

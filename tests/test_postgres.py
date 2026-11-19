@@ -226,6 +226,52 @@ def test_reversal_workflow_persists_and_replays_across_connections(
     )
 
 
+def test_technical_catalogue_cli_persists_and_replays_across_connections(
+    postgres_store: PostgresResearchStore,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import json
+
+    import harns.interfaces.research as composition
+    from harns.application.research import replay_run
+    from harns.interfaces.cli import main
+    from tests.test_weekday_research import inputs
+
+    artifacts, _, snapshot, _ = inputs(tmp_path)
+    postgres_store.publish(snapshot)
+    monkeypatch.setenv("HARNS_DATABASE_URL", postgres_store.dsn)
+    monkeypatch.setattr(composition, "PostgresResearchStore", lambda dsn: postgres_store)
+    attempt = uuid4()
+    args = [
+        "technical-events",
+        "--snapshot",
+        str(snapshot.snapshot_id),
+        "--start",
+        "2026-01-05",
+        "--split",
+        "2026-01-15",
+        "--as-of",
+        "2026-01-23",
+        "--attempt-id",
+        str(attempt),
+        "--descriptive",
+        "--artifacts",
+        str(tmp_path),
+    ]
+    assert main(args) == 0
+    first = json.loads(capsys.readouterr().out)
+    assert main(args) == 0
+    assert json.loads(capsys.readouterr().out) == first
+    reopened = PostgresResearchStore(postgres_store.dsn, schema=postgres_store.schema)
+    from uuid import UUID
+
+    report = replay_run(UUID(first["run_id"]), artifacts, reopened)
+    assert report == first["report"]
+    assert report["workflow"] == "technical_event_catalog_study"
+
+
 def test_disclosure_reaction_persists_and_replays_across_connections(
     postgres_store: PostgresResearchStore, tmp_path: Path
 ) -> None:

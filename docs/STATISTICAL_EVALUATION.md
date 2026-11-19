@@ -19,3 +19,9 @@ primitives do not create p-values, choose a family, establish independent trials
 certify significance. Overlapping/selected market events are not automatically independent
 Bernoulli draws. Scenario-specific assumptions, resampling/regime protocols and report
 integration remain separate work. No strong financial label follows from an interval.
+
+The [technical event catalogue](TECHNICAL_EVENTS.md#outcomes-and-samples) integrates nominal
+Wilson references, explicit sample split/censoring and a nonoverlapping-window sensitivity
+with counts and mean effects. Neither its full nor reduced sample is certified independent.
+It generates no p-values or significance/stability claims. Other scenario statistics and
+dependence-aware/regime evaluation remain implementation work.

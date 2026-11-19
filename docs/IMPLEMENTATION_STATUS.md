@@ -16,9 +16,16 @@ not selected. Application/domain modules stay independent of the future desktop 
 - Strict local issuer transcription import and read-only replay verification.
 - Explicit unverified issuer/time attachments with strict/cutoff exclusion gates.
 
-Latest integrated verification: 1382 tests with isolated PostgreSQL; Linux/Windows/PG CI
+Latest local verification: 1445 tests with isolated PostgreSQL; Linux/Windows/PG CI
 is required on each proposed merge.
 This is implementation evidence, not certification of provider data or course completion.
+
+## Active scope
+
+The user schedules harness integration and LLM training separately. Finish deterministic
+scenario coverage, statistical/backtest evaluation and inspectable research reports first.
+External source approval, historical vintages and comparability cannot be inferred to make
+reports pass. Desktop delivery remains subsequent work.
 
 ## Execution queue
 
@@ -27,8 +34,8 @@ This is implementation evidence, not certification of provider data or course co
 | 1 | Issuer period changes | Implemented guarded prior-year differences and optional artifacts; real-source comparability remains unresolved |
 | 2 | Macro/context inputs | FX, policy/Fed and temporal CPI selection plus verified macro composition and D admission implemented; actual release/vintage evidence and controlled tool exposure pending |
 | 3 | News and speech | Local news/WebVTT import, exact read-only reproduction and bounded temporal observed selection implemented with genuine Fed proof; approval, committed evidence/harness and E integration remain unresolved; no approved list supplied |
-| 4 | Scenario completion | Stored indicators and exact frozen course peer labels implemented; historical identity bindings, full event families, integrated fundamentals/macro and four complete reports pending |
-| 5 | Statistical evaluation | Wilson/Holm primitives implemented; scenario samples/splits, dependence, regimes and report integration pending |
+| 4 | Scenario completion | Stored indicators, exact frozen course peers and complete22-family causal technical catalogue implemented; historical identity bindings, integrated fundamentals/macro and four complete reports pending |
+| 5 | Statistical evaluation | Wilson/Holm primitives plus technical IS/OOS censoring, nominal bounds and nonoverlap sensitivity implemented; other scenario/dependence-aware/regime evaluation pending |
 | 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer B, temporal C and decision-bound macro D, buy-and-hold and separate A/index comparison implemented; actual C/D evidence remains blocked, E, portfolios and full risk validation pending |
 | 7 | Harness and MCP | Bounded in-process pinned tool execution and real context admission audit implemented; durable lifecycle, scenario catalogue, state permissions, committed evidence, safe actions and MCP remain pending |
 | 8 | Review and memory | Pending: append-only human review/events and temporal/episodic/procedural evidence with replay |

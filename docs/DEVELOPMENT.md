@@ -1,5 +1,20 @@
 # HARNS — Development
 
+## Technical catalogue verification — 2026-11-19
+
+The [causal technical study](TECHNICAL_EVENTS.md) adds35 focused checks and one real
+PostgreSQL/CLI persistence/retry/reopened-replay test. The full suite passed1445 tests
+in working and clean archived source. Ruff lint/format and uncached strict mypy passed
+across206 files. A fresh whole-branch review reported no actionable issue.
+
+The isolated offline wheel installation matches116 packaged Python modules exactly.
+It reproduces a retained EREGL study over the2024–2026 window:22 families,528 partition/
+cohort/horizon summaries and1008 event records. Retry and reopened stored-view replay
+match. These counts are descriptive implementation evidence, not profitable signals or
+source certification. Strict mode retains a data-quality block; no private financial
+values or generated study artifacts enter Git. Statistical bounds are nominal references;
+dependence-aware inference, regimes and course-wide reports remain required work.
+
 ## Controlled tool execution verification — 2026-11-19
 
 The [in-process controller and context admission audit](WORKFLOW_CONTROL.md) add27 tests
