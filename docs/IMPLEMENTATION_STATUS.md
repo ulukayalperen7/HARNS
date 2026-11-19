@@ -24,8 +24,8 @@ This is implementation evidence, not certification of provider data or course co
 | Order | Deliverable | State / acceptance |
 |---|---|---|
 | 1 | Issuer period changes | Implemented guarded prior-year differences and optional artifacts; real-source comparability remains unresolved |
-| 2 | Macro/context inputs | FX XML import implemented; historical context/return relationships and policy/inflation/Fed adapters pending |
-| 3 | News and speech | Pending: local/approved-source ingestion, claims/timestamps/provenance, approval status explicit; no instructor-approved list supplied |
+| 2 | Macro/context inputs | FX XML import and gated retained context implemented; stock relationships and policy/inflation/Fed adapters pending |
+| 3 | News and speech | Local news/WebVTT claims and genuine Fed proof implemented; retrieval/harness integration and approval unresolved; no approved list supplied |
 | 4 | Scenario completion | Pending: complete required indicator/event coverage, cohort/sector bindings, fundamentals and macro integration |
 | 5 | Statistical evaluation | Wilson/Holm primitives implemented; scenario samples/splits, dependence, regimes and report integration pending |
 | 6 | Strategy backtests | Pending: explicit rule variants, fills/sizing/costs/risk/benchmarks; independent numerical validation |

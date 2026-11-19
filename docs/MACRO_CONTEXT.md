@@ -51,3 +51,39 @@ URL identifies intended origin, not authentication of a supplied local file.
 Historical context selection, FX/stock-return relationships, policy/CPI/Fed imports and
 runtime tool composition remain in the implementation queue. Real source values/files
 stay private; source access/provenance is not equivalent to verified historical vintage.
+
+## Retained as-of FX context
+
+`load_cbrt_fx(manifest_bytes, artifacts)` reproduces retained source reports through the
+shared read-only verification adapter. Modified flags/values/metadata and missing source
+objects fail; verification writes no artifacts.
+
+`build_macro_context(index_bytes, MacroContextConfig(start, as_of, assumed_fixing_time),
+artifacts, descriptive=False)` selects one explicit source vintage per date. The version-1
+index has exactly schema_version, manifests and unavailable; manifests are saved FX
+imports, unavailable records have ISO date/reason. Duplicate or contradictory dates fail.
+The input index bytes are pinned as a separate immutable artifact for later reproduction.
+`load_macro_context(ref, artifacts)` verifies the entire source chain and exact report
+reproduction without writes. It cannot upgrade source/time eligibility.
+
+```shell
+uv run --locked harns macro-context --index /private/references/fx-index.json \
+  --start 2024-01-01 --as-of 2026-09-10T23:59:59+03:00 \
+  --descriptive --assumed-fixing-time 16:30 --artifacts /private/references/macro-artifacts
+```
+
+Strict mode emits references/exclusions only and returns ANALYSIS_UNSAFE/exit1. Explicit
+descriptive mode requires the assumed naive fixing clock in Europe/Istanbul. Ambiguous/
+nonexistent wall times fail; dates before start or assumed availability after cutoff
+exclude values. Units normalize as TRY per one foreign currency under fixed arithmetic.
+The stored report retains observations, source refs, exclusions, unavailable requests and
+first/last observed-level summaries. Single observations have no computed change. Gaps
+are not filled or called holidays. Arithmetic range failures retain explicit reasons.
+
+CLI input is bounded to8 MiB; stdout contains the publication ref/counts and summary, not
+the entire observation series. Operational failures return sanitized exit2. No database,
+network or model is used. A private actual-history proof admits667 in-window bulletins
+under explicit time assumptions, retains one pre-window source exclusion and37 unavailable
+requests. Strict mode admits no values. Changes are descriptive endpoint comparisons,
+not causal relationships or executable FX returns; policy/CPI/Fed and stock relationships
+are separate queued work.

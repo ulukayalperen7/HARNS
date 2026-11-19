@@ -101,6 +101,28 @@ def main(argv: Sequence[str] | None = None) -> int:
     fx.add_argument("--date", type=date.fromisoformat, required=True)
     fx.add_argument("--retrieved-at", type=datetime.fromisoformat)
     fx.add_argument("--artifacts", type=Path, required=True)
+    macro = commands.add_parser(
+        "macro-context", help="Select retained FX evidence under explicit time gates"
+    )
+    macro.add_argument("--index", type=Path, required=True)
+    macro.add_argument("--start", type=date.fromisoformat, required=True)
+    macro.add_argument("--as-of", type=datetime.fromisoformat, required=True)
+    macro.add_argument("--descriptive", action="store_true")
+    macro.add_argument("--assumed-fixing-time", type=time.fromisoformat)
+    macro.add_argument("--artifacts", type=Path, required=True)
+    context = commands.add_parser(
+        "import-context", help="Archive literal news or WebVTT source claims"
+    )
+    context.add_argument("--input", type=Path, required=True)
+    context.add_argument("--kind", choices=("news", "speech"), required=True)
+    context.add_argument("--source-url", required=True)
+    context.add_argument("--title", required=True)
+    context.add_argument("--published-at", type=datetime.fromisoformat)
+    context.add_argument("--retrieved-at", type=datetime.fromisoformat)
+    context.add_argument("--speaker")
+    context.add_argument("--channel")
+    context.add_argument("--media-duration-seconds", type=Decimal)
+    context.add_argument("--artifacts", type=Path, required=True)
     reaction = commands.add_parser(
         "disclosure-reaction", help="Run a stored disclosure-window event study"
     )
@@ -138,6 +160,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     configure_logging(settings.log_level)
+    if arguments.command == "import-context":
+        from harns.interfaces.context import run_import as run_context_import
+
+        return run_context_import(arguments)
+    if arguments.command == "macro-context":
+        from harns.interfaces.macro import run_context
+
+        return run_context(arguments)
     if arguments.command == "import-cbrt-fx":
         from harns.interfaces.macro import run_import as run_macro_import
 

@@ -2,7 +2,7 @@
 
 **Status:** Proposed course training protocol; model, datasets, compute and evaluation results not yet finalized
 
-This document owns the course LLM's **task definition, training-data selection, labeling, training procedure, model artifact records and independent evaluation**. [AI_AND_HARNESS](AI_AND_HARNESS.md#22-course-llm-development-and-future-machine-learning) owns model invocation, evidence gates, runtime permissions and claim verification. [DATA_AND_PROVENANCE](DATA_AND_PROVENANCE.md) owns financial source/time semantics, [ROADMAP](ROADMAP.md#parallel-course-llm-track) owns implementation order, and [OPEN_QUESTIONS](OPEN_QUESTIONS.md#course-mvp) tracks decisions not yet made.
+This document owns the course LLM's **task definition, training-data selection, labeling, training procedure, model artifact records and independent evaluation**. [AI_AND_HARNESS](AI_AND_HARNESS.md#22-course-llm-development-and-future-machine-learning) owns model invocation, evidence gates, runtime permissions and claim verification. [DATA_AND_PROVENANCE](DATA_AND_PROVENANCE.md) owns financial source/time semantics, [ROADMAP](ROADMAP.md#local-course-llm-track) owns implementation order, and [OPEN_QUESTIONS](OPEN_QUESTIONS.md#course-mvp) tracks decisions not yet made.
 
 This is a **plan**, not a claim that HARNS has already trained, tested or deployed a model.
 
@@ -249,7 +249,7 @@ The exact final format and scoring required by the instructor must still be conf
 
 ## 15. Open Decisions and Next Actions
 
-Do **not** block the entire research-core implementation on these model choices; the [parallel course LLM track](ROADMAP.md#parallel-course-llm-track) can proceed independently.
+Do **not** block the entire research-core implementation on these model choices; the [local course LLM track](ROADMAP.md#local-course-llm-track) can proceed independently.
 
 | Decision | Existing register |
 |---|---|

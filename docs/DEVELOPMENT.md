@@ -1383,3 +1383,26 @@ CLI reproduces both actual FX manifests, the version3 comparison run and the ret
 version2 baseline identically. The private full FX capture requested705 weekday dates,
 including a warm-up date, and retained668 valid bulletins with37 unavailable requests;
 no missing date is filled or classified as a holiday solely from HTTP failure.
+
+### Macro/context composition verification — 2026-11-19
+
+The tracked macro/context slice adds67 authored checks to the647-test baseline. It
+extracts shared strict JSON/ref/read-only verification without changing issuer report
+bytes; FX imports and context reports are reproduced from retained sources without
+writes. Selection pins exact index bytes, gates strict/future/intraday observations,
+normalizes source units, preserves unavailable dates and avoids single-point changes.
+Malformed report modes normalize to validation errors. New loader/CLI paths and the
+single-point/malformed-mode behaviors were observed RED before implementation.
+
+Local news/WebVTT sources retain exact bytes, literal untrusted claims and fixed
+unverified approval/eligibility. Source-relative timings, zero transport-map support
+and declared media-duration diagnostics preserve original cues. The genuine private Fed
+proof imports1,149 source captions and a separate official news extraction;17 cues extend
+beyond declared video duration and remain unshifted. News/speech API and CLI manifests
+are identical for matching inputs/instants. Caption availability is not inferred from
+video publication/update metadata. Source documents/text/captions stay outside Git.
+
+Actual FX history produces667 admitted observations, one pre-window exclusion and37
+unavailable requests in explicit descriptive mode. Strict mode admits no values. Stock
+relationship analysis, policy/CPI/Fed imports, context retrieval/commitment and approval
+certification remain queued.

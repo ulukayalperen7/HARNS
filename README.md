@@ -27,8 +27,9 @@ link retained measurements through explicit unverified source-time/issuer assump
 The importer does not automatically extract or certify PDFs.
 
 Guarded same-source [period changes](docs/ISSUER_METRICS.md#guarded-prior-year-period-changes),
-local [official FX import](docs/MACRO_CONTEXT.md) and [statistical primitives](docs/STATISTICAL_EVALUATION.md)
-extend the deterministic core. See the [current execution queue](docs/IMPLEMENTATION_STATUS.md).
+local [official FX import/context](docs/MACRO_CONTEXT.md) and [statistical primitives](docs/STATISTICAL_EVALUATION.md)
+extend the deterministic core. [News and speech source claims](docs/CONTEXT_INGESTION.md)
+have bounded local ingestion with explicit unverified approval. See the [current execution queue](docs/IMPLEMENTATION_STATUS.md).
 
 ## Run the Foundation
 

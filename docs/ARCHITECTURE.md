@@ -574,3 +574,11 @@ separate FX definitions, captured XML parsing and immutable source publication.
 `analytics/statistics.py` provides Wilson intervals and explicit-family Holm adjustment;
 scenario dependence and financial interpretation are outside those primitives. All these
 application functions remain independent of the subsequent desktop interface.
+
+`application/verification.py` owns shared strict JSON/reference validation and read-only
+existing-artifact replay. Issuer and FX loaders reuse it without changing their source
+report contracts. `application/macro_context.py` owns bounded as-of source selection and
+summary publication; no source timestamp is promoted from an assumption.
+`domain/context.py`, `data/transcripts.py` and `application/context.py` separate source
+claims, plain-text/WebVTT decoding and immutable publication. `interfaces/context.py`
+composes local files only; source text never becomes tool instructions or verified facts.
