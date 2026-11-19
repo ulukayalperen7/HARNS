@@ -90,8 +90,10 @@ IS/OOS/unconditional summaries. Calendar/price gaps, quality gates and cost-sens
 limits are explicit; immutable reports support retry/replay. It does not complete M2:
 MCP composition, multi-stock/regime comparisons and statistics remain. Scenario 3 has a
 lower-band pilot: causal indicators, two combined cohorts and gap-aware 1/3/5/10
-session endpoint measurements with a pinned-snapshot stored CLI workflow/replay. Remaining
-event families, MCP and robust statistical/regime evaluation are pending.
+session endpoint measurements with a pinned-snapshot stored CLI workflow/replay. The
+[22-family catalogue](TECHNICAL_EVENTS.md) adds the required broader technical events,
+explicit IS/OOS censoring, within-window outcomes, high-volume comparisons and nominal
+uncertainty/nonoverlap sensitivity. MCP and dependence-aware/regime evaluation remain pending.
 See [calculation contract](RESEARCH_AND_BACKTESTING.md#implemented-weekday-calculation-core)
 and [executed checks](DEVELOPMENT.md#weekday-calculation-verification--2026-11-19).
 

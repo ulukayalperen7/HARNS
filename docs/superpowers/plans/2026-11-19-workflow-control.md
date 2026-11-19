@@ -32,4 +32,4 @@ load_context_admission(ref,artifacts)->dict. Uses Task1 controller and exact sel
 - [x] Write actual source fixture/forgery/read-only/CLI sanitization cases, observe RED then GREEN.
 - [x] Execute genuine news/caption proof; approval stays unknown and admission blocked.
 - [x] Full PostgreSQL tests, Ruff/types, isolated installed wheel and fresh review; fix regressions RED/GREEN.
-- [ ] Commit/push, six current-head CI checks and authorized merge.
+- [x] Commit/push, six current-head CI checks and authorized merge.

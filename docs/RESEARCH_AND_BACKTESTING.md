@@ -283,8 +283,11 @@ significance, stability, executable-fill or investment-advice conclusion is gene
 This core covers only the sample-question lower-band comparison. Its pinned-snapshot
 workflow/CLI publishes immutable reports using the shared single-series quality policy;
 see [stored technical operations](DETERMINISTIC_RESEARCH.md#stored-technical-reversal-research).
-MCP exposure, other Bollinger families, KAMA, support/resistance and the remaining
-technical event families remain implementation work. It does not complete Scenario 3.
+The [causal technical event catalogue](TECHNICAL_EVENTS.md) additionally implements the
+required Bollinger, RSI, KAMA, Supertrend, cloud and support/resistance families with
+all/high-volume cohorts, explicit IS/OOS censoring, endpoint/within-window measurements
+and nominal uncertainty/nonoverlap sensitivity. Source coverage, regime/stability
+evaluation and course-wide reports remain required; this is not full Scenario3 certification.
 
 ---
 
