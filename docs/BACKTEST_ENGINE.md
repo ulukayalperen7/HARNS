@@ -93,7 +93,7 @@ blocked/incomplete partition gives ANALYSIS_UNSAFE. Complete descriptive evaluat
 INVESTIGATE and preserve source/time/corporate-action/tradability limitations.
 
 An aligned XU100 comparison is available separately; see [course/index evidence](COURSE_AND_INDEX.md).
-Issuer/macro/context filters C–E, multi-instrument portfolio policies, full risk/statistical
+Macro/context filters D/E, multi-instrument portfolio policies, full risk/statistical
 validation and controlled tool/harness exposure remain required work. These pilots do not
 certify course backtest completion.
 
@@ -148,5 +148,39 @@ end rather than download time. There is no annualization or quarter/YTD substitu
 
 Strict decisions remain unknown because transcription, historical identity, definition
 and accounting/publication evidence are not certified. Descriptive decisions retain false
-eligibility flags. This pure prerequisite does not bind issuer releases to stored B entries,
-define completed-close clocks or implement a stored Strategy C backtest.
+eligibility flags.
+
+## Stored fundamental Strategy C pilot
+
+`application.fundamental_research.run_fundamental_backtest` reproduces stored B evidence,
+including its A source and exact peer bindings, before applying fundamental admission to
+surviving entries. Issuer import manifests are retained refs and their transcription/ratio
+reports are reproduced read-only. The issuer-to-target relationship remains an explicit
+unverified binding. Exits, costs, stops, sizing and independent window policies are inherited.
+
+Full/half-session close clocks must be explicitly assumed in the calendar's timezone.
+Release availability is compared to each entry's assumed close; later information cannot
+qualify that entry. Missing clocks block metrics. Every required unknown entry blocks its
+period's performance, rather than selecting only trades with available fundamentals. A
+zero-entry B window still requires a complete pass/fail fundamental readiness decision at
+its final scheduled close. Absent fundamentals cannot become a validated flat C result.
+
+Reports pin source B, manifests/source reports, calendar, configuration and clock assumptions;
+retain decisions/filtered signals/C ledgers; and reference bounded B/A/buy-and-hold results.
+Strict unverified inputs block measurements; complete descriptive results stay INVESTIGATE.
+The index adapter accepts A sources, not C. D/E filters and full risk/statistical evaluation
+remain required work.
+
+```shell
+uv run --locked harns backtest-fundamental --source-run SECTOR_RUN_UUID \
+  --issuer-ref issuer:example --scope consolidated --currency TRY \
+  --margin-period-basis quarter --minimum-margin-change 0.02 \
+  --maximum-leverage-change 0 --max-statement-age-days 180 \
+  --issuer-release RELEASE_ID 2026-08-05T00:00:00+03:00 /private/references/issuer.manifest.json \
+  --assumed-full-close-time 18:10 --assumed-half-close-time 12:40 \
+  --descriptive --artifacts /private/references/research-artifacts
+```
+
+Settings above describe an unoptimized experiment, not instructor-mandated thresholds or
+verified publication/close times. Repeat --issuer-release for each distinct pinned import;
+use literal unknown when availability is unknown. No release is downloaded by this command.

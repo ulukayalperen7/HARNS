@@ -7,7 +7,8 @@ from uuid import UUID
 
 from harns.application.backtest_research import SmaBacktestConfig, run_sma_backtest
 from harns.application.research import CompletedRun, ResearchRepository
-from harns.application.snapshots import ArtifactStore, SnapshotManifest
+from harns.application.run_verification import ReproducedResearch
+from harns.application.snapshots import ArtifactStore
 from harns.application.verification import (
     RetainedArtifacts,
     artifact_ref,
@@ -20,34 +21,7 @@ from harns.domain.calendar import MarketCalendar
 from harns.domain.strategies import DailyBacktestConfig
 
 
-class _ReadOnlyResearch:
-    def __init__(self, repository: ResearchRepository, source: CompletedRun) -> None:
-        self.repository = repository
-        self.source = source
-        self.verified = False
-
-    def publish(self, manifest: SnapshotManifest) -> SnapshotManifest:
-        raise ValueError("baseline verification cannot publish snapshots")
-
-    def get_snapshot(self, snapshot_id: UUID) -> SnapshotManifest:
-        return self.repository.get_snapshot(snapshot_id)
-
-    def get_run(self, run_id: UUID) -> CompletedRun:
-        return self.repository.get_run(run_id)
-
-    def save_run(self, record: CompletedRun) -> CompletedRun:
-        if (
-            self.verified
-            or record.fingerprint != self.source.fingerprint
-            or record.snapshot_ids != self.source.snapshot_ids
-            or record.report != self.source.report
-        ):
-            raise ValueError("baseline reproduction does not match retained source run")
-        self.verified = True
-        return self.source
-
-
-def _config(value: object) -> SmaBacktestConfig:
+def parse_sma_config(value: object) -> SmaBacktestConfig:
     fields = require_fields(value, {"execution", "split_on", "fast_period", "slow_period"})
     execution = require_fields(
         fields["execution"],
@@ -143,10 +117,10 @@ def load_sma_backtest(
         calendar.digest,
     ):
         raise ValueError("comparison calendar must match baseline calendar")
-    config = _config(report["parameters"])
+    config = parse_sma_config(report["parameters"])
     stock = repository.get_snapshot(source.snapshot_ids[0])
     artifacts.read(stock.capture)
-    readonly = _ReadOnlyResearch(repository, source)
+    readonly = ReproducedResearch(repository, source)
     run_sma_backtest(
         source.attempt_id,
         stock.snapshot_id,

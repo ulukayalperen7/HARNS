@@ -103,6 +103,33 @@ def main(argv: Sequence[str] | None = None) -> int:
     comparison.add_argument("--descriptive", action="store_true")
     comparison.add_argument("--attempt-id", type=UUID)
     comparison.add_argument("--artifacts", type=Path, required=True)
+    fundamental = commands.add_parser(
+        "backtest-fundamental", help="Derive temporal fundamental Strategy C from a retained B run"
+    )
+    fundamental.add_argument("--source-run", type=UUID, required=True)
+    fundamental.add_argument("--issuer-ref", required=True)
+    fundamental.add_argument("--scope", required=True)
+    fundamental.add_argument("--currency", required=True)
+    fundamental.add_argument(
+        "--margin-period-basis",
+        choices=("quarter", "year_to_date", "annual", "trailing_twelve_months"),
+        required=True,
+    )
+    fundamental.add_argument("--minimum-margin-change", type=_finite_decimal, required=True)
+    fundamental.add_argument("--maximum-leverage-change", type=_finite_decimal, required=True)
+    fundamental.add_argument("--max-statement-age-days", type=int, required=True)
+    fundamental.add_argument(
+        "--issuer-release",
+        nargs=3,
+        action="append",
+        default=[],
+        metavar=("ID", "ASSUMED_AT_OR_UNKNOWN", "MANIFEST"),
+    )
+    fundamental.add_argument("--assumed-full-close-time", type=time.fromisoformat)
+    fundamental.add_argument("--assumed-half-close-time", type=time.fromisoformat)
+    fundamental.add_argument("--descriptive", action="store_true")
+    fundamental.add_argument("--attempt-id", type=UUID)
+    fundamental.add_argument("--artifacts", type=Path, required=True)
     sector = commands.add_parser(
         "backtest-sector", help="Derive course-peer Strategy B from a retained SMA run"
     )
@@ -341,6 +368,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "backtest-sma",
         "index-comparison",
         "backtest-sector",
+        "backtest-fundamental",
     }:
         from harns.interfaces.research import run_command
 

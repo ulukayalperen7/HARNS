@@ -1593,3 +1593,27 @@ proof, matches all96 packaged source modules and excludes private artifacts.
 
 Stored B-to-C bindings, completed-close decisions, source certification, D/E filters and
 full-course statistical/harness/model delivery remain required work.
+
+### Stored fundamental Strategy C verification — 2026-11-19
+
+The stored C slice adds26 workflow/CLI checks. Integrated isolated PostgreSQL verification
+passes1239 tests, Ruff lint/format and uncached strict mypy174. Missing application and CLI
+tests were observed RED before implementation. Source B/A reproduction uses read-only
+artifact/repository guards. Fixtures check exact all-pass fills, all-fail flat results,
+source forgery/mode/calendar/snapshot mismatch, publication-after-close exclusion, any
+required unknown blocking, independent source windows and hostile Decimal contexts.
+Zero-entry B periods require final-close fundamental readiness. Matching retries publish
+only C metadata and immutable replay returns the same report.
+
+Actual EREGL B sources reproduce before the C proof. No eligible issuer imports are supplied;
+full/research each retain three unknown admissions and suppress performance. The zero-entry
+OOS period also blocks on no_available_release rather than reporting a validated flat C
+result. Strict measurements stay unavailable; retries/replay are identical and B report
+bytes stay unchanged. No actual C investment performance or certified source availability
+is claimed. Clean archived source also passes1239 PostgreSQL tests. An offline installed
+wheel reproduces the blocked-source proof and matches all100 packaged source modules.
+Fresh whole-branch review and adversarial nested write/forgery checks found no actionable
+defects. Private captures, financial values and generated outputs stay outside Git.
+
+Complete actual issuer/accounting evidence, D/E filters, full scenario/statistical/risk
+validation and controlled harness/local-model delivery remain required work.
