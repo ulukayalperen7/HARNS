@@ -2,6 +2,7 @@
 
 import json
 import re
+from decimal import Decimal, DecimalException
 from hashlib import sha256
 
 from harns.application.snapshots import ArtifactRef, ArtifactStore
@@ -17,6 +18,16 @@ def require_string(value: object) -> str:
     if not isinstance(value, str):
         raise ValueError("evidence requires a string")
     return value
+
+
+def require_decimal(value: object) -> Decimal:
+    try:
+        result = Decimal(require_string(value))
+    except DecimalException as error:
+        raise ValueError("evidence requires a finite decimal string") from error
+    if not result.is_finite():
+        raise ValueError("evidence requires a finite decimal string")
+    return result
 
 
 def retain_verified(payload: bytes, artifacts: ArtifactStore) -> ArtifactRef:

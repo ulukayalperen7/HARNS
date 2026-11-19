@@ -16,7 +16,8 @@ not selected. Application/domain modules stay independent of the future desktop 
 - Strict local issuer transcription import and read-only replay verification.
 - Explicit unverified issuer/time attachments with strict/cutoff exclusion gates.
 
-Latest integrated verification: 1127 tests with isolated PostgreSQL; Linux/Windows/PG CI.
+Latest integrated verification: 1181 tests with isolated PostgreSQL; Linux/Windows/PG CI
+is required on each proposed merge.
 This is implementation evidence, not certification of provider data or course completion.
 
 ## Execution queue
@@ -28,7 +29,7 @@ This is implementation evidence, not certification of provider data or course co
 | 3 | News and speech | Local news/WebVTT claims and genuine Fed proof implemented; retrieval/harness integration and approval unresolved; no approved list supplied |
 | 4 | Scenario completion | Stored indicators and exact frozen course peer labels implemented; historical identity bindings, full event families, integrated fundamentals/macro and four complete reports pending |
 | 5 | Statistical evaluation | Wilson/Holm primitives implemented; scenario samples/splits, dependence, regimes and report integration pending |
-| 6 | Strategy backtests | Daily execution/SMA A, buy-and-hold and separate aligned index comparison implemented; B–E filters, portfolios and full risk validation pending |
+| 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer entry filter B, buy-and-hold and separate A/index comparison implemented; C–E filters, portfolios and full risk validation pending |
 | 7 | Harness and MCP | Pending: deterministic workflow catalogue, validation/state permissions, committed evidence, safe actions and bounded tool adapters |
 | 8 | Review and memory | Pending: append-only human review/events and temporal/episodic/procedural evidence with replay |
 | 9 | Local LLM data/evaluation | Pending: document/time-aware splits, held-out permutations, numerical/tool/rule metrics, unchanged base-model baseline |

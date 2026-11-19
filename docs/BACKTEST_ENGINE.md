@@ -60,6 +60,10 @@ allowed) and exits after crossing strictly below. Missing/unready consecutive av
 break signal comparison. Full archived history warms features, while each execution
 window starts flat and consumes only signals inside that window.
 
+Each window requires at least one ready consecutive SMA comparison. Insufficient warm-up
+blocks measurements with `no_ready_sma_comparison_in_window`; a ready strategy with no
+crossovers remains a valid flat evaluation.
+
 Full, research and chronological OOS windows are evaluated separately with equal initial
 capital. Research ends before split_on and OOS starts there. No position or pending order
 crosses between these independent windows. This is not a claim of an untouched holdout or
@@ -88,6 +92,41 @@ configuration uses HARNS_DATABASE_URL. Strict unverified sources block measureme
 blocked/incomplete partition gives ANALYSIS_UNSAFE. Complete descriptive evaluations remain
 INVESTIGATE and preserve source/time/corporate-action/tradability limitations.
 
-Sector/issuer/macro/context filters B–E, an aligned XU100 comparator, multi-instrument
-portfolio policies, full risk/statistical validation and controlled tool/harness exposure
-remain required work. This pilot does not certify course backtest completion.
+An aligned XU100 comparison is available separately; see [course/index evidence](COURSE_AND_INDEX.md).
+Issuer/macro/context filters C–E, multi-instrument portfolio policies, full risk/statistical
+validation and controlled tool/harness exposure remain required work. These pilots do not
+certify course backtest completion.
+
+## Stored sector Strategy B pilot
+
+`application.sector_research.run_sector_backtest` reproduces a retained SMA source run
+read-only, then filters its entries. `analytics.sector_filter` owns the fixed predicate:
+the target trailing simple return minus the median of all selected peer returns must
+be at most the negative configured minimum lag, and the peer median must be positive.
+This is an explicit experimental rule, not a universal catch-up criterion.
+
+The course configuration fixes the exact peer group. Every peer has an explicit snapshot
+binding; no automatic broader-sector substitution or shrinking of the selected group is
+allowed. Code aliases are lexical checks and do not certify historical identity. A
+singleton blocks evaluation. One peer is permitted with a retained limitation. Target and
+all peers require every scheduled close in the lookback window; missing/unready evidence
+is unknown, not a failed or passing decision. Unknown entries are suppressed with reasons;
+wholly unknown entry evidence blocks metrics. A source readiness/quality block also blocks B.
+
+Only entry admission changes. Technical exits, costs, stop, sizing and independent windows
+come from A. Passing entries use the same next-open engine; ready zero-entry windows may
+validly stay flat. Reports retain decisions, selected-peer coverage, filtered signals and
+B ledgers, plus scalar A/buy-and-hold comparisons referencing the source ledgers. A and
+its index comparison are unchanged. The index adapter currently accepts SMA A sources.
+
+```shell
+uv run --locked harns backtest-sector --source-run SMA_RUN_UUID \
+  --cohort-ref /private/references/course.ref.json --target-code EREGL \
+  --peer KRDMD=PEER_SNAPSHOT_UUID --lookback 20 --minimum-lag 0.05 \
+  --descriptive --artifacts /private/references/research-artifacts
+```
+
+The reference file contains only the retained cohort artifact's key/digest/size. CLI output
+is bounded metrics/entry counts and run refs; full evidence stays in immutable artifacts.
+Strict unverified sources/classifications suppress measurements. Complete descriptive
+results remain INVESTIGATE without upgrading point-in-time eligibility or making advice.

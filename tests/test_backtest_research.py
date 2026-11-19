@@ -249,7 +249,11 @@ def test_unready_warmup_and_pre_window_cross_do_not_create_entries(tmp_path: Pat
         calendar=bist_calendar(),
         descriptive=True,
     )
-    assert json.loads(artifacts.read(run.report))["periods"]["full"]["strategy"]["fills"] == []
+    report = json.loads(artifacts.read(run.report))
+    assert report["analytical_state"] == "ANALYSIS_UNSAFE"
+    for period in report["periods"].values():
+        assert period["strategy"] is None and period["benchmark"] is None
+        assert "no_ready_sma_comparison_in_window" in period["blocked_reasons"]
 
 
 def test_pinned_retry_replay_conflict_and_verified_report(tmp_path: Path) -> None:

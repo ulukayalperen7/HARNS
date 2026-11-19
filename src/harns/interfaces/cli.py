@@ -103,6 +103,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     comparison.add_argument("--descriptive", action="store_true")
     comparison.add_argument("--attempt-id", type=UUID)
     comparison.add_argument("--artifacts", type=Path, required=True)
+    sector = commands.add_parser(
+        "backtest-sector", help="Derive course-peer Strategy B from a retained SMA run"
+    )
+    sector.add_argument("--source-run", type=UUID, required=True)
+    sector.add_argument("--cohort-ref", type=Path, required=True)
+    sector.add_argument("--target-code", required=True)
+    sector.add_argument("--peer", action="append", default=[])
+    sector.add_argument("--lookback", type=int, required=True)
+    sector.add_argument("--minimum-lag", type=_finite_decimal, required=True)
+    sector.add_argument("--descriptive", action="store_true")
+    sector.add_argument("--attempt-id", type=UUID)
+    sector.add_argument("--artifacts", type=Path, required=True)
     prices = commands.add_parser("prices", help="Acquire and validate daily Yahoo history")
     prices.add_argument("symbol")
     prices.add_argument("--start", type=date.fromisoformat, required=True)
@@ -328,6 +340,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "indicators",
         "backtest-sma",
         "index-comparison",
+        "backtest-sector",
     }:
         from harns.interfaces.research import run_command
 
