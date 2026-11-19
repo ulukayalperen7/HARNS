@@ -878,6 +878,11 @@ It should not be used as the only metric.
 
 Assumptions, sampling frequency, and risk-free-rate treatment should be explicit if used in the final report.
 
+The [implemented reproduced-ledger metrics](STRATEGY_METRICS.md) freeze those conventions
+in a separate A/B/C/D evaluation. They include session sample volatility, optional explicit
+reference Sharpe, close drawdown/duration, closed-trade distributions/profit factor and
+close exposure. No implicit risk-free rate or dependence-corrected annualization is claimed.
+
 ---
 
 ## 33. Event Study vs Full Trading Backtest

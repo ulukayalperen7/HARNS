@@ -89,6 +89,22 @@ def run_command(arguments: argparse.Namespace) -> int:
         if arguments.command == "replay":
             print(json.dumps(replay_run(arguments.run_id, artifacts, repository)))
             return 0
+        if arguments.command == "strategy-metrics":
+            from harns.analytics.performance import PerformanceConfig
+            from harns.application.performance_research import run_performance
+
+            run = run_performance(
+                arguments.attempt_id or uuid4(),
+                arguments.source_run,
+                PerformanceConfig(arguments.sessions_per_year, arguments.risk_free_per_session),
+                artifacts,
+                repository,
+                calendar=bist_calendar(),
+                descriptive=arguments.descriptive,
+            )
+            report = replay_run(run.run_id, artifacts, repository)
+            print(json.dumps({"run_id": str(run.run_id), "report": report}))
+            return 1 if report["analytical_state"] == "ANALYSIS_UNSAFE" else 0
         if arguments.command == "technical-events":
             from harns.analytics.technical_events import TechnicalEventConfig
             from harns.application.technical_event_research import run_technical_events

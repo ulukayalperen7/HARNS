@@ -272,6 +272,55 @@ def test_technical_catalogue_cli_persists_and_replays_across_connections(
     assert report["workflow"] == "technical_event_catalog_study"
 
 
+def test_strategy_metrics_cli_persists_without_an_implicit_risk_free_rate(
+    postgres_store: PostgresResearchStore,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import json
+
+    import harns.interfaces.research as composition
+    from harns.application.backtest_research import run_sma_backtest
+    from harns.interfaces.cli import main
+    from tests.test_backtest_research import fixture
+
+    store, _, snapshot, config = fixture(tmp_path)
+    postgres_store.publish(snapshot)
+    source = run_sma_backtest(
+        uuid4(),
+        snapshot.snapshot_id,
+        config,
+        store,
+        postgres_store,
+        calendar=bist_calendar(),
+        descriptive=True,
+    )
+    monkeypatch.setenv("HARNS_DATABASE_URL", postgres_store.dsn)
+    monkeypatch.setattr(composition, "PostgresResearchStore", lambda dsn: postgres_store)
+    args = [
+        "strategy-metrics",
+        "--source-run",
+        str(source.run_id),
+        "--sessions-per-year",
+        "252",
+        "--attempt-id",
+        str(uuid4()),
+        "--descriptive",
+        "--artifacts",
+        str(tmp_path),
+    ]
+    assert main(args) == 0
+    first = json.loads(capsys.readouterr().out)
+    assert main(args) == 0
+    assert json.loads(capsys.readouterr().out) == first
+    metrics = first["report"]["periods"]["full"]["strategy"]
+    assert (
+        metrics["sharpe_reason"] == "risk_free_not_supplied" and metrics["session_sharpe"] is None
+    )
+    assert first["report"]["periods"]["full"]["buy_and_hold"] is not None
+
+
 def test_disclosure_reaction_persists_and_replays_across_connections(
     postgres_store: PostgresResearchStore, tmp_path: Path
 ) -> None:

@@ -213,6 +213,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     technical.add_argument("--descriptive", action="store_true")
     technical.add_argument("--attempt-id", type=UUID)
     technical.add_argument("--artifacts", type=Path, required=True)
+    metrics = commands.add_parser(
+        "strategy-metrics", help="Measure reproduced A-D ledgers under explicit risk conventions"
+    )
+    metrics.add_argument("--source-run", type=UUID, required=True)
+    metrics.add_argument("--sessions-per-year", type=int, required=True)
+    metrics.add_argument("--risk-free-per-session", type=_finite_decimal)
+    metrics.add_argument("--descriptive", action="store_true")
+    metrics.add_argument("--attempt-id", type=UUID)
+    metrics.add_argument("--artifacts", type=Path, required=True)
     reversal = commands.add_parser("reversal", help="Run a pinned lower-band technical event study")
     reversal.add_argument("--snapshot", type=UUID, required=True)
     reversal.add_argument("--start", type=date.fromisoformat, required=True)
@@ -434,6 +443,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "weekday",
         "reversal",
         "technical-events",
+        "strategy-metrics",
         "disclosure-reaction",
         "replay",
         "fx-stock-relationship",
