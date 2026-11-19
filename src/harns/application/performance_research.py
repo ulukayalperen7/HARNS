@@ -8,7 +8,6 @@ from uuid import UUID, uuid4
 from harns.analytics.arithmetic import financial_arithmetic
 from harns.analytics.performance import (
     PerformanceConfig,
-    PerformanceInput,
     PerformanceResult,
     measure_performance,
 )
@@ -16,13 +15,13 @@ from harns.application.backtest_research import SmaBacktestConfig
 from harns.application.backtest_verification import load_sma_backtest
 from harns.application.fundamental_verification import load_fundamental_backtest
 from harns.application.macro_verification import load_macro_backtest
+from harns.application.performance_ledger import performance_ledger
 from harns.application.research import CompletedRun, ResearchRepository
 from harns.application.sector_verification import load_sector_backtest
 from harns.application.snapshots import ArtifactStore, canonical_json
 from harns.application.verification import (
     artifact_ref,
     read_json,
-    require_decimal,
     require_fields,
     require_string,
     retain_verified,
@@ -78,45 +77,8 @@ def _benchmark_ledger(
 
 
 def _measure(raw: object, initial: Decimal, config: PerformanceConfig) -> PerformanceResult | None:
-    if raw is None:
-        return None
-    if not isinstance(raw, dict):
-        raise ValueError("backtest ledger must be an object")
-    if raw.get("status") != "complete":
-        return None
-    equity, trades, fills = raw.get("equity"), raw.get("trades"), raw.get("fills")
-    if not all(isinstance(rows, list) for rows in (equity, trades, fills)):
-        raise ValueError("complete backtest ledger vectors required")
-    assert isinstance(equity, list) and isinstance(trades, list) and isinstance(fills, list)
-    quantities = []
-    marks = []
-    for row in equity:
-        fields = require_fields(row, {"session_date", "cash", "quantity", "close", "equity"})
-        quantity = fields["quantity"]
-        if type(quantity) is not int:
-            raise ValueError("integer closing quantity required")
-        quantities.append(quantity)
-        marks.append(require_decimal(fields["equity"]))
-    pnls, returns, commissions = [], [], []
-    for raw_trade in trades:
-        trade = require_fields(raw_trade, {"entry", "exit", "pnl", "return_fraction"})
-        pnls.append(require_decimal(trade["pnl"]))
-        returns.append(require_decimal(trade["return_fraction"]))
-    for fill in fills:
-        if not isinstance(fill, dict):
-            raise ValueError("fill object required")
-        commissions.append(require_decimal(fill.get("commission")))
-    return measure_performance(
-        PerformanceInput(
-            initial,
-            tuple(marks),
-            tuple(quantities),
-            tuple(pnls),
-            tuple(returns),
-            tuple(commissions),
-        ),
-        config,
-    )
+    data = performance_ledger(raw, initial)
+    return measure_performance(data, config) if data is not None else None
 
 
 def run_performance(

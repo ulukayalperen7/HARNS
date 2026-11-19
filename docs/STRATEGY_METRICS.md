@@ -58,7 +58,9 @@ requirements block the strategy. A null strategy is never reported as zero-retur
 Source assessment and false historical eligibility remain visible and are not upgraded by
 metric calculation. Retry and stored-view replay use the existing immutable run repository.
 
-These metrics do not complete portfolio simulation, dependence-aware/regime robustness,
+The [fixed-capital sleeve aggregation](FIXED_CAPITAL_PORTFOLIO.md) measures summed
+verified wealth separately, without shared sizing, cash transfers or rebalancing.
+These metrics do not complete shared portfolio risk simulation, dependence-aware/regime robustness,
 source coverage or the full course comparison. They do not integrate the deferred harness
 or train a model. Price-only wealth still excludes dividend cash credits and inherits
 the recorded corporate-action/tradability/source-vintage limitations.

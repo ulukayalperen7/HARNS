@@ -229,6 +229,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     metrics.add_argument("--descriptive", action="store_true")
     metrics.add_argument("--attempt-id", type=UUID)
     metrics.add_argument("--artifacts", type=Path, required=True)
+    portfolio = commands.add_parser(
+        "strategy-portfolio", help="Sum verified equal-capital single-stock sleeves"
+    )
+    portfolio.add_argument("--source-run", type=UUID, action="append", required=True)
+    portfolio.add_argument("--descriptive", action="store_true")
+    portfolio.add_argument("--attempt-id", type=UUID)
+    portfolio.add_argument("--artifacts", type=Path, required=True)
     stability = commands.add_parser(
         "strategy-stability", help="Diagnose reproduced daily returns under explicit lag/lookback"
     )
@@ -480,6 +487,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "reversal",
         "technical-events",
         "strategy-metrics",
+        "strategy-portfolio",
         "strategy-stability",
         "strategy-market-regimes",
         "report-package",

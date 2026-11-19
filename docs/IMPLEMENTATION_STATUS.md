@@ -27,7 +27,7 @@ Bounded single-session/wider-window requeries retain the April9 gaps for two sam
 affected stocks, with a complete control; provider-versus-SDK cause remains unresolved.
 The inspected2026 partition is chronological OOS, not a certified untouched holdout.
 
-Latest local verification: 1606 tests with isolated PostgreSQL; Linux/Windows/PG CI
+Latest local verification: 1631 tests with isolated PostgreSQL; Linux/Windows/PG CI
 is required on each proposed merge.
 This is implementation evidence, not certification of provider data or course completion.
 
@@ -48,6 +48,9 @@ not inferred. Unrequested summaries preserve existing source-report bytes.
 Explicit [index-reference conditions](MARKET_REGIMES.md) group reproduced A–D daily
 returns by prior trend and volatility, retaining unknown contexts and source gates.
 Executed38-source checks do not certify full market/liquidity/macro regimes.
+Fixed-capital [sleeve portfolios](FIXED_CAPITAL_PORTFOLIO.md) sum verified net wealth
+without missing-member fill or cash transfers. The30-stock full path is unavailable;
+all30 inspected2026 paths aggregate. This does not implement shared portfolio risk rules.
 
 The user schedules harness integration and LLM training separately. Finish deterministic
 scenario coverage, statistical/backtest evaluation and inspectable research reports first.
@@ -63,7 +66,7 @@ reports pass. Desktop delivery remains subsequent work.
 | 3 | News and speech | Local news/WebVTT import, exact read-only reproduction and bounded temporal observed selection implemented with genuine Fed proof; approval, committed evidence/harness and E integration remain unresolved; no approved list supplied |
 | 4 | Scenario completion | Stored indicators, exact frozen course peers and complete22-family causal technical catalogue implemented; historical identity bindings, integrated fundamentals/macro and four complete reports pending |
 | 5 | Statistical evaluation | Wilson/Holm primitives, technical IS/OOS censoring/nominal bounds/nonoverlap sensitivity, catch-up chronology, reproduced strategy Newey–West diagnostics and prior index trend/volatility groups implemented; other scenario inference and full market-regime validation pending |
-| 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer B, temporal C, macro D, buy-and-hold, A/index and reproduced-ledger risk/trade/stability diagnostics implemented; actual C/D evidence remains blocked, E, portfolios and full market-regime validation pending |
+| 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer B, temporal C, macro D, buy-and-hold, A/index, reproduced-ledger diagnostics and fixed-capital sleeve aggregation implemented; actual C/D evidence remains blocked, E, shared portfolio risk rules and full market-regime validation pending |
 | 7 | Harness and MCP | Bounded in-process pinned tool execution and real context admission audit implemented; durable lifecycle, scenario catalogue, state permissions, committed evidence, safe actions and MCP remain pending |
 | 8 | Review and memory | Pending: append-only human review/events and temporal/episodic/procedural evidence with replay |
 | 9 | Local LLM data/evaluation | Pending: document/time-aware splits, held-out permutations, numerical/tool/rule metrics, unchanged base-model baseline |
