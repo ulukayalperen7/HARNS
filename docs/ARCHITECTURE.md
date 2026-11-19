@@ -586,6 +586,12 @@ verifies source/selection reproduction; `interfaces/inflation_context.py` return
 active summaries. Unknown release times and stale active observations cannot supply current
 CPI evidence. Historical eligibility remains false.
 
+`application/macro_bundle.py` composes verified same-window FX/policy/CPI context into five
+required current-state components. It checks FX observation age, preserves policy effective
+state semantics and CPI's own gates, and retains source refs/warnings. Missing components
+block complete-context status. Its CLI returns bounded components. This does not implement
+Strategy D admission, full historical coverage or controlled MCP exposure.
+
 `analytics/fx_relationship.py` computes paired adjacent-session simple returns and guarded
 descriptive Pearson association. `application/fx_stock_research.py` composes retained
 macro verification, completed-session clocks, shared price gates and immutable run

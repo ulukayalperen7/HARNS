@@ -14,7 +14,13 @@ from harns.application.verification import (
     require_string,
     retain_verified,
 )
-from harns.data.policy import FED_YEARS, PARSER_VERSION, parse_cbrt_policy, parse_fed_policy
+from harns.data.policy import (
+    FED_YEARS,
+    MAX_PAYLOAD_BYTES,
+    PARSER_VERSION,
+    parse_cbrt_policy,
+    parse_fed_policy,
+)
 from harns.domain.policy import PolicyHistory
 from harns.domain.reference import instant
 
@@ -129,6 +135,8 @@ def load_policy(manifest: bytes, artifacts: ArtifactStore) -> tuple[PolicyImport
         artifact_ref(document["capture"]),
         artifact_ref(document["report"]),
     )
+    if imported.capture.size > MAX_PAYLOAD_BYTES or imported.report.size > 16 * 1024 * 1024:
+        raise ValueError("policy source artifact size limit")
     payload = artifacts.read(imported.capture)
     artifacts.read(imported.report)
     reproduced = import_policy(

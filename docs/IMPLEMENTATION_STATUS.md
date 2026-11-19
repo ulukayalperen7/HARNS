@@ -16,7 +16,7 @@ not selected. Application/domain modules stay independent of the future desktop 
 - Strict local issuer transcription import and read-only replay verification.
 - Explicit unverified issuer/time attachments with strict/cutoff exclusion gates.
 
-Latest integrated verification: 1283 tests with isolated PostgreSQL; Linux/Windows/PG CI
+Latest integrated verification: 1306 tests with isolated PostgreSQL; Linux/Windows/PG CI
 is required on each proposed merge.
 This is implementation evidence, not certification of provider data or course completion.
 
@@ -25,7 +25,7 @@ This is implementation evidence, not certification of provider data or course co
 | Order | Deliverable | State / acceptance |
 |---|---|---|
 | 1 | Issuer period changes | Implemented guarded prior-year differences and optional artifacts; real-source comparability remains unresolved |
-| 2 | Macro/context inputs | FX context and stored stock associations, policy/Fed effective-state selection and temporal CPI selection implemented; actual CPI release/vintage evidence and combined runtime composition pending |
+| 2 | Macro/context inputs | FX, policy/Fed and temporal CPI selection plus verified five-component current macro composition implemented; actual CPI release/vintage evidence, strategy D admission and controlled tool exposure pending |
 | 3 | News and speech | Local news/WebVTT claims and genuine Fed proof implemented; retrieval/harness integration and approval unresolved; no approved list supplied |
 | 4 | Scenario completion | Stored indicators and exact frozen course peer labels implemented; historical identity bindings, full event families, integrated fundamentals/macro and four complete reports pending |
 | 5 | Statistical evaluation | Wilson/Holm primitives implemented; scenario samples/splits, dependence, regimes and report integration pending |

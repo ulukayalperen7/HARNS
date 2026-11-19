@@ -34,4 +34,4 @@ MACRO_CONTEXT/ARCHITECTURE/DEVELOPMENT/IMPLEMENTATION_STATUS documentation.
 - [x] Bounded CLI and sanitized-error tests RED then GREEN.
 - [x] Actual retained CPI missing-availability proof and offline installed parity.
 - [x] Full PG/lint/types, clean archive/package and fresh whole-branch review.
-- [ ] Current-head CI and authorized merge.
+- [x] Current-head CI and authorized merge.
