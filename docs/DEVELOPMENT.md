@@ -1132,3 +1132,8 @@ The retained schema-1 evidence hash is unchanged. Full source/fact artifacts rem
 ignored local data. These checks establish the observed shapes only; accounting basis,
 publication/revision verification, canonical mappings, ratios and price reaction remain
 unimplemented and historical eligibility remains false.
+
+Clean tracked-source sdist/wheel builds contain the normalizer and import orchestration
+byte-for-byte and exclude private HTML/PDF/generated/Finder files. An isolated installed
+wheel runs the retained 2026 filing import with offline dependencies, producing the
+schema-2 evidence-only manifest with 20 observations and three exclusions.

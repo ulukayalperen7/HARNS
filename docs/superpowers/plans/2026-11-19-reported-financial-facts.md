@@ -16,4 +16,5 @@ comparative vintage leakage, unknown accounting basis and immutable source linka
 - [x] Negative/ambiguous source, numeric precision and lineage regressions.
 - [x] Two retained-file CLI proof; full PostgreSQL suite/lint/types/docs.
 - [x] Fresh independent review and RED/GREEN dimensional-context fix.
-- [ ] Clean build/installed import; publish/check/integrate authorized PR.
+- [x] Clean build and isolated offline installed import.
+- [ ] Publish/check/integrate authorized PR.
