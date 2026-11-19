@@ -22,11 +22,16 @@ class LocalArtifacts:
     def read(self, ref: ArtifactRef) -> bytes:
         if re.fullmatch(r"[0-9a-f]{64}", ref.key) is None or ref.key != ref.digest:
             raise ArtifactError("invalid artifact key")
+        if type(ref.size) is not int or ref.size < 0:
+            raise ArtifactError("invalid artifact size")
         path = self.root / ref.key
         try:
             if path.is_symlink():
                 raise ArtifactError("artifact must not be a symlink")
-            payload = path.read_bytes()
+            with path.open("rb") as stream:
+                if os.fstat(stream.fileno()).st_size != ref.size:
+                    raise ArtifactError("artifact integrity mismatch")
+                payload = stream.read(ref.size + 1)
         except OSError as error:
             raise ArtifactError("artifact unavailable") from error
         if len(payload) != ref.size or sha256(payload).hexdigest() != ref.digest:
