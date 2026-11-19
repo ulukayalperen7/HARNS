@@ -186,6 +186,11 @@ reported observations through ArtifactStore; `interfaces/disclosures.py` compose
 canonical fundamentals/research runs. Canonical mappings and visibility gates remain
 separate from preserving source-reported observations.
 
+`analytics/disclosure.py` measures horizon close returns from explicit session-close
+instants and publication/known-time event inputs. It has no provider, artifact or SQL
+dependency and grants no source eligibility. Import/workflow composition, verified price
+semantics, comparable fundamental changes and canonical visibility remain separate work.
+
 ```text
 interfaces -> application/harness
 application/harness -> research/scenarios, strategies, historical evaluation, evidence

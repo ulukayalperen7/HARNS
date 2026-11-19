@@ -1137,3 +1137,21 @@ Clean tracked-source sdist/wheel builds contain the normalizer and import orches
 byte-for-byte and exclude private HTML/PDF/generated/Finder files. An isolated installed
 wheel runs the retained 2026 filing import with offline dependencies, producing the
 schema-2 evidence-only manifest with 20 observations and three exclusions.
+
+### Disclosure price-reaction core verification — 2026-11-19
+
+The pure calculator has 41 authored tests; the full suite passes 374 tests with isolated
+PostgreSQL 17. Ruff lint/format and strict uncached mypy pass. Hand-priced fixtures verify
+stock/index/peer-median horizon returns and differences. Explicit intraday, exact-close,
+after-close, weekend and supplied early-close cases pin event anchors. The cutoff excludes
+unfinished closes and incomplete horizons; missing intermediate prices or an absent
+fixed peer cannot silently change the comparison. Unknown/ineligible/future disclosures
+have no measurements. Naive times, duplicate disclosure/peer identities, unordered dates/
+close instants, invalid horizons and nonpositive/nonfinite/null prices are rejected.
+
+UTC-equivalent and DST-fold instants, hostile ambient Decimal context, altered future
+prices and appended future sessions are checked. A null-price regression was observed
+RED before explicit present-cell validation and GREEN with it. No provider/model/network,
+SQL, CLI, new dependency or imported evidence eligibility change is introduced. This
+does not implement comparable financial changes, event-study significance, source-time/
+revision certification, executable fills or the stored Scenario 4 workflow.
