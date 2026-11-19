@@ -31,6 +31,9 @@ Latest local verification: 1631 tests with isolated PostgreSQL; Linux/Windows/PG
 is required on each proposed merge.
 This is implementation evidence, not certification of provider data or course completion.
 
+The [deterministic acceptance boundary](DETERMINISTIC_ACCEPTANCE.md) records the executed
+five-question rehearsal, strategy/portfolio checks and remaining source/integration gates.
+
 ## Active scope
 
 The [five sample-question contracts](COURSE_QUESTION_CONTRACTS.md) fix calculation
