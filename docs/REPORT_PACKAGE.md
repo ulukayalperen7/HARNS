@@ -18,7 +18,7 @@ roles and up to4 performance runs:
 ```
 
 These are placeholders for the exact existing artifact reference/run identity, not
-values accepted by the parser. Role1 accepts catch-upv3/v4/v5, role2 weekdayv1/v2, role3 the
+values accepted by the parser. Role1 accepts catch-upv3/v4/v5/v6, role2 weekdayv1/v2, role3 the
 22-family technical cataloguev1/v2, and role4 disclosure reactionsv1/v2/v3. Performance
 views accept the separate reproduced-strategy-metricsv1 report. Unsupported roles,
 versions, duplicate runs or mismatched snapshot/run references fail explicitly.
@@ -61,13 +61,16 @@ Bounds describe source-request windows, not proof of complete data within those 
 Date/aware-instant cutoffs must lie within the declared BIST study dates; naive disclosure
 cutoffs are rejected. Earlier/later sources are not silently relabeled.
 
-Package rendering2 preserves each declared split from weekday/technical parameters or
+Package rendering2 preserves each declared split from partitioned catch-up/weekday/technical parameters or
 the performance out-of-sample start. Sources without a declared split remain unspecified;
-catch-up and disclosure reports do not acquire one. The manifest's split_alignment lists
+unpartitioned catch-up and disclosure reports do not acquire one. The manifest's split_alignment lists
 participants and distinguishes no declaration, one declaration, matching dates and differing
 dates. It is separate from start/cutoff window_alignment. Matching dates establish neither
 equal coverage nor an untouched holdout. Inspected chronological OOS outcomes cannot supply
 fresh held-out validation; repeated export establishes reproducibility only.
+Catch-up6 views preserve both period blocks and their nominal intervals, without pooling
+counts or recomputing source measurements. Other accepted catch-up source contracts retain
+their own tables and reference definitions.
 
 Even four supplied views retain course_complete=False and false point-in-time eligibility.
 Missing/blocked outcomes remain unavailable, not zero. Price reactions alone do not

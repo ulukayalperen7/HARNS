@@ -202,6 +202,7 @@ def run_command(arguments: argparse.Namespace) -> int:
             repository,
             calendar=bist_calendar(),
             descriptive=arguments.descriptive,
+            split=arguments.split,
         )
         report = replay_run(run.run_id, artifacts, repository)
         print(json.dumps({"run_id": str(run.run_id), "report": report}))

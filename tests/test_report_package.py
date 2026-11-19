@@ -165,6 +165,51 @@ def test_current_catchup_view_exposes_reference_without_peer_label(tmp_path: Pat
     assert "reference_return" in view and "peer_return" not in view
 
 
+@pytest.mark.parametrize("corruption", [None, "missing_split", "period_start"])
+def test_partitioned_catchup_view_exposes_periods_uncertainty_and_declared_split(
+    tmp_path: Path,
+    corruption: str | None,
+) -> None:
+    store, repo, index, _ = package_inputs(tmp_path, all_scenarios=True)
+    bindings = json.loads(index)
+    binding = next(r for r in bindings["scenario_runs"] if r["scenario"] == 1)
+    source = repo.get_run(UUID(binding["run_id"]))
+    partitioned = run_catchup(
+        uuid4(),
+        source.snapshot_ids,
+        CatchUpConfig(date(2026, 1, 5), date(2026, 1, 23), lookback=2),
+        store,
+        repo,
+        calendar=bist_calendar(),
+        descriptive=True,
+        split=date(2026, 1, 15),
+    )
+    binding["run_id"] = str(partitioned.run_id)
+    if corruption is not None:
+        document = json.loads(store.read(partitioned.report))
+        if corruption == "missing_split":
+            del document["parameters"]["split"]
+        else:
+            document["measurements"]["periods"][1]["start"] = "2026-01-16"
+        repo.runs[partitioned.run_id] = replace(
+            partitioned, report=store.put(canonical_json(document))
+        )
+        with pytest.raises(ValueError, match="split"):
+            build_report_package(uuid4(), canonical_json(bindings), store, repo)
+        return
+    run = build_report_package(uuid4(), canonical_json(bindings), store, repo)
+    target = tmp_path / "split-export"
+    export_report_package(run.run_id, store, repo, target)
+    view = (target / "scenario_1.md").read_text()
+    assert "in_sample" in view and "out_of_sample" in view
+    assert "positive_relative_interval" in view and "gap_closure_interval" in view
+    assert "reference_return" in view and "Reference definition:" in view
+    manifest = json.loads((target / "manifest.json").read_bytes())
+    assert manifest["views"]["scenario_1"]["source_split"] == "2026-01-15"
+    assert manifest["split_alignment"]["sources"]["scenario_1"] == "2026-01-15"
+    assert (target / "scenario_1.json").read_bytes() == store.read(partitioned.report)
+
+
 def package_inputs(tmp_path: Path, *, all_scenarios: bool = False):  # type: ignore[no-untyped-def]
     store, repo, ids, refs, config, assumptions = inputs(tmp_path)
     names = ("TUPRS", "XU100", "EREGL", "KRDMD")

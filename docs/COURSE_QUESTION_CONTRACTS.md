@@ -40,6 +40,9 @@ completed selected events; nonclosure is not a population false-positive rate.
 Catch-up source contract5/calculation3 stores the chosen reference in parameters and
 `reference_definition`, with ranking field `reference_return`. Stored3/4 reports retain
 their own definitions and rendering. Report packaging does not recompute financial results.
+An explicit `--split` selects contract6/calculation4 with separate IS/OOS results,
+boundary-censored horizons, independent selection suppression and nominal completed-event
+intervals. It preserves the same declared reference/selection rules in both partitions.
 
 ## Shared source and acceptance gates
 

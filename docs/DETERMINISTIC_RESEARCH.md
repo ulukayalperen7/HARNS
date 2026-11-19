@@ -56,6 +56,30 @@ and 2 for an operational/input failure. A blocked research result has a run ID a
 be replayed; it is distinct from a crashed operation. Database error strings are not
 printed because they may contain connection secrets.
 
+### Chronological catch-up evaluation
+
+Optional `--split 2026-01-01` selects source contract6/calculation4. Without it, source5
+retains the unpartitioned contract and exact output semantics. The split must satisfy
+`start < split <= as_of`. Two independently selected periods retain the same reference,
+lookback, threshold and horizons: IS ends before the split, OOS starts at the split.
+Historical price warmup is available in OOS; IS suppression state is not carried into it.
+IS outcomes crossing the split remain incomplete and cannot enter summary denominators.
+Their `incomplete_horizon` reason describes the period's cutoff rather than source absence.
+
+Each period preserves its ranking, selected events, exclusions, suppression count and
+per-horizon summaries. Nominal95% Wilson references separately describe positive relative
+returns and full gap closures using completed selected events; zero completed samples
+retain unavailable bounds. No universal sample threshold, p-value, independence, stable
+effect or candidate certification follows. Common dates/peers and selected events can be
+dependent. The inspected2026 partition is chronological OOS, not an untouched holdout.
+
+Executed fixed retail-group proof over2024-01-01–2026-09-10 with split2026-01-01 retains
+20-session lookback,5% lag and5/10/20-session horizons. Target-excluded references select
+32 IS/11 OOS events; inclusive selected-group medians select22/5. Counts combine the three
+targets, not independent observations. Both strict paths remain blocked. Four stored
+study/report packages preserve source JSON, retry identity and read-only source replay;
+actual captures, returns and generated exports remain private outside Git.
+
 ## Strict and descriptive modes
 
 Strict mode is the default. Current acquisition has no verified session close,

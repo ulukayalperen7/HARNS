@@ -9,7 +9,12 @@ from hashlib import sha256
 from typing import Protocol
 from uuid import UUID, uuid4
 
-from harns.analytics.catchup import CatchUpConfig, analyze_catchup
+from harns.analytics.catchup import (
+    PARTITION_WARNINGS,
+    CatchUpConfig,
+    analyze_catchup,
+    analyze_catchup_partitions,
+)
 from harns.application.snapshots import (
     ArtifactRef,
     ArtifactStore,
@@ -17,6 +22,7 @@ from harns.application.snapshots import (
     canonical_json,
 )
 from harns.domain.calendar import CalendarCoverageError, MarketCalendar
+from harns.domain.reference import calendar_date
 from harns.storage.prices import decode_prices
 
 
@@ -67,7 +73,12 @@ def run_catchup(
     *,
     calendar: MarketCalendar,
     descriptive: bool = False,
+    split: date | None = None,
 ) -> CompletedRun:
+    if split is not None:
+        calendar_date(split)
+        if not config.start < split <= config.as_of:
+            raise ValueError("require start < split <= as_of")
     snapshots = tuple(repository.get_snapshot(identity) for identity in snapshot_ids)
     if (
         len(snapshots) < 2
@@ -137,7 +148,11 @@ def run_catchup(
         )
     measurements = None
     if not blocked:
-        measurements = asdict(analyze_catchup(series, sessions, config))
+        measurements = asdict(
+            analyze_catchup(series, sessions, config)
+            if split is None
+            else analyze_catchup_partitions(series, sessions, config, split)
+        )
         stages.extend(("ANALYSIS_EXECUTED", "HISTORICAL_EVALUATION_EXECUTED"))
     stages.extend(("EVIDENCE_ASSEMBLED", "RISK_REVIEWED", "CLOSED"))
     report = {
@@ -214,6 +229,19 @@ def run_catchup(
             "HUMAN_REVIEW": "not_implemented",
         },
     }
+    if split is not None:
+        report["workflow_version"] = "6"
+        report["calculation_version"] = "4"
+        report["parameters"] = {**asdict(config), "split": split}
+        report["partition_policy"] = (
+            "independent_selection_with_historical_warmup_and_censored_in_sample_outcomes"
+        )
+        source_warnings = report["warnings"]
+        assert isinstance(source_warnings, list)
+        report["warnings"] = [
+            *source_warnings,
+            *PARTITION_WARNINGS,
+        ]
     ref = artifacts.put(canonical_json(report))
     artifacts.read(ref)
     return repository.save_run(CompletedRun(uuid4(), attempt_id, snapshot_ids, ref))
