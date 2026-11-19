@@ -52,7 +52,7 @@ ratio counts. Retain this manifest and its referenced source/report bytes.
 The artifact status is `evidence_only`, with `transcription_verified=false` and no
 historical eligibility. Decimal rendering pins capitalization for stable hashes.
 Matching inputs yield the same artifact. No database, model or network call is needed
-after source preparation; no new CLI, dependency or SQL migration is introduced.
+after source preparation. The local import command below adds no dependency or SQL migration.
 
 ```python
 from harns.application.issuer_metrics import publish_issuer_metrics
@@ -69,6 +69,67 @@ report_bytes = artifacts.read(publication.report)
 
 Automatic PDF extraction, historical source selection, independently verified issuer
 definitions, full EBITDA reconciliation and Scenario 4 integration remain separate work.
+
+## Local transcription command
+
+```shell
+uv run --locked harns import-issuer-metrics \
+  --input /private/references/issuer.transcription.json \
+  --source /private/references/presentation.pdf \
+  --artifacts /private/references/issuer-artifacts
+```
+
+Repeat `--source` for multiple documents; selection order does not matter. No database
+connection is used. The command never fetches a source URL or extracts a PDF table.
+Prepare UTF-8 JSON with exactly `schema_version`, `sources` and `measures`. Version is
+string `"1"`; each source has exactly `url` (public HTTPS metadata) and `digest` (SHA-256
+of the selected file bytes). Each measure has all ReportedMeasure fields and every
+MeasureContext field from the API contract, including explicit nulls for unknown optional
+metadata. No additional fields or duplicate JSON keys are accepted. Monetary values
+are ASCII decimal strings (optional sign/exponent, no whitespace or grouping separators)
+already scaled to base currency units; dates use `YYYY-MM-DD`.
+
+For example, this is **synthetic input structure**, with a placeholder digest that must
+be replaced everywhere by the actual selected document hash:
+
+```json
+{
+  "schema_version": "1",
+  "sources": [{"url": "https://example.invalid/report", "digest": "<SHA256>"}],
+  "measures": [{
+    "name": "issuer_ebitda", "value": "20", "unit": "TRY",
+    "source_ref": "<SHA256>", "page": 2, "definition_ref": "<SHA256>#page=2",
+    "context": {
+      "issuer_ref": "synthetic:issuer", "scope": "consolidated", "currency": "TRY",
+      "period_start": "2026-04-01", "period_end": "2026-06-30",
+      "period_basis": "quarter", "accounting_basis": null,
+      "measurement_basis": null, "price_level_date": null
+    }
+  }]
+}
+```
+
+This single-observation example retains an excluded margin with missing revenue. Add a
+`revenue` observation with the exact same source/context and positive value to calculate
+the margin. Unknown accounting/measurement metadata cannot establish leverage compatibility.
+Do not put private paths, credentials or secrets into source metadata or transcriptions.
+
+The command bounds input reads to 2 MiB for JSON and 32 MiB per source file; empty inputs
+fail. Sources must match exactly the distinct referenced digests: missing, wrong, duplicate
+or unused selected documents fail. The application validates the entire typed input before
+source publication; a storage failure can leave unreferenced objects.
+
+Successful stdout is a JSON manifest with schema_version `"1"`, status `evidence_only`,
+`transcription` ArtifactRef for the exact input bytes and nested `publication` containing
+the issuer report ref/counts. Save this manifest outside Git alongside the artifact root.
+Matching input bytes reproduce identical refs/counts independently of local file paths.
+Whitespace changes in transcription JSON change its retained ref while equivalent typed
+observations preserve the calculation report. The output and report contain no file paths
+added by the importer. Exit 0 means evidence publication succeeded, including excluded
+calculations; exit 2 emits a sanitized error/category without source contents or paths.
+Transcription accuracy, definitions and historical eligibility remain unverified.
+
+
 
 ## Bounded source feasibility
 

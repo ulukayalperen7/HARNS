@@ -1,0 +1,37 @@
+"""Bounded local files for explicit issuer-measurement evidence publication."""
+
+import argparse
+import json
+from pathlib import Path
+
+from harns.application.issuer_transcription import import_issuer_transcription
+from harns.storage.artifacts import LocalArtifacts
+
+
+def _read(path: Path, limit: int) -> bytes:
+    with path.open("rb") as stream:
+        payload = stream.read(limit + 1)
+    if not payload or len(payload) > limit:
+        raise ValueError("input is empty or exceeds the import limit")
+    return payload
+
+
+def run_import(arguments: argparse.Namespace) -> int:
+    try:
+        payload = _read(arguments.input, 2 * 1024 * 1024)
+        sources = tuple(_read(path, 32 * 1024 * 1024) for path in arguments.source)
+        imported = import_issuer_transcription(
+            payload, sources, LocalArtifacts(arguments.artifacts)
+        )
+        print(json.dumps(imported.to_dict()))
+        return 0
+    except (ValueError, OSError, RecursionError) as error:
+        print(
+            json.dumps(
+                {
+                    "error": "issuer_transcription_import_failed",
+                    "category": type(error).__name__,
+                }
+            )
+        )
+        return 2

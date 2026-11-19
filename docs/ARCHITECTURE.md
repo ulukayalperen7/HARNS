@@ -198,6 +198,9 @@ remain independent of derived metrics; no canonical accounting eligibility is gr
 leverage while preserving reported ratios separately. `application/issuer_metrics.py`
 read-verifies pinned source documents and publishes a standalone evidence-only artifact.
 This Python API does not add a PDF parser, change KAP imports or join historical workflows.
+`application/issuer_transcription.py` validates exact JSON/source bindings and retains
+transcription bytes; `interfaces/issuer_metrics.py` owns bounded local file reads and
+sanitized command output. This offline input boundary does not infer source metadata.
 
 `analytics/disclosure.py` measures horizon close returns from explicit session-close
 instants and publication/known-time event inputs. It has no provider, artifact or SQL
