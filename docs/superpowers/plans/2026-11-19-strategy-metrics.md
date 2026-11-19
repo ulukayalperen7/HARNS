@@ -27,4 +27,4 @@ calendar,descriptive=False)->CompletedRun; load_macro_backtest mirrors A/B/C ver
 - [x] Source reproduction, forged/blocked/retry/replay and CLI cases RED/GREEN.
 - [x] Actual retained A/B/C/D proof; no private values in Git.
 - [x] Full PG/lint/types, clean archive/installed wheel, fresh review and verified fixes.
-- [ ] Commit/push, six current-head CI checks and authorized merge.
+- [x] Commit/push, six current-head CI checks and authorized merge.

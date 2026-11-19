@@ -1,5 +1,21 @@
 # HARNS — Development
 
+## Stored report package verification — 2026-11-19
+
+[Report packages](REPORT_PACKAGE.md) add14 focused cases and one real PostgreSQL/CLI
+publication/export test. Full working/clean-archive PostgreSQL suites passed1486 tests;
+Ruff lint/format and uncached strict mypy passed across214 files. A fresh whole-branch
+review found no material issue; additional corruption/identity/symlink branch assertions
+remain optional test coverage beyond the executed cases.
+
+The isolated offline wheel matches121 Python modules and the packaged dictionary bytes.
+Installed-runtime proofs export strict/descriptive packages with4 scenario and4 performance
+views,21 files each. Original JSON bytes, repeated export, retained run retry and reopened
+stored-view replay match. The packages disclose6 declared cohort targets versus9 cohort
+inputs and preserve missing coverage and false eligibility/course-completion flags.
+Source calculations are preserved, not recomputed by this export. Private reports and
+financial values remain outside Git.
+
 ## Reproduced strategy metrics verification — 2026-11-19
 
 [Strategy metrics](STRATEGY_METRICS.md) add25 focused arithmetic/source-reproduction

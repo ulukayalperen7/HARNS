@@ -33,6 +33,10 @@ def run_command(arguments: argparse.Namespace) -> int:
             print(json.dumps({"status": "initialized", "schema": "harns"}))
             return 0
         artifacts = LocalArtifacts(arguments.artifacts)
+        if arguments.command == "report-package":
+            from harns.interfaces.report_package import run_package
+
+            return run_package(arguments, artifacts, repository)
         if arguments.command == "backtest-macro":
             from harns.interfaces.macro_strategy import run_macro
 

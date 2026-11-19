@@ -321,6 +321,45 @@ def test_strategy_metrics_cli_persists_without_an_implicit_risk_free_rate(
     assert first["report"]["periods"]["full"]["buy_and_hold"] is not None
 
 
+def test_report_package_cli_reuses_published_sources_and_exports_views(
+    postgres_store: PostgresResearchStore,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import json
+
+    import harns.interfaces.research as composition
+    from harns.interfaces.cli import main
+    from tests.test_report_package import package_inputs
+
+    store, memory, index, _ = package_inputs(tmp_path / "objects", all_scenarios=True)
+    for snapshot in memory.records.values():
+        postgres_store.publish(snapshot)
+    for source in memory.runs.values():
+        postgres_store.save_run(source)
+    monkeypatch.setenv("HARNS_DATABASE_URL", postgres_store.dsn)
+    monkeypatch.setattr(composition, "PostgresResearchStore", lambda dsn: postgres_store)
+    index_file = tmp_path / "index.json"
+    index_file.write_bytes(index)
+    args = [
+        "report-package",
+        "--index",
+        str(index_file),
+        "--artifacts",
+        str(store.root),
+        "--attempt-id",
+        str(uuid4()),
+        "--output-dir",
+        str(tmp_path / "export"),
+    ]
+    assert main(args) == 0
+    first = json.loads(capsys.readouterr().out)
+    assert main(args) == 0 and json.loads(capsys.readouterr().out) == first
+    assert first["all_required_scenarios_present"] and not first["course_complete"]
+    assert (tmp_path / "export" / "scenario_3.md").is_file()
+
+
 def test_disclosure_reaction_persists_and_replays_across_connections(
     postgres_store: PostgresResearchStore, tmp_path: Path
 ) -> None:
