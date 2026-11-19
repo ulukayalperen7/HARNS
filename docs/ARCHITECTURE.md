@@ -613,6 +613,12 @@ verified A signals, preserving exits and execution assumptions and propagating s
 blocks. Its CLI returns bounded metrics/counts; decisions and B ledgers stay retained.
 This does not implement cumulative C–E filters or an investable sector/index portfolio.
 
+`analytics/fundamental_filter.py` selects explicitly available issuer releases and recomputes
+guarded same-source prior-year margin/leverage changes for a pure C admission prerequisite.
+Latest partial evidence, stale statements, conflicting bases and unknown clocks stay unknown;
+no historical eligibility is inferred. Stored C source/time binding and simulation remain
+application work.
+
 `domain/course_cohort.py` freezes the exact declared course peer labels with explicit
 historical/PIT limitations. Its application publisher/loader retains and reproduces
 canonical configuration. `analytics/index_benchmark.py` separates endpoint-price return

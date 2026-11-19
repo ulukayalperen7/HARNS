@@ -1570,3 +1570,26 @@ values, performance amounts, captures and generated reports remain outside Git.
 
 Historical identity/classification, C–E filters, full scenario/statistical/risk validation,
 controlled harness and actual local model training/evaluation remain required work.
+
+### Temporal fundamental admission verification — 2026-11-19
+
+The pure C prerequisite adds32 authored checks. Integrated isolated PostgreSQL verification
+passes1213 tests with Ruff lint/format and uncached strict mypy168. Missing-module tests
+were observed RED before implementation. Fixtures recompute margin and leverage from typed
+reported measures and verify thresholds, unknown/future/tied clocks, stale statements,
+missing latest evidence, accounting/source mismatches and fixed arithmetic settings.
+Fresh review found that newer reported leverage without recomputable inputs could revive
+an older passing period. Its regression was observed RED then GREEN; latest-period selection
+uses raw relevant evidence, while the reported ratio remains ineligible as numeric input.
+
+Private retained TUPRS transcription is reproduced read-only before actual-source use.
+Unknown availability gives no_available_release; strict mode gives
+historical_fundamental_eligibility_unverified. An explicit unverified availability assumption
+still produces incompatible_required_metric_basis because required accounting evidence is
+incomplete. No numeric admission changes are exposed. This is actual blocked-source
+evidence, not an executed C strategy or proof of financial improvement. Clean archived
+source passes1213 PostgreSQL tests. An offline installed wheel reproduces this blocked-source
+proof, matches all96 packaged source modules and excludes private artifacts.
+
+Stored B-to-C bindings, completed-close decisions, source certification, D/E filters and
+full-course statistical/harness/model delivery remain required work.

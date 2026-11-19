@@ -130,3 +130,23 @@ The reference file contains only the retained cohort artifact's key/digest/size.
 is bounded metrics/entry counts and run refs; full evidence stays in immutable artifacts.
 Strict unverified sources/classifications suppress measurements. Complete descriptive
 results remain INVESTIGATE without upgrading point-in-time eligibility or making advice.
+
+## Fundamental admission prerequisite for C
+
+`analytics.fundamental_filter.evaluate_fundamental_entries` evaluates an explicit experiment
+from typed reported measures, recomputing issuer ratios and same-source prior-year changes.
+Configuration requires issuer/scope/currency, margin period basis, minimum margin change
+in fraction points, maximum leverage change in multiple points and maximum statement age.
+The rule admits only when both changes meet those declared thresholds.
+
+Each decision uses the latest release whose explicitly assumed availability instant is
+at or before that decision. Unknown availability is excluded; ties are ambiguous. The
+latest selected period needs both metrics on a compatible source/accounting/measurement
+basis. Partial latest evidence cannot fall back to an earlier release or period. Period
+end and price-level dates must not follow assumed availability; statement age uses period
+end rather than download time. There is no annualization or quarter/YTD substitution.
+
+Strict decisions remain unknown because transcription, historical identity, definition
+and accounting/publication evidence are not certified. Descriptive decisions retain false
+eligibility flags. This pure prerequisite does not bind issuer releases to stored B entries,
+define completed-close clocks or implement a stored Strategy C backtest.
