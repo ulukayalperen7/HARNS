@@ -30,9 +30,9 @@ MAX_SOURCE_BYTES = 16 * 1024 * 1024
 MAX_VIEW_BYTES = 2 * 1024 * 1024
 MAX_EXPORT_BYTES = 80 * 1024 * 1024
 ROLES = {
-    1: ("sector_catchup_price_event_study", {"3"}),
-    2: ("weekday_pattern_event_study", {"1"}),
-    3: ("technical_event_catalog_study", {"1"}),
+    1: ("sector_catchup_price_event_study", {"3", "4"}),
+    2: ("weekday_pattern_event_study", {"1", "2"}),
+    3: ("technical_event_catalog_study", {"1", "2"}),
     4: ("disclosure_price_reaction_event_study", {"1", "2", "3"}),
 }
 
@@ -103,6 +103,16 @@ def _view(label: str, report: dict[str, Any], role: int | None) -> bytes:
     elif not isinstance(measurements, dict):
         raise ValueError("scenario measurements must be an object or null")
     elif role == 1:
+        rate_columns = (
+            (
+                "unclosed_gaps",
+                "positive_relative_return_rate",
+                "gap_closure_rate",
+                "unclosed_gap_rate",
+            )
+            if report.get("workflow_version") == "4"
+            else ("hit_rate",)
+        )
         lines += _table(
             measurements.get("ranking"), ("symbol", "stock_return", "peer_return", "gap")
         )
@@ -116,12 +126,17 @@ def _view(label: str, report: dict[str, Any], role: int | None) -> bytes:
                 "positive",
                 "nonpositive",
                 "closed_gaps",
-                "hit_rate",
+                *rate_columns,
                 "mean_relative_return",
                 "median_relative_return",
             ),
         )
     elif role == 2:
+        pattern_columns = (
+            ("positive_endpoint_rate", "full_pattern_failures", "full_pattern_match_rate")
+            if report.get("workflow_version") == "2"
+            else ()
+        )
         lines += _table(
             measurements.get("summaries"),
             (
@@ -131,6 +146,7 @@ def _view(label: str, report: dict[str, Any], role: int | None) -> bytes:
                 "completed",
                 "incomplete",
                 "full_pattern_matches",
+                *pattern_columns,
                 "mean_return",
                 "median_return",
                 "mean_cost_sensitivity_return",

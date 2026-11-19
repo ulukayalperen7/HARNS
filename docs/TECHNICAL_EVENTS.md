@@ -38,6 +38,11 @@ false. Include zero-event family/cohort rows. Full/in-sample/out-of-sample summa
 an explicit start/split/cutoff. In-sample outcomes reaching the split are unavailable;
 their counts are distinguished from missing-price and incomplete-cutoff windows.
 
+Lower-band touches additionally include confirmed-RSI-trough/high-volume and bearish-
+Supertrend/below-cloud cohorts, with explicit RSI confirmation/pivot metadata and unknown
+condition counts. Default configuration yields 552 summary rows. The focused lower-band
+calculator independently checks their full-period counts and completed outcomes.
+
 Summaries report counts, endpoint/within-window successes, raw mean/median, directional
 mean and small-sample flags. A sensitivity sample greedily selects earliest completed
 closed windows with no shared endpoint and reports its count/mean/hit-rate reference.

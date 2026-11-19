@@ -43,8 +43,8 @@ def run_weekday(
     stages.extend(("EVIDENCE_ASSEMBLED", "RISK_REVIEWED", "CLOSED"))
     report = {
         "workflow": "weekday_pattern_event_study",
-        "workflow_version": "1",
-        "calculation_version": "1",
+        "workflow_version": "2",
+        "calculation_version": "2",
         "decimal_precision": 28,
         "mode": "descriptive_latest_vintage" if descriptive else "strict",
         "snapshot_ids": [str(snapshot_id)],

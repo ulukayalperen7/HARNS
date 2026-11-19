@@ -32,10 +32,12 @@ def test_selected_events_include_failure_and_unconditional_non_signal_weeks() ->
     assert sample.period == "in_sample" and out.period == "out_of_sample"
     assert sample.eligible_weeks == sample.selected == sample.completed == 2
     assert sample.full_pattern_matches == sample.positive == sample.nonpositive == 1
-    assert sample.hit_rate == Decimal("0.5")
+    assert sample.positive_endpoint_rate == Decimal("0.5")
+    assert sample.full_pattern_match_rate == Decimal("0.5")
     assert sample.mean_return == sample.median_return == Decimal("0.0625")
     assert out.eligible_weeks == out.unconditional_completed == 1
     assert out.selected == 0 and out.mean_return is None
+    assert out.positive_endpoint_rate is None and out.full_pattern_match_rate is None
     assert out.unconditional_mean_return == Decimal("0.25")
 
 
@@ -46,6 +48,9 @@ def test_full_pattern_requires_two_positive_days_not_just_positive_total() -> No
     assert result.events[0].gross_return == Decimal("0.25")
     assert result.events[0].full_pattern_match is False
     assert result.summaries[0].full_pattern_matches == 0
+    assert result.summaries[0].positive_endpoint_rate == Decimal("0.5")
+    assert result.summaries[0].full_pattern_failures == 2
+    assert result.summaries[0].full_pattern_match_rate == 0
 
 
 def test_outcomes_cannot_change_wednesday_selection() -> None:
@@ -98,6 +103,10 @@ def test_incomplete_final_week_and_future_invariance() -> None:
     # Split can be after the analysis cutoff: the OOS period is empty.
     result = analyze_weekday(prices, sessions, config)
     assert result.events[-1].reason == "incomplete_outcome_window"
+    assert result.summaries[0].completed == 1 and result.summaries[0].incomplete == 1
+    assert result.summaries[0].positive_endpoint_rate == 1
+    assert result.summaries[0].full_pattern_match_rate == 1
+    assert result.summaries[0].full_pattern_failures == 0
     assert result.summaries[0].incomplete == 1
     assert result.summaries[1].eligible_weeks == 0
     for day in prices:

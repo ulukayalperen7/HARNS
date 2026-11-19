@@ -10,6 +10,11 @@ Index points are distinct from share quotes. Unknown observations are null; they
 not filled with zero or another session's value. Scheduled sessions and source labels
 are separate inputs. See [price and provenance policy](DATA_AND_PROVENANCE.md).
 
+[Named event rates](EVENT_OUTCOME_RATES.md) expose their completed-sample denominators.
+Positive relative movement is distinct from gap closure; a positive weekly total is
+distinct from two positive daily moves. The packaged dictionary bytes remain pinned
+independently of source-report contract versions.
+
 Return fields use fractions:0.01 means1%. Relative gaps and benchmark/sector differences
 are differences of declared returns. They are not an investable peer portfolio or a
 fitted causal abnormal-return estimate. Endpoint outcomes differ from favorable-close

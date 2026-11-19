@@ -18,8 +18,8 @@ roles and up to4 performance runs:
 ```
 
 These are placeholders for the exact existing artifact reference/run identity, not
-values accepted by the parser. Role1 accepts catch-upv3, role2 weekdayv1, role3 the
-22-family technical cataloguev1, and role4 disclosure reactionsv1/v2/v3. Performance
+values accepted by the parser. Role1 accepts catch-upv3/v4, role2 weekdayv1/v2, role3 the
+22-family technical cataloguev1/v2, and role4 disclosure reactionsv1/v2/v3. Performance
 views accept the separate reproduced-strategy-metricsv1 report. Unsupported roles,
 versions, duplicate runs or mismatched snapshot/run references fail explicitly.
 

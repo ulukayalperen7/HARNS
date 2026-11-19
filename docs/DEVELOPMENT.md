@@ -1,5 +1,23 @@
 # HARNS — Development
 
+## Explicit event rates and combined cohorts — 2026-11-19
+
+Catch-up summaries distinguish positive relative returns from full gap closure; weekday
+summaries distinguish positive endpoints from the complete two-day rising pattern.
+Failure proportions use completed selected signals, not a population false-positive rate.
+Lower-Bollinger comparisons include confirmed RSI-trough/high-volume and bearish
+Supertrend/below-cloud cohorts with causal confirmation and explicit unknown counts.
+
+Missing fields were observed RED, then focused counterexample, censoring and parity cases
+passed. Working and clean-archive PostgreSQL suites pass1488 tests, Ruff lint/format and
+strict mypy214. Fresh independent review passed83 focused cases with no actionable findings.
+The isolated installed wheel matches all121 Python modules and the packaged dictionary
+byte-for-byte. Current strict/descriptive question packages reproduce with552 catalogue
+rows and ASELS as the technical target; retained source-version packages reproduce unchanged.
+All30 fixed-cohort source/study executions are recorded in the private artifact store;
+[readiness](COURSE_DATA_READINESS.md) preserves21 missing historical observations and
+strict source/identity/comparability limitations. No eligibility or completion flag is upgraded.
+
 ## Stored report package verification — 2026-11-19
 
 [Report packages](REPORT_PACKAGE.md) add14 focused cases and one real PostgreSQL/CLI

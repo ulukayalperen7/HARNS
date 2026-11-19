@@ -227,6 +227,54 @@ def test_in_sample_summary_cannot_change_with_test_prices() -> None:
     assert not any(e.family in {"rsi_trough", "rsi_peak"} for e in before.events)
 
 
+def test_lower_combined_cohorts_match_focused_study_and_preserve_confirmation_date() -> None:
+    from harns.analytics.reversal import analyze_reversals
+    from tests.test_reversal import inputs
+
+    days, bars, focused_config = inputs()
+    focused = analyze_reversals(bars, days, focused_config)
+    config = TechnicalEventConfig(
+        days[0],
+        days[5],
+        days[-1],
+        indicators=focused_config.indicators,
+        horizons=focused_config.horizons,
+        min_sample=2,
+    )
+    result = analyze_technical_events(bars, days, config)
+    chosen = [
+        e for e in result.events if e.family == "bollinger_lower_touch" and e.rsi_volume is True
+    ]
+    assert len(chosen) == 1 and chosen[0].detected_on == days[4]
+    assert chosen[0].rsi_pivot_on == days[3]
+    for cohort in ("confirmed_rsi_trough_high_volume", "bearish_supertrend_below_cloud"):
+        for horizon in config.horizons:
+            broad = next(
+                s
+                for s in result.summaries
+                if s.family == "bollinger_lower_touch"
+                and s.cohort == cohort
+                and s.period == "full"
+                and s.horizon == horizon
+            )
+            narrow = next(
+                s for s in focused.summaries if s.cohort == cohort and s.horizon == horizon
+            )
+            assert (
+                broad.events,
+                broad.completed,
+                broad.incomplete,
+                broad.endpoint_positive,
+                broad.unknown_conditions,
+            ) == (
+                narrow.events,
+                narrow.completed,
+                narrow.incomplete,
+                narrow.positive,
+                narrow.unknown_conditions,
+            )
+
+
 @pytest.mark.parametrize(
     "change",
     [

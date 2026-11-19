@@ -48,8 +48,8 @@ def run_technical_events(
         warnings.extend(result.warnings)
     report = {
         "workflow": "technical_event_catalog_study",
-        "workflow_version": "1",
-        "calculation_version": "1",
+        "workflow_version": "2",
+        "calculation_version": "2",
         "indicator_version": "1",
         "trend_version": "1",
         "decimal_precision": 28,

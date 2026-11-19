@@ -25,4 +25,4 @@ tests/test_postgres.py; docs/DATA_DICTIONARY.md and report/status/development do
 - [x] CLI/PG publication/export/replay verification RED/GREEN.
 - [x] Generate private actual package and disclose missing coverage/source gaps.
 - [x] Full PG/lint/types, clean archive/installed package, fresh review and verified fixes.
-- [ ] Commit/push, six current-head CI checks and authorized merge.
+- [x] Commit/push, six current-head CI checks and authorized merge (PR35).

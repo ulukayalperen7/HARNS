@@ -53,7 +53,9 @@ class WeekdaySummary:
     full_pattern_matches: int
     positive: int
     nonpositive: int
-    hit_rate: Decimal | None
+    positive_endpoint_rate: Decimal | None
+    full_pattern_failures: int
+    full_pattern_match_rate: Decimal | None
     mean_return: Decimal | None
     median_return: Decimal | None
     mean_cost_sensitivity_return: Decimal | None
@@ -164,6 +166,7 @@ def _measure(
             if event.cost_sensitivity_return is not None
         ]
         positive = sum(value > 0 for value in values)
+        matches = sum(event.full_pattern_match is True for event in chosen)
         unconditional = baseline[period]
         summaries.append(
             WeekdaySummary(
@@ -172,10 +175,12 @@ def _measure(
                 len(chosen),
                 len(values),
                 len(chosen) - len(values),
-                sum(event.full_pattern_match is True for event in chosen),
+                matches,
                 positive,
                 len(values) - positive,
                 Decimal(positive) / len(values) if values else None,
+                len(values) - matches,
+                Decimal(matches) / len(values) if values else None,
                 mean(values),
                 median(values) if values else None,
                 mean(costs),
