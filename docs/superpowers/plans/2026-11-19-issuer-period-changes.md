@@ -38,5 +38,6 @@ interfaces/disclosure_research.py, application/disclosure_issuer.py,
 application/disclosure_research.py; tests and owning docs.
 - [x] Test standalone command and optional attachment flag, observe RED.
 - [x] Implement bounded composition without changing baseline reports, observe GREEN.
-- [ ] Full PG/Ruff/mypy, private source proof and installed-package verification.
-- [ ] Fresh independent review, one RED/GREEN fix pass, PR/CI/authorized merge.
+- [x] Full PG/Ruff/mypy, private source proof and installed-package verification.
+- [x] Fresh independent review and one RED/GREEN fix pass.
+- Integration gate: PR/current-head CI/authorized merge.

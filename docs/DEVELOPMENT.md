@@ -1375,3 +1375,11 @@ Five regression cases were observed RED then GREEN. XML encoding failures normal
 ValueError; Holm integer products are exact and singleton probabilities are preserved.
 The immutable period-change artifact also records computed/excluded counts; its missing
 count assertion was observed RED before the stored-count implementation.
+
+Clean tracked-source package verification passes647 PG tests and strict mypy100; this
+archive excludes in-progress untracked context work. The sdist/wheel preserves affected
+module bytes and excludes private source/generated files. An offline isolated installed
+CLI reproduces both actual FX manifests, the version3 comparison run and the retained
+version2 baseline identically. The private full FX capture requested705 weekday dates,
+including a warm-up date, and retained668 valid bulletins with37 unavailable requests;
+no missing date is filled or classified as a holiday solely from HTTP failure.
