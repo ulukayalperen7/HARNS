@@ -106,9 +106,12 @@ does not demonstrate offline operation. No external-client integration is implem
 Step 1 supplies the lifecycle journal and `harns harness-history`. The bounded first
 part of step2 adds [registered retained-scenario reviews](SCENARIO_RECIPES.md), with exact
 reproduction, quality stops, conservative reference admission and resumable receipts.
-It does not originate new financial calculations. Trusted in-process
+The [weekday product slice](WEEKDAY_ANALYSIS.md) also originates a new deterministic study
+from a retained snapshot, under its own pinned lifecycle, and exports a local HTML report.
+Other request kinds and network acquisition remain separate. Trusted in-process
 composition attributes transitions; the API is not an external authentication system.
-It checks order and artifact integrity, not the meaning of a financial proof artifact.
+Generic lifecycle validation checks order and artifact integrity; registered recipes
+own the semantic verification of their financial stage proofs.
 Rules version 1 is pinned independently from a named recipe's version; unsupported rule
 versions fail explicitly. Future rule implementations must preserve retained replay.
 

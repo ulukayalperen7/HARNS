@@ -33,11 +33,16 @@ def run_command(arguments: argparse.Namespace) -> int:
             print(json.dumps({"status": "initialized", "schema": "harns"}))
             return 0
         if (
-            arguments.command in {"harness-history", "inspect-scenario"}
+            arguments.command
+            in {"harness-history", "inspect-scenario", "analyze-weekday", "inspect-weekday"}
             and not arguments.artifacts.is_dir()
         ):
             raise ValueError("existing lifecycle artifact directory required")
         artifacts = LocalArtifacts(arguments.artifacts)
+        if arguments.command in {"analyze-weekday", "inspect-weekday"}:
+            from harns.interfaces.weekday_analysis import run_analysis
+
+            return run_analysis(arguments, artifacts, repository, dsn)
         if arguments.command in {"review-scenario", "inspect-scenario"}:
             from harns.interfaces.scenario_recipes import run_recipe
 

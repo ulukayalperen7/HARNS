@@ -243,6 +243,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     inspect.add_argument("--run-id", type=UUID, required=True)
     inspect.add_argument("--artifacts", type=Path, required=True)
+    analysis = commands.add_parser(
+        "analyze-weekday", help="Start a controlled weekday analysis and export a local report"
+    )
+    analysis.add_argument("--snapshot", type=UUID, required=True)
+    analysis.add_argument("--start", type=date.fromisoformat, required=True)
+    analysis.add_argument("--split", type=date.fromisoformat, required=True)
+    analysis.add_argument("--as-of", type=date.fromisoformat, required=True)
+    analysis.add_argument("--per-side-cost-bps", type=_finite_decimal, required=True)
+    analysis.add_argument("--descriptive", action="store_true")
+    analysis.add_argument("--attempt-id", type=UUID, required=True)
+    analysis.add_argument("--artifacts", type=Path, required=True)
+    analysis.add_argument("--output", type=Path, help="Create a standalone HTML report")
+    inspection = commands.add_parser(
+        "inspect-weekday", help="Verify a controlled weekday analysis and export its report"
+    )
+    inspection.add_argument("--run-id", type=UUID, required=True)
+    inspection.add_argument("--artifacts", type=Path, required=True)
+    inspection.add_argument("--output", type=Path)
     metrics = commands.add_parser(
         "strategy-metrics", help="Measure reproduced A-D ledgers under explicit risk conventions"
     )
@@ -506,6 +524,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "harness-history",
         "review-scenario",
         "inspect-scenario",
+        "analyze-weekday",
+        "inspect-weekday",
         "capture",
         "quarantine",
         "catch-up",
