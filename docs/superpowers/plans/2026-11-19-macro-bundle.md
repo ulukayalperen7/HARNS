@@ -27,7 +27,7 @@ macro/architecture/development/status documentation.
 - [x] Bounded reference/summary/error tests RED then GREEN.
 - [x] Actual source composition, missing-CPI diagnostic, retry/read-only replay and installed parity.
 - [x] Full PG/lint/types, clean archive/package and fresh review.
-- [ ] Current-head CI and authorized merge.
+- [x] Current-head CI and authorized merge.
 
 Ruling: source-loader size checks belong to this boundary because bundle verification
 invokes those readers. The eight read-guard regressions cover both FX and policy contexts,

@@ -1676,3 +1676,25 @@ wheel reproduces actual composition and matches all105 packaged and installed so
 
 Strategy D/E admission, complete source/time evidence, scenario/statistical evaluation and
 controlled harness/local-model delivery remain required work.
+
+### Stored macro Strategy D verification — 2026-11-19
+
+The macro strategy slice adds38 authored pure/application/CLI checks. Integrated isolated
+PostgreSQL verification passes1344 tests, Ruff lint/format and uncached strict mypy191.
+Missing module/command cases were observed RED before implementation. Hand-checked
+indicative spreads and percent ceilings remain explicit experimental rules. Tests check
+threshold equality/failure, missing components, fixed arithmetic, exact nested C sources,
+per-session cutoff/mode/window/age policies, partial-unknown blocking, no-entry readiness,
+source/bundle forgery, unchanged fills/exits and later-value independence for research.
+
+Fresh independent review ran38 focused checks and found no actionable defects. Actual
+retained C source reports reproduce in both strict/descriptive modes. No per-decision
+eligible macro evidence is supplied; inherited C/fundamental blocks keep every D performance
+value unavailable. Matching retry/replay preserves C bytes and does not reuse a final-cutoff
+bundle for earlier signals. This proof certifies blocked-source behavior, not actual D
+decisions, optimized thresholds or investment performance. Clean archived source also passes
+1344 PostgreSQL tests. An offline installed wheel reproduces the same actual blocked-source
+proof and matches all109 packaged/installed source modules. Private values/reports stay ignored.
+
+Contextual E, complete real issuer/CPI publication/vintage evidence, scenario/statistical/
+risk evaluation and controlled harness/local-model delivery remain required work.

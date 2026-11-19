@@ -93,7 +93,7 @@ blocked/incomplete partition gives ANALYSIS_UNSAFE. Complete descriptive evaluat
 INVESTIGATE and preserve source/time/corporate-action/tradability limitations.
 
 An aligned XU100 comparison is available separately; see [course/index evidence](COURSE_AND_INDEX.md).
-Macro/context filters D/E, multi-instrument portfolio policies, full risk/statistical
+Contextual filter E, multi-instrument portfolio policies, full risk/statistical
 validation and controlled tool/harness exposure remain required work. These pilots do not
 certify course backtest completion.
 
@@ -168,7 +168,7 @@ its final scheduled close. Absent fundamentals cannot become a validated flat C 
 Reports pin source B, manifests/source reports, calendar, configuration and clock assumptions;
 retain decisions/filtered signals/C ledgers; and reference bounded B/A/buy-and-hold results.
 Strict unverified inputs block measurements; complete descriptive results stay INVESTIGATE.
-The index adapter accepts A sources, not C. D/E filters and full risk/statistical evaluation
+The index adapter accepts A sources, not C/D. Contextual E and full risk/statistical evaluation
 remain required work.
 
 ```shell
@@ -184,3 +184,40 @@ uv run --locked harns backtest-fundamental --source-run SECTOR_RUN_UUID \
 Settings above describe an unoptimized experiment, not instructor-mandated thresholds or
 verified publication/close times. Repeat --issuer-release for each distinct pinned import;
 use literal unknown when availability is unknown. No release is downloaded by this command.
+
+## Stored macro Strategy D pilot
+
+`application.macro_research.run_macro_backtest` reproduces C and its B/A/issuer source chain
+read-only before evaluating only C-admitted entries. `analytics.macro_filter` applies four
+required caller-configured ceilings: FX indicative spread fraction for both USD/EUR,
+CBRT repo annual percent, Fed upper annual percent and CPI year-to-year percent. Spread
+is selling/buying minus one; source indicative spreads do not replace execution costs.
+These are explicit unoptimized experimental limits, not mandated or predictive rules.
+
+Each binding maps a scheduled session to a retained verified macro bundle. Its cutoff
+must equal the inherited assumed full/half-session close and its mode must match C.
+All supplied bindings are checked, including unused bindings in blocked studies. Window,
+FX fixing/effective-policy clocks and FX/CPI age policies must be consistent across dates;
+the macro window may provide earlier warm-up but cannot start after the study. A final
+study-cutoff bundle cannot qualify earlier entries.
+
+Missing bindings or unavailable required components produce unknown, not a partial pass.
+Any required unknown blocks period metrics. No-entry C windows still require complete
+macro readiness at their final scheduled close. Only passing entries survive; exits,
+costs, stops, sizing and independent full/research/OOS policies stay inherited. Reports
+retain decisions, D ledgers, C comparison metrics and A/B/hold references. Complete
+descriptive results stay INVESTIGATE; strict/incomplete sources suppress performance.
+
+```shell
+uv run --locked harns backtest-macro --source-run FUNDAMENTAL_RUN_UUID \
+  --bundle-index /private/references/macro-bindings.json \
+  --max-fx-spread-fraction 0.01 --max-cbrt-percent 100 \
+  --max-fed-upper-percent 20 --max-cpi-yoy-percent 100 \
+  --descriptive --artifacts /private/references/research-artifacts
+```
+
+The1MiB-bounded index contains schema_version="1" and bundles; each item has session_date
+and bundle_ref (key/digest/size). It references retained per-decision reports rather than
+fetching data or inventing publication times. Example limits are not an optimized setting.
+Actual missing C/issuer/CPI evidence leaves D blocked; no real D investment performance is
+certified. Contextual E, portfolios and full course statistical/risk validation remain work.

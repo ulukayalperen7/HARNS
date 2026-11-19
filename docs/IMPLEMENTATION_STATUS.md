@@ -16,7 +16,7 @@ not selected. Application/domain modules stay independent of the future desktop 
 - Strict local issuer transcription import and read-only replay verification.
 - Explicit unverified issuer/time attachments with strict/cutoff exclusion gates.
 
-Latest integrated verification: 1306 tests with isolated PostgreSQL; Linux/Windows/PG CI
+Latest integrated verification: 1344 tests with isolated PostgreSQL; Linux/Windows/PG CI
 is required on each proposed merge.
 This is implementation evidence, not certification of provider data or course completion.
 
@@ -25,11 +25,11 @@ This is implementation evidence, not certification of provider data or course co
 | Order | Deliverable | State / acceptance |
 |---|---|---|
 | 1 | Issuer period changes | Implemented guarded prior-year differences and optional artifacts; real-source comparability remains unresolved |
-| 2 | Macro/context inputs | FX, policy/Fed and temporal CPI selection plus verified five-component current macro composition implemented; actual CPI release/vintage evidence, strategy D admission and controlled tool exposure pending |
+| 2 | Macro/context inputs | FX, policy/Fed and temporal CPI selection plus verified macro composition and D admission implemented; actual release/vintage evidence and controlled tool exposure pending |
 | 3 | News and speech | Local news/WebVTT claims and genuine Fed proof implemented; retrieval/harness integration and approval unresolved; no approved list supplied |
 | 4 | Scenario completion | Stored indicators and exact frozen course peer labels implemented; historical identity bindings, full event families, integrated fundamentals/macro and four complete reports pending |
 | 5 | Statistical evaluation | Wilson/Holm primitives implemented; scenario samples/splits, dependence, regimes and report integration pending |
-| 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer B, temporal source-bound C, buy-and-hold and separate A/index comparison implemented; actual C evidence remains blocked, D/E filters, portfolios and full risk validation pending |
+| 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer B, temporal C and decision-bound macro D, buy-and-hold and separate A/index comparison implemented; actual C/D evidence remains blocked, E, portfolios and full risk validation pending |
 | 7 | Harness and MCP | Pending: deterministic workflow catalogue, validation/state permissions, committed evidence, safe actions and bounded tool adapters |
 | 8 | Review and memory | Pending: append-only human review/events and temporal/episodic/procedural evidence with replay |
 | 9 | Local LLM data/evaluation | Pending: document/time-aware splits, held-out permutations, numerical/tool/rule metrics, unchanged base-model baseline |

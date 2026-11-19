@@ -103,6 +103,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     comparison.add_argument("--descriptive", action="store_true")
     comparison.add_argument("--attempt-id", type=UUID)
     comparison.add_argument("--artifacts", type=Path, required=True)
+    macro_strategy = commands.add_parser(
+        "backtest-macro", help="Derive decision-bound macro Strategy D from a retained C run"
+    )
+    macro_strategy.add_argument("--source-run", type=UUID, required=True)
+    macro_strategy.add_argument("--bundle-index", type=Path, required=True)
+    macro_strategy.add_argument("--max-fx-spread-fraction", type=_finite_decimal, required=True)
+    macro_strategy.add_argument("--max-cbrt-percent", type=_finite_decimal, required=True)
+    macro_strategy.add_argument("--max-fed-upper-percent", type=_finite_decimal, required=True)
+    macro_strategy.add_argument("--max-cpi-yoy-percent", type=_finite_decimal, required=True)
+    macro_strategy.add_argument("--descriptive", action="store_true")
+    macro_strategy.add_argument("--attempt-id", type=UUID)
+    macro_strategy.add_argument("--artifacts", type=Path, required=True)
     fundamental = commands.add_parser(
         "backtest-fundamental", help="Derive temporal fundamental Strategy C from a retained B run"
     )
@@ -392,6 +404,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "index-comparison",
         "backtest-sector",
         "backtest-fundamental",
+        "backtest-macro",
     }:
         from harns.interfaces.research import run_command
 
