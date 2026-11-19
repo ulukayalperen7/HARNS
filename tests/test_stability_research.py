@@ -1,5 +1,6 @@
 """Stored diagnostics require exact read-only performance/source reproduction."""
 
+import importlib.util
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -33,6 +34,24 @@ def performance(
         descriptive=descriptive,
     )
     return store, repo, source
+
+
+@pytest.mark.parametrize("stage", ["A", "B", "C", "D"])
+def test_shared_performance_loader_is_read_only(tmp_path: Path, stage: str) -> None:
+    assert importlib.util.find_spec("harns.application.performance_verification") is not None
+    from harns.application.performance_verification import load_performance
+
+    store, repo, source = performance(tmp_path, stage)
+    before_runs = set(repo.runs)
+    before_files = set(tmp_path.rglob("*"))
+    loaded, report = load_performance(
+        source.run_id, store, repo, calendar=bist_calendar(), descriptive=True
+    )
+    assert loaded == source and report == json.loads(store.read(source.report))
+    assert set(repo.runs) == before_runs and set(tmp_path.rglob("*")) == before_files
+    with pytest.raises(ValueError, match="mode"):
+        load_performance(source.run_id, store, repo, calendar=bist_calendar(), descriptive=False)
+    assert set(repo.runs) == before_runs and set(tmp_path.rglob("*")) == before_files
 
 
 @pytest.mark.parametrize("stage", ["A", "B", "C", "D"])

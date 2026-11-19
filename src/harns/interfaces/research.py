@@ -109,6 +109,28 @@ def run_command(arguments: argparse.Namespace) -> int:
             report = replay_run(run.run_id, artifacts, repository)
             print(json.dumps({"run_id": str(run.run_id), "report": report}))
             return 1 if report["analytical_state"] == "ANALYSIS_UNSAFE" else 0
+        if arguments.command == "strategy-market-regimes":
+            from harns.analytics.market_regimes import MarketRegimeConfig
+            from harns.application.market_regimes import run_market_regimes
+
+            run = run_market_regimes(
+                arguments.attempt_id or uuid4(),
+                arguments.source_run,
+                arguments.index_snapshot,
+                MarketRegimeConfig(
+                    arguments.lookback,
+                    arguments.trend_band,
+                    arguments.high_volatility,
+                    arguments.sessions_per_year,
+                ),
+                artifacts,
+                repository,
+                calendar=bist_calendar(),
+                descriptive=arguments.descriptive,
+            )
+            report = replay_run(run.run_id, artifacts, repository)
+            print(json.dumps({"run_id": str(run.run_id), "report": report}))
+            return 1 if report["analytical_state"] == "ANALYSIS_UNSAFE" else 0
         if arguments.command == "strategy-stability":
             from harns.analytics.stability import StabilityConfig
             from harns.application.stability_research import run_stability

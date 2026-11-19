@@ -551,6 +551,11 @@ The [stored strategy stability diagnostic](STRATEGY_STABILITY.md) reports partit
 daily mean uncertainty and past-only same-stock buy-and-hold conditions. These descriptive
 wealth conditions do not identify general market, liquidity or macro regimes.
 
+The [explicit index-reference diagnostic](MARKET_REGIMES.md) groups reproduced daily
+returns by preceding index trend and sample volatility, preserving unknown observations
+and source gates. Its six descriptive groups do not certify liquidity, macro or
+exhaustion conditions, nor statistical significance or a tradable filter.
+
 Regime detection may initially be simple and rule-based.
 
 ---
