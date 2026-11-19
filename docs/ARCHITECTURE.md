@@ -186,6 +186,13 @@ reported observations through ArtifactStore; `interfaces/disclosures.py` compose
 canonical fundamentals/research runs. Canonical mappings and visibility gates remain
 separate from preserving source-reported observations.
 
+`domain/financials.py` owns the immutable ReportedFact source observation type, also
+re-exported by `data/financial_facts.py`. `analytics/fundamentals.py` consumes that domain
+type for operating/net profit margins and guarded same-filing prior-year differences.
+The importer publishes a separate linked metrics artifact with explicit unsupported
+EBITDA/leverage coverage. Source/fact schemas and the stored price-reaction contract
+remain independent of derived metrics; no canonical accounting eligibility is granted.
+
 `analytics/disclosure.py` measures horizon close returns from explicit session-close
 instants and publication/known-time event inputs. It has no provider, artifact or SQL
 dependency and grants no source eligibility. `application/disclosure_research.py` binds

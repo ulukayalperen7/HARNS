@@ -262,7 +262,7 @@ def test_existing_import_pipeline_adds_linked_unverified_facts(tmp_path: Path) -
     manifest = import_disclosure(
         financial_document(), 123, datetime(2026, 11, 19, tzinfo=UTC), store
     )
-    assert manifest.to_dict()["schema_version"] == "2"
+    assert manifest.to_dict()["schema_version"] == "3"
     parsed = json.loads(store.read(manifest.reported_facts))
     assert parsed["source_evidence"] == asdict(manifest.evidence)
     assert parsed["capture"] == asdict(manifest.capture)

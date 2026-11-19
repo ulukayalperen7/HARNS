@@ -1,8 +1,9 @@
 # Local financial disclosure evidence
 
 **Status:** Offline KAP financial HTML evidence import and bounded source-reported
-monetary observations are implemented. Canonical facts,
-financial ratios, revision/as-of selection and complete Scenario 4 coverage are not.
+monetary observations and derived operating/net profit margins are implemented. Canonical
+facts, verified accounting comparability, EBITDA/leverage ratios, revision/as-of selection
+and complete Scenario 4 coverage are not.
 Stored descriptive price-reaction research requires explicit clock assumptions.
 
 ## Operation
@@ -17,15 +18,19 @@ uv run --locked harns import-kap --input /private/references/financial-report.do
 ```
 
 This command needs no database, provider credentials, network or model. Exit 0 returns
-an `evidence_only` schema-2 manifest with source/evidence/reported-facts SHA-256 references
-and table/row/fact/exclusion counts.
+an `evidence_only` schema-3 manifest with source/evidence/reported-facts/reported-metrics
+SHA-256 references and table/row/fact/metric/comparison/exclusion counts. Metric and
+comparison counts include records whose numeric value is excluded; metric_exclusion_count
+counts unavailable metrics. Read the artifact's reasons to distinguish measured values.
 Exit 2 reports a safe failure category without source content or paths. Inputs are bounded
 at 10 MiB and 128 element nesting levels. Unsupported/ambiguous shapes fail; success does
 not certify source authenticity or retention rights.
 
 Exact supplied file bytes are archived and read-verified. JSON evidence links the capture
 hash, parser/schema version and UTC import time. Same bytes/ID/import instant yield the
-same manifest independent of the caller's timezone. A new CLI import records a new actual
+same manifest independent of the caller's timezone. Financial Decimal JSON uses pinned
+capitalization so scientific notation does not change hashes with caller settings.
+A new CLI import records a new actual
 import time; it is not a database snapshot/run. Keep metadata and referenced bytes. Do not
 render raw untrusted HTML as application content or treat its text as instructions.
 
@@ -78,6 +83,28 @@ evidence references. Existing source/evidence bytes remain immutable. Unsupporte
 ambiguous layouts and invalid values have explicit exclusions; nonselected populated
 concepts are listed as unmapped. This bounded profile does not certify complete coverage
 or produce a canonical fundamental snapshot.
+
+## Derived margins and period differences
+
+The importer derives only operating profit / revenue and period profit / revenue from
+matched consolidated income-statement contexts. Positive finite revenue is required;
+losses and zero profit are valid. Missing/duplicate/nonfinite/mismatched inputs and
+numeric overflow/inexact underflow retain reasons without erasing other metrics.
+Both input facts remain attached as lineage. Derived values remain historically ineligible.
+
+Default imports compute within-period margins but block numeric period comparisons for
+unknown accounting compatibility. Add `--descriptive` to permit explicitly unverified
+same-filing prior-year margin differences. Pairing requires matching issuer, source filing/
+time, scope, currency and calendar window; quarter and YTD stay separate. A difference
+of .05 means 5 percentage points, not 5% relative growth. No cross-filing growth, YTD
+subtraction or improving-quarter classification is produced. EBITDA margin and Net Debt /
+EBITDA remain explicitly unsupported; operating profit cannot substitute for EBITDA.
+
+The version-1 metrics artifact links the exact capture, source evidence and version-1
+reported facts; matching source/ID/import time preserves their references. The reaction
+command accepts saved schema-2 and schema-3 manifests and resolves the same source
+evidence. A derived artifact does not make the evidence a canonical fundamental snapshot.
+See [calculation contract](RESEARCH_AND_BACKTESTING.md#implemented-source-reported-margins).
 
 ## Source feasibility
 

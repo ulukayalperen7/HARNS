@@ -20,7 +20,7 @@ def read_manifest(path: Path) -> ArtifactRef:
         if len(payload) > 65536:
             raise ValueError("manifest size limit")
         document = json.loads(payload)
-        if document["schema_version"] != "2" or document["status"] != "evidence_only":
+        if document["schema_version"] not in {"2", "3"} or document["status"] != "evidence_only":
             raise ValueError("unsupported manifest")
         ref = ArtifactRef(**document["evidence"])
         if (

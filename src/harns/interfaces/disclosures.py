@@ -14,7 +14,11 @@ def run_import(arguments: argparse.Namespace) -> int:
         with arguments.input.open("rb") as source:
             payload = source.read(MAX_BYTES + 1)
         manifest = import_disclosure(
-            payload, arguments.disclosure_id, datetime.now(UTC), LocalArtifacts(arguments.artifacts)
+            payload,
+            arguments.disclosure_id,
+            datetime.now(UTC),
+            LocalArtifacts(arguments.artifacts),
+            descriptive=arguments.descriptive,
         )
         print(json.dumps(manifest.to_dict()))
         return 0
