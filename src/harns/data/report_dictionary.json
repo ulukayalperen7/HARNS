@@ -1,0 +1,30 @@
+{
+  "schema_version": "1",
+  "scope": "Stored deterministic course report fields; source semantics remain separately gated",
+  "fields": [
+    {"field": "snapshot_id", "unit": "UUID", "meaning": "Pinned immutable normalized dataset identity"},
+    {"field": "run_id", "unit": "UUID", "meaning": "Published calculation/report identity"},
+    {"field": "digest", "unit": "SHA-256 hexadecimal", "meaning": "Exact artifact byte identity, not source authenticity"},
+    {"field": "as_of", "unit": "ISO date or aware instant as declared by source workflow", "meaning": "Calculation cutoff, not guaranteed historical data availability"},
+    {"field": "symbol", "unit": "declared source alias", "meaning": "Does not independently verify historical instrument identity"},
+    {"field": "open/high/low/close", "unit": "declared quote asset per normalized price unit", "meaning": "OHLC source observations; index points and share quotes differ"},
+    {"field": "volume", "unit": "declared source volume unit", "meaning": "Shares or provider index activity; unknown is not zero"},
+    {"field": "return_fraction", "unit": "fraction", "meaning": "0.01 means one percent; endpoint return is distinct from any favorable movement"},
+    {"field": "gap", "unit": "fraction", "meaning": "Stock lookback return minus explicit peer-median return"},
+    {"field": "closed_gaps", "unit": "event count", "meaning": "Completed catch-up outcomes satisfying the declared gap-closure rule"},
+    {"field": "completed/incomplete", "unit": "event-window counts", "meaning": "Unavailable windows do not enter completed outcome means"},
+    {"field": "high_volume", "unit": "true/false/null", "meaning": "Current relative volume meets declared ratio; unknown inputs remain null"},
+    {"field": "detected_on/pivot_on", "unit": "session dates", "meaning": "Confirmation date and historical extremum are distinct"},
+    {"field": "directional_return", "unit": "signed fraction", "meaning": "Hypothesis-adjusted price movement, not executable short profit"},
+    {"field": "endpoint_interval", "unit": "nominal proportion bounds", "meaning": "Wilson reference assumes independent Bernoulli trials; dependence is not certified"},
+    {"field": "benchmark_difference/sector_difference", "unit": "fraction", "meaning": "Endpoint stock return minus benchmark/peer median, not fitted causal abnormal return"},
+    {"field": "availability_used_at", "unit": "aware instant or null", "meaning": "Verified or explicitly assumed availability basis must be read alongside it"},
+    {"field": "EBITDA margin/Net Debt to EBITDA", "unit": "source-declared ratio basis", "meaning": "Definitions, period basis, units and comparability require issuer evidence; no inferred conversion"},
+    {"field": "equity/commission/pnl", "unit": "declared capital currency", "meaning": "Marked wealth, executed fee and closed-trade result; do not subtract included fees twice"},
+    {"field": "session_volatility", "unit": "fraction per declared session", "meaning": "Sample standard deviation of net-equity session returns"},
+    {"field": "session_sharpe", "unit": "dimensionless or null", "meaning": "Ex-post differential-return ratio using explicitly supplied reference"},
+    {"field": "close_exposure_fraction", "unit": "fraction of closing marks", "meaning": "Does not measure intraday time in market"},
+    {"field": "point_in_time_eligible", "unit": "boolean", "meaning": "False remains false after view export or metric calculation"},
+    {"field": "assessment/analytical_state", "unit": "source-defined categorical values", "meaning": "Retained measured assessment and educational analytical label, not lifecycle or human review"}
+  ]
+}

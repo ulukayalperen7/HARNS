@@ -473,6 +473,11 @@ Background jobs or event processing may be added when scheduled ingestion, alert
 
 ## 21. Interfaces
 
+The [stored report package](REPORT_PACKAGE.md) assembles original deterministic reports
+and escaped Markdown views with cohort/coverage metadata and a packaged unit dictionary.
+It verifies artifact/role consistency and replays view assembly; this is distinct from
+financial recomputation, evidence commitment, source certification and model interpretation.
+
 The same application core should eventually support multiple interfaces:
 
 ```text

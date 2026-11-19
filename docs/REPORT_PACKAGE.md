@@ -1,0 +1,74 @@
+# Stored research report package
+
+`report-package` preserves readable views of completed deterministic studies alongside
+their exact original JSON artifacts. It is **stored-view replay**, not deterministic
+financial recomputation, verified source approval or an AI explanation. Artifact hashes
+prove byte consistency. They do not prove that financial inputs or claims are true.
+
+The bounded index declares a frozen course-cohort artifact, zero to4 unique scenario
+roles and up to4 performance runs:
+
+```json
+{
+  "schema_version": "1",
+  "cohort_ref": {"key": "SHA256", "digest": "SHA256", "size": 1234},
+  "scenario_runs": [{"scenario": 1, "run_id": "RUN_UUID"}],
+  "performance_runs": []
+}
+```
+
+These are placeholders for the exact existing artifact reference/run identity, not
+values accepted by the parser. Role1 accepts catch-upv3, role2 weekdayv1, role3 the
+22-family technical cataloguev1, and role4 disclosure reactionsv1/v2/v3. Performance
+views accept the separate reproduced-strategy-metricsv1 report. Unsupported roles,
+versions, duplicate runs or mismatched snapshot/run references fail explicitly.
+
+```shell
+uv run --locked harns report-package --index /private/research/report-index.json \
+  --artifacts /private/research/package-artifacts \
+  --output-dir /private/research/course-report
+```
+
+Uses HARNS_DATABASE_URL. Exit0 means the package was produced, including incomplete
+packages with explicit diagnostics; it never means a scenario/course/financial claim
+was approved. Exit2 reports sanitized invalid input/storage failures.
+
+## Contents and limits
+
+- README.md links each supplied view and original JSON, requested/source dates and
+  source-window alignment.
+- manifest.json pins the input index, cohort, original run/report refs, Markdown refs,
+  snapshot identities, source modes/assessments and missing slots.
+- index.json preserves the exact supplied package bindings, not a reconstructed index.
+- cohort.json preserves the exact30-member declared selection and unverified historical
+  identity/membership/classification flags. data_dictionary.json explains units/nulls.
+- scenario_1..4.md present fixed selected columns for rankings/forward outcomes,
+  weekday conditional/unconditional summaries, technical families/cohorts/sample splits
+  and disclosure per-horizon price reactions. Original JSON retains every source field.
+- Optional performance_N views retain their own annualization/reference conventions;
+  no cross-convention aggregation, portfolio or best-strategy ranking is invented.
+
+Input index<=64KiB; each original report<=16MiB before read; each view/manifest<=2MiB;
+aggregate export<=80MiB, checked before completed-run publication. No raw input datasets,
+news captures, captions or weights are distributed by this command.
+
+Target-symbol coverage differs from all-input coverage. Comparison peers and benchmarks
+do not become scenario targets. Matching a declared alias (including exact .IS removal)
+does not certify historical identity. Missing targets and unmatched aliases stay listed.
+Bounds describe source-request windows, not proof of complete data within those windows.
+Date/aware-instant cutoffs must lie within the declared BIST study dates; naive disclosure
+cutoffs are rejected. Earlier/later sources are not silently relabeled.
+
+Even four supplied views retain course_complete=False and false point-in-time eligibility.
+Missing/blocked outcomes remain unavailable, not zero. Price reactions alone do not
+establish complete/comparable quarterly EBITDA and leverage changes or causality.
+
+## Export/retry
+
+Identical attempts reuse immutable run metadata. Export rebuilds the view assembly
+read-only against pinned source reports and verifies the manifest before writing. It
+does not recompute the original financial study. Fixed filenames cannot be replaced
+with caller-controlled paths. All objects and existing-file conflicts are checked
+before writing; conflicting files and symlinks fail. An identical export preserves
+existing files. Source datasets, changed calculation environments and later model
+interpretations require their own provenance/recomputation procedures.

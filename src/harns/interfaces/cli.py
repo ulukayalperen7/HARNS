@@ -222,6 +222,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     metrics.add_argument("--descriptive", action="store_true")
     metrics.add_argument("--attempt-id", type=UUID)
     metrics.add_argument("--artifacts", type=Path, required=True)
+    package = commands.add_parser(
+        "report-package", help="Preserve/export source-pinned scenario views and coverage"
+    )
+    package.add_argument("--index", type=Path, required=True)
+    package.add_argument("--artifacts", type=Path, required=True)
+    package.add_argument("--attempt-id", type=UUID)
+    package.add_argument("--output-dir", type=Path)
     reversal = commands.add_parser("reversal", help="Run a pinned lower-band technical event study")
     reversal.add_argument("--snapshot", type=UUID, required=True)
     reversal.add_argument("--start", type=date.fromisoformat, required=True)
@@ -444,6 +451,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "reversal",
         "technical-events",
         "strategy-metrics",
+        "report-package",
         "disclosure-reaction",
         "replay",
         "fx-stock-relationship",
