@@ -30,7 +30,7 @@ This is implementation evidence, not certification of provider data or course co
 | 4 | Scenario completion | Stored indicators and exact frozen course peer labels implemented; historical identity bindings, full event families, integrated fundamentals/macro and four complete reports pending |
 | 5 | Statistical evaluation | Wilson/Holm primitives implemented; scenario samples/splits, dependence, regimes and report integration pending |
 | 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer B, temporal C and decision-bound macro D, buy-and-hold and separate A/index comparison implemented; actual C/D evidence remains blocked, E, portfolios and full risk validation pending |
-| 7 | Harness and MCP | Pending: deterministic workflow catalogue, validation/state permissions, committed evidence, safe actions and bounded tool adapters |
+| 7 | Harness and MCP | Bounded in-process pinned tool execution and real context admission audit implemented; durable lifecycle, scenario catalogue, state permissions, committed evidence, safe actions and MCP remain pending |
 | 8 | Review and memory | Pending: append-only human review/events and temporal/episodic/procedural evidence with replay |
 | 9 | Local LLM data/evaluation | Pending: document/time-aware splits, held-out permutations, numerical/tool/rule metrics, unchanged base-model baseline |
 | 10 | Local fine-tuning | Pending: isolated MLX-LM environment, pinned permitted weights, measured LoRA pilot and base-versus-tuned results |

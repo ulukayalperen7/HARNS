@@ -1,0 +1,47 @@
+# Controlled tool execution
+
+`application.workflows` enforces a fixed, trusted application plan in one process.
+Each uniquely named/versioned step pins a bounded JSON parameter object. Only the next
+registered handler can execute; source text and external callers cannot register tools or
+change the plan. Matching completed requests return retained receipts without repeating
+the handler. A blocked/inconclusive gate stops dependent execution; exceptions produce a
+sanitized FAILED receipt and preserve earlier outputs. Cancellation stops new work.
+
+Parameters are limited to64KiB, outputs256KiB and plans32 steps. Receipts retain tool and
+version, parameter digest, output artifact and gate/reason. Artifacts must match their
+declared size/digest; reentrant execution is rejected. This is a single-threaded control
+primitive with deterministic immutable transcripts, not a concurrent/resumable session.
+The handler registry is trusted Python application composition, not a client permission
+or arbitrary-code endpoint. Handlers own financial/temporal gate semantics: passing an
+integrity check does not certify financial truth.
+
+## Context admission audit
+
+```shell
+uv run --locked harns audit-context \
+  --selection-ref /private/references/selection.ref.json \
+  --artifacts /private/references/context-artifacts
+```
+
+The reference file is a JSON object containing only key,digest,size for an existing
+[context selection](CONTEXT_INGESTION.md#read-only-reproduction-and-observed-selection).
+The command performs two fixed tools:
+
+1. `reproduce_context_selection` verifies the exact retained selection/source chain.
+2. `check_context_admission` records unfulfilled approval, historical-vintage and
+   harness-commitment/corroboration requirements; an empty selection is also blocked.
+
+All supported imported sources retain unverified approval and historical eligibility;
+this adapter therefore returns BLOCKED or FAILED, never approved evidence. It archives
+counts/refs/diagnostics without copying claim text. Exit1 means blocked,2 means technical
+failure or invalid input. An integrity failure skips the admission tool. No source is
+automatically approved. No model, network or database call occurs.
+
+`load_context_admission` recomputes the fixed tools against read-only artifacts and
+compares the complete transcript reference. A failure transcript certifies no source
+contents. Successful reproduction certifies consistency, not truth or source authenticity.
+
+This does not implement the canonical persisted ResearchRun lifecycle, human approvals,
+evidence commitment, a general scenario tool catalogue, MCP or Strategy E backtests.
+Those adapters must consume the same application controls; they cannot treat this audit's
+operational result as an upgraded research assessment.
