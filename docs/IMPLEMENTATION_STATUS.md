@@ -15,6 +15,9 @@ not selected. Application/domain modules stay independent of the future desktop 
 - KAP evidence/facts/margins, disclosure reaction pilot, source-reported issuer metrics.
 - Strict local issuer transcription import and read-only replay verification.
 - Explicit unverified issuer/time attachments with strict/cutoff exclusion gates.
+- Executed11-disclosure TUPRS conditional price windows and11 standalone issuer source
+  packets;33 price outcomes independently match stored closes. Comparable period changes,
+  independent leverage and historical source eligibility remain unresolved.
 
 The [executed fixed-cohort readiness check](COURSE_DATA_READINESS.md) covers all 30
 declared stocks: technical/weekday calculations and 2026 OOS A paths execute for all;

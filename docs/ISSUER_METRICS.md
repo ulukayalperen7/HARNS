@@ -161,6 +161,49 @@ financial values and generated reports stay outside Git.
 
 ## Read-only evidence verification
 
+### Eleven-disclosure TUPRS source execution
+
+The official [financial-report archive](https://www.tupras.com.tr/tr/finansal-bilgiler)
+and [earnings-presentation archive](https://www.tupras.com.tr/tr/yatirimci-iliskileri-sunumlar)
+provide eleven candidate period documents from2023 year-end through2026 half-year.
+Private captures include11 statutory PDFs,11 presentations and11 rendered KAP financial
+pages. Identity, fiscal year and period labels match the selected disclosures. This does
+not establish complete amendment/revision history or original-time source bytes.
+
+An issuer-page link labelled2024 year-end points to a2024 nine-month KAP disclosure.
+The selected annual identity is checked against primary KAP1393446 rather than inferred
+from that link label. Raw server-streamed HTTP HTML and admitted rendered financial
+captures remain separate; parser identity/visibility guards are not relaxed.
+
+Eleven explicit presentation transcriptions retain114 source observations:72 income
+measurements,22 net-debt amounts and20 reported leverage multiples. Existing tools compute
+36 same-source EBITDA margins across quarter/YTD/annual and current/prior columns.
+Ten selected current periods have standalone quarter margins. The2023 year-end selected
+income table is annual; it does not supply a standalone Q4 margin. Its debt chart's second
+series is USD billions, not a leverage multiple, so no reported ratio is invented there.
+Net debt signs, scales, page locators and document-vintage boundaries remain explicit.
+
+All22 independent leverage recomputations are unavailable. Eleven read-only source-chain
+reproductions pass;58 period comparisons retain21 accounting-compatibility and37 missing
+prior-year exclusions, with no numeric period differences. Unknown presentation price-level
+dates and debt measurement bases remain unknown. Half-year figures are not annualized,
+and a rounded reported ratio does not supply a missing denominator.
+
+Separate stored strict/descriptive disclosure runs cover11 events and33 complete1/5/20
+scheduled-session price windows. Each conditional return and XU100/declared PETKM-SASA
+reference difference matches an independent calculation from stored closes. No endpoint
+passes the2026-09-10 cutoff. Two four-scenario stored-view packages preserve these11-event
+sources with the existing research views; course completion remains false.
+
+Strict mode withholds measurements. Descriptive windows use explicit Istanbul publication
+and close-clock assumptions and inherit price/identity/adjustment/vintage limitations.
+The presentation packets are standalone source claims: historical availability at each KAP
+release is not certified, and they are not committed as event-time evidence. Footer dates,
+statutory disclosure times and earnings-call availability are distinct. These results do
+not answer whether comparable improving quarters received better reactions. Source bytes,
+values, browser profiles, transcriptions, generated reports and operational scripts stay
+outside Git; no runtime dependency, harness behavior or model is changed.
+
 `load_issuer_transcription(manifest_bytes, artifacts)` accepts the saved version-1 import
 manifest, validates exact fields/types/counts and read-verifies all source/transcription/
 report bytes. It reproduces the importer against a read-only existing-object adapter: a
