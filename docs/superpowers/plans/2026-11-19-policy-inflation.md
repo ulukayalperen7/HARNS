@@ -37,4 +37,4 @@ tests/test_policy_cli.py and documentation.
 - [x] CPI worker observes RED then implements strict source-specific percentage history.
 - [x] Author CLI checks, observe RED, implement bounded offline import/context commands.
 - [x] Genuine private capture proofs, full PG tests/lint/types, clean package verification.
-- [ ] Fresh review, one fix pass, PR/current-head CI and authorized merge.
+- [x] Fresh review, one fix pass, PR/current-head CI and authorized merge.

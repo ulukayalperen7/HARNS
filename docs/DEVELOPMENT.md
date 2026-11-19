@@ -1444,3 +1444,25 @@ descriptive policy refs. The installed package also reproduces retained FX/conte
 Wheel Python bytes match tracked source and exclude raw documents/captions/generated
 private artifacts. CPI availability selection, FX/stock workflow composition and the
 controlled runtime harness remain queued.
+
+### Stored FX/stock association verification — 2026-11-19
+
+The integrated slice adds51 authored analytics/workflow/CLI checks. Clean tracked archive
+verification passes884 PostgreSQL tests, Ruff lint/format and strict mypy131. Pure pairing
+and missing-feature workflow/CLI cases were observed RED before implementation. Stored
+reports pin stock/macro/calendar/config inputs; strict mode blocks measurements, exact
+cutoff/mode mismatches fail, completed-session clocks precede price validation and missing
+fixings break adjacent pairs. Hostile Decimal serialization was observed RED then GREEN.
+Fresh whole-slice review ran51 focused cases and found no actionable bugs.
+
+A private EREGL snapshot contains673 accepted daily rows. Its retained actual CBRT proof
+produces660 paired returns and13 exclusions in explicit descriptive mode. Identical
+attempt retries and immutable replay reproduce the report; strict mode exposes no paired
+measurements. An offline isolated wheel reproduces the same saved run/output. Wheel
+module bytes match tracked source and exclude downloaded source files and the separate
+untracked trend slice. No source financial values or generated reports enter Git.
+
+Pearson association is descriptive, with minimum-sample/zero-variance guards; no causal,
+predictive, independent-sample or trading-profitability claim follows. Full technical
+coverage, scenario statistics/backtests, CPI availability and controlled harness/tool
+composition remain required work.
