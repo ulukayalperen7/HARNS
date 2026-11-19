@@ -271,7 +271,9 @@ def test_cli_binds_saved_manifest_and_sanitizes_input_failures(
     output = json.loads(capsys.readouterr().out)
     assert output["report"]["issuer_evidence"][0]["report"] is not None
     assert str(manifest) not in canonical_json(output).decode()
-    for payload in (b"x" * 65537, b"[" * 10000 + b"]" * 10000):
+    forged = json.loads(chosen.manifest)
+    forged["transcription"] = asdict(a.put(b"[" * 10000 + b"]" * 10000))
+    for payload in (b"x" * 65537, b"[" * 10000 + b"]" * 10000, canonical_json(forged)):
         manifest.write_bytes(payload)
         assert main(args) == 2
         failed = capsys.readouterr().out

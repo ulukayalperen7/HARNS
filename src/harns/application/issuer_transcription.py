@@ -127,7 +127,7 @@ def import_issuer_transcription(
     artifacts: ArtifactStore,
 ) -> IssuerTranscriptionImport:
     document = _fields(
-        json.loads(payload.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_constant),
+        _json_document(payload),
         {"schema_version", "sources", "measures"},
     )
     if document["schema_version"] != "1":

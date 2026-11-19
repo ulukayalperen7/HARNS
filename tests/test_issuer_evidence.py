@@ -39,7 +39,9 @@ def test_verification_reproduces_retained_report_without_artifact_writes(tmp_pat
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
 
 
-@pytest.mark.parametrize("case", ["value", "verified", "source", "counts", "boolean", "extra"])
+@pytest.mark.parametrize(
+    "case", ["value", "verified", "source", "counts", "boolean", "extra", "deep_transcription"]
+)
 def test_forged_manifest_or_report_cannot_enter_verified_evidence(
     tmp_path: Path, case: str
 ) -> None:
@@ -54,6 +56,10 @@ def test_forged_manifest_or_report_cannot_enter_verified_evidence(
         packet["sources"] = []
     elif case == "extra":
         manifest["trusted"] = True
+    elif case == "deep_transcription":
+        from dataclasses import asdict
+
+        manifest["transcription"] = asdict(store.put(b"[" * 10000 + b"]" * 10000))
     else:
         manifest["publication"]["source_count"] = 9 if case == "counts" else True
     if case in {"value", "verified", "source"}:

@@ -1320,8 +1320,8 @@ filing-time bounds and nonfuture observation/price-level dates. One study declar
 issuer. No accounting comparability, source publication or historical eligibility is
 inferred; price-return calculations and analytical states are unchanged.
 
-555 tests pass with isolated PostgreSQL 17; Ruff lint/format and strict uncached mypy
-pass for 87 source/test files. The 31 new cases verify read-only reproduction, forged
+556 tests pass with isolated PostgreSQL 17; Ruff lint/format and strict uncached mypy
+pass for 87 source/test files. The 32 new cases verify read-only reproduction, forged
 results/flags/counts, missing artifacts, strict/future/pre-filing exclusions, price-level
 dates, issuer bindings, inclusive aware boundaries, retry conflict/replay and CLI size/
 malformed/deep JSON handling. Missing loader/attachment imports and the missing CLI option
@@ -1335,3 +1335,8 @@ Strict attachments and a source assumed after the cutoff expose no measurement v
 Without attachments the retained baseline attempt/run/report are identical. Attachment
 retries and replay are identical, and price measurements match the baseline. Original
 source bytes, full financial values and generated reports remain ignored local artifacts.
+
+Fresh independent review ran 57 focused cases and identified an uncaught recursion failure
+when replaying a malformed retained transcription. Application and CLI regressions were
+observed RED then GREEN with shared strict JSON parsing for original/replayed inputs.
+The combined issuer-evidence/attachment/disclosure suites pass 58 cases.
