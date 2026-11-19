@@ -31,7 +31,7 @@ load_context_selection(ref,artifacts)->report.
 ### Task 3: Actual proof and integration
 - [x] Genuine retained news/caption proof with unverified approval; retry/read-only replay.
 - [x] Full PG/lint/types, clean archive/installed package and fresh review with verified fixes.
-- [ ] Current-head CI and authorized merge; technical/status/development docs updated.
+- [x] Current-head CI and authorized merge; technical/status/development docs updated.
 
 Ruling: cue identifiers stay in source reports and selection rows use source-report/ordinal
 locators. This bounds output without truncating source data; resolving an ID reads the

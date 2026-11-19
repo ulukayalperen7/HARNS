@@ -1,5 +1,21 @@
 # HARNS — Development
 
+## Controlled tool execution verification — 2026-11-19
+
+The [in-process controller and context admission audit](WORKFLOW_CONTROL.md) add27 tests
+for order/parameter bypasses, receipt reuse, gate stops, failure/cancellation, reentry,
+artifact integrity, exact read-only reproduction and sanitized CLI output. The full
+PostgreSQL suite passed1409 tests in both the working tree and a clean staged archive.
+Ruff lint/format and uncached strict mypy passed across202 files.
+
+A pinned-uv wheel/sdist build and offline isolated runtime installation succeeded;
+114 packaged/installed Python modules match the archived source bytes. The installed
+runtime reproduced both genuine strict and observed Fed news/caption selection audits:
+source consistency passes, admission remains BLOCKED, original source bytes are preserved
+and read-only replay returns identical transcript refs. No model, provider fetch or
+database call is needed for that audit. No source approval, committed evidence or E
+performance result is asserted. A fresh whole-branch review found no actionable issue.
+
 **Status:** Phases 1–3 implemented and reviewed; registry and acquisition results remain in memory
 
 Owns contributor, Git, testing, review and documentation-maintenance workflow.

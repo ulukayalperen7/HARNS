@@ -102,3 +102,7 @@ strategy_e_eligible=False. Literal prompt-injection-like content cannot approve 
 or modify selection policy. The selector supplies observed context only. Instructor/source
 approval, historical vintage evidence, claim corroboration, controlled harness commitment
 and the complete E strategy remain required work.
+
+The fixed [context admission audit](WORKFLOW_CONTROL.md#context-admission-audit) reproduces
+this chain under controlled tool order and records those missing requirements as a
+blocked gate. Integrity success does not bypass admission or commit source claims.

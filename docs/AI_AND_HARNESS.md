@@ -57,6 +57,11 @@ Without a harness, an LLM may:
 
 HARNS therefore treats AI reasoning similarly to a controlled engineering pipeline.
 
+The [implemented tool controller](WORKFLOW_CONTROL.md) enforces pinned sequential calls,
+gate stops and immutable receipts in one process, with a real retained-context admission
+audit. It does not implement the persisted lifecycle, evidence commitment or MCP surface
+defined below; unverified source approval still blocks context admission.
+
 A strong conclusion should not be generated if required validation failed.
 
 ---

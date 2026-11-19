@@ -290,6 +290,11 @@ It produces versioned event/trade tables, metrics, warnings and evidence. It mus
 
 ## 13. Harness Boundary
 
+The bounded [tool controller](WORKFLOW_CONTROL.md) executes pinned application steps in
+one process and archives immutable receipts. Its context adapter separates source-chain
+reproduction from evidence admission. Durable ResearchRun transitions, approvals,
+financial scenario adapters and MCP exposure remain separate implementation work.
+
 The harness is the control layer around research and AI reasoning.
 
 It owns:
