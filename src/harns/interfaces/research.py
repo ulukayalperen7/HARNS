@@ -33,6 +33,10 @@ def run_command(arguments: argparse.Namespace) -> int:
             print(json.dumps({"status": "initialized", "schema": "harns"}))
             return 0
         artifacts = LocalArtifacts(arguments.artifacts)
+        if arguments.command == "backtest-sector":
+            from harns.interfaces.sector import run_sector
+
+            return run_sector(arguments, artifacts, repository)
         if arguments.command == "index-comparison":
             from harns.interfaces.index import run_comparison
 

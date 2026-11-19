@@ -47,7 +47,7 @@ def _signals(
     inputs: PriceResearchInput,
     execution: DailyBacktestConfig,
     config: SmaBacktestConfig,
-) -> dict[date, CloseSignal]:
+) -> tuple[dict[date, CloseSignal], int]:
     points = calculate_trend_indicators(
         {bar.session_date: bar for bar in inputs.bars},
         inputs.sessions,
@@ -55,6 +55,7 @@ def _signals(
         TrendConfig(sma_periods=(config.fast_period, config.slow_period)),
     )
     signals = {}
+    ready_comparisons = 0
     previous = None
     for point in points:
         fast, slow = (item.value for item in point.sma)
@@ -62,13 +63,14 @@ def _signals(
             previous = None
             continue
         if previous is not None and point.session_date >= execution.start:
+            ready_comparisons += 1
             previous_fast, previous_slow = previous
             if fast > slow and previous_fast <= previous_slow:
                 signals[point.session_date] = CloseSignal(enter=True)
             elif fast < slow and previous_fast >= previous_slow:
                 signals[point.session_date] = CloseSignal(exit=True)
         previous = fast, slow
-    return signals
+    return signals, ready_comparisons
 
 
 def run_sma_backtest(
@@ -130,7 +132,10 @@ def run_sma_backtest(
             benchmark_return_difference = None
             signals: dict[date, CloseSignal] = {}
             if not blocked:
-                signals = _signals(inputs, execution, config)
+                signals, ready_comparisons = _signals(inputs, execution, config)
+                if ready_comparisons == 0:
+                    blocked.append("no_ready_sma_comparison_in_window")
+            if not blocked:
                 bars = {bar.session_date: bar for bar in inputs.bars}
                 strategy_result = run_daily_backtest(bars, signals, inputs.sessions, execution)
                 benchmark_result = run_buy_and_hold(

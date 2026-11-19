@@ -603,8 +603,15 @@ responsibilities; see [daily execution](BACKTEST_ENGINE.md).
 `application/backtest_research.py` derives causal SMA crossover signals and composes
 independent full/research/OOS daily simulations with shared source-quality gates. Stored
 reports retain per-window ledgers and compatible buy-and-hold results, configuration and
-input refs. `interfaces/backtest.py` emits bounded metrics. The technical Strategy A pilot
-does not implement cumulative B–E evidence filters or an investable sector/index portfolio.
+input refs. `interfaces/backtest.py` emits bounded metrics. Source windows require a ready
+SMA comparison before zero trades can count as a valid evaluation.
+
+`application/backtest_verification.py` reproduces SMA source evidence read-only for both
+index and sector applications. `analytics/sector_filter.py` evaluates complete fixed-peer
+lookback windows. `application/sector_research.py` composes Strategy B entry admission over
+verified A signals, preserving exits and execution assumptions and propagating source
+blocks. Its CLI returns bounded metrics/counts; decisions and B ledgers stay retained.
+This does not implement cumulative C–E filters or an investable sector/index portfolio.
 
 `domain/course_cohort.py` freezes the exact declared course peer labels with explicit
 historical/PIT limitations. Its application publisher/loader retains and reproduces

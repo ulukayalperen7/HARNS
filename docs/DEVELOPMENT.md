@@ -1544,3 +1544,29 @@ snapshot with the2024-04-09 scheduled gap; no holiday/fill is inferred.
 
 Sector entry filtering/B–E, historical identity/selection certification, full scenario/
 statistical/risk validation and controlled harness/model delivery remain required work.
+
+### Fixed-course-peer Strategy B verification — 2026-11-19
+
+The sector slice adds54 authored checks across pure admission, retained composition and
+CLI. Integrated PostgreSQL verification passes1181 tests; Ruff lint/format and uncached
+strict mypy166 pass. The filter retains fixed peer coverage and missing/unknown reasons,
+preserves source exits and isolates future valid peer values from research results.
+The shared source verifier reproduces A without publishing source metadata.
+
+Fresh whole-branch review found that an insufficient-history source could become a
+complete flat B result. A failing regression was observed before propagating source blocks;
+separate cases distinguish blocked warm-up from genuinely ready zero-crossovers. SMA
+windows require at least one ready consecutive comparison; incomplete A execution also
+blocks B rather than yielding valid zero returns.
+
+A private parameter freeze declares lookback20 and minimum lag0.05 before the first actual
+EREGL/KRDMD evaluation. Full/research/OOS entry counts are7/5/2; admitted counts are3/3/0,
+with no unknown decisions. Closed trades are3/3/0. This single unoptimized experiment does
+not establish superiority, untouched OOS significance or profitability. Strict values stay
+blocked. Clean tracked archive also passes1181 PostgreSQL tests. An offline installed wheel
+reproduces actual A/B/index outputs and matches all95 packaged source modules. Matching
+retries/replay preserve B output and source A/index bytes; source financial
+values, performance amounts, captures and generated reports remain outside Git.
+
+Historical identity/classification, C–E filters, full scenario/statistical/risk validation,
+controlled harness and actual local model training/evaluation remain required work.
