@@ -25,3 +25,9 @@ Wilson references, explicit sample split/censoring and a nonoverlapping-window s
 with counts and mean effects. Neither its full nor reduced sample is certified independent.
 It generates no p-values or significance/stability claims. Other scenario statistics and
 dependence-aware/regime evaluation remain implementation work.
+
+Optional chronological catch-up evaluation reports nominal Wilson references separately
+for positive relative return and full gap closure in each period, using completed selected
+events only. IS outcomes cannot cross the split; OOS selection restarts with historical
+warmup. Selected/common-peer events remain potentially dependent; no stability, significance
+or untouched-holdout certification follows. Zero completed samples retain null intervals.

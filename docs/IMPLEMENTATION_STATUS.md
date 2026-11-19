@@ -27,7 +27,7 @@ Bounded single-session/wider-window requeries retain the April9 gaps for two sam
 affected stocks, with a complete control; provider-versus-SDK cause remains unresolved.
 The inspected2026 partition is chronological OOS, not a certified untouched holdout.
 
-Latest local verification: 1543 tests with isolated PostgreSQL; Linux/Windows/PG CI
+Latest local verification: 1557 tests with isolated PostgreSQL; Linux/Windows/PG CI
 is required on each proposed merge.
 This is implementation evidence, not certification of provider data or course completion.
 
@@ -39,6 +39,9 @@ selected-group medians from target-excluded peer medians; their rates are separa
 Stored report views expose technical sample/unknown-condition diagnostics and declared
 split alignment without certifying an untouched holdout. Retained package exports preserve
 their pinned rendering bytes.
+Optional catch-up chronology separates IS/OOS selection and boundary-censored outcomes,
+with nominal completed-event intervals. Executed retail proofs cover both reference
+definitions; strict source eligibility remains blocked.
 
 The user schedules harness integration and LLM training separately. Finish deterministic
 scenario coverage, statistical/backtest evaluation and inspectable research reports first.

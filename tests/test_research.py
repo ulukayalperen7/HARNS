@@ -72,6 +72,69 @@ def test_strict_mode_stores_blocked_report_without_calculations(tmp_path: Path) 
     assert report["snapshot_ids"] == list(map(str, ids))
 
 
+def test_partitioned_catchup_pins_split_without_changing_unsplit_contract(tmp_path: Path) -> None:
+    artifacts, repository, ids = inputs(tmp_path)
+    config = CatchUpConfig(date(2026, 11, 1), date(2026, 11, 5), lookback=1, horizons=(1,))
+    run = run_catchup(
+        uuid4(),
+        ids,
+        config,
+        artifacts,
+        repository,
+        calendar=bist_calendar(),
+        descriptive=True,
+        split=date(2026, 11, 3),
+    )
+    report = replay_run(run.run_id, artifacts, repository)
+    assert report["workflow_version"] == "6" and report["calculation_version"] == "4"
+    document = json.loads(artifacts.read(run.report))
+    assert document["parameters"]["split"] == "2026-11-03"
+    assert [p["period"] for p in document["measurements"]["periods"]] == [
+        "in_sample",
+        "out_of_sample",
+    ]
+    unsplit = run_catchup(
+        uuid4(),
+        ids,
+        config,
+        artifacts,
+        repository,
+        calendar=bist_calendar(),
+        descriptive=True,
+    )
+    original = replay_run(unsplit.run_id, artifacts, repository)
+    assert original["workflow_version"] == "5"
+    assert "split" not in json.loads(artifacts.read(unsplit.report))["parameters"]
+
+
+def test_strict_partition_remains_blocked_and_invalid_split_cannot_publish(tmp_path: Path) -> None:
+    artifacts, repository, ids = inputs(tmp_path)
+    config = CatchUpConfig(date(2026, 11, 1), date(2026, 11, 5), lookback=1)
+    run = run_catchup(
+        uuid4(),
+        ids,
+        config,
+        artifacts,
+        repository,
+        calendar=bist_calendar(),
+        split=date(2026, 11, 3),
+    )
+    report = replay_run(run.run_id, artifacts, repository)
+    assert report["measurements"] is None and report["analytical_state"] == "ANALYSIS_UNSAFE"
+    before = set(repository.runs)
+    with pytest.raises(ValueError, match="split"):
+        run_catchup(
+            uuid4(),
+            ids,
+            config,
+            artifacts,
+            repository,
+            calendar=bist_calendar(),
+            split=config.start,
+        )
+    assert set(repository.runs) == before
+
+
 def test_descriptive_run_and_replay_are_repeatable(tmp_path: Path) -> None:
     artifacts, repository, ids = inputs(tmp_path)
     attempt = uuid4()

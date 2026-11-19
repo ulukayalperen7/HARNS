@@ -184,6 +184,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     catchup.add_argument("--snapshot", type=UUID, action="append", required=True)
     catchup.add_argument("--start", type=date.fromisoformat, required=True)
     catchup.add_argument("--as-of", type=date.fromisoformat, required=True)
+    catchup.add_argument("--split", type=date.fromisoformat)
     catchup.add_argument("--lookback", type=int, default=20)
     catchup.add_argument("--horizons", type=int, nargs="+", default=[5, 10, 20])
     catchup.add_argument("--threshold", type=Decimal, default=Decimal("0.05"))

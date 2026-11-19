@@ -1,12 +1,13 @@
 """Price-only sector lag event study; peer medians are not investable portfolios."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
 from decimal import Decimal
 from statistics import median
 
 from harns.analytics.arithmetic import financial_arithmetic
+from harns.analytics.statistics import WilsonInterval, wilson_interval
 from harns.domain.reference import calendar_date
 
 
@@ -91,6 +92,69 @@ class CatchUpResult:
     summaries: tuple[OutcomeSummary, ...]
     suppressed_events: int
     excluded_signal_dates: tuple[date, ...]
+
+
+@dataclass(frozen=True)
+class CatchUpUncertainty:
+    symbol: str
+    horizon: int
+    completed: int
+    positive_relative_interval: WilsonInterval
+    gap_closure_interval: WilsonInterval
+
+
+@dataclass(frozen=True)
+class CatchUpPeriod:
+    period: str
+    start: date
+    as_of: date
+    result: CatchUpResult
+    uncertainty: tuple[CatchUpUncertainty, ...]
+
+
+PARTITION_WARNINGS = (
+    "in_sample_outcomes_censored_before_split",
+    "selection_suppression_resets_at_split_with_historical_warmup",
+    "nominal_intervals_do_not_certify_independent_trials",
+    "selected_events_and_common_peers_can_be_dependent",
+    "chronological_oos_not_certified_untouched_holdout",
+    "no_significance_stability_or_candidate_certification",
+)
+
+
+@dataclass(frozen=True)
+class CatchUpPartitions:
+    periods: tuple[CatchUpPeriod, ...]
+    warnings: tuple[str, ...] = PARTITION_WARNINGS
+
+
+def analyze_catchup_partitions(
+    prices: Mapping[str, Mapping[date, Decimal]],
+    sessions: tuple[date, ...],
+    config: CatchUpConfig,
+    split: date,
+) -> CatchUpPartitions:
+    calendar_date(split)
+    if not config.start < split <= config.as_of:
+        raise ValueError("require start < split <= as_of")
+    periods = []
+    for label, part in (
+        ("in_sample", replace(config, as_of=split - timedelta(days=1))),
+        ("out_of_sample", replace(config, start=split)),
+    ):
+        result = analyze_catchup(prices, sessions, part)
+        uncertainty = tuple(
+            CatchUpUncertainty(
+                row.symbol,
+                row.horizon,
+                row.completed,
+                wilson_interval(row.positive, row.completed),
+                wilson_interval(row.closed_gaps, row.completed),
+            )
+            for row in result.summaries
+        )
+        periods.append(CatchUpPeriod(label, part.start, part.as_of, result, uncertainty))
+    return CatchUpPartitions(tuple(periods))
 
 
 def analyze_catchup(

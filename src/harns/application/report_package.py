@@ -3,7 +3,7 @@
 import html
 import json
 from dataclasses import asdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from hashlib import sha256
 from importlib.resources import files
 from pathlib import Path
@@ -30,7 +30,7 @@ MAX_SOURCE_BYTES = 16 * 1024 * 1024
 MAX_VIEW_BYTES = 2 * 1024 * 1024
 MAX_EXPORT_BYTES = 80 * 1024 * 1024
 ROLES = {
-    1: ("sector_catchup_price_event_study", {"3", "4", "5"}),
+    1: ("sector_catchup_price_event_study", {"3", "4", "5", "6"}),
     2: ("weekday_pattern_event_study", {"1", "2"}),
     3: ("technical_event_catalog_study", {"1", "2"}),
     4: ("disclosure_price_reaction_event_study", {"1", "2", "3"}),
@@ -55,6 +55,40 @@ def _table(rows: object, columns: tuple[str, ...]) -> list[str]:
     ]
 
 
+def _catchup_tables(measurements: dict[str, Any], version: object) -> list[str]:
+    lines: list[str] = []
+    rate_columns = (
+        (
+            "unclosed_gaps",
+            "positive_relative_return_rate",
+            "gap_closure_rate",
+            "unclosed_gap_rate",
+        )
+        if version in {"4", "5", "6"}
+        else ("hit_rate",)
+    )
+    reference_column = "reference_return" if version in {"5", "6"} else "peer_return"
+    lines += _table(
+        measurements.get("ranking"), ("symbol", "stock_return", reference_column, "gap")
+    )
+    lines += _table(
+        measurements.get("summaries"),
+        (
+            "symbol",
+            "horizon",
+            "completed",
+            "incomplete",
+            "positive",
+            "nonpositive",
+            "closed_gaps",
+            *rate_columns,
+            "mean_relative_return",
+            "median_relative_return",
+        ),
+    )
+    return lines
+
+
 def _view(
     label: str, report: dict[str, Any], role: int | None, *, rendering_version: str = "2"
 ) -> bytes:
@@ -74,7 +108,7 @@ def _view(
         "```",
         "",
     ]
-    if role == 1 and report.get("workflow_version") == "5":
+    if role == 1 and report.get("workflow_version") in {"5", "6"}:
         lines += [f"Reference definition: {_cell(report.get('reference_definition'))}", ""]
     measurements = report.get("measurements")
     if role is None:
@@ -107,37 +141,33 @@ def _view(
     elif not isinstance(measurements, dict):
         raise ValueError("scenario measurements must be an object or null")
     elif role == 1:
-        rate_columns = (
-            (
-                "unclosed_gaps",
-                "positive_relative_return_rate",
-                "gap_closure_rate",
-                "unclosed_gap_rate",
-            )
-            if report.get("workflow_version") in {"4", "5"}
-            else ("hit_rate",)
-        )
-        reference_column = (
-            "reference_return" if report.get("workflow_version") == "5" else "peer_return"
-        )
-        lines += _table(
-            measurements.get("ranking"), ("symbol", "stock_return", reference_column, "gap")
-        )
-        lines += _table(
-            measurements.get("summaries"),
-            (
-                "symbol",
-                "horizon",
-                "completed",
-                "incomplete",
-                "positive",
-                "nonpositive",
-                "closed_gaps",
-                *rate_columns,
-                "mean_relative_return",
-                "median_relative_return",
-            ),
-        )
+        if report.get("workflow_version") == "6":
+            parts = measurements.get("periods")
+            if not isinstance(parts, list) or len(parts) != 2:
+                raise ValueError("two catch-up period objects required")
+            for part in parts:
+                if not isinstance(part, dict) or not isinstance(part.get("result"), dict):
+                    raise ValueError("catch-up period result object required")
+                lines += [
+                    f"## {_cell(part.get('period'))}",
+                    "",
+                    f"Dates: {_cell(part.get('start'))} to {_cell(part.get('as_of'))}.",
+                    "",
+                ]
+                lines += _catchup_tables(part["result"], "6")
+                lines += _table(
+                    part.get("uncertainty"),
+                    (
+                        "symbol",
+                        "horizon",
+                        "completed",
+                        "positive_relative_interval",
+                        "gap_closure_interval",
+                    ),
+                )
+            lines += ["Nominal intervals do not certify independent trials or stable effects.", ""]
+        else:
+            lines += _catchup_tables(measurements, report.get("workflow_version"))
     elif role == 2:
         pattern_columns = (
             ("positive_endpoint_rate", "full_pattern_failures", "full_pattern_match_rate")
@@ -369,7 +399,7 @@ def _build_report_package(
         all_targets.update(normalized_targets)
         cutoff = params.get("as_of")
         start = params.get("start")
-        split = params.get("split") if role in {2, 3} else None
+        split = params.get("split") if role in {2, 3} or (role == 1 and version == "6") else None
         if role is None:
             periods = require_fields(report.get("periods"), {"full", "research", "out_of_sample"})
             period = periods["full"]
@@ -408,6 +438,31 @@ def _build_report_package(
             first = date.fromisoformat(require_string(start))
             if not cohort.start <= first <= end:
                 raise ValueError("source start outside cohort study dates")
+        if rendering_version == "2" and role == 1 and version == "6":
+            if split is None:
+                raise ValueError("partitioned catch-up split required")
+            measurements = report.get("measurements")
+            if measurements is not None:
+                if not isinstance(measurements, dict):
+                    raise ValueError("catch-up split measurements object required")
+                split_periods = measurements.get("periods")
+                if not isinstance(split_periods, list) or len(split_periods) != 2:
+                    raise ValueError("two catch-up split periods required")
+                expected_periods = (
+                    (
+                        "in_sample",
+                        start,
+                        (date.fromisoformat(split) - timedelta(days=1)).isoformat(),
+                    ),
+                    ("out_of_sample", split, cutoff),
+                )
+                for part, expected_period in zip(split_periods, expected_periods, strict=True):
+                    if (
+                        not isinstance(part, dict)
+                        or tuple(part.get(key) for key in ("period", "start", "as_of"))
+                        != expected_period
+                    ):
+                        raise ValueError("catch-up periods differ from declared split")
         markdown = retain_verified(
             _view(name, report, role, rendering_version=rendering_version), artifacts
         )
