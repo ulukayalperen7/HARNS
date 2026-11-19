@@ -55,7 +55,9 @@ def _table(rows: object, columns: tuple[str, ...]) -> list[str]:
     ]
 
 
-def _view(label: str, report: dict[str, Any], role: int | None) -> bytes:
+def _view(
+    label: str, report: dict[str, Any], role: int | None, *, rendering_version: str = "2"
+) -> bytes:
     lines = [
         f"# {label}",
         "",
@@ -160,6 +162,11 @@ def _view(label: str, report: dict[str, Any], role: int | None) -> bytes:
             ),
         )
     elif role == 3:
+        diagnostics = (
+            ("unknown_conditions", "small_sample", "endpoint_interval")
+            if rendering_version == "2"
+            else ()
+        )
         lines += _table(
             measurements.get("summaries"),
             (
@@ -171,11 +178,18 @@ def _view(label: str, report: dict[str, Any], role: int | None) -> bytes:
                 "incomplete",
                 "endpoint_positive",
                 "within_window_positive",
+                *diagnostics,
                 "mean_return",
                 "nonoverlap_completed",
                 "nonoverlap_mean_return",
             ),
         )
+        if rendering_version == "2":
+            lines += [
+                "Intervals are nominal references; selected or overlapping events are not "
+                "certified independent trials.",
+                "",
+            ]
     else:
         events = measurements.get("events")
         if not isinstance(events, list):
@@ -213,6 +227,12 @@ def _view(label: str, report: dict[str, Any], role: int | None) -> bytes:
             "Price reactions do not establish comparable EBITDA/leverage changes or causality.",
             "",
         ]
+    if rendering_version == "2":
+        lines += [
+            "Chronological OOS labels do not certify an untouched holdout; outcomes inspected "
+            "during research cannot establish fresh held-out validation.",
+            "",
+        ]
     lines += [
         "Selected presentation columns only. Full original JSON accompanies this view.",
         "",
@@ -243,6 +263,19 @@ def _read(ref: ArtifactRef, store: ArtifactStore, limit: int) -> bytes:
 def build_report_package(
     attempt_id: UUID, index: bytes, artifacts: ArtifactStore, repository: ResearchRepository
 ) -> CompletedRun:
+    return _build_report_package(attempt_id, index, artifacts, repository, rendering_version="2")
+
+
+def _build_report_package(
+    attempt_id: UUID,
+    index: bytes,
+    artifacts: ArtifactStore,
+    repository: ResearchRepository,
+    *,
+    rendering_version: str,
+) -> CompletedRun:
+    if rendering_version not in {"1", "2"}:
+        raise ValueError("unsupported package rendering version")
     identifier(attempt_id)
     if not index or len(index) > MAX_INDEX_BYTES:
         raise ValueError("report package index size limit")
@@ -336,14 +369,28 @@ def build_report_package(
         all_targets.update(normalized_targets)
         cutoff = params.get("as_of")
         start = params.get("start")
+        split = params.get("split") if role in {2, 3} else None
         if role is None:
-            period = require_fields(report.get("periods"), {"full", "research", "out_of_sample"})[
-                "full"
-            ]
+            periods = require_fields(report.get("periods"), {"full", "research", "out_of_sample"})
+            period = periods["full"]
             if not isinstance(period, dict):
                 raise ValueError("performance full period object required")
             cutoff = period.get("as_of")
             start = period.get("start")
+            if rendering_version == "2":
+                out = periods["out_of_sample"]
+                if not isinstance(out, dict):
+                    raise ValueError("performance out-of-sample period object required")
+                split = out.get("start")
+        if rendering_version == "2" and split is not None:
+            if not isinstance(split, str):
+                raise ValueError("declared split must be a calendar date")
+            try:
+                parsed_split = date.fromisoformat(split)
+            except ValueError as error:
+                raise ValueError("declared split must be a calendar date") from error
+            if parsed_split.isoformat() != split:
+                raise ValueError("declared split must be a canonical calendar date")
         if not isinstance(cutoff, str):
             raise ValueError("source cutoff required")
         if role == 4:
@@ -361,7 +408,9 @@ def build_report_package(
             first = date.fromisoformat(require_string(start))
             if not cohort.start <= first <= end:
                 raise ValueError("source start outside cohort study dates")
-        markdown = retain_verified(_view(name, report, role), artifacts)
+        markdown = retain_verified(
+            _view(name, report, role, rendering_version=rendering_version), artifacts
+        )
         view_bytes += markdown.size
         views[name] = {
             "source_run": source.to_dict(),
@@ -378,6 +427,8 @@ def build_report_package(
             "assessment": report.get("assessment"),
             "mode": report.get("mode"),
         }
+        if rendering_version == "2":
+            views[name]["source_split"] = split
     missing = sorted(set(ROLES) - seen_roles)
     coverage = {
         "target_cohort_symbols": sorted(all_targets & members),
@@ -408,6 +459,18 @@ def build_report_package(
     ]
     for name in sorted(views):
         readme.append(f"- [{name}]({name}.md), [original JSON]({name}.json)")
+    split_sources = {
+        name: view["source_split"] for name, view in views.items() if view.get("source_split")
+    }
+    split_policy = (
+        "no_declared_splits"
+        if not split_sources
+        else "single_declared_split"
+        if len(split_sources) == 1
+        else "matching_declared_splits"
+        if len(set(split_sources.values())) == 1
+        else "different_declared_splits"
+    )
     readme += [
         "",
         *_table(
@@ -416,13 +479,26 @@ def build_report_package(
                     "source": name,
                     "start": data["source_start"],
                     "cutoff": data["source_cutoff"],
+                    "source_split": data.get("source_split"),
                     "window_alignment": data["window_alignment"],
                 }
                 for name, data in sorted(views.items())
             ],
-            ("source", "start", "cutoff", "window_alignment"),
+            ("source", "start", "cutoff", "source_split", "window_alignment")
+            if rendering_version == "2"
+            else ("source", "start", "cutoff", "window_alignment"),
         ),
     ]
+    if rendering_version == "2":
+        readme += [
+            f"Declared split alignment: {split_policy}.",
+            "",
+            "Only sources declaring a split participate; absent splits are not inferred. "
+            "Matching splits do not certify equal coverage or an untouched holdout. "
+            "Chronological OOS outcomes inspected during research are used research data, "
+            "not fresh held-out validation.",
+            "",
+        ]
     readme += [
         "",
         (
@@ -436,7 +512,7 @@ def build_report_package(
     index_ref = retain_verified(index, artifacts)
     document = {
         "workflow": "stored_research_report_package",
-        "workflow_version": "1",
+        "workflow_version": rendering_version,
         "schema_version": "1",
         "index": asdict(index_ref),
         "cohort_timezone": "Europe/Istanbul",
@@ -456,6 +532,8 @@ def build_report_package(
             "target_alias_coverage_not_complete_scenario_validation",
         ],
     }
+    if rendering_version == "2":
+        document["split_alignment"] = {"policy": split_policy, "sources": split_sources}
     payload = canonical_json(document)
     if len(payload) > MAX_VIEW_BYTES:
         raise ValueError("report package manifest size limit")
@@ -485,12 +563,19 @@ def export_report_package(
     if (
         not isinstance(report, dict)
         or report.get("workflow") != "stored_research_report_package"
-        or report.get("workflow_version") != "1"
+        or not isinstance(report.get("workflow_version"), str)
+        or report.get("workflow_version") not in {"1", "2"}
     ):
         raise ValueError("unsupported stored report package")
     index = _read(artifact_ref(report.get("index")), artifacts, MAX_INDEX_BYTES)
     guard = ReproducedResearch(repository, source)
-    build_report_package(source.attempt_id, index, RetainedArtifacts(artifacts), guard)
+    _build_report_package(
+        source.attempt_id,
+        index,
+        RetainedArtifacts(artifacts),
+        guard,
+        rendering_version=report["workflow_version"],
+    )
     if not guard.verified:
         raise ValueError("report package view reproduction failed")
     refs = {

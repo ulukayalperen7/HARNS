@@ -27,7 +27,7 @@ Bounded single-session/wider-window requeries retain the April9 gaps for two sam
 affected stocks, with a complete control; provider-versus-SDK cause remains unresolved.
 The inspected2026 partition is chronological OOS, not a certified untouched holdout.
 
-Latest local verification: 1527 tests with isolated PostgreSQL; Linux/Windows/PG CI
+Latest local verification: 1543 tests with isolated PostgreSQL; Linux/Windows/PG CI
 is required on each proposed merge.
 This is implementation evidence, not certification of provider data or course completion.
 
@@ -36,6 +36,9 @@ This is implementation evidence, not certification of provider data or course co
 The [five sample-question contracts](COURSE_QUESTION_CONTRACTS.md) fix calculation
 definitions and acceptance boundaries. Catch-up explicitly distinguishes inclusive
 selected-group medians from target-excluded peer medians; their rates are separate.
+Stored report views expose technical sample/unknown-condition diagnostics and declared
+split alignment without certifying an untouched holdout. Retained package exports preserve
+their pinned rendering bytes.
 
 The user schedules harness integration and LLM training separately. Finish deterministic
 scenario coverage, statistical/backtest evaluation and inspectable research reports first.

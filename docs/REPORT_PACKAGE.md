@@ -35,8 +35,8 @@ was approved. Exit2 reports sanitized invalid input/storage failures.
 
 ## Contents and limits
 
-- README.md links each supplied view and original JSON, requested/source dates and
-  source-window alignment.
+- README.md links each supplied view and original JSON, requested/source dates,
+  source-window alignment and declared chronological split dates.
 - manifest.json pins the input index, cohort, original run/report refs, Markdown refs,
   snapshot identities, source modes/assessments and missing slots.
 - index.json preserves the exact supplied package bindings, not a reconstructed index.
@@ -45,6 +45,8 @@ was approved. Exit2 reports sanitized invalid input/storage failures.
 - scenario_1..4.md present fixed selected columns for rankings/forward outcomes,
   weekday conditional/unconditional summaries, technical families/cohorts/sample splits
   and disclosure per-horizon price reactions. Original JSON retains every source field.
+- Technical views expose unknown-condition counts, the source's small-sample flag and
+  nominal endpoint intervals. These intervals do not certify independent trials.
 - Optional performance_N views retain their own annualization/reference conventions;
   no cross-convention aggregation, portfolio or best-strategy ranking is invented.
 
@@ -59,6 +61,14 @@ Bounds describe source-request windows, not proof of complete data within those 
 Date/aware-instant cutoffs must lie within the declared BIST study dates; naive disclosure
 cutoffs are rejected. Earlier/later sources are not silently relabeled.
 
+Package rendering2 preserves each declared split from weekday/technical parameters or
+the performance out-of-sample start. Sources without a declared split remain unspecified;
+catch-up and disclosure reports do not acquire one. The manifest's split_alignment lists
+participants and distinguishes no declaration, one declaration, matching dates and differing
+dates. It is separate from start/cutoff window_alignment. Matching dates establish neither
+equal coverage nor an untouched holdout. Inspected chronological OOS outcomes cannot supply
+fresh held-out validation; repeated export establishes reproducibility only.
+
 Even four supplied views retain course_complete=False and false point-in-time eligibility.
 Missing/blocked outcomes remain unavailable, not zero. Price reactions alone do not
 establish complete/comparable quarterly EBITDA and leverage changes or causality.
@@ -67,6 +77,9 @@ establish complete/comparable quarterly EBITDA and leverage changes or causality
 
 Identical attempts reuse immutable run metadata. Export rebuilds the view assembly
 read-only against pinned source reports and verifies the manifest before writing. It
+uses the retained package rendering1 or2; new publications select2. A new rendering uses
+a fresh attempt rather than replacing a completed package. Input index schema1 and the
+packaged data dictionary remain fixed. Rendering1 exports preserve their exact bytes. It
 does not recompute the original financial study. Fixed filenames cannot be replaced
 with caller-controlled paths. All objects and existing-file conflicts are checked
 before writing; conflicting files and symlinks fail. An identical export preserves
