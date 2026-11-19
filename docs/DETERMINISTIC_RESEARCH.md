@@ -173,7 +173,8 @@ and exit codes. Operational errors do not publish completed results.
 
 Successful descriptive output remains INCONCLUSIVE / INVESTIGATE. Counts and endpoint
 hit rates do not imply independent observations, significance, achievable fills or
-profitability. Other technical families, statistical/regime evaluation, source/time
+profitability. The broader [22-family technical catalogue](TECHNICAL_EVENTS.md) is implemented
+separately; statistical/regime evaluation, source/time
 verification and MCP exposure remain pending.
 
 ## Explicit missing-OHLC quarantine

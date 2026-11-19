@@ -15,6 +15,9 @@ Ten retained reports, strict and descriptive for each supplied question, reprodu
 exactly using retained artifacts and a read-only repository wrapper. Snapshot/run counts
 were unchanged. The contracts used are catch-up 5, weekday 2, technical 2, disclosure 4
 and FX/stock 1. No model, cloud inference or runtime tool-routing test was involved.
+The catch-up rehearsal uses the unsplit inclusive-group contract 5. The four separate
+contract 6 chronology proofs are additional diagnostics; their independent IS/OOS event
+counts are not pooled or substituted for the unsplit result.
 
 | Question | Executed deterministic evidence | Acceptance limit |
 |---|---|---|
@@ -62,15 +65,24 @@ Report packages retain their pinned source JSON and rendering contracts.
 | Comparable fundamentals and macro | Verified accounting definitions, inflation price levels, prior comparison windows, TTM denominator and release/vintage coverage. Do not derive a denominator by reversing a rounded reported ratio. |
 | News/speech and strategy E | Source approval and committed evidence. No instructor-approved list has been supplied. Import, temporal selection and read-only reproduction exist; approval and evidence admission cannot be fabricated. |
 | Harness/MCP | Agree durable lifecycle/state permissions, scenario recipes/tool catalogue, evidence commitment, allowed analytical states, claim checks and repeatable unseen-question tests. This integration is explicitly scheduled separately. |
+| Review and memory | Append-only human review/events and temporal, episodic and procedural evidence with replay remain pending. These deterministic lifecycle features belong to the separately planned harness/evidence design. |
 | Local LLM | Plan isolated MLX-LM weights/license verification, base-model baseline, document/time-aware splits, held-out question permutations, numerical/tool/rule metrics, local fine-tuning and offline inference. No training result is claimed. |
 | Experiments and delivery | Separate strategy, harness and base/tuned-model comparisons; report, live demonstration and final offline acceptance. Desktop follows as a thin application-service interface. |
 
-No additional unapproved model or harness work is started by this milestone. Source
+The existing bounded in-process tool execution and context-admission audit remain in place;
+this milestone does not extend them into durable harness integration or model training. Source
 limitations remain genuine acceptance blockers alongside the planned integration work.
 Further statistical or shared-capital portfolio policies require explicit research rules;
 the current bounded diagnostics do not silently supply those rules.
 
 ## Verification record
+
+The five-question rehearsal was executed in development and an isolated installed wheel:
+10 exact read-only source reproductions, unchanged snapshot/run counts, inclusive-median
+arithmetic, fixed weekday counts, reversal counts/forward cutoffs and all 33 disclosure
+windows passed. This is separate from the automated test-suite count. Execution manifests,
+source references and financial payloads remain private; the counts here report local
+execution evidence rather than a public-data reproduction guarantee.
 
 The portfolio milestone passed 1631 local tests with isolated PostgreSQL, Ruff check/
 format and mypy. A clean source archive built and installed offline into an isolated
