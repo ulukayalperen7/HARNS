@@ -38,6 +38,6 @@ tests/test_issuer_transcription_cli.py; owning README/issuer/architecture/develo
 **Interface:** run_import(arguments: argparse.Namespace) -> int consumes Task 1.
 - [x] Author actual CLI success/secret-safe/oversize tests, observe RED.
 - [x] Compose bounded local input and publication, observe GREEN.
-- [ ] Verify full PG suite, Ruff, mypy; private two-source probe; clean installed wheel.
-- [ ] Fresh independent review; one RED/GREEN fix pass for important findings.
+- [x] Verify full PG suite, Ruff, mypy; private two-source probe; clean installed wheel.
+- [x] Fresh independent review; one RED/GREEN fix pass for important findings.
 - [ ] Commit/push PR, verify current-head CI, merge and fast-forward main.

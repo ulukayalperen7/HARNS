@@ -1304,3 +1304,9 @@ Five regressions were observed RED then GREEN for leading URL whitespace, invali
 underscores, surrounding numeric whitespace and non-ASCII numeric text. Input validation
 rejects these before source writes; decimal syntax accepts explicit ASCII sign/exponent
 notation. Ruff lint/format and strict uncached mypy pass for 84 source/test files.
+
+Clean tracked-source sdist/wheel builds preserve importer/CLI modules byte-for-byte
+and exclude private source/generated/Finder files. An offline isolated installed wheel
+reproduces both real-source command manifests and report bytes, including identical
+retries from outside the repository with an unusable database URL. Installed importer
+bytes match the reviewed/fixed source, without a database/provider/model request.
