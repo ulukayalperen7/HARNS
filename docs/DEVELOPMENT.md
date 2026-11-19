@@ -1340,3 +1340,10 @@ Fresh independent review ran 57 focused cases and identified an uncaught recursi
 when replaying a malformed retained transcription. Application and CLI regressions were
 observed RED then GREEN with shared strict JSON parsing for original/replayed inputs.
 The combined issuer-evidence/attachment/disclosure suites pass 58 cases.
+
+Clean tracked-source sdist/wheel builds preserve the five affected application/interface
+modules byte-for-byte and exclude private source/generated/Finder files. An offline
+isolated installed wheel reproduces the real attachment attempt with identical run ID
+and report, and identical stored replay. Installed policy/loader bytes match reviewed
+source. These commands require PostgreSQL plus retained artifacts but no provider/model
+request; source authenticity and historical eligibility remain unverified.

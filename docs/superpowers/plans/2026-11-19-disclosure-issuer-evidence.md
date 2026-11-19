@@ -38,6 +38,6 @@ owning issuer/research/architecture/development/roadmap docs.
 and optional tuple issuer_evidence passed to run_disclosure_reaction.
 - [x] Author baseline/eligibility/identity/retry/CLI tests, observe RED.
 - [x] Implement evidence-only policy and optional report fields; observe GREEN.
-- [ ] Full PG suite/Ruff/mypy; private probe, installed wheel proof, docs.
-- [ ] Fresh independent review and one RED/GREEN fix pass.
-- [ ] Authorized PR/current-head CI/merge/main fast-forward.
+- [x] Full PG suite/Ruff/mypy; private probe, installed wheel proof, docs.
+- [x] Fresh independent review and one RED/GREEN fix pass.
+- Integration gate: authorized PR/current-head CI/merge/main fast-forward.
