@@ -36,5 +36,5 @@ tests/test_inflation.py, test_inflation_import.py; root interfaces/policy.py, cl
 tests/test_policy_cli.py and documentation.
 - [x] CPI worker observes RED then implements strict source-specific percentage history.
 - [x] Author CLI checks, observe RED, implement bounded offline import/context commands.
-- [ ] Genuine private capture proofs, full PG tests/lint/types, clean package verification.
+- [x] Genuine private capture proofs, full PG tests/lint/types, clean package verification.
 - [ ] Fresh review, one fix pass, PR/current-head CI and authorized merge.

@@ -1420,3 +1420,27 @@ uncached strict mypy across111 source/test files. Offline installation from the 
 wheel reproduces strict/descriptive actual FX reports, both actual context manifests
 and retained issuer version2/3 outputs identically. The wheel matches tracked Python
 module bytes and excludes raw source documents/captions and generated private artifacts.
+
+### Policy and CPI verification — 2026-11-19
+
+The policy/CPI slice adds114 authored checks. Clean tracked archive verification passes
+833 tests with isolated PostgreSQL17, Ruff lint/format and strict uncached mypy125.
+Source-specific parser/domain tests, missing replay/context features and CLI commands
+were observed RED before implementation. Eight policy importer integrity cases and
+11 review regressions were observed RED then GREEN. Fresh review identified unclosed
+HTML heading binding and unchecked context publication references; closed headings and
+shared exact-byte/reference checks cover both.
+
+Private official captures import58 CBRT effective levels,11 selected Fed target ranges
+and262 monthly CPI observations. CPI preserves conflicting source basis labels; no
+release times or index levels are inferred. The actual policy window selects19 seed/
+change records under explicit effective-clock assumptions; strict selection admits none.
+Source files/values and generated reports stay ignored. Current CPI captures include
+months outside the research cutoff; import does not admit them to historical analysis.
+
+Offline isolated wheel checks reproduce actual policy/CPI import manifests and strict/
+descriptive policy refs. The installed package also reproduces retained FX/context reports,
+1,149 speech cues with17 alignment warnings, and issuer version2/3 outputs identically.
+Wheel Python bytes match tracked source and exclude raw documents/captions/generated
+private artifacts. CPI availability selection, FX/stock workflow composition and the
+controlled runtime harness remain queued.
