@@ -8,7 +8,8 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from harns.application.weekday_evidence import WeekdayStudyEvidence
+from harns.application.snapshots import canonical_json
+from harns.application.weekday_evidence import WeekdayStudyEvidence, build_weekday_evidence
 from harns.data.bist_calendar import bist_calendar
 from harns.interfaces.cli import main
 from harns.interfaces.desktop_api import DesktopAPI
@@ -130,3 +131,11 @@ def test_cli_selection_and_reopening(tmp_path: Path, capsys: pytest.CaptureFixtu
     proposal_path.write_text("{}")
     assert main(verify_command) == 1
     assert loads(capsys.readouterr().out)["error"] == "weekday_claim_verification_failed"
+
+
+def test_calendar_provenance_is_retained_once_for_bounded_bundles(tmp_path: Path) -> None:
+    _, _, view = setup(tmp_path)
+    bundle = build_weekday_evidence(view)
+    assert bundle["required_context"]["calendar"] == view["result"]["calendar"]
+    assert all("calendar" not in row["source_refs"] for row in bundle["evidence"])
+    assert len(canonical_json(bundle)) < 65536

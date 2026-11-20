@@ -78,7 +78,6 @@ def build_weekday_evidence(view: dict[str, Any]) -> dict[str, Any]:
         "financial_run_id": source["run_id"],
         "report": source["report"],
         "snapshot_ids": source["snapshot_ids"],
-        "calendar": report["calendar"],
     }
     evidence = []
     for index, summary in enumerate(summaries):
@@ -115,6 +114,7 @@ def build_weekday_evidence(view: dict[str, Any]) -> dict[str, Any]:
         ],
         "evidence": evidence,
         "required_context": {
+            "calendar": report["calendar"],
             "warnings": report["warnings"],
             "measurement_warnings": measurements["warnings"],
             "exclusions": measurements["exclusions"],
