@@ -36,8 +36,12 @@ test("evidence gate follows the registered evidence policies and keeps follow-up
   const weekday = studyEvidencePolicy(view("weekday_analysis", "descriptive_latest_vintage", { result: { mode: "descriptive_latest_vintage" } }))
   assert.equal(weekday?.evidencePolicyId, "weekday_descriptive_measurement")
   assert.equal(weekday?.followup, false)
+  assert.equal(studyEvidencePolicy(view("technical_analysis", "descriptive_latest_vintage"))?.evidencePolicyId, "technical_descriptive_measurement")
+  assert.equal(studyEvidencePolicy(view("disclosure_reaction_analysis", "descriptive_assumed_time_latest_vintage"))?.evidencePolicyId, "disclosure_reaction_descriptive_measurement")
   for (const blocked of [
-    view("technical_analysis", "descriptive_latest_vintage"),
+    view("technical_analysis", "strict"),
+    view("disclosure_reaction_analysis", "strict"),
+    view("catchup_analysis", "descriptive_latest_vintage"),
     view("constructor", "descriptive_latest_vintage"),
     view("weekday_analysis", "strict"),
     view("fx_stock_analysis", "descriptive_assumed_latest_vintage", { result: { mode: "descriptive_assumed_latest_vintage", measurements: { pair_count: 0 } } }),
@@ -83,4 +87,16 @@ test("interpretation conclusion renders every policy field except summary and ve
   assert.deepEqual(interpretationConclusion(weekday), [["Holdout pattern", "Not observed"]])
   const fx: Verified = { direction: "negative", summary: "Negative.", verification: { bundle_id: "bundle", claims: [fxRow], caveat_ids: [] } }
   assert.deepEqual(interpretationConclusion(fx), [["Direction", "Negative"]])
+})
+
+test("disclosure rows use horizons and string caveats", () => {
+  const row: StudyEvidenceRow = {
+    evidence_id: "d1", claim_id: "h5:benchmark_difference:nonpositive", value: 7, unit: "events", horizon: 5,
+    sample_count: 11, role: "contradicting", artifact_locator: "/measurements/horizon_summaries/1",
+    source_refs: { financial_run_id: "financial", report: ref("a"), snapshot_ids: ["snapshot"] },
+  }
+  assert.equal(evidencePeriod(row), "5-session horizon")
+  assert.equal(evidencePeriod({ ...row, horizon: undefined }), "")
+  const bundle = { caveats: ["assumed_full_close", { caveat_id: "zero_pairs", label: "Zero pairs", artifact_locator: null }] } as unknown as StoredStudyEvidence["bundle"]
+  assert.deepEqual(evidenceCaveats(bundle), [{ id: "assumed_full_close", label: "Assumed full close" }, { id: "zero_pairs", label: "Zero pairs" }])
 })

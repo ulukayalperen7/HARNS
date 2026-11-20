@@ -152,7 +152,8 @@ export type StudyEvidenceRow = {
   claim_id: string
   value: string | number
   unit: string
-  period: { start: string; end: string } | string
+  period?: { start: string; end: string } | string
+  horizon?: number
   sample_count: number
   source_refs: JsonObject & { report: ArtifactReference; financial_run_id: string }
   artifact_locator: string
@@ -175,9 +176,9 @@ export type StoredStudyEvidence = {
     hypothesis_id: string
     as_of: string
     evidence: StudyEvidenceRow[]
-    caveats?: { caveat_id: string; label: string; artifact_locator: string | null }[]
+    caveats?: ({ caveat_id: string; label: string; artifact_locator: string | null } | string)[]
     required_context?: JsonObject & { warnings?: string[]; measurement_warnings?: string[] }
-    proposal: JsonObject
+    proposal?: JsonObject
   }
 }
 export type StoredStudyInterpretation = {

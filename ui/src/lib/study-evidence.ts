@@ -23,6 +23,16 @@ export const studyEvidencePolicies: Record<string, StudyEvidencePolicy> = {
     followup: false,
     eligible: result => result.mode === "descriptive_latest_vintage",
   },
+  technical_analysis: {
+    evidencePolicyId: "technical_descriptive_measurement",
+    followup: false,
+    eligible: result => result.mode === "descriptive_latest_vintage",
+  },
+  disclosure_reaction_analysis: {
+    evidencePolicyId: "disclosure_reaction_descriptive_measurement",
+    followup: false,
+    eligible: result => result.mode === "descriptive_assumed_time_latest_vintage",
+  },
 }
 
 export function studyEvidencePolicy(view: ResearchView): StudyEvidencePolicy | null {
@@ -52,7 +62,9 @@ export function evidenceRowLabel(row: StudyEvidenceRow): string {
 }
 
 export function evidencePeriod(row: StudyEvidenceRow): string {
-  return typeof row.period === "string" ? readableId(row.period) : `${row.period.start} to ${row.period.end}`
+  if (typeof row.period === "string") return readableId(row.period)
+  if (row.period) return `${row.period.start} to ${row.period.end}`
+  return row.horizon === undefined ? "" : `${row.horizon}-session horizon`
 }
 
 const roleOrder: StudyEvidenceRow["role"][] = ["supporting", "contradicting", "context"]
@@ -62,7 +74,9 @@ export function evidenceRoleGroups(rows: StudyEvidenceRow[]) {
 }
 
 export function evidenceCaveats(bundle: StoredStudyEvidence["bundle"]): { id: string; label: string }[] {
-  const caveats = (bundle.caveats ?? []).map(caveat => ({ id: caveat.caveat_id, label: caveat.label }))
+  const caveats = (bundle.caveats ?? []).map(caveat => typeof caveat === "string"
+    ? { id: caveat, label: readableId(caveat) }
+    : { id: caveat.caveat_id, label: caveat.label })
   const context = bundle.required_context
   const warnings = [...(context?.warnings ?? []), ...(context?.measurement_warnings ?? [])]
   for (const warning of warnings) {

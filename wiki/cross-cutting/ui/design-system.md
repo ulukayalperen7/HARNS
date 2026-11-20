@@ -26,4 +26,4 @@ Use semantic tables, visible keyboard focus, labelled inputs and announced error
 
 ## Capability language
 
-Retained scenario review verifies an existing calculation. Strict and descriptive modes remain distinct. Show quality diagnostics, missing source-time evidence and unavailable historical eligibility. History shows committed evidence, verified local interpretation and device-authenticated review and closure for runs with a registered evidence policy (FX-stock and weekday). Local chat uses an explicitly selected model and labels unverified text separately from research evidence.
+Retained scenario review verifies an existing calculation. Strict and descriptive modes remain distinct. Show quality diagnostics, missing source-time evidence and unavailable historical eligibility. History shows committed evidence, verified local interpretation and device-authenticated review and closure for runs with a registered evidence policy (FX-stock, weekday, technical and disclosure reaction). Local chat uses an explicitly selected model and labels unverified text separately from research evidence.
