@@ -1,0 +1,270 @@
+"""Exercise retained asset browsing through the native bridge and SQLite."""
+
+from dataclasses import replace
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+import pytest
+
+from harns.analytics.weekday import WeekdayConfig
+from harns.application.snapshots import SnapshotManifest, canonical_json
+from harns.application.weekday_requests import WeekdayRequest
+from harns.data.bist_calendar import bist_calendar
+from harns.domain.calendar import MarketCalendar
+from harns.domain.prices import BASIS, PriceBar
+from harns.interfaces.desktop_api import DesktopAPI
+from harns.storage.prices import encode_prices
+from harns.storage.sqlite_connection import connect
+
+START = date(2026, 1, 5)
+END = date(2026, 3, 16)
+
+
+def _publish(
+    api: DesktopAPI,
+    symbol: str,
+    *,
+    missing: date | None = None,
+    unknown_volume: date | None = None,
+    calendar: MarketCalendar | None = None,
+    embed_calendar: bool = True,
+    rejected: bool = False,
+    currency: str = "TRY",
+) -> SnapshotManifest:
+    schedule = calendar or bist_calendar()
+    identity = uuid4()
+    bars = tuple(
+        PriceBar(
+            instrument_id=identity,
+            session_date=day,
+            timestamp=None,
+            timezone=schedule.timezone,
+            open=price,
+            high=price + 1,
+            low=price - 1,
+            close=price,
+            volume=None if day == unknown_volume else Decimal(100),
+            currency=currency,
+            volume_unit="shares",
+            basis=BASIS,
+        )
+        for index, day in enumerate(schedule.sessions(START, END))
+        if day != missing
+        for price in (Decimal("10.25") + index,)
+    )
+    manifest = SnapshotManifest(
+        uuid4(),
+        uuid4(),
+        identity,
+        symbol,
+        api._artifacts.put(b"synthetic capture"),
+        None if rejected else api._artifacts.put(encode_prices(bars)),
+        0 if rejected else len(bars),
+        canonical_json(
+            {
+                "dataset_type": "daily_prices",
+                "start": START.isoformat(),
+                "end_exclusive": END.isoformat(),
+                "fetched_at": "2026-09-14T00:00:00+00:00",
+                "venue": schedule.venue,
+                "timezone": schedule.timezone,
+                "interval": "1d",
+                "quote_asset": currency,
+                "currency": currency,
+                "price_unit": "quote-per-share",
+                "volume_unit": "shares",
+                "basis": BASIS,
+                "calendar": {"document": schedule.to_dict(), "digest": schedule.digest}
+                if embed_calendar
+                else None,
+            }
+        ).decode(),
+    )
+    return api._research.publish(manifest)
+
+
+def _request(
+    primary: SnapshotManifest,
+    start: date,
+    end: date,
+    comparison: SnapshotManifest | None = None,
+) -> dict[str, object]:
+    return {
+        "snapshot_id": str(primary.snapshot_id),
+        "start": start.isoformat(),
+        "as_of": end.isoformat(),
+        "compare_snapshot_id": str(comparison.snapshot_id) if comparison else None,
+    }
+
+
+def test_catalog_and_asset_sources_are_exact_bounded_and_link_saved_studies(tmp_path: Path) -> None:
+    api = DesktopAPI(tmp_path)
+    catalog = api.get_asset_catalog()["data"]
+    assert catalog["selection_semantics"] == "study_cohort_not_historical_BIST100_or_BIST30"
+    assert len(catalog["assets"]) == 30
+    assert {"symbol": "THYAO", "sector_label": "Transportation / Airlines"} in catalog["assets"]
+    assert api.get_asset_sources({"symbol": "ASELS"})["data"]["snapshots"] == []
+    assert not api.get_asset_sources({"symbol": "THYAO.IS"})["ok"]
+    assert not api.get_asset_sources({"symbol": "THYAO", "role": "admin"})["ok"]
+
+    snapshot = _publish(api, "THYAO.IS")
+    rejected = _publish(api, "THYAO.IS", rejected=True)
+    other = _publish(api, "ASELS.IS")
+    cutoff = date(2026, 2, 23)
+    request = {
+        "attempt_id": str(uuid4()),
+        "request": WeekdayRequest(
+            snapshot.snapshot_id, WeekdayConfig(START, date(2026, 1, 26), cutoff, Decimal(0)), True
+        ).to_dict(),
+    }
+    study = api.start_weekday(request)
+    assert study["ok"], study
+    run = study["data"]["view"]["run"]
+    result = api.get_asset_sources({"symbol": "THYAO"})["data"]
+    assert [item["snapshot_id"] for item in result["snapshots"]] == [
+        str(rejected.snapshot_id),
+        str(snapshot.snapshot_id),
+    ]
+    assert result["snapshots"][0]["rejected"] is True
+    assert result["studies"] == [
+        {
+            "run_id": run["run_id"],
+            "snapshot_id": str(snapshot.snapshot_id),
+            "kind": "weekday",
+            "assessment": run["assessment"],
+            "as_of": cutoff.isoformat(),
+        }
+    ]
+    assert api.inspect_run(result["studies"][0]["run_id"]) == study
+    assert api.get_asset_sources({"symbol": "ASELS"})["data"]["studies"] == []
+
+    # An asset's capture remains discoverable when newer captures fill the general workspace list.
+    newer = other.details_json.replace("2026-09-14", "2026-09-15")
+    for _ in range(101):
+        api._research.publish(
+            replace(other, snapshot_id=uuid4(), attempt_id=uuid4(), details_json=newer)
+        )
+    assert all(item["symbol"] != "THYAO.IS" for item in api._catalog.snapshots())
+    assert api.get_asset_sources({"symbol": "THYAO"})["data"] == result
+    asels = api.get_asset_sources({"symbol": "ASELS"})["data"]
+    assert len(asels["snapshots"]) == asels["snapshot_limit"] == 20
+
+
+def test_chart_uses_pinned_calendar_and_keeps_independent_gaps_and_warmup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = DesktopAPI(tmp_path)
+    pinned = replace(bist_calendar(), calendar_id="fixture-schedule")
+    dates = pinned.sessions(START, END)
+    start, gap, cutoff = dates[19], dates[22], dates[33]
+    primary = _publish(api, "THYAO.IS", missing=gap, unknown_volume=dates[20], calendar=pinned)
+    comparison = _publish(api, "ASELS.IS", missing=dates[23], calendar=pinned)
+    files = set((tmp_path / "artifacts").iterdir())
+
+    def forbidden(*args: object, **kwargs: object) -> Any:
+        pytest.fail("asset chart must not publish artifacts or fetch prices")
+
+    monkeypatch.setattr(api._artifacts, "put", forbidden)
+    monkeypatch.setattr("harns.interfaces.desktop_api.acquire_selected_price", forbidden)
+    result = api.get_asset_history(_request(primary, start, cutoff, comparison))
+    assert result["ok"], result
+    history = result["data"]
+    assert history["calendar_id"] == pinned.calendar_id
+    assert history["calendar_digest"] == pinned.digest
+    assert history["calendar_origin"] == history["comparison_calendar_origin"] == "retained"
+    assert history["study_calendar_matches"] is False
+    assert history["snapshot"]["snapshot_id"] == str(primary.snapshot_id)
+    assert history["comparison"]["snapshot_id"] == str(comparison.snapshot_id)
+    assert history["point_in_time_eligible"] is False
+    assert (
+        history["currency"],
+        history["price_unit"],
+        history["volume_unit"],
+        history["basis"],
+    ) == (
+        "TRY",
+        "quote-per-share",
+        "shares",
+        BASIS,
+    )
+    rows = history["rows"]
+    assert [row["date"] for row in rows] == [day.isoformat() for day in dates[19:34]]
+    assert rows[0]["open"] == rows[0]["close"] == "29.25"
+    assert (rows[0]["low"], rows[0]["high"], rows[0]["bb_middle"]) == ("28.25", "30.25", "19.75")
+    assert rows[1]["volume"] is None and rows[1]["close"] is not None
+    assert rows[3] == {
+        "date": gap.isoformat(),
+        "open": None,
+        "high": None,
+        "low": None,
+        "close": None,
+        "volume": None,
+        "bb_lower": None,
+        "bb_middle": None,
+        "bb_upper": None,
+        "comparison_close": "32.25",
+    }
+    assert rows[4]["bb_middle"] is None and rows[4]["comparison_close"] is None
+    assert history["missing_sessions"] == history["comparison_missing_sessions"] == 1
+    assert set((tmp_path / "artifacts").iterdir()) == files
+    with connect(tmp_path / "harns.sqlite") as database:
+        assert database.execute("SELECT count(*) FROM snapshots").fetchone()[0] == 2
+        assert database.execute("SELECT count(*) FROM completed_runs").fetchone()[0] == 0
+
+
+def test_chart_rejects_incompatible_comparison_and_invalid_sources(tmp_path: Path) -> None:
+    api = DesktopAPI(tmp_path)
+    primary = _publish(api, "THYAO.IS")
+    same_symbol = _publish(api, "THYAO.IS")
+    same_instrument = api._research.publish(
+        replace(primary, snapshot_id=uuid4(), attempt_id=uuid4(), symbol="ASELS.IS")
+    )
+    unknown = _publish(api, "SYN.IS")
+    rejected = _publish(api, "ASELS.IS", rejected=True)
+    different_calendar = _publish(
+        api, "ASELS.IS", calendar=replace(bist_calendar(), calendar_id="different")
+    )
+    different_currency = _publish(api, "ASELS.IS", currency="USD")
+    cutoff = date(2026, 2, 14)
+    assert not api.get_asset_history(_request(unknown, START, cutoff))["ok"]
+    assert not api.get_asset_history(_request(rejected, START, cutoff))["ok"]
+    assert not api.get_asset_history(_request(primary, START, END))["ok"]
+    assert not api.get_asset_history(_request(primary, cutoff, START))["ok"]
+    for comparison in (same_symbol, same_instrument, different_calendar, different_currency):
+        result = api.get_asset_history(_request(primary, START, cutoff, comparison))
+        assert result["error"]["code"] == "invalid_asset_history"
+
+    assert primary.prices is not None
+    (tmp_path / "artifacts" / primary.prices.key).write_bytes(b"integrity mismatch")
+    assert not api.get_asset_history(_request(primary, START, cutoff))["ok"]
+
+
+def test_chart_rejects_mismatched_snapshot_identity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = DesktopAPI(tmp_path)
+    primary = _publish(api, "THYAO.IS")
+    comparison = _publish(api, "ASELS.IS")
+    cutoff = date(2026, 2, 14)
+    monkeypatch.setattr(api._research, "get_snapshot", lambda _: comparison)
+    assert not api.get_asset_history(_request(primary, START, cutoff))["ok"]
+    monkeypatch.setattr(api._research, "get_snapshot", lambda _: primary)
+    assert not api.get_asset_history(_request(primary, START, cutoff, comparison))["ok"]
+
+
+def test_chart_names_installed_fallback_and_requires_matching_effective_calendar(
+    tmp_path: Path,
+) -> None:
+    api = DesktopAPI(tmp_path)
+    primary = _publish(api, "THYAO.IS", embed_calendar=False)
+    comparison = _publish(api, "ASELS.IS")
+    cutoff = date(2026, 2, 14)
+    result = api.get_asset_history(_request(primary, START, cutoff, comparison))
+    assert result["ok"], result
+    assert result["data"]["calendar_origin"] == "installed"
+    assert result["data"]["comparison_calendar_origin"] == "retained"
+    assert result["data"]["calendar_digest"] == bist_calendar().digest
+    assert result["data"]["study_calendar_matches"] is True

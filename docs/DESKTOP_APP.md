@@ -1,14 +1,16 @@
 # Native research workspace
 
-HARNS uses a React/TypeScript research client in [`ui/`](../ui/README.md) and a Python pywebview native host in [`ui/desktop/`](../ui/desktop/README.md). Financial calculations, source validation, quality and risk gates, lifecycle transitions and report rendering remain in the HARNS application. The compact interface contains no simulated market panels or disconnected workflow controls. Chat opens by default; repeated explanatory copy belongs in documentation.
+HARNS uses a React/TypeScript research client in [`ui/`](../ui/README.md) and a Python pywebview native host in [`ui/desktop/`](../ui/desktop/README.md). Financial calculations, source validation, quality and risk gates, lifecycle transitions and report rendering remain in the HARNS application. The compact interface contains no simulated market panels or disconnected workflow controls. Markets opens the declared BIST study cohort and uses source data from the local workspace.
 
 ## Working application surface
+
+- **Markets:** search the declared 30-stock cohort by symbol or sector. Choose a retained price source and an inclusive display range. View daily OHLCV, Bollinger Bands and an optional compatible closing-price comparison. Open saved results tied to the selected snapshot, discuss that source or carry it and the visible range into a study form.
 
 - **Chat:** selected source/run context, local report citations, bounded tools and durable study cards. Accepted sources open weekday/technical forms or explicitly configured per-message model actions. Responses remain separate from verified research. See [local chat](LOCAL_CHAT.md).
 
 - **Sources:** acquire actual BIST equity prices, inspect retained snapshots and diagnostics, and explicitly derive missing-OHLC exclusions from eligible rejected captures. The original stays retained. No prices are imputed and historical source eligibility is not approved.
 - **New study:** originate a controlled weekday or full-catalogue technical request from a usable retained snapshot, or run a registered review of an existing catch-up, weekday, technical-events, disclosure-reaction or FX-stock calculation. A retained review verifies the original calculation; it does not originate a new one.
-- **Research history:** discover and reconcile durable study operations after restart, search saved runs and inspect their verified lifecycle events, quality/risk outcomes and source-linked report. Reports display in a sandboxed iframe.
+- **Research history:** discover and reconcile durable study operations after restart, search saved runs and inspect their verified lifecycle events, quality/risk outcomes and source-linked report. The Measurements table reads digest-bound summary pages for weekday and technical studies. Full reports display in a sandboxed iframe.
 - **Workspace:** inspect local runtime capability information. Local model and [MCP client configuration](MCP_CLIENTS.md) are available; authenticated human-review closure remains unavailable.
 
 One mounted controller preserves request identity and state through navigation. Forms validate dates, source bounds and costs before submission; Python validates again. Unknown write outcomes retain their attempt identity for retry. A failed list refresh cannot turn an already successful publication into a failed write.
@@ -17,6 +19,19 @@ Weekday/technical forms register immutable server-owned operation identities bef
 execution. History provides paged discovery, read-only status checks and explicit
 resume using pinned inputs. See [durable study operations](STUDY_OPERATIONS.md) for
 dispatch/cancel, receipt identity, migration and terminal-state contracts.
+
+## Asset data
+
+Charts display daily, retained observations and their capture date, price basis, units
+and scheduled-session coverage. Unavailable prices and volume stay empty. Bollinger
+Bands use available preceding sessions and reset at scheduled gaps. The chart excludes
+bars after the inclusive cutoff. Comparisons align on the same effective calendar and
+compatible units and price basis. The chart identifies whether each schedule comes
+from the retained capture or the installed calendar.
+
+Markets uses the declared course cohort. When the chart's calendar differs from the
+installed one, the chart keeps its retained schedule and the study shortcut is disabled.
+The study form asks for its sample split and mode.
 
 ## Local persistence
 
@@ -30,6 +45,11 @@ The native chat adapter additionally exposes local runtime status, conversation,
 
 | Action | Contract |
 |---|---|
+| `get_asset_catalog()` | Declared cohort ticker and sector labels. |
+| `get_asset_sources(payload)` | Exact cohort symbol, bounded retained snapshot list and saved run links. |
+| `get_asset_history(payload)` | Snapshot UUID, inclusive start/cutoff, and optional comparison snapshot UUID or null. Returns scheduled rows, source details and null gaps. |
+| `get_measurement_catalog(payload)` | Verified summary selectors and report digest for a weekday or technical run. |
+| `get_measurement_summaries(payload)` | Digest-bound original summaries, provenance and bounded pagination. |
 | `get_workspace()` | At most100 actual price snapshots, supported retained studies and registered lifecycle runs, plus local/model runtime flags. |
 | `capture_prices(payload)` | Exactly `attempt_id`, BIST Yahoo `symbol`, ISO `start` and exclusive `end`; delegates provider acquisition and immutable publication. |
 | `quarantine_prices(payload)` | Exactly `attempt_id`, `snapshot_id`; delegates the existing explicit missing-OHLC derivative handler. Never automatic. |
@@ -45,7 +65,7 @@ The native chat adapter additionally exposes local runtime status, conversation,
 
 Requests are bounded64KiB JSON with strict keys/types and nonzero UUIDs. Responses use `ok/data` or sanitized `ok:false/error` envelopes. Service attributes stay private. No arbitrary SQL, shell, paths, roles, policy changes or general method dispatch are exposed. Financial methods do not invoke a model; the separate chat methods own bounded local inference. Matching attempts preserve retry semantics; changed inputs conflict. Inspection retains unsupported-state and integrity failures rather than manufacturing a successful result.
 
-See [weekday requests](WEEKDAY_ANALYSIS.md), [technical requests](TECHNICAL_ANALYSIS.md), [scenario recipes](SCENARIO_RECIPES.md), [workflow control](WORKFLOW_CONTROL.md) and [accepted desktop boundary](adr/0007-local-desktop-workspaces.md) for the authoritative financial and lifecycle contracts.
+See [weekday requests](WEEKDAY_ANALYSIS.md), [technical requests](TECHNICAL_ANALYSIS.md), [scenario recipes](SCENARIO_RECIPES.md), [workflow control](WORKFLOW_CONTROL.md) and [accepted desktop boundary](adr/0008-local-first-monorepo.md) for the authoritative financial and lifecycle contracts.
 
 ## Build and delivery
 

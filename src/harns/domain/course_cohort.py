@@ -53,6 +53,10 @@ _MEMBERS = tuple(
 )
 
 
+def declared_course_members() -> tuple[CourseMember, ...]:
+    return _MEMBERS
+
+
 @dataclass(frozen=True, slots=True)
 class CourseCohort:
     """A retrospective study selection; freeze time establishes no source availability."""
@@ -78,7 +82,7 @@ class CourseCohort:
 
     @property
     def members(self) -> tuple[CourseMember, ...]:
-        return _MEMBERS
+        return declared_course_members()
 
     @property
     def symbols(self) -> tuple[str, ...]:
