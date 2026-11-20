@@ -2,20 +2,32 @@
 
 import json
 import re
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from threading import Lock
 from typing import Any
 from uuid import UUID
 
+from harns.application.lifecycle import LifecycleService
 from harns.application.price_demo import acquire_selected_price
+from harns.application.quarantine import quarantine_snapshot
+from harns.application.research import CompletedRun
+from harns.application.scenario_recipes import (
+    ScenarioRequest,
+    inspect_scenario_review,
+)
+from harns.application.scenario_recipes import (
+    review_scenario as run_scenario_review,
+)
+from harns.application.scenario_sources import read_scenario_source
 from harns.application.snapshots import publish_acquisition
-from harns.application.verification import require_fields, require_string
+from harns.application.verification import read_json, require_fields, require_string
 from harns.application.weekday_analysis import inspect_weekday_analysis, start_weekday_analysis
 from harns.application.weekday_requests import WeekdayRequest
 from harns.data.bist_calendar import bist_calendar
 from harns.data.providers import ProviderError
 from harns.domain.reference import identifier
+from harns.interfaces.desktop_reports import render_scenario_report
 from harns.interfaces.weekday_report import render_weekday_report
 from harns.storage.artifacts import LocalArtifacts
 from harns.storage.errors import PublicationConflict
@@ -62,24 +74,28 @@ def _error(error: Exception) -> dict[str, Any]:
     ):
         code, message = (
             "conflict",
-            "Bu işlem kimliği farklı bir isteğe ait. Yeni bir işlem başlatın.",
+            "This operation identity belongs to a different request. Start a new operation.",
         )
     elif isinstance(error, ProviderError):
         code, message = (
             "provider_error",
-            "Fiyat verisi alınamadı. Aynı isteği daha sonra yeniden deneyebilirsiniz.",
+            "Price data could not be acquired. Retry the same request later.",
         )
     elif isinstance(error, KeyError):
-        code, message = "not_found", "İstenen yerel kayıt bulunamadı. Kayıt listesini yenileyin."
+        code, message = (
+            "not_found",
+            "The local record was not found. Refresh the workspace.",
+        )
     elif isinstance(error, (ValueError, TypeError, RecursionError, OverflowError)):
         code, message = (
             "invalid_request",
-            "İstek veya kayıtlı veri geçersiz. Tarihleri ve maliyeti kontrol edin.",
+            "The request or retained record is invalid. Check the selected source and parameters.",
         )
     else:
         code, message = (
             "workspace_error",
-            "Yerel işlem tamamlanamadı. Kayıtlar korunur; aynı isteği yeniden deneyin.",
+            "The local operation could not complete. "
+            "Retained records remain available; retry the same request.",
         )
     return {"ok": False, "error": {"code": code, "message": message}}
 
@@ -99,22 +115,163 @@ class DesktopAPI:
 
     def get_workspace(self) -> dict[str, Any]:
         try:
+            studies = []
+            kinds = {
+                "sector_catchup_price_event_study": "catch-up",
+                "weekday_pattern_event_study": "weekday",
+                "technical_event_catalog_study": "technical-events",
+                "disclosure_price_reaction_event_study": "disclosure-reaction",
+                "fx_stock_descriptive_relationship": "fx-stock",
+            }
+            for source in self._catalog.studies():
+                report = self._report(source)
+                kind = kinds.get(report.get("workflow", ""))
+                if kind is None:
+                    continue
+                parameters = report["parameters"]
+                raw_cutoff = parameters["as_of"]
+                cutoff = (
+                    date.fromisoformat(raw_cutoff)
+                    if kind in {"catch-up", "weekday", "technical-events"}
+                    else datetime.fromisoformat(raw_cutoff)
+                )
+                try:
+                    read_scenario_source(
+                        kind,
+                        source.run_id,
+                        cutoff,
+                        report["mode"] != "strict",
+                        self._artifacts,
+                        self._research,
+                        calendar=self._calendar,
+                    )
+                except ValueError:
+                    continue
+                studies.append(
+                    {
+                        "run_id": str(source.run_id),
+                        "kind": kind,
+                        "symbol": ", ".join(
+                            self._research.get_snapshot(identity).symbol
+                            for identity in source.snapshot_ids
+                        ),
+                        "as_of": cutoff.isoformat(),
+                        "mode": report["mode"],
+                    }
+                )
+            runs = self._catalog.runs()
+            for run in runs:
+                if run["policy"] == "retained_scenario_review":
+                    saved = self._lifecycle.get(_uuid(run["run_id"]))
+                    if saved.configuration.size > 65536:
+                        raise ValueError("configuration size limit")
+                    configuration = read_json(self._artifacts.read(saved.configuration))
+                    if not isinstance(configuration, dict):
+                        raise ValueError("recipe configuration object required")
+                    run["kind"] = ScenarioRequest.from_dict(configuration["request"]).kind
             return {
                 "ok": True,
                 "data": {
                     "snapshots": self._catalog.snapshots(),
-                    "runs": self._catalog.runs(),
+                    "studies": studies,
+                    "runs": runs,
                     "runtime": {"local": True, "model_connected": False},
                 },
             }
         except Exception as error:
             return _error(error)
 
+    def _report(self, source: CompletedRun) -> dict[str, Any]:
+        if source.report.size > 16 * 1024 * 1024:
+            raise ValueError("source report size limit")
+        result = read_json(self._artifacts.read(source.report))
+        if not isinstance(result, dict):
+            raise ValueError("source report object required")
+        return result
+
     def _inspection(self, run_id: UUID) -> dict[str, Any]:
         view = inspect_weekday_analysis(
             run_id, self._artifacts, self._research, self._lifecycle, calendar=self._calendar
         )
-        return {"ok": True, "data": {"view": view, "report_html": render_weekday_report(view)}}
+        current, events = LifecycleService(self._artifacts, self._lifecycle).inspect(run_id)
+        if current.to_dict() != view["run"]:
+            raise ValueError("run changed during inspection; retry")
+        return {
+            "ok": True,
+            "data": {
+                "view": view,
+                "report_html": render_weekday_report(view),
+                "events": [event.to_dict() for event in events],
+            },
+        }
+
+    def inspect_run(self, run_id: object) -> dict[str, Any]:
+        try:
+            _bounded_json(run_id)
+            identity = _uuid(run_id)
+            run = self._lifecycle.get(identity)
+            if run.policy.name == "weekday_analysis":
+                return self._inspection(identity)
+            if run.policy.name != "retained_scenario_review":
+                raise ValueError("unsupported desktop recipe")
+            view = inspect_scenario_review(
+                identity, self._artifacts, self._research, self._lifecycle, calendar=self._calendar
+            )
+            if run.configuration.size > 65536:
+                raise ValueError("configuration size limit")
+            configuration = read_json(self._artifacts.read(run.configuration))
+            if not isinstance(configuration, dict):
+                raise ValueError("recipe configuration object required")
+            request = ScenarioRequest.from_dict(configuration["request"])
+            view["request"] = request.to_dict()
+            # A failed reproduction must not present its source as verified measurements.
+            if run.state == "HUMAN_REVIEW_PENDING":
+                _, view["result"] = read_scenario_source(
+                    request.kind,
+                    request.source_run_id,
+                    request.as_of,
+                    request.descriptive,
+                    self._artifacts,
+                    self._research,
+                    calendar=self._calendar,
+                )
+            else:
+                view["result"] = None
+            current, events = LifecycleService(self._artifacts, self._lifecycle).inspect(identity)
+            if current.to_dict() != view["run"] or current != run:
+                raise ValueError("run changed during inspection; retry")
+            return {
+                "ok": True,
+                "data": {
+                    "view": view,
+                    "report_html": render_scenario_report(view),
+                    "events": [event.to_dict() for event in events],
+                },
+            }
+        except Exception as error:
+            return _error(error)
+
+    def review_scenario(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(
+                payload, {"attempt_id", "source_run_id", "kind", "as_of", "descriptive"}
+            )
+            attempt = _uuid(document["attempt_id"])
+            request = ScenarioRequest.from_dict(
+                {key: value for key, value in document.items() if key != "attempt_id"}
+            )
+            run = run_scenario_review(
+                attempt,
+                request,
+                self._artifacts,
+                self._research,
+                self._lifecycle,
+                calendar=self._calendar,
+            )
+            return self.inspect_run(str(run.run_id))
+        except Exception as error:
+            return _error(error)
 
     def start_weekday(self, payload: object) -> dict[str, Any]:
         try:
@@ -131,13 +288,6 @@ class DesktopAPI:
                 calendar=self._calendar,
             )
             return self._inspection(run.run_id)
-        except Exception as error:
-            return _error(error)
-
-    def inspect_weekday(self, run_id: object) -> dict[str, Any]:
-        try:
-            _bounded_json(run_id)
-            return self._inspection(_uuid(run_id))
         except Exception as error:
             return _error(error)
 
@@ -168,5 +318,17 @@ class DesktopAPI:
                     saved = publish_acquisition(attempt, result, self._artifacts, self._research)
                     projection = snapshot_projection(saved)
             return {"ok": True, "data": {"snapshot": projection}}
+        except Exception as error:
+            return _error(error)
+
+    def quarantine_prices(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(payload, {"attempt_id", "snapshot_id"})
+            attempt, parent = _uuid(document["attempt_id"]), _uuid(document["snapshot_id"])
+            saved = quarantine_snapshot(
+                parent, attempt, self._artifacts, self._research, calendar=self._calendar
+            )
+            return {"ok": True, "data": {"snapshot": snapshot_projection(saved)}}
         except Exception as error:
             return _error(error)

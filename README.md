@@ -35,9 +35,9 @@ have bounded local ingestion with explicit unverified approval. See the [current
 controlled weekday/report commands without a separate database service. Select a local
 file with `harns --database /path/to/harns.sqlite ...`; initialize it with `storage-init`.
 The [native desktop application](docs/DESKTOP_APP.md) uses the existing HARNS-UI project
-and a bounded Python bridge for price capture, controlled weekday studies and stored
-inspection. Its frozen macOS arm64 UI workflow is verified; model integration, live native
-provider capture and signed/notarized distribution remain open.
+and a bounded Python bridge for price capture, explicit missing-OHLC derivatives,
+controlled weekday studies, five registered retained-scenario reviews and verified
+lifecycle/report inspection. Model integration and signed/notarized distribution remain open.
 
 ## Run the Foundation
 
