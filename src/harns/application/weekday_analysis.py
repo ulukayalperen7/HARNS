@@ -47,7 +47,7 @@ def _publish(
     )
 
 
-_RECIPE = StudyRecipe(
+RECIPE = StudyRecipe(
     policy=POLICY,
     namespace="weekday-analysis:1",
     scenario_kind="weekday",
@@ -76,7 +76,7 @@ def start_weekday_analysis(
         artifacts,
         research,
         lifecycle,
-        recipe=_RECIPE,
+        recipe=RECIPE,
         calendar=calendar,
     )
 
@@ -94,6 +94,6 @@ def inspect_weekday_analysis(
         artifacts,
         research,
         lifecycle,
-        recipe=_RECIPE,
+        recipe=RECIPE,
         calendar=calendar,
     )

@@ -25,6 +25,7 @@ from harns.application.scenario_recipes import (
 )
 from harns.application.scenario_sources import read_scenario_source
 from harns.application.snapshots import publish_acquisition
+from harns.application.study_operations import StudyOperations
 from harns.application.technical_analysis import (
     inspect_technical_analysis,
     start_technical_analysis,
@@ -41,6 +42,7 @@ from harns.interfaces.weekday_report import render_weekday_report
 from harns.storage.artifacts import LocalArtifacts
 from harns.storage.errors import PublicationConflict
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
+from harns.storage.sqlite_operations import SQLiteOperationStore
 from harns.storage.sqlite_research import SQLiteResearchStore
 from harns.storage.sqlite_workspace import SQLiteWorkspaceCatalog, snapshot_projection
 
@@ -109,6 +111,16 @@ def _error(error: Exception) -> dict[str, Any]:
     return {"ok": False, "error": {"code": code, "message": message}}
 
 
+def _operation_error(error: Exception) -> dict[str, Any]:
+    result = _error(error)
+    if result["error"]["code"] == "conflict":
+        result["error"]["message"] = (
+            "The operation state changed. Check the same operation identity to reconcile its "
+            "outcome; do not create a replacement request."
+        )
+    return result
+
+
 class DesktopAPI:
     def __init__(self, workspace: Path, *, mcp_command: tuple[str, ...] | None = None) -> None:
         self._workspace = workspace.resolve()
@@ -120,6 +132,14 @@ class DesktopAPI:
         self._lifecycle = SQLiteLifecycleStore(database)
         self._catalog = SQLiteWorkspaceCatalog(database)
         self._calendar = bist_calendar()
+        self._study_operations = StudyOperations(
+            SQLiteOperationStore(database),
+            self._artifacts,
+            self._research,
+            self._lifecycle,
+            self._research,
+            calendar=self._calendar,
+        )
         self._capture_lock = Lock()
         self._mcp_command = mcp_command
         self._model_connected = False
@@ -301,6 +321,90 @@ class DesktopAPI:
         details = json.loads(snapshot.details_json)
         if not _date(details["start"]) <= start <= as_of < _date(details["end_exclusive"]):
             raise ValueError("Study dates must remain within the retained source interval.")
+
+    def _operation_view(self, identity: UUID, *, include_report: bool = False) -> dict[str, Any]:
+        view = self._study_operations.inspect(identity)
+        view["report"] = None
+        if include_report and view["run"] is not None and view["error"] is None:
+            report = self.inspect_run(view["run"]["run_id"])
+            if report["ok"] and report["data"]["view"]["run"] == view["run"]:
+                view["report"] = report["data"]
+            elif report["ok"]:
+                view["status"] = "UNVERIFIED"
+                view["error"] = {
+                    "code": "operation_changed",
+                    "message": "The operation changed during inspection. "
+                    "Check the same operation again.",
+                }
+            else:
+                view["status"] = "UNVERIFIED"
+                view["error"] = report["error"]
+        return view
+
+    def prepare_study_operation(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(payload, {"submission_id", "kind", "request", "origin"})
+            operation = self._study_operations.register(
+                _uuid(document["submission_id"]),
+                require_string(document["kind"]),
+                document["request"],
+                document["origin"],
+            )
+            return {"ok": True, "data": self._operation_view(operation.operation_id)}
+        except Exception as error:
+            return _error(error)
+
+    def execute_study_operation(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(payload, {"operation_id"})
+            identity = _uuid(document["operation_id"])
+            self._study_operations.execute(identity)
+            return {"ok": True, "data": self._operation_view(identity, include_report=True)}
+        except Exception as error:
+            return _operation_error(error)
+
+    def get_study_operation(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(payload, {"operation_id"})
+            return {
+                "ok": True,
+                "data": self._operation_view(_uuid(document["operation_id"]), include_report=True),
+            }
+        except Exception as error:
+            return _error(error)
+
+    def list_study_operations(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(payload, {"offset", "limit"})
+            offset, limit = document["offset"], document["limit"]
+            if type(offset) is not int or not 0 <= offset <= 2147483647:
+                raise ValueError("A nonnegative bounded page offset is required.")
+            if type(limit) is not int or not 1 <= limit <= 50:
+                raise ValueError("Operation pages contain between one and fifty records.")
+            page = self._study_operations.list_page(offset, limit)
+            return {
+                "ok": True,
+                "data": {
+                    "operations": [{**entry, "report": None} for entry in page["operations"]],
+                    "next_offset": page["next_offset"],
+                },
+            }
+        except Exception as error:
+            return _error(error)
+
+    def cancel_study_operation(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(payload, {"operation_id"})
+            identity = _uuid(document["operation_id"])
+            self._study_operations.cancel(identity)
+            return {"ok": True, "data": self._operation_view(identity)}
+        except Exception as error:
+            return _operation_error(error)
 
     def start_weekday(self, payload: object) -> dict[str, Any]:
         try:

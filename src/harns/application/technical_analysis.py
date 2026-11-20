@@ -52,7 +52,7 @@ def _cutoff(request: TechnicalRequest) -> date:
     return request.config.as_of
 
 
-_RECIPE = StudyRecipe(
+RECIPE = StudyRecipe(
     policy=POLICY,
     namespace="technical-analysis:1",
     scenario_kind="technical-events",
@@ -76,7 +76,7 @@ def start_technical_analysis(
     calendar: MarketCalendar,
 ) -> HarnessRun:
     return start_study_analysis(
-        attempt_id, request, artifacts, research, lifecycle, recipe=_RECIPE, calendar=calendar
+        attempt_id, request, artifacts, research, lifecycle, recipe=RECIPE, calendar=calendar
     )
 
 
@@ -89,5 +89,5 @@ def inspect_technical_analysis(
     calendar: MarketCalendar,
 ) -> dict[str, Any]:
     return inspect_study_analysis(
-        run_id, artifacts, research, lifecycle, recipe=_RECIPE, calendar=calendar
+        run_id, artifacts, research, lifecycle, recipe=RECIPE, calendar=calendar
     )
