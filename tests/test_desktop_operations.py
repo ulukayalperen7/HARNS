@@ -134,12 +134,19 @@ def test_stopping_text_does_not_cancel_a_dispatched_financial_operation(
 
     monkeypatch.setattr(study_operations, "start_study_analysis", delayed)
     monkeypatch.setattr(api._chat, "chat", chat)
-    stream_id = str(uuid4())
+    conversation_id = api.create_chat_conversation({})["data"]["conversation_id"]
     with ThreadPoolExecutor(max_workers=1) as pool:
         try:
             future = pool.submit(api.execute_study_operation, {"operation_id": operation_id})
             assert entered.wait(5)
-            assert api.start_chat_stream({"stream_id": stream_id, "request": {}})["ok"]
+            started = api.start_chat_stream(
+                {
+                    "conversation_id": conversation_id,
+                    "request": {"runtime": "mlx", "model": "local", "prompt": "Question"},
+                }
+            )
+            assert started["ok"], started
+            stream_id = started["data"]["stream_id"]
             assert chat_entered.wait(5)
             assert api.cancel_chat_stream({"stream_id": stream_id})["ok"]
             release.set()

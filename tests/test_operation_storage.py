@@ -231,10 +231,11 @@ def test_populated_sqlite_migration_one_upgrades_without_rewriting_records(tmp_p
         inputs_for_run = connection.execute(
             "SELECT snapshot_id FROM run_inputs WHERE run_id = ?", (str(completed.run_id),)
         ).fetchall()
-    assert [(row["version"], row["digest"]) for row in rows] == [
+    assert [(row["version"], row["digest"]) for row in rows[:2]] == [
         (1, digest),
         (2, "9df92ef264926f9dfde119f00d6873d4024a6e782b857119c3a38fc4c0d92c5c"),
     ]
+    assert [row["version"] for row in rows] == [1, 2, 3]
     assert [row["snapshot_id"] for row in inputs_for_run] == [str(snapshot.snapshot_id)]
     operation = candidate()
     assert SQLiteOperationStore(path).register(operation) == operation

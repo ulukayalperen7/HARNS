@@ -1,3 +1,5 @@
+import type { LocalModelSettings } from "./local-model-settings"
+
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
 export type JsonObject = { [key: string]: JsonValue }
 export type DesktopEnvelope<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string } }
@@ -83,13 +85,51 @@ export type MeasurementPage = MeasurementSource & {
 }
 export type CapturePayload = { attempt_id: string; symbol: string; start: string; end: string }
 export type ChatRuntime = "mlx" | "ollama"
+export type ChatModelPreference = { runtime: ChatRuntime; model: string | null }
 export type ChatStatus = { runtime: ChatRuntime; connected: boolean; models: string[]; error?: string }
 export type ChatReply = { context?: ChatContext; message: string; model: string; tool_calls: { name: string; arguments: JsonObject; result: JsonValue }[]; cited_run_ids: string[]; unverified: true }
 export type ChatMessage = { role: "user" | "assistant"; content: string; tools?: string[]; runs?: string[] }
 export type ChatContext = { snapshot_ids: string[]; run_ids: string[] }
+export type ChatConversationSummary = {
+  conversation_id: string
+  title: string
+  created_at: string
+  updated_at: string
+  context: ChatContext
+}
+export type ChatTurn = {
+  turn_id: string
+  position: number
+  status: "active" | "completed" | "stopped" | "failed" | "interrupted"
+  prompt: string
+  answer: string | null
+  model: string
+  runtime: ChatRuntime
+  context: ChatContext
+  cited_run_ids: string[]
+  operation_ids: string[]
+  created_at: string
+  finished_at: string | null
+}
+export type ChatConversation = ChatConversationSummary & {
+  turns: ChatTurn[]
+  before_turn: number | null
+  snapshots: Snapshot[]
+  operation_ids: string[]
+}
+export type ChatConversationPage = {
+  conversations: ChatConversationSummary[]
+  active_conversation_id: string | null
+  next_offset: number | null
+}
 export type ChatStudyOrigin = { conversation_id: string; turn_id: string }
-export type ChatStudyScope = { snapshot_id: string; start: string; split: string; as_of: string; descriptive: boolean; origin: ChatStudyOrigin } & ({ kind: "weekday"; per_side_cost_bps: string } | { kind: "technical"; preset: "technical-catalog:1" })
+export type ChatStudyConfiguration = { snapshot_id: string; start: string; split: string; as_of: string; descriptive: boolean } & ({ kind: "weekday"; per_side_cost_bps: string } | { kind: "technical"; preset: "technical-catalog:1" })
+export type ChatStudyScope = ChatStudyConfiguration & { origin: ChatStudyOrigin }
 export type ChatRequest = { study?: ChatStudyScope; context?: ChatContext; runtime: ChatRuntime; model: string; messages: { role: "user" | "assistant"; content: string }[] }
+export type SavedChatRequest = Pick<ChatRequest, "context" | "model" | "runtime"> & {
+  prompt: string
+  study?: ChatStudyConfiguration
+}
 export type StreamEvent = { type: "operation"; operation: StudyOperationView } | { type: "reset" } | { type: "delta"; text: string } | { type: "tool"; name: string } | { type: "done"; result: ChatReply } | { type: "error"; message: string } | { type: "cancelled" }
 export type ChatStreamState = { operations: StudyOperationView[]; streamId: string; text: string; tools: string[]; status: "active" | "done" | "failed" | "cancelled"; result: ChatReply | null; error: string; cancelRequested: boolean }
 export function createChatStreamState(streamId: string): ChatStreamState {
@@ -137,8 +177,17 @@ export interface DesktopBridge {
   cancel_study_operation(payload: { operation_id: string }): Promise<DesktopEnvelope<StudyOperationView>>
   get_client_config(): Promise<DesktopEnvelope<ClientConfig>>
   get_chat_status(payload: {runtime: ChatRuntime}): Promise<DesktopEnvelope<ChatStatus>>
+  get_chat_model_preference(): Promise<DesktopEnvelope<ChatModelPreference | null>>
+  set_chat_model_preference(payload: ChatModelPreference): Promise<DesktopEnvelope<ChatModelPreference>>
+  get_local_model_settings(): Promise<DesktopEnvelope<LocalModelSettings>>
+  install_local_model(payload: { consent: true }): Promise<DesktopEnvelope<LocalModelSettings>>
+  list_chat_conversations(payload: { offset: number; limit: number }): Promise<DesktopEnvelope<ChatConversationPage>>
+  create_chat_conversation(payload: Record<string, never>): Promise<DesktopEnvelope<ChatConversation>>
+  get_chat_conversation(payload: { conversation_id: string; before_turn?: number }): Promise<DesktopEnvelope<ChatConversation>>
+  rename_chat_conversation(payload: { conversation_id: string; title: string }): Promise<DesktopEnvelope<ChatConversationSummary>>
+  set_chat_conversation_context(payload: { conversation_id: string; context: ChatContext }): Promise<DesktopEnvelope<ChatConversationSummary>>
   chat(payload: ChatRequest): Promise<DesktopEnvelope<ChatReply>>
-  start_chat_stream(payload: { stream_id: string; request: ChatRequest }): Promise<DesktopEnvelope<{ stream_id: string }>>
+  start_chat_stream(payload: { conversation_id: string; request: SavedChatRequest }): Promise<DesktopEnvelope<{ stream_id: string; turn_id: string }>>
   read_chat_stream(payload: { stream_id: string }): Promise<DesktopEnvelope<{ events: StreamEvent[]; active: boolean; operations?: StudyOperationView[] }>>
   cancel_chat_stream(payload: { stream_id: string }): Promise<DesktopEnvelope<{ stream_id: string }>>
   start_local_model(): Promise<DesktopEnvelope<ChatStatus>>
@@ -160,7 +209,7 @@ declare global { interface Window { pywebview?: { api?: DesktopBridge } } }
 
 export function getDesktopBridge(): DesktopBridge | null {
   const api = window.pywebview?.api
-  return api && typeof api.prepare_study_operation === "function" && typeof api.execute_study_operation === "function" && typeof api.get_study_operation === "function" && typeof api.list_study_operations === "function" && typeof api.cancel_study_operation === "function" && typeof api.get_client_config === "function" && typeof api.get_chat_status === "function" && typeof api.chat === "function" && typeof api.start_chat_stream === "function" && typeof api.read_chat_stream === "function" && typeof api.cancel_chat_stream === "function" && typeof api.start_local_model === "function" && typeof api.get_workspace === "function" && typeof api.start_weekday === "function" && typeof api.start_technical === "function" && typeof api.inspect_run === "function" && typeof api.review_scenario === "function" && typeof api.capture_prices === "function" && typeof api.quarantine_prices === "function" ? api : null
+  return api && typeof api.prepare_study_operation === "function" && typeof api.execute_study_operation === "function" && typeof api.get_study_operation === "function" && typeof api.list_study_operations === "function" && typeof api.cancel_study_operation === "function" && typeof api.get_client_config === "function" && typeof api.get_chat_status === "function" && typeof api.get_chat_model_preference === "function" && typeof api.set_chat_model_preference === "function" && typeof api.list_chat_conversations === "function" && typeof api.create_chat_conversation === "function" && typeof api.get_chat_conversation === "function" && typeof api.rename_chat_conversation === "function" && typeof api.set_chat_conversation_context === "function" && typeof api.chat === "function" && typeof api.start_chat_stream === "function" && typeof api.read_chat_stream === "function" && typeof api.cancel_chat_stream === "function" && typeof api.start_local_model === "function" && typeof api.get_workspace === "function" && typeof api.start_weekday === "function" && typeof api.start_technical === "function" && typeof api.inspect_run === "function" && typeof api.review_scenario === "function" && typeof api.capture_prices === "function" && typeof api.quarantine_prices === "function" ? api : null
 }
 export function onDesktopReady(listener: () => void): () => void {
   window.addEventListener("pywebviewready", listener)

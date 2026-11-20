@@ -3,7 +3,8 @@ import type { SelectedEvidence } from "@/lib/research-workspace"
 
 export function ChatAnalysisSettings({ value, onChange, evidence, disabled }: { value: ChatStudyDraft; onChange: (value: ChatStudyDraft) => void; evidence: SelectedEvidence[]; disabled: boolean }) {
   const sources = evidence.filter(item => item.kind === "snapshot")
-  const source = sources.length === 1 && !sources[0].snapshot.rejected ? sources[0].snapshot : null
+  const snapshot = sources.length === 1 ? sources[0].snapshot : null
+  const source = snapshot?.rejected ? null : snapshot
   const update = (patch: Partial<ChatStudyDraft>) => onChange({ ...value, ...patch })
   return <details className="chat-analysis-settings">
     <summary>Analysis · {value.enabled ? `${value.kind === "weekday" ? "Weekday" : "Technical"} enabled for next message` : "Off"}</summary>

@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react"
 import { ArrowRight, Check, Database, FileText, RefreshCw, ShieldCheck } from "lucide-react"
+import { LocalModelSettingsPanel } from "@/components/local-model-settings"
 import { RetainedMeasurements } from "@/components/retained-measurements"
 import { desktopError, getDesktopBridge, onDesktopReady, technicalIndicatorDefaults, technicalTrendDefaults, unwrapDesktop, type AssetRange, type ClientConfig, type JsonObject, type JsonValue, type ResearchReport, type ScenarioKind, type Snapshot, type StoredStudy, type StudyOperationView, type StudyOperationRequest, type Workspace } from "@/lib/desktop"
 
@@ -478,6 +479,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     {page === "workspace" && <>
 
       <section className="surface"><div className="section-heading"><h2>Local workspace</h2><button className="secondary-button" onClick={() => void refresh()} disabled={disabled}><RefreshCw size={14} aria-hidden="true" />Refresh</button></div><dl className="detail-grid"><div><dt>Connection</dt><dd className={`research-runtime ${connected ? "is-connected" : ""}`}><span />{connected ? "Connected" : "Native app required"}</dd></div><div><dt>Storage</dt><dd>{workspace?.runtime.local ? "SQLite · local artifacts" : "Unavailable"}</dd></div></dl></section>
+      <LocalModelSettingsPanel />
       <section className="surface"><div className="section-heading"><h2>MCP</h2><button className="secondary-button" disabled={!clientConfig} onClick={() => {
         if (!clientConfig) return
         void navigator.clipboard.writeText(JSON.stringify({mcpServers: {harns: {command: clientConfig.command, args: clientConfig.args}}}, null, 2)).then(() => setCopiedConfig(true)).catch(() => setError("Copy failed. Expand the server configuration to select it manually."))

@@ -1,18 +1,18 @@
-import type { ChatStudyOrigin, ChatStudyScope, StudyOperationView } from "./desktop"
+import type { ChatStudyConfiguration, ChatStudyScope, StudyOperationView } from "./desktop"
 import type { SelectedEvidence, StudyKind } from "./research-workspace"
 import { mergeStudyOperation } from "./study-operations.ts"
 
 export type ChatStudyDraft = { enabled: boolean; kind: StudyKind; start: string; split: string; as_of: string; descriptive: boolean; per_side_cost_bps: string }
-export function captureStudyScope(draft: ChatStudyDraft, evidence: SelectedEvidence[], origin: ChatStudyOrigin): ChatStudyScope | undefined {
+export function captureStudyConfiguration(draft: ChatStudyDraft, evidence: SelectedEvidence[]): ChatStudyConfiguration | undefined {
   if (!draft.enabled) return undefined
   const snapshots = evidence.filter(item => item.kind === "snapshot")
-  if (snapshots.length !== 1 || snapshots[0].snapshot.rejected) throw new Error("Analysis requires one accepted snapshot selected in this conversation.")
+  if (snapshots.length !== 1 || !snapshots[0].snapshot || snapshots[0].snapshot.rejected) throw new Error("Analysis requires one accepted snapshot selected in this conversation.")
   const snapshot = snapshots[0].snapshot
   for (const value of [draft.start, draft.split, draft.as_of]) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(`${value}T00:00:00Z`)) || new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) !== value) throw new Error("Enter valid analysis start, split and cutoff dates.")
   }
   if (!(snapshot.start <= draft.start && draft.start < draft.split && draft.split <= draft.as_of && draft.as_of < snapshot.end_exclusive)) throw new Error("Dates must fit the selected source: start before split, split at or before cutoff, cutoff before source end.")
-  const common = { snapshot_id: snapshot.snapshot_id, start: draft.start, split: draft.split, as_of: draft.as_of, descriptive: draft.descriptive, origin: Object.freeze({ ...origin }) }
+  const common = { snapshot_id: snapshot.snapshot_id, start: draft.start, split: draft.split, as_of: draft.as_of, descriptive: draft.descriptive }
   if (draft.kind === "technical") return Object.freeze({ ...common, kind: "technical", preset: "technical-catalog:1" })
   const cost = draft.per_side_cost_bps.trim()
   if (!/^\d+(?:\.\d+)?$/.test(cost) || !Number.isFinite(Number(cost))) throw new Error("Enter an explicit non-negative cost per side in basis points, including 0 if intended.")

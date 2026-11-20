@@ -4,17 +4,15 @@ import {
   boundedReceipts,
   canOriginateStudy,
   citedRunIds,
-  completeResearchTurn,
   createStudyHandoff,
+  conversationOperationIds,
   describeStudyResult,
   freezeContext,
-  latestTurnId,
-  requestContext,
+  restoreConversationEvidence,
   visibleStudyResults,
-  type ResearchChatMessage,
   type ToolReceipt,
 } from "../src/lib/chat-evidence.ts"
-import { applyChatStreamEvents, createChatStreamState, type ChatReply, type ChatStreamState, type JsonObject, type ResearchReport, type Snapshot } from "../src/lib/desktop.ts"
+import type { JsonObject, ResearchReport, Snapshot } from "../src/lib/desktop.ts"
 import type { StudyResult } from "../src/lib/research-workspace.ts"
 
 function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
@@ -33,14 +31,6 @@ function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
     fetched_at: "2025-01-02T08:00:00Z",
     ...overrides,
   }
-}
-
-function doneState(reply: ChatReply): ChatStreamState {
-  return applyChatStreamEvents(createChatStreamState("stream"), "stream", [{ type: "done", result: reply }])
-}
-
-function reply(overrides: Partial<ChatReply> = {}): ChatReply {
-  return { message: "Answer", model: "local", tool_calls: [], cited_run_ids: [], unverified: true, ...overrides }
 }
 
 function studyResult(overrides: Partial<StudyResult> & { report?: ResearchReport } = {}): StudyResult {
@@ -89,47 +79,6 @@ test("freezeContext deduplicates repeated IDs without reordering", () => {
   assert.deepEqual(frozen, { snapshot_ids: ["snap-0001"], run_ids: ["run-0001"] })
 })
 
-test("requestContext is omitted for an empty selection and passed through otherwise", () => {
-  assert.strictEqual(requestContext(freezeContext([])), undefined)
-  const frozen = freezeContext(evidence)
-  assert.deepStrictEqual(requestContext(frozen), { snapshot_ids: ["snap-0001", "snap-0002"], run_ids: ["run-0001"] })
-})
-
-test("completeResearchTurn commits the frozen context and turn identity with the done reply", () => {
-  const frozen = freezeContext(evidence)
-  const state = doneState(reply({ message: "Final", cited_run_ids: ["run-0001"] }))
-  const completed = completeResearchTurn([], "Question", state, { conversationId: "conv-0001", turnId: "turn-0001", context: frozen })
-  assert.equal(completed.length, 2)
-  assert.deepEqual(completed[0], { role: "user", content: "Question", conversationId: "conv-0001", turnId: "turn-0001" })
-  const assistant = completed[1]
-  assert.equal(assistant.role, "assistant")
-  assert.equal(assistant.content, "Final")
-  assert.equal(assistant.conversationId, "conv-0001")
-  assert.equal(assistant.turnId, "turn-0001")
-  assert.deepEqual(assistant.context, { snapshot_ids: ["snap-0001", "snap-0002"], run_ids: ["run-0001"] })
-  evidence.push({ kind: "run" as const, id: "run-late", label: "Added later" })
-  assert.deepEqual(assistant.context, { snapshot_ids: ["snap-0001", "snap-0002"], run_ids: ["run-0001"] })
-})
-
-test("cancelled and failed streams never commit research history", () => {
-  for (const terminal of [{ type: "cancelled" } as const, { type: "error", message: "EOF" } as const]) {
-    const state = applyChatStreamEvents(createChatStreamState("s"), "s", [{ type: "delta", text: "Partial" }, terminal])
-    const history: ResearchChatMessage[] = []
-    assert.strictEqual(completeResearchTurn(history, "Q", state, { conversationId: "c", turnId: "t", context: freezeContext(evidence) }), history)
-  }
-})
-
-test("latestTurnId returns the most recent real user turn identity", () => {
-  const messages: ResearchChatMessage[] = [
-    { role: "user", content: "First", turnId: "turn-0001" },
-    { role: "assistant", content: "Answer", turnId: "turn-0001" },
-    { role: "user", content: "Second", turnId: "turn-0002" },
-  ]
-  assert.equal(latestTurnId(messages), "turn-0002")
-  assert.equal(latestTurnId([{ role: "assistant", content: "Only" }]), null)
-  assert.equal(latestTurnId([]), null)
-})
-
 test("createStudyHandoff deep-clones the snapshot and carries exact handoff identity", () => {
   const source = snapshot()
   const handoff = createStudyHandoff("conv-0001", "turn-0001", "weekday", source)
@@ -156,10 +105,8 @@ test("visibleStudyResults keeps only the current conversation and never leaks in
   assert.deepEqual(visibleStudyResults(results, "conv-new"), [])
 })
 
-test("citedRunIds trusts only the done payload, never model prose", () => {
-  const state = doneState(reply({ message: "See run-ghost for details.", cited_run_ids: ["run-0001", "run-0001"] }))
-  const completed = completeResearchTurn([], "Q", state, { conversationId: "c", turnId: "t", context: freezeContext([]) })
-  assert.deepEqual(citedRunIds(completed[1].runs), ["run-0001"])
+test("citedRunIds only renders explicit saved references without duplication", () => {
+  assert.deepEqual(citedRunIds(["run-0001", "run-0001"]), ["run-0001"])
   assert.deepEqual(citedRunIds(undefined), [])
   assert.deepEqual(citedRunIds(["", "run-0002"]), ["run-0002"])
 })
@@ -224,4 +171,22 @@ test("a data-quality assessment is blocked even while the saved run awaits revie
   assert.equal(card.headline, "Blocked calculation")
   assert.equal(card.badgeClass, "is-error")
   assert.equal(card.stateLabel, "human review pending")
+})
+
+test("restoring a saved selection keeps an unresolved snapshot discussable without enabling a study", () => {
+  const retained = restoreConversationEvidence({
+    context: { snapshot_ids: ["snap-0001", "missing"], run_ids: ["run-0001"] },
+    snapshots: [snapshot()],
+  })
+  assert.deepEqual(freezeContext(retained), { snapshot_ids: ["snap-0001", "missing"], run_ids: ["run-0001"] })
+  assert.equal(canOriginateStudy(retained[0]), true)
+  assert.equal(canOriginateStudy(retained[1]), false)
+})
+
+test("reopening a conversation can load a stop-linked operation and a form handoff exactly once", () => {
+  const ids = conversationOperationIds({
+    operation_ids: ["manual-operation", "stopped-operation"],
+    turns: [{ operation_ids: ["stopped-operation"] }, { operation_ids: ["completed-operation"] }],
+  })
+  assert.deepEqual(ids, ["manual-operation", "stopped-operation", "completed-operation"])
 })

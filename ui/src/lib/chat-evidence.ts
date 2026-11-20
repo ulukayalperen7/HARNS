@@ -1,23 +1,12 @@
-import type { ChatStreamState, JsonValue, Snapshot } from "./desktop"
+import type { ChatConversation, JsonValue, Snapshot } from "./desktop"
+import { runEvidence, snapshotEvidence } from "./research-handoff.ts"
 import type { SelectedEvidence, StudyHandoff, StudyKind, StudyResult, SubmittedChatContext } from "./research-workspace"
 
 /** One tool call from the canonical done payload of a completed reply. */
 export type ToolReceipt = { name: string; arguments: ToolReceiptRecord; result: JsonValue }
 type ToolReceiptRecord = { [key: string]: JsonValue }
 
-/** Completed conversation record with locally owned research metadata; core desktop.ChatMessage stays untouched. */
-export type ResearchChatMessage = {
-  role: "user" | "assistant"
-  content: string
-  tools?: string[]
-  runs?: string[]
-  conversationId?: string
-  turnId?: string
-  context?: SubmittedChatContext
-  receipts?: ToolReceipt[]
-}
-
-export type SnapshotEvidence = SelectedEvidence & { kind: "snapshot" }
+export type SnapshotEvidence = SelectedEvidence & { kind: "snapshot"; snapshot: Snapshot }
 
 export type StudyResultCard = {
   runId: string
@@ -51,11 +40,6 @@ export function freezeContext(evidence: SelectedEvidence[]): SubmittedChatContex
   return { snapshot_ids: snapshotIds, run_ids: runIds }
 }
 
-/** The request carries explicit context only when evidence is actually selected. */
-export function requestContext(context: SubmittedChatContext): SubmittedChatContext | undefined {
-  return context.snapshot_ids.length || context.run_ids.length ? context : undefined
-}
-
 export function hasTurnContext(context: SubmittedChatContext | undefined): boolean {
   return Boolean(context && (context.snapshot_ids.length || context.run_ids.length))
 }
@@ -67,43 +51,29 @@ export function contextSummary(context: SubmittedChatContext): string {
   return parts.join(" · ")
 }
 
-/** Commit the paired prompt and authoritative reply with the turn's frozen context and identity. */
-export function completeResearchTurn(history: ResearchChatMessage[], prompt: string, state: ChatStreamState, identity: { conversationId: string; turnId: string; context: SubmittedChatContext }): ResearchChatMessage[] {
-  if (state.status !== "done" || !state.result) return history
-  const result = state.result
-  return [
-    ...history,
-    { role: "user", content: prompt, conversationId: identity.conversationId, turnId: identity.turnId },
-    {
-      role: "assistant",
-      content: result.message,
-      tools: result.tool_calls.map(call => call.name),
-      runs: result.cited_run_ids,
-      conversationId: identity.conversationId,
-      turnId: identity.turnId,
-      context: identity.context,
-      receipts: result.tool_calls,
-    },
-  ]
-}
-
-/** The most recent real user turn identity in this conversation. */
-export function latestTurnId(messages: ResearchChatMessage[]): string | null {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index]
-    if (message?.role === "user" && message.turnId) return message.turnId
-  }
-  return null
-}
-
 /** Build an exact study handoff: fresh identity, real turn, deep-cloned snapshot. */
 export function createStudyHandoff(conversationId: string, turnId: string, kind: StudyKind, snapshot: Snapshot): StudyHandoff {
   return { id: crypto.randomUUID(), conversation_id: conversationId, turn_id: turnId, kind, snapshot: structuredClone(snapshot) }
 }
 
-/** Only an accepted snapshot can originate a study; rejected snapshots stay discussable diagnostics. */
-export function canOriginateStudy(evidence: SelectedEvidence): boolean {
-  return evidence.kind === "snapshot" && !evidence.snapshot.rejected
+export function restoreConversationEvidence(conversation: Pick<ChatConversation, "context" | "snapshots">): SelectedEvidence[] {
+  const snapshots = conversation.context.snapshot_ids.map((id): SelectedEvidence => {
+    const snapshot = conversation.snapshots.find(item => item.snapshot_id === id)
+    return snapshot ? snapshotEvidence(snapshot) : { kind: "snapshot", id, label: shortId(id), snapshot: null }
+  })
+  return [...snapshots, ...conversation.context.run_ids.map(id => runEvidence(id, null))]
+}
+
+export function conversationOperationIds(conversation: {
+  operation_ids: string[]
+  turns: readonly { operation_ids: string[] }[]
+}): string[] {
+  return [...new Set([...conversation.operation_ids, ...conversation.turns.flatMap(turn => turn.operation_ids)])]
+}
+
+/** Only an accepted, resolved snapshot can originate a study. */
+export function canOriginateStudy(evidence: SelectedEvidence): evidence is SnapshotEvidence {
+  return evidence.kind === "snapshot" && evidence.snapshot !== null && !evidence.snapshot.rejected
 }
 
 /** Result cards render only for the conversation that originated them. */

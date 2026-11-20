@@ -1,7 +1,7 @@
 import type { AssetRange, ChatContext, JsonObject, ResearchReport, Snapshot, WorkspacePage } from "./desktop"
 
 export type SelectedEvidence =
-  | { kind: "snapshot"; id: string; label: string; snapshot: Snapshot }
+  | { kind: "snapshot"; id: string; label: string; snapshot: Snapshot | null }
   | { kind: "run"; id: string; label: string }
 export type StudyKind = "weekday" | "technical"
 export type StudyHandoff = {
@@ -21,8 +21,9 @@ export type StudyResult = {
   report: ResearchReport
 }
 export type ResearchChatProps = {
-  selectedEvidence: SelectedEvidence[]
-  onRemoveEvidence: (kind: SelectedEvidence["kind"], id: string) => void
+  active: boolean
+  discussRequest: { evidence: SelectedEvidence } | null
+  onOpenModelSettings: () => void
   onOpenRun: (runId: string) => void
   onDiscussResult: (result: StudyResult) => void
   onStartStudy: (handoff: StudyHandoff) => void

@@ -2,12 +2,13 @@
 
 import json
 import re
+from contextlib import ExitStack
 from dataclasses import asdict
 from datetime import date, datetime
 from pathlib import Path
 from threading import Lock
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from harns.application.asset_history import (
     AssetHistoryError,
@@ -15,10 +16,18 @@ from harns.application.asset_history import (
     inspect_asset_history,
 )
 from harns.application.chat_context import ChatSelection, ResolvedChatContext
+from harns.application.chat_conversations import (
+    ChatGeneration,
+    ChatSubmission,
+    chat_context,
+    chat_model_preference,
+    chat_title,
+)
 from harns.application.chat_sessions import ChatSessions
 from harns.application.chat_studies import ChatStudies
 from harns.application.lifecycle import LifecycleEvent, LifecycleService
 from harns.application.local_chat import LocalChat
+from harns.application.local_model_install import LocalModelError
 from harns.application.local_runtime import ManagedLocalModel
 from harns.application.price_demo import acquire_selected_price
 from harns.application.quarantine import quarantine_snapshot
@@ -58,6 +67,7 @@ from harns.interfaces.desktop_reports import render_scenario_report
 from harns.interfaces.weekday_report import render_weekday_report
 from harns.storage.artifacts import LocalArtifacts
 from harns.storage.errors import PublicationConflict
+from harns.storage.sqlite_conversations import SQLiteConversationStore
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_operations import SQLiteOperationStore
 from harns.storage.sqlite_research import SQLiteResearchStore
@@ -178,6 +188,7 @@ class DesktopAPI:
             ),
         )
         self._chat_sessions = ChatSessions(self._chat)
+        self._chat_conversations = SQLiteConversationStore(database)
         self._local_model = ManagedLocalModel(lambda: self._chat.runtime_status({"runtime": "mlx"}))
 
     def get_asset_catalog(self) -> dict[str, Any]:
@@ -810,12 +821,136 @@ class DesktopAPI:
         except Exception as error:
             return _error(error)
 
+    def list_chat_conversations(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(payload, {"offset", "limit"})
+            offset, limit = document["offset"], document["limit"]
+            if type(offset) is not int or not 0 <= offset <= 2147483647:
+                raise ValueError("A nonnegative bounded page offset is required.")
+            if type(limit) is not int or not 1 <= limit <= 50:
+                raise ValueError("Conversation pages contain between one and fifty records.")
+            self._chat_conversations.recover()
+            return {"ok": True, "data": self._chat_conversations.list_page(offset, limit)}
+        except Exception as error:
+            return _error(error)
+
+    def _chat_conversation_detail(
+        self, conversation_id: UUID, before: int | None
+    ) -> dict[str, Any]:
+        detail = self._chat_conversations.open(conversation_id, before)
+        snapshots = [
+            self._snapshot_entry(snapshot_id) for snapshot_id in detail["context"]["snapshot_ids"]
+        ]
+        detail["snapshots"] = [
+            entry["record"] for entry in snapshots if entry["status"] == "resolved"
+        ]
+        return detail
+
+    def create_chat_conversation(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            require_fields(payload, set())
+            identity = uuid4()
+            self._chat_conversations.create(identity)
+            return {"ok": True, "data": self._chat_conversation_detail(identity, None)}
+        except Exception as error:
+            return _error(error)
+
+    def get_chat_conversation(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            if (
+                not isinstance(payload, dict)
+                or "conversation_id" not in payload
+                or payload.keys() - {"conversation_id", "before_turn"}
+            ):
+                raise ValueError("Invalid conversation detail fields.")
+            identity = _uuid(payload["conversation_id"])
+            before = payload.get("before_turn")
+            if before is not None and (type(before) is not int or not 1 <= before <= 2147483647):
+                raise ValueError("A positive bounded turn cursor is required.")
+            self._chat_conversations.recover()
+            return {"ok": True, "data": self._chat_conversation_detail(identity, before)}
+        except Exception as error:
+            return _error(error)
+
+    def rename_chat_conversation(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(payload, {"conversation_id", "title"})
+            summary = self._chat_conversations.rename(
+                _uuid(document["conversation_id"]), chat_title(document["title"])
+            )
+            return {"ok": True, "data": summary}
+        except Exception as error:
+            return _error(error)
+
+    def set_chat_conversation_context(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(payload, {"conversation_id", "context"})
+            summary = self._chat_conversations.set_context(
+                _uuid(document["conversation_id"]), chat_context(document["context"])
+            )
+            return {"ok": True, "data": summary}
+        except Exception as error:
+            return _error(error)
+
+    def get_chat_model_preference(self) -> dict[str, Any]:
+        try:
+            return {"ok": True, "data": self._chat_conversations.model_preference()}
+        except Exception as error:
+            return _error(error)
+
+    def set_chat_model_preference(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            runtime, model = chat_model_preference(payload)
+            self._chat_conversations.set_model_preference(runtime, model)
+            return {"ok": True, "data": {"runtime": runtime, "model": model}}
+        except Exception as error:
+            return _error(error)
+
     def start_chat_stream(self, payload: object) -> dict[str, Any]:
         try:
             _bounded_json(payload)
-            document = require_fields(payload, {"stream_id", "request"})
-            result = self._chat_sessions.start(_uuid(document["stream_id"]), document["request"])
-            return {"ok": True, "data": result}
+            document = require_fields(payload, {"conversation_id", "request"})
+            identity = _uuid(document["conversation_id"])
+            submission = ChatSubmission.parse(document["request"])
+            turn_id, stream_id = uuid4(), uuid4()
+            with ExitStack() as lock:
+                if not lock.enter_context(self._chat_conversations.generation()):
+                    raise ValueError("A local model stream is already active.")
+                self._chat_conversations.interrupt_active()
+                context, history = self._chat_conversations.begin(
+                    identity,
+                    turn_id,
+                    submission.prompt,
+                    submission.runtime,
+                    submission.model,
+                    submission.context,
+                )
+                worker_lock = lock.pop_all()
+                generation = ChatGeneration(
+                    lambda status, answer, run_ids: self._chat_conversations.finish(
+                        turn_id, status, answer=answer, cited_run_ids=run_ids
+                    ),
+                    worker_lock.close,
+                )
+                try:
+                    result = self._chat_sessions.start(
+                        stream_id,
+                        submission.model_request(identity, turn_id, context, history),
+                        generation=generation,
+                    )
+                except Exception:
+                    try:
+                        generation.finish("failed")
+                    finally:
+                        generation.release()
+                    raise
+            return {"ok": True, "data": {**result, "turn_id": str(turn_id)}}
         except Exception as error:
             return _error(error)
 
@@ -840,6 +975,32 @@ class DesktopAPI:
             status = self._local_model.start()
             self._model_connected = status["connected"] is True
             return {"ok": True, "data": status}
+        except LocalModelError as error:
+            self._model_connected = False
+            return {
+                "ok": False,
+                "error": {"code": "local_model_start_failed", "message": str(error)},
+            }
+        except Exception as error:
+            return _error(error)
+
+    def get_local_model_settings(self) -> dict[str, Any]:
+        try:
+            return {"ok": True, "data": self._local_model.settings()}
+        except Exception as error:
+            return _error(error)
+
+    def install_local_model(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            if require_fields(payload, {"consent"})["consent"] is not True:
+                raise ValueError("Model download consent required.")
+            return {"ok": True, "data": self._local_model.request_install()}
+        except LocalModelError as error:
+            return {
+                "ok": False,
+                "error": {"code": "local_model_install_failed", "message": str(error)},
+            }
         except Exception as error:
             return _error(error)
 

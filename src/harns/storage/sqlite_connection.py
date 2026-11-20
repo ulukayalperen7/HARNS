@@ -94,7 +94,8 @@ def migrate(path: Path) -> None:
     _runtime()
     selected = database_path(path)
     migrations = []
-    for version, filename in enumerate(("sqlite.sql", "sqlite_operations.sql"), start=1):
+    schemas = ("sqlite.sql", "sqlite_operations.sql", "sqlite_conversations.sql")
+    for version, filename in enumerate(schemas, start=1):
         script = files("harns.storage").joinpath(filename).read_text()
         migrations.append((version, sha256(script.encode()).hexdigest(), script))
     with closing(

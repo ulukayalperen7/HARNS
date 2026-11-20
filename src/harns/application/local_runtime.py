@@ -1,92 +1,282 @@
-"""Start the installed Apple Silicon model runtime with a fixed loopback command."""
+"""Manage the desktop's fixed Apple Silicon model runtime on loopback."""
 
 import json
 import os
+import platform
 import subprocess
 import sys
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
-from threading import Lock
-from typing import Any
+from threading import Event, Lock, Thread
+
+from harns.application.local_model_install import (
+    MODEL_BYTES,
+    MODEL_ID,
+    MODEL_REVISION,
+    PROFILE,
+    RUNTIME_VERSION,
+    STAGING,
+    LocalModelError,
+    download_bytes,
+    install_profile,
+    installed_model_bytes,
+    managed_python,
+    owned_profile,
+    process_environment,
+    validate_runtime,
+)
+
+_START_FAILURE = "The local model could not start. Check port 18080, then retry startup."
+_INSTALL_FAILURE = (
+    "Model setup could not finish. Check your connection and free disk space, then retry."
+)
 
 
 def model_directory() -> Path:
-    if sys.platform != "darwin":
-        raise ValueError("Managed MLX startup requires Apple Silicon macOS.")
+    version = platform.mac_ver()[0].partition(".")[0]
+    if (
+        sys.platform != "darwin"
+        or platform.machine() != "arm64"
+        or not version.isdigit()
+        or int(version) < 14
+    ):
+        raise LocalModelError("Managed MLX requires Apple Silicon and macOS 14 or later.")
     return Path.home() / "Library" / "Application Support" / "HARNS"
+
+
+@dataclass(frozen=True)
+class InstalledModel:
+    python: Path
+    weights: Path
+    size: int
+
+
+def _installed(root: Path) -> InstalledModel:
+    runtime = root / "runtime"
+    profile = runtime / PROFILE
+    if profile.is_symlink() or runtime.is_symlink():
+        raise LocalModelError("The managed MLX profile must be a local directory.")
+    managed = profile.is_dir()
+    if managed:
+        python = managed_python(profile)
+        model = profile / "model"
+    else:
+        manifest = runtime / "model.json"
+        if not manifest.is_file():
+            raise LocalModelError("The local model runtime is not installed.")
+        if manifest.is_symlink() or manifest.stat().st_size > 16384:
+            raise LocalModelError("The local model runtime configuration is invalid.")
+        model = root / "models" / f"Qwen3.5-4B-4bit-{MODEL_REVISION}"
+        settings = json.loads(manifest.read_text())
+        if (
+            not isinstance(settings, dict)
+            or settings.get("base_url") != "http://127.0.0.1:18080/v1"
+            or settings.get("model_id") != MODEL_ID
+            or settings.get("revision") != MODEL_REVISION
+        ):
+            raise LocalModelError("The local model profile does not match the supported revision.")
+        if settings.get("model_path") != str(model):
+            raise LocalModelError("The model must be in the managed model directory.")
+        environment = runtime / ".venv"
+        python = environment / "bin" / "python"
+        validate_runtime(environment, python)
+    if (
+        model.is_symlink()
+        or not model.is_dir()
+        or model.resolve() != root.resolve() / model.relative_to(root)
+    ):
+        raise LocalModelError("The model must be in the managed model directory.")
+    return InstalledModel(python, model, installed_model_bytes(model, license_required=managed))
 
 
 class ManagedLocalModel:
     def __init__(self, status: Callable[[], dict[str, object]]) -> None:
         self._status = status
         self._lock = Lock()
+        self._start_lock = Lock()
         self._process: subprocess.Popen[bytes] | None = None
+        self._start_error: str | None = None
+        self._installer: Thread | None = None
+        self._cancel_install = Event()
+        self._phase: str | None = None
+        self._downloaded = 0
+        self._install_error: str | None = None
+
+    def settings(self, *, probe: bool = True) -> dict[str, object]:
+        platform_supported = False
+        can_install = False
+        repair_available = False
+        incomplete_setup = False
+        installed = None
+        readiness_error = None
+        try:
+            root = model_directory()
+            platform_supported = True
+            profile = root / "runtime" / PROFILE
+            repair_available = owned_profile(profile)
+            can_install = repair_available or (not profile.exists() and not profile.is_symlink())
+            incomplete_setup = can_install and (profile.parent / STAGING).is_dir()
+            installed = _installed(root)
+        except LocalModelError as error:
+            readiness_error = str(error)
+        except (OSError, ValueError):
+            readiness_error = "The managed model files could not be checked."
+        status = self._status() if probe else {}
+        connected = status.get("connected") is True
+        models = status.get("models")
+        with self._lock:
+            process = self._process
+            if process is not None and process.poll() is not None:
+                self._start_error = _START_FAILURE
+                self._process = None
+            start_state = "stopped"
+            if self._process is not None:
+                start_state = "running" if connected else "starting"
+            elif self._start_error is not None:
+                start_state = "failed"
+            return {
+                "model_id": MODEL_ID,
+                "revision": MODEL_REVISION,
+                "runtime_version": RUNTIME_VERSION,
+                "model_bytes": MODEL_BYTES,
+                "download_bytes": download_bytes(),
+                "installed_bytes": installed.size if installed else None,
+                "offline_ready": installed is not None,
+                "platform_supported": platform_supported,
+                "can_install": can_install and installed is None and self._phase is None,
+                "repair_available": repair_available and installed is None,
+                "connected": connected if probe else None,
+                "advertised_models": len(models) if isinstance(models, list) else 0,
+                "start_state": start_state,
+                "phase": self._phase,
+                "downloaded_bytes": self._downloaded,
+                "install_error": self._install_error
+                or (
+                    "An incomplete setup is on this device. Retry to start the download again."
+                    if incomplete_setup and installed is None and self._phase is None
+                    else None
+                ),
+                "start_error": self._start_error,
+                "readiness_error": readiness_error,
+            }
+
+    def request_install(self) -> dict[str, object]:
+        root = model_directory()
+        with self._lock:
+            if self._phase is None:
+                try:
+                    _installed(root)
+                except (OSError, ValueError):
+                    self._phase = "Preparing download"
+                    self._downloaded = 0
+                    self._install_error = None
+                    self._cancel_install.clear()
+                    self._installer = Thread(
+                        target=self._install, args=(root / "runtime",), daemon=True
+                    )
+                    try:
+                        self._installer.start()
+                    except RuntimeError as error:
+                        self._phase = None
+                        self._installer = None
+                        raise LocalModelError(_INSTALL_FAILURE) from error
+        return self.settings(probe=False)
+
+    def _install(self, runtime: Path) -> None:
+        failure = None
+
+        def update(phase: str, downloaded: int) -> None:
+            with self._lock:
+                self._phase = phase
+                self._downloaded = downloaded
+
+        try:
+            install_profile(runtime, update, self._cancel_install)
+        except LocalModelError as error:
+            failure = str(error)
+        except Exception:
+            failure = _INSTALL_FAILURE
+        finally:
+            with self._lock:
+                self._phase = None
+                self._install_error = failure
+                self._installer = None
 
     def start(self) -> dict[str, object]:
+        with self._start_lock:
+            try:
+                return self._start()
+            except LocalModelError as error:
+                with self._lock:
+                    self._start_error = str(error)
+                raise
+            except (OSError, ValueError) as error:
+                with self._lock:
+                    self._start_error = _START_FAILURE
+                raise LocalModelError(_START_FAILURE) from error
+
+    def _start(self) -> dict[str, object]:
+        status = self._status()
+        if status.get("connected"):
+            return status
+        root = model_directory()
+        installed = _installed(root)
+        if sys.platform == "win32":
+            raise LocalModelError("Managed MLX requires Apple Silicon and macOS 14 or later.")
         with self._lock:
-            status = self._status()
-            if status.get("connected"):
-                return status
-            root = model_directory()
-            manifest = root / "runtime" / "model.json"
-            if not manifest.is_file() or manifest.stat().st_size > 16384:
-                raise ValueError("The local model runtime is not installed.")
-            settings: Any = json.loads(manifest.read_text())
-            if (
-                not isinstance(settings, dict)
-                or settings.get("base_url") != "http://127.0.0.1:18080/v1"
-            ):
-                raise ValueError("The local model runtime configuration is invalid.")
-            raw_path = settings.get("model_path")
-            if not isinstance(raw_path, str):
-                raise ValueError("The local model path is invalid.")
-            model = Path(raw_path).resolve()
-            if not model.is_dir() or not model.is_relative_to((root / "models").resolve()):
-                raise ValueError("The configured model must be in the managed model directory.")
-            python = root / "runtime" / ".venv" / "bin" / "python"
-            if not python.is_file():
-                raise ValueError("The local model interpreter is missing.")
+            self._start_error = None
             if self._process is None or self._process.poll() is not None:
                 cache = root / "runtime" / "huggingface"
                 (cache / "hub").mkdir(parents=True, exist_ok=True)
-                environment = dict(
-                    os.environ, HF_HOME=str(cache), HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1"
+                log = root / "runtime" / "server.log"
+                log_descriptor = os.open(
+                    log, os.O_CREAT | os.O_APPEND | os.O_WRONLY | os.O_NOFOLLOW, 0o600
                 )
-                with (root / "runtime" / "server.log").open("ab") as output:
+                with os.fdopen(log_descriptor, "ab") as output:
                     self._process = subprocess.Popen(
                         [
-                            str(python),
+                            str(installed.python),
+                            "-IB",
                             "-m",
                             "mlx_lm.server",
                             "--model",
-                            str(model),
+                            str(installed.weights),
                             "--host",
                             "127.0.0.1",
                             "--port",
                             "18080",
                         ],
+                        cwd=root / "runtime",
                         stdin=subprocess.DEVNULL,
                         stdout=output,
                         stderr=subprocess.STDOUT,
-                        env=environment,
+                        env=process_environment(cache),
                     )
-            deadline = time.monotonic() + 12
-            while time.monotonic() < deadline:
-                status = self._status()
-                if status.get("connected"):
-                    return status
-                if self._process.poll() is not None:
-                    raise ValueError("The local model runtime could not start.")
-                time.sleep(0.25)
-            return {**status, "error": "The local model is starting. Connect again shortly."}
+            process = self._process
+        deadline = time.monotonic() + 12
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                raise LocalModelError(_START_FAILURE)
+            status = self._status()
+            if status.get("connected"):
+                return status
+            time.sleep(0.25)
+        return {**status, "error": "The local model is starting. Check its status shortly."}
 
     def stop(self) -> None:
         with self._lock:
-            if self._process is not None and self._process.poll() is None:
-                self._process.terminate()
+            self._cancel_install.set()
+            installer = self._installer
+        if installer is not None:
+            installer.join(timeout=1)
+        with self._start_lock:
+            process = self._process
+            if process is not None and process.poll() is None:
+                process.terminate()
                 try:
-                    self._process.wait(timeout=5)
+                    process.wait(timeout=5)
                 except subprocess.TimeoutExpired:
-                    self._process.kill()
-                    self._process.wait(timeout=5)
+                    process.kill()
+                    process.wait(timeout=5)
