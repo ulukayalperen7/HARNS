@@ -53,6 +53,17 @@ class SQLiteStudyInterpretations:
 
     def get(self, attempt_id: UUID) -> InterpretationAttempt | None:
         identifier(attempt_id)
+        return self._find("WHERE a.attempt_id = ?", (str(attempt_id),))
+
+    def latest(self, run_id: UUID) -> InterpretationAttempt | None:
+        identifier(run_id)
+        return self._find(
+            "WHERE a.run_id = ? AND a.policy_id = ? AND a.policy_version = ? "
+            "ORDER BY a.rowid DESC LIMIT 1",
+            (str(run_id), POLICY_ID, POLICY_VERSION),
+        )
+
+    def _find(self, selection: str, parameters: tuple[str, ...]) -> InterpretationAttempt | None:
         with connect(self.path) as connection:
             table = connection.execute(
                 "SELECT 1 FROM sqlite_schema WHERE type = 'table' "
@@ -67,9 +78,8 @@ class SQLiteStudyInterpretations:
             row = connection.execute(
                 "SELECT a.*, r.result_digest, r.result_size "
                 "FROM study_interpretation_attempts AS a "
-                "LEFT JOIN study_interpretation_results AS r USING (attempt_id) "
-                "WHERE a.attempt_id = ?",
-                (str(attempt_id),),
+                "LEFT JOIN study_interpretation_results AS r USING (attempt_id) " + selection,
+                parameters,
             ).fetchone()
         if row is None:
             return None
@@ -82,5 +92,5 @@ class SQLiteStudyInterpretations:
             else None
         )
         return InterpretationAttempt(
-            attempt_id, UUID(row["run_id"]), request, row["created_at"], result
+            UUID(row["attempt_id"]), UUID(row["run_id"]), request, row["created_at"], result
         )

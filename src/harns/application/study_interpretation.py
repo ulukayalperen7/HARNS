@@ -51,6 +51,8 @@ class InterpretationRepository(Protocol):
 
     def get(self, attempt_id: UUID) -> InterpretationAttempt | None: ...
 
+    def latest(self, run_id: UUID) -> InterpretationAttempt | None: ...
+
 
 def _request(bundle: dict[str, Any], profile: dict[str, str], evidence: object) -> bytes:
     approved = {
@@ -189,6 +191,11 @@ class StudyInterpretation:
         identifier(run_id)
         identifier(attempt_id)
         attempt = self.repository.get(attempt_id)
+        return None if attempt is None else self._replay(attempt, run_id)
+
+    def latest(self, run_id: UUID) -> dict[str, Any] | None:
+        identifier(run_id)
+        attempt = self.repository.latest(run_id)
         return None if attempt is None else self._replay(attempt, run_id)
 
     def _replay(self, attempt: InterpretationAttempt, run_id: UUID) -> dict[str, Any]:

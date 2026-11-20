@@ -13,6 +13,7 @@ import pytest
 from harns.application.acquisition import acquire
 from harns.application.fx_stock_requests import FxStockRequest
 from harns.application.lifecycle import HarnessPolicy, HarnessRun
+from harns.application.snapshots import canonical_json
 from harns.application.technical_requests import TechnicalRequest
 from harns.application.weekday_requests import WeekdayRequest
 from harns.data.providers import ProviderError
@@ -24,6 +25,7 @@ from tests.test_acquisition import Simulator, setup
 from tests.test_disclosure_research import inputs as disclosure_inputs
 from tests.test_fx_stock_research import inputs as fx_stock_inputs
 from tests.test_kap import document as kap_document
+from tests.test_study_interpretation import _response, _valid_reply
 from tests.test_technical_requests import config as technical_config
 from tests.test_weekday_research import inputs
 
@@ -200,6 +202,62 @@ def test_committed_fx_evidence_is_reproducible_and_does_not_change_the_run(tmp_p
     assert reopened.verify_study_claims(request | {"proposal": proposal})["ok"] is False
 
 
+def test_native_interpretation_reads_the_latest_attempt_without_running_the_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    executed: list[bytes] = []
+    second_attempt = {"attempt_id": str(uuid4())}
+
+    def generate(request: bytes) -> bytes:
+        executed.append(request)
+        if len(executed) == 1:
+            concurrent = api.start_study_interpretation(report_request | second_attempt)
+            assert concurrent["error"]["code"] == "interpretation_in_progress"
+            return _response(_valid_reply(request))
+        return canonical_json({"text": "Unverified model text", "finish_reason": "stop"})
+
+    monkeypatch.setattr(desktop_api, "run_interpretation_model", generate)
+    _, _, snapshot, fx_ref, config = fx_stock_inputs(tmp_path / "artifacts")
+    api = DesktopAPI(tmp_path)
+    SQLiteResearchStore(tmp_path / "harns.sqlite").publish(snapshot)
+    run = api.start_fx_stock(
+        {
+            "attempt_id": str(uuid4()),
+            "request": FxStockRequest(
+                snapshot.snapshot_id, fx_ref, None, None, config, True
+            ).to_dict(),
+        }
+    )
+    assert run["ok"], run
+    run_id = run["data"]["view"]["run"]["run_id"]
+    report_request = {"run_id": run_id}
+    first_attempt = report_request | {"attempt_id": str(uuid4())}
+    assert api.get_study_interpretation(report_request) == {"ok": True, "data": None}
+    assert api.start_study_interpretation(first_attempt)["ok"] is False
+    assert api.commit_study_evidence(report_request)["ok"]
+    assert api.start_study_interpretation(first_attempt | {"role": "human"})["ok"] is False
+    assert (
+        api.get_study_interpretation(report_request | {"attempt_id": str(uuid4())})["ok"] is False
+    )
+    assert not executed
+
+    first = api.start_study_interpretation(first_attempt)
+    assert first["ok"] and first["data"]["state"] == "verified"
+    assert DesktopAPI(tmp_path).get_study_interpretation(report_request) == first
+    assert api.start_study_interpretation(first_attempt) == first
+    assert len(executed) == 1
+
+    latest = api.start_study_interpretation(report_request | second_attempt)
+    assert latest["ok"] and latest["data"]["state"] == "rejected"
+    assert "Unverified model text" not in json.dumps(latest)
+    reopened = DesktopAPI(tmp_path)
+    assert reopened.get_study_interpretation(report_request) == latest
+    assert reopened.get_study_interpretation({"run_id": str(uuid4())}) == {"ok": True, "data": None}
+    assert reopened.start_study_interpretation(first_attempt) == first
+    assert len(executed) == 2
+    assert reopened.inspect_run(run_id)["data"]["view"] == run["data"]["view"]
+
+
 def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
     api = DesktopAPI(tmp_path / "new-workspace")
     assert api.get_workspace() == {
@@ -234,6 +292,8 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
         "commit_study_evidence",
         "get_study_evidence",
         "verify_study_claims",
+        "get_study_interpretation",
+        "start_study_interpretation",
         "get_chat_status",
         "get_client_config",
         "chat",

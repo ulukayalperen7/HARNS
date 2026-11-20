@@ -161,6 +161,24 @@ export type StoredStudyEvidence = {
     proposal: JsonObject
   }
 }
+export type StoredStudyInterpretation = {
+  attempt_id: string
+  run_id: string
+  created_at: string
+  model: { model_id: string; revision: string }
+  prompt_version: string
+  schema_version: string
+  request: ArtifactReference
+} & ({
+  state: "verified"
+  interpretation: {
+    summary: string
+    verification: { bundle_id: string; claims: StudyEvidenceRow[]; caveat_ids: string[] }
+  }
+} | {
+  state: "unresolved" | "rejected" | "runtime_failed"
+  reason?: string
+})
 export type MeasurementFilters = { family: string | null; cohort: string | null; period: string | null; horizon: number | null }
 export type MeasurementSource = {
   status: "available" | "blocked" | "unavailable"
@@ -311,6 +329,8 @@ export interface DesktopBridge {
   inspect_run(run_id: string): Promise<DesktopEnvelope<ResearchReport>>
   get_study_evidence?(payload: { run_id: string }): Promise<DesktopEnvelope<StoredStudyEvidence | null>>
   commit_study_evidence?(payload: { run_id: string }): Promise<DesktopEnvelope<StoredStudyEvidence>>
+  get_study_interpretation?(payload: { run_id: string }): Promise<DesktopEnvelope<StoredStudyInterpretation | null>>
+  start_study_interpretation?(payload: { run_id: string; attempt_id: string }): Promise<DesktopEnvelope<StoredStudyInterpretation>>
   get_measurement_catalog(payload: { run_id: string }): Promise<DesktopEnvelope<MeasurementCatalog>>
   get_measurement_summaries(payload: { run_id: string; report_digest: string; filters: MeasurementFilters; offset: number; limit: number }): Promise<DesktopEnvelope<MeasurementPage>>
   review_scenario(payload: { attempt_id: string; source_run_id: string; kind: ScenarioKind; as_of: string; descriptive: boolean }): Promise<DesktopEnvelope<ResearchReport>>
