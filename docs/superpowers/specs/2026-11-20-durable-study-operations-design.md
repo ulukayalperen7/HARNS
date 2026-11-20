@@ -1,6 +1,6 @@
 # Durable study operations
 
-Status: implementation selected under the user's continuing execution authorization.
+Status: implemented and verified through backend tests and native restart recovery.
 
 ## Contract
 

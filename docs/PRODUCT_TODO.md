@@ -2,7 +2,7 @@
 
 > **For agentic workers:** Implement approved work packets using superpowers:executing-plans or superpowers:subagent-driven-development. Keep this checklist current; do not start multiple independent product milestones at once.
 
-**Status:** Packet1 / T01–T03 complete with native acceptance evidence. Later packets retain their dependency and source/evaluation gates.
+**Status:** Packet1 / T01–T03 and durable recovery T04 complete with native acceptance evidence. T05/T06 are next; later packets retain their source/evaluation gates.
 **Goal:** A local research assistant that turns a question into controlled, reproducible financial research with an inspectable result.
 **Architecture:** Reuse the deterministic application services and native bridge. Connect the existing evidence/forms/results journey first, then add durable controlled conversational actions. External MCP shares the same financial authority.
 **Tech stack:** Python, SQLite, React/TypeScript, pywebview, MLX/Ollama, official MCP SDK.
@@ -71,13 +71,17 @@
 
 ### T04 — Durable research requests and recovery
 
-- [ ] Persist a server-owned request/attempt binding to canonical source IDs, parameters, recipe and conversation turn; keep it separate from transient stream/model-call IDs.
-- [ ] Resolve retries and uncertain outcomes from authoritative publication/lifecycle receipts, including app restart.
-- [ ] Stop generation prevents further action dispatch. An already-dispatched financial handler finishes/reconciles through its existing lifecycle, including any independently recorded lifecycle cancellation; it is not killed or rolled back by stopping text. Show its authoritative running/retained status. A separate “Cancel study” capability needs its own permission/lifecycle contract. Prevent concurrent/changed requests from reusing an identity.
+- [x] Persist a server-owned request/attempt binding to canonical source IDs, parameters, recipe and conversation turn; keep it separate from transient stream/model-call IDs.
+- [x] Resolve retries and uncertain outcomes from authoritative publication/lifecycle receipts, including app restart.
+- [x] Stop generation prevents further action dispatch. An already-dispatched financial handler finishes/reconciles through its existing lifecycle, including any independently recorded lifecycle cancellation; it is not killed or rolled back by stopping text. Show its authoritative running/retained status. A separate “Cancel study” capability needs its own permission/lifecycle contract. Prevent concurrent/changed requests from reusing an identity.
 
 **Files:** core application request/recovery service, existing lifecycle/research storage ports and SQLite/PostgreSQL adapters where the durable binding belongs; desktop bridge and adversarial tests. Specify its minimal storage contract before editing schemas.
 **Closes when:** test Stop before dispatch (no study), during calculation before publication, financial commit before lifecycle acknowledgement, and lifecycle completion before chat acknowledgement. Interruption/restart/retry preserves one result and any existing terminal state. Never report “nothing ran” solely because generation stopped. Changed parameters conflict; a stopped generation cannot hide/duplicate a committed study. A client role or tool-call ID cannot authorize execution.
 **Dependencies:** T03. Gate for all model-triggered financial writes.
+
+**Acceptance evidence (2026-11-20):**2107 core tests with real SQLite/PostgreSQL,51 frontend tests and10 desktop tests passed; Ruff/mypy/build passed. Native fault injection committed financial calculation `1fab3006-f484-4d2e-9150-24e784f14610` before acknowledgement for operation `2c2ff42f-c0a7-43d2-b03d-4db5cdac52f4`. History discovered it after reopening; explicit status/read and Resume completed the same harness `0993f34f-cdc8-441a-9751-7e3eb063f6c2` with unchanged run/calculation counts. Prepared operation `ecf3dee5-8a92-49b5-baa3-9d92218fc2c4` stayed undispatched through restarts and was cancelled before dispatch. Native form submission created operation `f62375c7-9244-45e8-89f0-cc4f189fe5bf` / harness `517f688e-5e1b-447d-a882-1931ddaaf1e6`, then reopened with its pinned inputs. Final package reopened the recovered report. Tests cover terminal/publication races, text Stop after dispatch, stale report headers, lost acknowledgements, recipe/calendar changes and populated migration upgrade. Packaged startup, seven-tool official-SDK MCP discovery/read/rejection and DMG checksum passed. UI commit `52e652f`; generated proof/backup/packages stay private outside Git. See [operation contracts](STUDY_OPERATIONS.md).
+
+**Limits:** dispatch records uncertainty rather than a live worker; retries can repeat CPU work while publication is idempotent. Restart does not automatically execute prepared work or reconstruct conversations. Local model financial writes remain unavailable until T05.
 
 ### T05 — Weekday and technical tools in the local harness
 
@@ -209,4 +213,4 @@
 
 ## Next closure
 
-Design the minimal durable request contract in **T04** next, then expand conversational authority in T05. Packet1 provides the verified native form-handoff journey. Do not label T01–T03 as autonomous model execution or close later source/model/course gates on their behalf.
+Implement **T05** controlled conversational tools next, followed by T06 evidence selectors. Packet1 provides native form handoff and T04 provides durable recovery. Do not label T01–T03 as autonomous model execution or close later source/model/course gates on their behalf.

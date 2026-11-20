@@ -46,9 +46,10 @@ descriptive mode require explicit input. Python revalidates source admission and
 date bounds. Saved-result cards retain the originating conversation/turn, actual run,
 submitted source/configuration and assessment; Discuss result selects that saved run
 for a follow-up. Blocked calculations stay visibly blocked. Unchanged-request retries
-retain their attempt identity while the client is mounted. Restart recovery and
-model-triggered financial writes remain separate work under the
-[product checklist](PRODUCT_TODO.md).
+use the same registered server attempt. Restart recovery and
+explicit saved-operation reconciliation are available in History through
+[durable study operations](STUDY_OPERATIONS.md). Model-triggered financial writes and
+conversation persistence remain separate work under the [product checklist](PRODUCT_TODO.md).
 
 ## Streaming and Stop
 

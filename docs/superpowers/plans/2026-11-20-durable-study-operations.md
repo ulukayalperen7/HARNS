@@ -24,9 +24,11 @@
 
 ## Tasks
 
-- [ ] Define immutable StudyOperation/OperationSignal/OperationReceipt and repository/receipt lookup protocols in application/operation_records.py; test strict bindings and serialization.
-- [ ] Add storage/operations.sql, sqlite_operations.sql, postgres_operations.py, sqlite_operations.py; extend ordered migrations and financial receipt lookup in existing research stores. Test the same contract, races and populated SQLite upgrade.
-- [ ] Implement application/study_operations.py registration, pinned configuration validation, cancellation, authoritative inspection and idempotent execution using existing recipes. Test every crash boundary and terminal/publication race.
-- [ ] Connect interfaces/desktop_api.py with five typed bounded methods, preserving seven external MCP tools and read-only chat. Test envelope/schema/identity/limits and shared source gates.
-- [ ] Update HARNS-UI typed bridge and research forms/history with durable registration, exact resume, status reconciliation and paged recovery rows. Test uncertain acknowledgement and stale-conversation isolation.
-- [ ] Review all changes, run targeted/full SQLite+PostgreSQL and frontend/host checks, then build and demonstrate native restart recovery. Update PRODUCT_TODO only with actual acceptance evidence; commit/PR/exact-head green-CI merge.
+- [x] Define immutable StudyOperation/OperationSignal/OperationReceipt and repository/receipt lookup protocols in application/operation_records.py; test strict bindings and serialization.
+- [x] Add storage/operations.sql, sqlite_operations.sql, postgres_operations.py, sqlite_operations.py; extend ordered migrations and financial receipt lookup in existing research stores. Test the same contract, races and populated SQLite upgrade.
+- [x] Implement application/study_operations.py registration, pinned configuration validation, cancellation, authoritative inspection and idempotent execution using existing recipes. Test every crash boundary and terminal/publication race.
+- [x] Connect interfaces/desktop_api.py with five typed bounded methods, preserving seven external MCP tools and read-only chat. Test envelope/schema/identity/limits and shared source gates.
+- [x] Update HARNS-UI typed bridge and research forms/history with durable registration, exact resume, status reconciliation and paged recovery rows. Test uncertain acknowledgement and stale-conversation isolation.
+- [x] Review all changes, run targeted/full SQLite+PostgreSQL and frontend/host checks, then build and demonstrate native restart recovery. Update PRODUCT_TODO only with actual acceptance evidence.
+
+Delivery uses a feature PR and exact-head green-CI merge; GitHub retains its publication status.
