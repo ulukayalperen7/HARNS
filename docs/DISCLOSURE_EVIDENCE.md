@@ -140,8 +140,22 @@ eligibility. Instructor acceptance of official/free sources instead of Fintables
 authorized retention/reuse remain open in [C4](OPEN_QUESTIONS.md#course-mvp).
 Local captures/full evidence stay outside Git.
 
-The retained 2026 HTML displays 18:24:32; the
-[official PDF cover](https://www.kap.org.tr/tr/api/BildirimPdf/1643116) labels publication
-as 18:24:31 on the same 4 August date. Preserve these as distinct source observations,
-not interchangeable certified timestamps. A clock assumption does not resolve their
-semantics or verify source timezone/revisions.
+## TUPRS publication and document versions
+
+The eleven-period source matrix links the statutory filings, their PDF covers, the issuer
+decks and the separate KAP presentation notices. Six statutory filings and seven
+presentation notices have different HTML submission and PDF cover publication clocks
+within the same date. For example, the 2026 H1 report displays 18:24:32 in HTML and
+18:24:31 on its KAP PDF cover. Preserve each display with its source. KAP timestamp
+semantics and the complete revision history remain open.
+[Source matrix](ISSUER_METRICS.md#official-presentation-availability-acquisition-inventory),
+[2026 H1 report](https://www.kap.org.tr/tr/Bildirim/1643116),
+[2026 H1 cover](https://www.kap.org.tr/tr/api/BildirimPdf/1643116).
+
+For the 5 November 2024 results, the financial report displays 18:21:33. The separate
+notice at 19:22:13 says the deck was available on the issuer's website. Its attachment
+count is zero. A next-day archive capture verifies the Turkish deck bytes at the crawl
+time. The exact file at the notice time remains open.
+[Financial report](https://www.kap.org.tr/tr/Bildirim/1353828),
+[availability notice](https://www.kap.org.tr/tr/Bildirim/1353858),
+[deck version evidence](ISSUER_METRICS.md#5-november-2024-presentation).

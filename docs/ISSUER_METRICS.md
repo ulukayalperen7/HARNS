@@ -179,8 +179,9 @@ Eleven explicit presentation transcriptions retain114 source observations:72 inc
 measurements,22 net-debt amounts and20 reported leverage multiples. Existing tools compute
 36 same-source EBITDA margins across quarter/YTD/annual and current/prior columns.
 Ten selected current periods have standalone quarter margins. The2023 year-end selected
-income table is annual; it does not supply a standalone Q4 margin. Its debt chart's second
-series is USD billions, not a leverage multiple, so no reported ratio is invented there.
+income table is annual and supplies no standalone Q4 margin. The retained transcription
+records net debt from page 16, whose second series is USD billions. The separate reported
+leverage chart on page 15 was identified in the source review below.
 Net debt signs, scales, page locators and document-vintage boundaries remain explicit.
 
 All22 independent leverage recomputations are unavailable. Eleven read-only source-chain
@@ -283,74 +284,164 @@ bases. These are exclusion categories, not evidence of invalid issuer reporting.
 reports retain false historical eligibility and explicit timing/vintage/definition gates.
 The generated inventory stays outside Git.
 
-### Evidence still required for strict admission
-
-The official [KAP announcement 1643171](https://www.kap.org.tr/tr/Bildirim/1643171)
-currently displays 4 August 2026 at 19:22:20 and declares that the interim financial
-reports and presentation were made available on the issuer website. Its correction and
-update fields read No. These observations describe that announcement, not the complete
-amendment history of every financial report or the historical identity of a website PDF.
-They do not resolve the separate financial-report HTML/PDF clock discrepancy documented
-in [disclosure evidence](DISCLOSURE_EVIDENCE.md).
-
-Strict closure requires authoritative KAP/MKK or issuer investor-relations evidence of
-each original release and revision, including the original document bytes or an
-authoritative digest, timestamp/timezone semantics and when the exact presentation became
-available. A current website capture alone cannot establish these. The selected filing
-IDs and retained document hashes provide the identities for that evidence request.
-For independent leverage, the issuer must supply a full-twelve-month EBITDA observation
-and net-debt observation with a reconciled inclusion/definition policy, consistent currency,
-scope and explicitly compatible inflation price-level basis in the same source vintage.
-Rounded leverage and cross-vintage YTD subtraction cannot fill these gaps. Authorized
-retention/reuse and instructor acceptance remain separate gates.
-
 ## Official presentation-availability acquisition inventory
 
-A bounded public-web review on 20 November 2026 followed the issuer's
-[Turkish announcement archive](https://www.tupras.com.tr/tr/duyuru-ve-yayinlar)
-to the individual KAP announcements below. Each listed KAP page explicitly states
-that the period's investor presentation is available on the issuer website. Each
-shows zero attachments, No update and No correction. These are observations about
-that announcement; they do not establish a complete revision history.
+Reviewed on 20 November 2026 against the issuer's
+[financial reports](https://www.tupras.com.tr/tr/finansal-bilgiler),
+[earnings presentations](https://www.tupras.com.tr/tr/yatirimci-iliskileri-sunumlar) and
+[announcements](https://www.tupras.com.tr/tr/duyuru-ve-yayinlar). Each selected KAP
+financial report contains one consolidated statutory PDF. The report date in the matrix
+also identifies the IAS 29 purchasing-power date declared in the statutory attachment.
+The statements use thousand TRY. The issuer PDF links are separate archive copies.
+The 2025 nine-month PDF is for 30 September even though its filename says 31 October.
+The issuer announcement archive's 2024 annual financial-report link resolves to the
+nine-month filing. KAP 1393446 and the statutory PDF identify the annual period.
 
-| Financial period | KAP availability announcement | Displayed submission date and clock |
+The clocks are source displays on the listed date. In each clock pair, the first is the KAP
+HTML submission clock and the second is the KAP PDF cover publication clock. A single
+clock means both displays agree. Each presentation notice confirms availability on the
+issuer's website and has zero attachments. The correction column gives the notice's
+correction and update flags, followed by whether the selected financial filing links a
+correction. This review found no separate correction record for these documents in the
+checked KAP pages and issuer archive. The findings leave the full publication and revision
+history open.
+
+| Period end and statutory IAS 29 price level | Financial report | Issuer webcast PDF and financial pages | KAP presentation notice | Release date | Report clock (HTML / cover) | Notice clock (HTML / cover) | Notice correction / update, filing correction link |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2023-12-31 annual | [KAP 1254613](https://www.kap.org.tr/tr/Bildirim/1254613), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1254613), [issuer PDF](https://www.tupras.com.tr/assets/uploads/finansal-rapor/tupras-konsolide-spk-31122023.pdf) | [PDF](https://www.tupras.com.tr/assets/all-pdfs/tupras-4uncu-ceyrek-sonuclari-telekonferans-sunumu-2023.pdf), pp. 13, 15, 16 | [KAP 1254632](https://www.kap.org.tr/tr/Bildirim/1254632), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1254632) | 2024-03-04 | 19:33:32 | 21:26:14 | No / No, none linked |
+| 2024-03-31 Q1 | [KAP 1289777](https://www.kap.org.tr/tr/Bildirim/1289777), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1289777), [issuer PDF](https://www.tupras.com.tr/assets/uploads/finansal-rapor/tupras-konsolide-spk-31032024.pdf) | [PDF](https://www.tupras.com.tr/assets/uploads/investor-relations/presentation/tupras-1c-sonuclari-telekonferans-sunumu-2024.pdf.pdf), pp. 13, 15 | [KAP 1289852](https://www.kap.org.tr/tr/Bildirim/1289852), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1289852) | 2024-05-22 | 18:29:38 | 19:20:36 | No / No, none linked |
+| 2024-06-30 H1 | [KAP 1321133](https://www.kap.org.tr/tr/Bildirim/1321133), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1321133), [issuer PDF](https://www.tupras.com.tr/assets/uploads/finansal-rapor/tupras-konsolide-spk-20243006.pdf) | [PDF](https://www.tupras.com.tr/assets/uploads/yatirimci-iliskileri/sunum/tupras-2C24-telekonferans-sunumu.pdf), pp. 14, 16 | [KAP 1321192](https://www.kap.org.tr/tr/Bildirim/1321192), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1321192) | 2024-08-05 | 18:20:05 | 19:50:52 | No / No, none linked |
+| 2024-09-30 9M | [KAP 1353828](https://www.kap.org.tr/tr/Bildirim/1353828), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1353828), [issuer PDF](https://www.tupras.com.tr/assets/uploads/finansal-rapor/tupras-konsolide-spk-30092024.pdf) | [PDF](https://www.tupras.com.tr/assets/uploads/yatirimci-iliskileri/sunum/tupras-3c24-telekonferas-sunumu.pdf), pp. 13, 15 | [KAP 1353858](https://www.kap.org.tr/tr/Bildirim/1353858), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1353858) | 2024-11-05 | 18:21:33 | 19:22:13 | No / No, none linked |
+| 2024-12-31 annual | [KAP 1393446](https://www.kap.org.tr/tr/Bildirim/1393446), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1393446), [issuer PDF](https://www.tupras.com.tr/assets/uploads/finansal-rapor/tupras-konsolide-spk-31122024.pdf) | [PDF](https://www.tupras.com.tr/assets/uploads/yatirimci-iliskileri/sunum/tupras-4c24-telekonferans-sunumu.pdf), pp. 14, 16 | [KAP 1393478](https://www.kap.org.tr/tr/Bildirim/1393478), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1393478) | 2025-02-17 | 18:26:35 / 18:26:33 | 19:31:04 / 19:31:02 | No / No, none linked |
+| 2025-03-31 Q1 | [KAP 1431089](https://www.kap.org.tr/tr/Bildirim/1431089), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1431089), [issuer PDF](https://www.tupras.com.tr/assets/uploads/finansal-rapor/tupras-konsolide-spk-31032025.pdf) | [PDF](https://www.tupras.com.tr/assets/uploads/yatirimci-iliskileri/sunum/tupras-1c25-telekonferans-sunumu.pdf), pp. 13, 15 | [KAP 1431180](https://www.kap.org.tr/tr/Bildirim/1431180), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1431180) | 2025-04-29 | 18:21:36 / 18:21:34 | 19:19:36 / 19:19:35 | No / No, none linked |
+| 2025-06-30 H1 | [KAP 1467923](https://www.kap.org.tr/tr/Bildirim/1467923), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1467923), [issuer PDF](https://www.tupras.com.tr/assets/uploads/finansal-rapor/tupras-konsolide-spk-30.06.2025.pdf) | [PDF](https://www.tupras.com.tr/assets/uploads/yatirimci-iliskileri/sunum/tupras-2c25-telekonferans-sunumu.pdf), pp. 14, 16 | [KAP 1467958](https://www.kap.org.tr/tr/Bildirim/1467958), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1467958) | 2025-07-29 | 18:33:39 | 19:28:53 / 19:28:52 | No / No, none linked |
+| 2025-09-30 9M | [KAP 1510162](https://www.kap.org.tr/tr/Bildirim/1510162), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1510162), [issuer PDF](https://www.tupras.com.tr/assets/uploads/finansal-rapor/tupras-konsolide-spk-31102025.pdf) | [PDF](https://www.tupras.com.tr/assets/uploads/yatirimci-iliskileri/sunum/tupras-3c25-telekonferans-sunumu.pdf), pp. 13, 15 | [KAP 1510258](https://www.kap.org.tr/tr/Bildirim/1510258), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1510258) | 2025-10-31 | 18:19:22 / 18:19:21 | 19:21:02 / 19:21:01 | No / No, none linked |
+| 2025-12-31 annual | [KAP 1554106](https://www.kap.org.tr/tr/Bildirim/1554106), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1554106), [issuer PDF](https://www.tupras.com.tr/assets/uploads/finansal-rapor/tupras-konsolide-spk-31122025.pdf) | [PDF](https://www.tupras.com.tr/assets/uploads/yatirimci-iliskileri/sunum/tupras-4c25-telekonferans-sunumu.pdf), pp. 14, 16 | [KAP 1554178](https://www.kap.org.tr/tr/Bildirim/1554178), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1554178) | 2026-02-06 | 18:34:29 / 18:34:27 | 19:24:16 / 19:24:15 | No / No, none linked |
+| 2026-03-31 Q1 | [KAP 1602029](https://www.kap.org.tr/tr/Bildirim/1602029), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1602029), [issuer PDF](https://www.tupras.com.tr/assets/uploads/finansal-rapor/tupras-konsolide-spk-31032026.pdf) | [PDF](https://www.tupras.com.tr/assets/uploads/yatirimci-iliskileri/sunum/tupras-1c26-telekonferans-sunumu.pdf), pp. 14, 16 | [KAP 1602109](https://www.kap.org.tr/tr/Bildirim/1602109), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1602109) | 2026-05-06 | 18:18:37 / 18:18:35 | 19:27:01 / 19:27:00 | No / No, none linked |
+| 2026-06-30 H1 | [KAP 1643116](https://www.kap.org.tr/tr/Bildirim/1643116), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1643116), [issuer PDF](https://www.tupras.com.tr/assets/uploads/finansal-rapor/tupras-konsolide-spk-30062026.pdf) | [PDF](https://www.tupras.com.tr/assets/uploads/yatirimci-iliskileri/sunum/tupras-2c26-telekonferans-sunumu.pdf), pp. 14, 16 | [KAP 1643171](https://www.kap.org.tr/tr/Bildirim/1643171), [cover](https://www.kap.org.tr/tr/api/BildirimPdf/1643171) | 2026-08-04 | 18:24:32 / 18:24:31 | 19:22:20 / 19:22:19 | No / No, none linked |
+
+### 5 November 2024 presentation
+
+The statutory filing displays 18:21:33. KAP notice 1353858 states that the presentation
+was already available on the issuer's site at the notice's displayed time of 19:22:13.
+[KAP statutory filing](https://www.kap.org.tr/tr/Bildirim/1353828),
+[availability notice](https://www.kap.org.tr/tr/Bildirim/1353858),
+[notice PDF](https://www.kap.org.tr/tr/api/BildirimPdf/1353858#page=2).
+
+The issuer's results archive and both language versions of the deck are dated
+5 November. [Results archive](https://www.tupras.com.tr/tr/sonuc-aciklama),
+[Turkish deck](https://www.tupras.com.tr/assets/uploads/yatirimci-iliskileri/sunum/tupras-3c24-telekonferas-sunumu.pdf),
+[English deck](https://www.tupras.com.tr/assets/uploads/investor-relations/presentation/tupras-q324-results-webcast-presentation.pdf).
+
+The Turkish PDF retrieved from Tüpraş matches the bytes of the
+[6 November 2024 08:15:35 UTC Wayback capture of the issuer URL](https://web.archive.org/web/20241106081535id_/https://www.tupras.com.tr/assets/uploads/yatirimci-iliskileri/sunum/tupras-3c24-telekonferas-sunumu.pdf).
+Both have SHA-256 `c7ef1cd289a2a684d844b2675b8778cada0ffbaad511574d5232b29c8d6bc2cd`.
+This pins the Turkish file at the crawl time. The KAP notice names the issuer site
+without giving a file URL or digest. The exact upload instant, exact bytes at 19:22:13
+and any intervening versions remain open. The byte match covers the Turkish PDF.
+
+### Presentation versions and input coverage
+
+The date on each Turkish deck and any later file metadata describe the retrieved copy.
+Five Turkish copies have dates later than their availability notices. The 2024 annual
+deck is dated the same day, with PDF creation and modification metadata later than
+the notice. These observations leave the first-release copy open in those rows.
+For 2026 Q1, the English deck is dated 6 May. The Turkish issuer archive labels the
+announcement 7 May, and the individual KAP notice displays 6 May.
+[English 2026 Q1 deck](https://www.tupras.com.tr/assets/uploads/investor-relations/presentation/tupras-q126-results-webcast-presentation.pdf).
+
+| Period | Date on the Turkish webcast PDF | EBITDA and leverage inputs found |
 | --- | --- | --- |
-| 2023 annual | [1254632](https://www.kap.org.tr/tr/Bildirim/1254632) | 2024-03-04 21:26:14 |
-| 2024 Q1 | [1289852](https://www.kap.org.tr/tr/Bildirim/1289852) | 2024-05-22 19:20:36 |
-| 2024 H1 | [1321192](https://www.kap.org.tr/tr/Bildirim/1321192) | 2024-08-05 19:50:52 |
-| 2024 nine months | Availability announcement not verified in this review | Unverified |
-| 2024 annual | [1393478](https://www.kap.org.tr/tr/Bildirim/1393478) | 2025-02-17 19:31:04 |
-| 2025 Q1 | [1431180](https://www.kap.org.tr/tr/Bildirim/1431180) | 2025-04-29 19:19:36 |
-| 2025 H1 | [1467958](https://www.kap.org.tr/tr/Bildirim/1467958) | 2025-07-29 19:28:53 |
-| 2025 nine months | [1510258](https://kap.org.tr/tr/Bildirim/1510258) | 2025-10-31 19:21:02 |
-| 2025 annual | [1554178](https://www.kap.org.tr/tr/Bildirim/1554178) | 2026-02-06 19:24:16 |
-| 2026 Q1 | [1602109](https://www.kap.org.tr/tr/Bildirim/1602109) | 2026-05-06 19:27:01 |
-| 2026 H1 | [1643171](https://www.kap.org.tr/tr/Bildirim/1643171) | 2026-08-04 19:22:20 |
+| 2023 annual | 2024-03-05, after notice | Annual EBITDA. Page 15 shows a reported multiple. Page 16 shows net debt in TRY and USD. |
+| 2024 Q1 | 2024-05-22 | Quarter EBITDA, closing net debt and reported multiple. Full twelve months open. |
+| 2024 H1 | 2024-10-01, after notice | Quarter and H1 EBITDA, closing net debt and reported multiple. Full twelve months open. |
+| 2024 9M | 2024-11-05 | Quarter and 9M EBITDA, closing net debt and reported multiple. Full twelve months open. |
+| 2024 annual | 2025-02-17 | Quarter and annual EBITDA, closing net debt and reported multiple. Annual statutory bridge below. |
+| 2025 Q1 | 2025-06-12, after notice | Quarter EBITDA, closing net debt and reported multiple. Full twelve months open. |
+| 2025 H1 | 2025-07-29 | Quarter and H1 EBITDA, closing net debt and reported multiple. Full twelve months open. |
+| 2025 9M | 2025-10-31 | Quarter and 9M EBITDA, closing net debt and reported multiple. Full twelve months open. The EBITDA on page 3 is explicitly unindexed to Q3 purchasing power. |
+| 2025 annual | 2026-02-19, after notice | Quarter and annual EBITDA, closing net debt and reported multiple. Annual statutory bridge below. |
+| 2026 Q1 | 2026-05-07, after notice | Quarter EBITDA, closing net debt and reported multiple. Full twelve months open. |
+| 2026 H1 | 2026-08-04 | Quarter and H1 EBITDA, closing net debt and reported multiple. Full twelve months open. |
 
-The issuer archive labels the 2026 Q1 announcement 7 May; the selected KAP page
-displays 6 May. Preserve both observations rather than substituting the archive
-label for the individual announcement clock. For 2024 nine months, the verified
-[financial filing 1353828](https://www.kap.org.tr/tr/Bildirim/1353828) establishes a
-separate financial-report identity. The issuer's [results archive](https://www.tupras.com.tr/tr/sonuc-aciklama)
-and [Q3 webcast PDF](https://www.tupras.com.tr/assets/uploads/yatirimci-iliskileri/sunum/tupras-3c24-telekonferas-sunumu.pdf)
-identify November 5, 2024 as the results and presentation date. The original PDF
-publication clock and revision identity remain unverified.
+Each deck's reporting note refers to TMS 29, the Turkish equivalent of IAS 29.
+Its earnings table shows revenue and issuer EBITDA in million TRY and describes the
+exclusion of exchange-rate items. The net-debt charts report in billion TRY, with a
+separate USD series in the 2023 annual deck. The statutory basis establishes consolidated
+scope and the exact period-end price level for the statutory figures. A deck-wide IAS 29
+statement alone leaves the exact price-level basis and inclusion policy of each adjusted
+measure open. Keep quarter, YTD, annual and comparative columns within their own
+document vintage. For 2023 annual, the net debt definition and price-level bridge to annual
+EBITDA remain open.
 
-These announcements support period-level availability claims for ten selected
-periods. None identifies the presentation's exact download URL, original bytes or
-authoritative digest, and the displayed clock does not certify timezone semantics.
-The availability announcement must remain distinct from the statutory filing's
-release clock. No runtime admission flag changes on the strength of this inventory.
+### Independent annual net debt / TTM EBITDA checks
 
-The official [English earnings presentation for 2024 annual results](https://www.tupras.com.tr/assets/uploads/investor-relations/presentation/tupras-q424-results-webcast-presentation.pdf)
-is an accessible additional acquisition candidate: page 2 declares IAS 29 reporting,
-page 14 supplies annual EBITDA and page 16 supplies net debt. The official
-[February 2026 investor presentation](https://www.tupras.com.tr/assets/uploads/investor-relations/presentation/investor_presentation_february_2026.pdf)
-and [March 2025 investor presentation](https://www.tupras.com.tr/assets/uploads/investor-relations/presentation/investor-presentation-march-2025.pdf)
-are also accessible annual-result candidates. These do not resolve independent
-leverage admission: an annual denominator alone does not certify debt inclusion,
-EBITDA reconciliation, common inflation price-level declarations or original-vintage
-identity. No interim TTM denominator is inferred from reported leverage or assembled
-across presentation vintages. Downloaded source bytes and generated evidence remain
-outside Git; this inventory is public acquisition metadata, not a retained artifact
-manifest or verified financial transcription.
+The 2024 and 2025 statutory attachments contain full-year consolidated accounts with
+all bridge inputs in thousand TRY. Each current-year bridge uses the same statement set
+and IAS 29 purchasing power at its own year end. Annual EBITDA covers 1 January through
+31 December, the twelve months ending on the balance sheet date.
+
+| Input (thousand TRY) | FY2024 at 31 December 2024 prices | FY2025 at 31 December 2025 prices |
+| --- | ---: | ---: |
+| Total borrowings | 18,988,635 | 50,249,485 |
+| Balance sheet cash and cash equivalents, note 5 | 73,534,436 | 107,237,211 |
+| **Net debt (borrowings less cash)** | **−54,545,801** | **−56,987,726** |
+| Operating profit | 35,709,966 | 41,646,897 |
+| Add depreciation and amortization | 9,616,110 | 14,625,862 |
+| Add trade-payable FX loss | 12,020,904 | 13,217,268 |
+| Subtract trade-receivable FX income | 3,258,953 | 625,471 |
+| Add deferred-purchase financing expense | 5,788,370 | 5,874,838 |
+| Subtract deferred-sale financing income | 10,003,705 | 11,554,696 |
+| Add share of equity-accounted investees' profit | 1,442,085 | 1,272,340 |
+| **Reconstructed annual EBITDA** | **51,314,777** | **64,457,038** |
+| **Net debt / reconstructed annual EBITDA** | **−1.0630×** | **−0.8841×** |
+
+- FY2024 inputs appear on PDF pages 9–10, 12, 33, 35 and 55, including notes 5, 7
+  and 23. EBITDA and net debt round to the independently
+  published 51,315 and −54,546 million TRY on printed page 98 (PDF page 51) of the
+  integrated report.
+  The KAP activity-report notice is dated 6 March 2025, after the February results.
+  [KAP financial filing](https://www.kap.org.tr/tr/Bildirim/1393446),
+  [statutory PDF](https://www.tupras.com.tr/assets/uploads/finansal-rapor/tupras-konsolide-spk-31122024.pdf),
+  [KAP activity-report notice](https://www.kap.org.tr/tr/Bildirim/1401146),
+  [integrated report](https://www.tupras.com.tr/assets/uploads/entegre-faaliyet/tupras-2024-entegre-faaliyet-raporu.pdf#page=51).
+- FY2025 inputs appear on PDF pages 9, 12, 37–38 and 57–58, including notes 5, 6, 21
+  and 22. EBITDA and net debt round to the independently published 64,457 and −56,988
+  million TRY on printed page 104 (PDF page 106) of the integrated report. The KAP
+  activity-report notice is dated 17 February 2026, after the 6 February results.
+  [KAP financial filing](https://www.kap.org.tr/tr/Bildirim/1554106),
+  [statutory PDF](https://www.tupras.com.tr/assets/uploads/finansal-rapor/tupras-konsolide-spk-31122025.pdf),
+  [KAP activity-report notice](https://www.kap.org.tr/tr/Bildirim/1557178),
+  [integrated report](https://www.tupras.com.tr/assets/uploads/entegre-faaliyet/tupras-2025-entegre-faaliyet-raporu.pdf#page=106).
+
+In both annual cases, deck revenue agrees with the consolidated statutory revenue at the
+deck's displayed precision. The independent bridges also reproduce the published annual
+EBITDA and closing net debt at their displayed precision. The issuer's
+EBITDA footnote describes the FX exclusion. The additional financing and equity-accounted
+lines are inferred from the statutory reconciliation and matched against both published
+annual EBITDA amounts. The calculations use amounts from the statements and do not
+use the published leverage multiples. Borrowings include leases and accrued interest.
+The cash input is the balance sheet total. FY2025 note 29 gives a different
+capital-management net financial debt amount of −41,455,028 thousand TRY using a
+different cash basis and deducts financial investments. The EBITDA bridge uses the issuer's EBITDA series with inventory
+effects included. The deck reports inventory-adjusted EBITDA separately.
+
+The FY2025 integrated report presents FY2024 comparative EBITDA of 67,167 million TRY
+and net debt of −71,396 million TRY on the FY2025 price basis. Those figures belong to
+that comparative column. Use the FY2024 statement set for FY2024 year-end purchasing
+power. The two annual ratios above are source checks and do not update the stored
+reaction results or certify the methodology for other periods.
+
+### Open source requirements
+
+- Obtain a KAP/MKK or issuer release record with timestamp semantics, time zone and
+  revision history, plus original files or authoritative digests for each first-release
+  presentation. For November 2024, bind the file at the time of the KAP notice or obtain
+  the issuer's version history through the next-day capture.
+- Obtain a period-specific full twelve-month EBITDA series for the interim dates and
+  the remaining net-debt and EBITDA inclusion policies. Require consolidated TRY figures
+  at a documented common IAS 29 price level and a reconciled definition for every period
+  to be compared. A later comparative column supplies evidence only for its own vintage.
+- Confirm authorized retention and reuse and instructor acceptance separately. The
+  matrix, clock observations and arithmetic are documentation evidence. Strict
+  point-in-time admission remains open.
