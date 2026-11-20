@@ -9,7 +9,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from harns.application.lifecycle import HarnessRun, LifecycleEvent, check_event
-from harns.storage.postgres import PublicationConflict
+from harns.storage.errors import PublicationConflict
 
 
 class PostgresLifecycleStore:
