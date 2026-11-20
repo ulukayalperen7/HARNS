@@ -26,6 +26,9 @@ def run_scenario_evidence(
         SQLiteLifecycleStore(research.path),
         calendar=bist_calendar(),
         kind=arguments.kind,
+        family=arguments.family,
+        cohort=arguments.cohort,
+        horizon=arguments.horizon,
     )
     result: dict[str, Any] | None
     if arguments.command == "select-scenario-evidence":

@@ -9,6 +9,7 @@ from harns.application.disclosure_analysis import inspect_disclosure_reaction_an
 from harns.application.technical_analysis import inspect_technical_analysis
 from harns.application.lifecycle import HarnessRun
 from harns.application.research import ResearchRepository
+from harns.application.retained_measurements import measurement_summaries
 from harns.application.scenario_recipes import ScenarioLifecycleRepository
 from harns.application.snapshots import ArtifactStore, canonical_json
 from harns.application.study_evidence import MAX_EVIDENCE_BYTES, StudyEvidenceRepository
@@ -25,7 +26,7 @@ POLICIES = {
 
 def verify_scenario_claims(bundle: dict[str, Any], proposal: object) -> dict[str, Any]:
     registered = {kind.replace("-", "_") + "_complete_descriptive_record" for kind in POLICIES}
-    if bundle.get("policy_id") not in registered or bundle.get("policy_version") != "1":
+    if not any(str(bundle.get("policy_id")).startswith(item + ":") or bundle.get("policy_id") == item for item in registered) or bundle.get("policy_version") != "1":
         raise ValueError("scenario evidence policy differs")
     core = {key: value for key, value in bundle.items() if key != "bundle_id"}
     if bundle.get("bundle_id") != sha256(canonical_json(core)).hexdigest():
@@ -47,11 +48,22 @@ class ScenarioStudyEvidence:
         *,
         calendar: MarketCalendar,
         kind: str,
+        family: str | None = None,
+        cohort: str | None = None,
+        horizon: int | None = None,
     ) -> None:
         if kind not in POLICIES:
             raise ValueError("unregistered scenario evidence policy")
+        self.filters = {"family": family, "cohort": cohort, "horizon": horizon, "period": None}
+        if kind == "technical-events":
+            if not family or not cohort or type(horizon) is not int or not 1 <= horizon <= 252:
+                raise ValueError("technical evidence requires family, cohort and horizon scope")
+        elif any(value is not None for value in self.filters.values()):
+            raise ValueError("measurement filters require technical evidence")
         self.kind = kind
         self.policy_id = kind.replace("-", "_") + "_complete_descriptive_record"
+        if kind == "technical-events":
+            self.policy_id += ":" + sha256(canonical_json(self.filters)).hexdigest()
         self.artifacts, self.repository = artifacts, repository
         self.research, self.lifecycle, self.calendar = research, lifecycle, calendar
 
@@ -90,9 +102,32 @@ class ScenarioStudyEvidence:
         ref = artifact_ref(source.get("report"))
         if ref.size != len(payload) or ref.digest != sha256(payload).hexdigest():
             raise ValueError("scenario evidence report binding differs")
+        selection = None
+        if self.kind == "technical-events":
+            selection = measurement_summaries(view, ref.digest, self.filters, 0, 20)
+            if selection["matched_count"] == 0 or selection["next_offset"] is not None:
+                raise ValueError("complete technical scope exceeds bounded evidence selection")
+            measures = report["measurements"]
+            report = {
+                **report,
+                "measurements": {
+                    **{key: value for key, value in measures.items() if key not in {"events", "summaries"}},
+                    "summaries": selection["rows"],
+                },
+            }
+            selection = {
+                **{key: value for key, value in selection.items() if key != "rows"},
+                "filters": self.filters,
+                "omissions": {
+                    "raw_events": len(measures["events"]),
+                    "out_of_scope_summaries": selection["full_catalog_count"] - selection["matched_count"],
+                    "reason": "Scope retains every summary field and all periods for one family/cohort/horizon; event vectors remain in the source report.",
+                },
+            }
         bundle = {
             "policy_id": self.policy_id, "policy_version": "1", "run_id": str(run_id),
-            "selection_policy": "complete_report_without_directional_selection",
+            "selection_policy": "complete_scope_without_directional_selection",
+            "selection": selection,
             "claim_scope": "exact_descriptive_record_only",
             "point_in_time_eligible": False, "assessment": "INCONCLUSIVE",
             "limitations": [

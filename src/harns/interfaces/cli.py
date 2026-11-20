@@ -269,6 +269,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         evidence = commands.add_parser(command, help="Retain or verify complete descriptive scenario evidence")
         evidence.add_argument("--run-id", type=UUID, required=True)
         evidence.add_argument("--kind", choices=("technical-events", "catch-up", "disclosure-reaction"), required=True)
+        evidence.add_argument("--family")
+        evidence.add_argument("--cohort")
+        evidence.add_argument("--horizon", type=int)
         if command == "verify-scenario-claims":
             evidence.add_argument("--proposal", type=Path, required=True)
         _workspace_artifacts(evidence)
