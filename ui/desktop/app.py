@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from assets_server import serve_assets
 
@@ -45,9 +45,14 @@ def main(argv: list[str] | None = None) -> int:
         from review_auth import authenticate_review
 
         authenticate = authenticate_review
-    mcp_command = (sys.executable,) if getattr(sys, "frozen", False) else (sys.executable, str(Path(__file__).resolve()))
+    mcp_command = (
+        (sys.executable,)
+        if getattr(sys, "frozen", False)
+        else (sys.executable, str(Path(__file__).resolve()))
+    )
     api = DesktopAPI(
-        workspace, mcp_command=(*mcp_command, "--mcp", "--workspace", str(workspace)),
+        workspace,
+        mcp_command=(*mcp_command, "--mcp", "--workspace", str(workspace)),
         authenticate_review=authenticate,
     )
     if args.mcp:
@@ -60,9 +65,9 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"assets": str(assets), "workspace": str(workspace), **status}))
         return 0 if status.get("ok") is True else 1
 
-    import webview
-
     import atexit
+
+    import webview
 
     atexit.register(api._local_model.stop)
     try:

@@ -1,11 +1,11 @@
 """Bundle the installed HARNS core and the prebuilt local UI."""
 
-from pathlib import Path
 import platform
 import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 
 def main() -> int:
@@ -21,24 +21,46 @@ def main() -> int:
         "--noconfirm",
         "--windowed",
         "--onedir",
-        "--name", "HARNS",
-        "--distpath", str(desktop / "dist"),
-        "--workpath", str(desktop / "build" / "work"),
-        "--specpath", str(desktop / "build"),
-        "--add-data", f"{ui}:ui",
-        "--collect-data", "harns",
-        "--collect-data", "webview",
-        "--recursive-copy-metadata", "harns",
-        "--copy-metadata", "pywebview",
-        "--recursive-copy-metadata", "mcp",
-        "--hidden-import", "harns.interfaces.desktop_api",
+        "--name",
+        "HARNS",
+        "--distpath",
+        str(desktop / "dist"),
+        "--workpath",
+        str(desktop / "build" / "work"),
+        "--specpath",
+        str(desktop / "build"),
+        "--add-data",
+        f"{ui}:ui",
+        "--collect-data",
+        "harns",
+        "--collect-data",
+        "webview",
+        "--recursive-copy-metadata",
+        "harns",
+        "--copy-metadata",
+        "pywebview",
+        "--recursive-copy-metadata",
+        "mcp",
+        "--hidden-import",
+        "harns.interfaces.desktop_api",
     ]
     if sys.platform == "darwin":
-        command.extend((
-            "--icon", str(desktop / "assets" / "HARNS.icns"),
-            "--osx-bundle-identifier", "org.harns.desktop",
-        ))
-        for module in ("webview.platforms.cocoa", "objc", "AppKit", "Foundation", "WebKit", "LocalAuthentication"):
+        command.extend(
+            (
+                "--icon",
+                str(desktop / "assets" / "HARNS.icns"),
+                "--osx-bundle-identifier",
+                "org.harns.desktop",
+            )
+        )
+        for module in (
+            "webview.platforms.cocoa",
+            "objc",
+            "AppKit",
+            "Foundation",
+            "WebKit",
+            "LocalAuthentication",
+        ):
             command.extend(("--hidden-import", module))
     command.append(str(desktop / "app.py"))
     result = subprocess.call(command, cwd=desktop)
@@ -49,10 +71,20 @@ def main() -> int:
         app = Path(staging) / "HARNS.app"
         shutil.copytree(desktop / "dist" / "HARNS.app", app, symlinks=True)
         (Path(staging) / "Applications").symlink_to("/Applications")
-        result = subprocess.call([
-            "hdiutil", "create", "-volname", "HARNS", "-srcfolder", staging,
-            "-ov", "-format", "UDZO", str(image),
-        ])
+        result = subprocess.call(
+            [
+                "hdiutil",
+                "create",
+                "-volname",
+                "HARNS",
+                "-srcfolder",
+                staging,
+                "-ov",
+                "-format",
+                "UDZO",
+                str(image),
+            ]
+        )
         if result:
             return result
     return subprocess.call(["hdiutil", "verify", str(image)])

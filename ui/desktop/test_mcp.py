@@ -3,13 +3,13 @@
 import asyncio
 import json
 import os
+import sys
+import tempfile
+import unittest
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
-import sys
-import tempfile
-import unittest
 from uuid import uuid4
 
 from mcp import Client, StdioServerParameters
@@ -25,9 +25,22 @@ from harns.domain.prices import PriceRequest
 from harns.storage.artifacts import LocalArtifacts
 from harns.storage.sqlite_research import SQLiteResearchStore
 
-
 MEASUREMENT_TOOLS = {"get_measurement_catalog", "get_measurement_summaries"}
-TOOLS = {"get_workspace", "get_disclosure_catalog", "get_research_context_catalog", "capture_prices", "quarantine_prices", "start_weekday", "start_technical", "start_catchup", "start_disclosure_reaction", "start_fx_stock", "review_scenario", "inspect_run", *MEASUREMENT_TOOLS}
+TOOLS = {
+    "get_workspace",
+    "get_disclosure_catalog",
+    "get_research_context_catalog",
+    "capture_prices",
+    "quarantine_prices",
+    "start_weekday",
+    "start_technical",
+    "start_catchup",
+    "start_disclosure_reaction",
+    "start_fx_stock",
+    "review_scenario",
+    "inspect_run",
+    *MEASUREMENT_TOOLS,
+}
 
 
 def weekday_request(workspace: Path, symbol: str = "SYN.IS") -> WeekdayRequest:
@@ -35,22 +48,44 @@ def weekday_request(workspace: Path, symbol: str = "SYN.IS") -> WeekdayRequest:
     request = PriceRequest(uuid4(), date(2026, 1, 2), date(2026, 1, 17))
     sessions = calendar.sessions(request.start, request.end)
     rows = [
-        {"label": f"{day}T00:00:00+03:00", "Open": price, "High": price, "Low": price,
-         "Close": price, "Volume": 100}
+        {
+            "label": f"{day}T00:00:00+03:00",
+            "Open": price,
+            "High": price,
+            "Low": price,
+            "Close": price,
+            "Volume": 100,
+        }
         for day, price in zip(sessions, (100, 90, 81, 72, 80, 90, 81, 72, 64, 60, 56), strict=True)
     ]
     capture = Capture(
-        "fixture", "synthetic", "1", "fixture", symbol, request,
-        datetime(2026, 1, 18, tzinfo=UTC), "TRY", calendar.timezone, json.dumps(rows).encode(), (),
+        "fixture",
+        "synthetic",
+        "1",
+        "fixture",
+        symbol,
+        request,
+        datetime(2026, 1, 18, tzinfo=UTC),
+        "TRY",
+        calendar.timezone,
+        json.dumps(rows).encode(),
+        (),
     )
     acquisition = Acquisition(
-        normalize(capture), capture, (), (Attempt("fixture", "selected", capture),),
-        venue=calendar.venue, quote_asset="TRY",
+        normalize(capture),
+        capture,
+        (),
+        (Attempt("fixture", "selected", capture),),
+        venue=calendar.venue,
+        quote_asset="TRY",
     )
     repository = SQLiteResearchStore(workspace / "harns.sqlite")
     repository.migrate()
     snapshot = publish_acquisition(
-        uuid4(), acquisition, LocalArtifacts(workspace / "artifacts"), repository,
+        uuid4(),
+        acquisition,
+        LocalArtifacts(workspace / "artifacts"),
+        repository,
     )
     config = WeekdayConfig(date(2026, 1, 5), date(2026, 1, 12), date(2026, 1, 16), Decimal(0))
     return WeekdayRequest(snapshot.snapshot_id, config, descriptive=True)
@@ -65,11 +100,15 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
     async def connection(self):
         launcher = (
             "from pathlib import Path; from harns.interfaces.desktop_api import DesktopAPI; "
-            "from mcp_server import run_server; import sys; run_server(DesktopAPI(Path(sys.argv[1])))"
+            "from mcp_server import run_server; import sys; "
+            "run_server(DesktopAPI(Path(sys.argv[1])))"
         )
-        parameters = StdioServerParameters(command=sys.executable,
+        parameters = StdioServerParameters(
+            command=sys.executable,
             args=["-c", launcher, self.temporary.name],
-            cwd=Path(__file__).resolve().parent, env=dict(os.environ))
+            cwd=Path(__file__).resolve().parent,
+            env=dict(os.environ),
+        )
         async with Client(parameters) as client:
             yield client
 
@@ -79,7 +118,10 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual({tool.name for tool in result.tools}, TOOLS)
             for tool in result.tools:
                 self.assertFalse(tool.input_schema["additionalProperties"])
-                if tool.name in MEASUREMENT_TOOLS | {"get_disclosure_catalog", "get_research_context_catalog"}:
+                if tool.name in MEASUREMENT_TOOLS | {
+                    "get_disclosure_catalog",
+                    "get_research_context_catalog",
+                }:
                     self.assertTrue(tool.annotations.read_only_hint)
                     self.assertTrue(tool.annotations.idempotent_hint)
 
@@ -95,28 +137,56 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(data["runtime"]["local"])
             disclosures = await client.call_tool("get_disclosure_catalog", {})
             self.assertFalse(disclosures.is_error)
-            self.assertEqual(disclosures.structured_content["data"], {"bundles": [], "records": [], "truncated": False})
+            self.assertEqual(
+                disclosures.structured_content["data"],
+                {"bundles": [], "records": [], "truncated": False},
+            )
             context = await client.call_tool("get_research_context_catalog", {})
             self.assertFalse(context.is_error)
-            self.assertEqual(context.structured_content["data"], {"macro_contexts": [], "macro_bundles": [], "context_selections": [], "source_manifests": [], "truncated": False, "omitted": 0, "next_offset": None})
+            self.assertEqual(
+                context.structured_content["data"],
+                {
+                    "macro_contexts": [],
+                    "macro_bundles": [],
+                    "context_selections": [],
+                    "source_manifests": [],
+                    "truncated": False,
+                    "omitted": 0,
+                    "next_offset": None,
+                },
+            )
 
     async def test_unknown_capabilities_and_extra_arguments_are_rejected(self):
         async with self.connection() as client:
-            for name, arguments in [("shell", {"command": "whoami"}),
-                                    ("get_workspace", {"path": "/tmp"}),
-                                    ("capture_prices", {"attempt_id": "invalid"})]:
+            for name, arguments in [
+                ("shell", {"command": "whoami"}),
+                ("get_workspace", {"path": "/tmp"}),
+                ("capture_prices", {"attempt_id": "invalid"}),
+            ]:
                 with self.subTest(name=name, arguments=arguments):
                     result = await client.call_tool(name, arguments)
                     self.assertTrue(result.is_error)
 
     async def test_invalid_identity_and_nested_request_do_not_write(self):
         async with self.connection() as client:
-            invalid = await client.call_tool("capture_prices", {
-                "attempt_id": "not-a-uuid", "symbol": "THYAO.IS", "start": "2026-01-01", "end": "2026-02-01"})
+            invalid = await client.call_tool(
+                "capture_prices",
+                {
+                    "attempt_id": "not-a-uuid",
+                    "symbol": "THYAO.IS",
+                    "start": "2026-01-01",
+                    "end": "2026-02-01",
+                },
+            )
             self.assertTrue(invalid.is_error)
             self.assertEqual(invalid.structured_content["error"]["code"], "invalid_request")
-            nested = await client.call_tool("start_technical", {
-                "attempt_id": str(uuid4()), "request": {"snapshot_id": str(uuid4()), "role": "approver"}})
+            nested = await client.call_tool(
+                "start_technical",
+                {
+                    "attempt_id": str(uuid4()),
+                    "request": {"snapshot_id": str(uuid4()), "role": "approver"},
+                },
+            )
             self.assertTrue(nested.is_error)
             self.assertIsNone(nested.structured_content)
             records = await client.call_tool("get_workspace", {})
@@ -126,13 +196,27 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
     async def test_measurement_tools_reject_extra_fields(self):
         async with self.connection() as client:
             run_id = str(uuid4())
-            extra = await client.call_tool("get_measurement_catalog", {"run_id": run_id, "approve": True})
+            extra = await client.call_tool(
+                "get_measurement_catalog", {"run_id": run_id, "approve": True}
+            )
             self.assertTrue(extra.is_error)
             self.assertIsNone(extra.structured_content)
-            nested = await client.call_tool("get_measurement_summaries", {
-                "run_id": run_id, "report_digest": "a" * 64, "offset": 0, "limit": 1,
-                "filters": {"family": None, "cohort": None, "period": None, "horizon": None, "approve": True},
-            })
+            nested = await client.call_tool(
+                "get_measurement_summaries",
+                {
+                    "run_id": run_id,
+                    "report_digest": "a" * 64,
+                    "offset": 0,
+                    "limit": 1,
+                    "filters": {
+                        "family": None,
+                        "cohort": None,
+                        "period": None,
+                        "horizon": None,
+                        "approve": True,
+                    },
+                },
+            )
             self.assertTrue(nested.is_error)
             self.assertIsNone(nested.structured_content)
 
@@ -142,11 +226,21 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
             str((await asyncio.to_thread(weekday_request, workspace, symbol)).snapshot_id)
             for symbol in ("BIMAS.IS", "MGROS.IS", "MAVI.IS")
         ]
-        parameters = {"start": "2026-01-05", "as_of": "2026-01-16", "split": None,
-                      "lag_threshold": "0.05", "reference": "selected_group"}
-        request = {"attempt_id": str(uuid4()), "request": {
-            "snapshot_ids": sources, "parameters": parameters, "descriptive": True,
-        }}
+        parameters = {
+            "start": "2026-01-05",
+            "as_of": "2026-01-16",
+            "split": None,
+            "lag_threshold": "0.05",
+            "reference": "selected_group",
+        }
+        request = {
+            "attempt_id": str(uuid4()),
+            "request": {
+                "snapshot_ids": sources,
+                "parameters": parameters,
+                "descriptive": True,
+            },
+        }
         async with self.connection() as client:
             invalid = {**request, "request": {**request["request"], "snapshot_ids": sources[:1]}}
             self.assertTrue((await client.call_tool("start_catchup", invalid)).is_error)
@@ -157,7 +251,9 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
             view = data["view"]
             self.assertEqual(view["run"]["assessment"], "INCONCLUSIVE")
             self.assertEqual(view["result"]["snapshot_ids"], sources)
-            self.assertEqual(view["result"]["reference_definition"], "explicit_group_including_target")
+            self.assertEqual(
+                view["result"]["reference_definition"], "explicit_group_including_target"
+            )
             retry = await client.call_tool("start_catchup", request)
             self.assertFalse(retry.is_error, retry.content)
             self.assertEqual(retry.structured_content["data"], data)
@@ -169,12 +265,18 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
     async def test_measurement_page_preserves_original_weekday_rows(self):
         request = await asyncio.to_thread(weekday_request, Path(self.temporary.name))
         async with self.connection() as client:
-            study = await client.call_tool("start_weekday", {
-                "attempt_id": str(uuid4()), "request": request.to_dict(),
-            })
+            study = await client.call_tool(
+                "start_weekday",
+                {
+                    "attempt_id": str(uuid4()),
+                    "request": request.to_dict(),
+                },
+            )
             self.assertFalse(study.is_error, study.content)
             run_id = study.structured_content["data"]["view"]["run"]["run_id"]
-            original = study.structured_content["data"]["view"]["result"]["measurements"]["summaries"]
+            original = study.structured_content["data"]["view"]["result"]["measurements"][
+                "summaries"
+            ]
             self.assertEqual([row["mean_return"] for row in original], ["0.25", "-0.125"])
 
             catalog = await client.call_tool("get_measurement_catalog", {"run_id": run_id})
@@ -185,7 +287,10 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(metadata["periods"], ["in_sample", "out_of_sample"])
 
             arguments = {
-                "run_id": run_id, "report_digest": metadata["report_digest"], "offset": 0, "limit": 1,
+                "run_id": run_id,
+                "report_digest": metadata["report_digest"],
+                "offset": 0,
+                "limit": 1,
                 "filters": {"family": None, "cohort": None, "period": None, "horizon": None},
             }
             for index, row in enumerate(original):
