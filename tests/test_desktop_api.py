@@ -625,3 +625,23 @@ def test_client_config_is_host_supplied_not_user_dispatch(tmp_path: Path) -> Non
         "inspect_run",
     }
     assert DesktopAPI(tmp_path).get_client_config()["ok"] is False
+
+
+def test_chat_workspace_counts_cover_loaded_catalog_beyond_preview(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = DesktopAPI(tmp_path)
+    data = {
+        "snapshots": [{"snapshot_id": str(uuid4())} for _ in range(13)],
+        "studies": [{"run_id": str(uuid4())} for _ in range(12)],
+        "runs": [{"run_id": str(uuid4())} for _ in range(11)],
+    }
+    monkeypatch.setattr(api, "get_workspace", lambda: {"ok": True, "data": data})
+    context = api._chat_tool("get_workspace", {})
+    assert isinstance(context, dict)
+    assert context["loaded_counts"] == {
+        "price_snapshots": 13,
+        "stored_calculations": 12,
+        "harness_runs": 11,
+    }
+    assert len(context["snapshots"]) == len(context["studies"]) == len(context["runs"]) == 10

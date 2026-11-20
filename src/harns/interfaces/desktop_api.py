@@ -413,6 +413,11 @@ class DesktopAPI:
                         context["summary_preview_limit"] = 12
             return context
         return {
+            "loaded_counts": {
+                "price_snapshots": len(data["snapshots"]),
+                "stored_calculations": len(data["studies"]),
+                "harness_runs": len(data["runs"]),
+            },
             "snapshots": data["snapshots"][:10],
             "runs": data["runs"][:10],
             "studies": data["studies"][:10],
