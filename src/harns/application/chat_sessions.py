@@ -1,0 +1,107 @@
+"""One bounded in-memory local conversation generation for the native client."""
+
+import json
+from threading import Lock, Thread
+from typing import Any
+from uuid import UUID
+
+from harns.application.local_chat import ChatCancellation, LocalChat
+
+_LIMIT = 4 * 1024 * 1024
+_FAILURE = "The local model stream did not complete. Check the local runtime and try again."
+
+
+class ChatSessions:
+    def __init__(self, chat: LocalChat) -> None:
+        self._chat = chat
+        self._lock = Lock()
+        self._identity: UUID | None = None
+        self._events: list[dict[str, Any]] = []
+        self._size = 0
+        self._active = False
+        self._stop_requested = False
+        self._cancellation: ChatCancellation | None = None
+        self._worker: Thread | None = None
+
+    def start(self, identity: UUID, payload: object) -> dict[str, object]:
+        with self._lock:
+            if self._active:
+                raise ValueError("A local model stream is already active.")
+            self._identity = identity
+            self._events = []
+            self._size = 0
+            self._active = True
+            self._stop_requested = False
+            cancellation = ChatCancellation()
+            self._cancellation = cancellation
+            self._worker = Thread(
+                target=self._generate,
+                args=(payload, cancellation),
+                daemon=True,
+                name="harns-chat",
+            )
+            self._worker.start()
+        return {"stream_id": str(identity)}
+
+    def _append(self, event: dict[str, Any]) -> None:
+        size = len(json.dumps(event, allow_nan=False).encode())
+        if self._size + size > _LIMIT or len(self._events) >= 128:
+            raise ValueError("Local stream queue exceeded its size limit.")
+        if event.get("type") == "delta" and self._events and self._events[-1]["type"] == "delta":
+            self._events[-1]["text"] += event["text"]
+        else:
+            self._events.append(event)
+        self._size += size
+
+    def _generate(self, payload: object, cancellation: ChatCancellation) -> None:
+        def emit(event: dict[str, object]) -> None:
+            with self._lock:
+                if not self._stop_requested:
+                    self._append(event)
+
+        try:
+            result = self._chat.chat(payload, emit=emit, cancellation=cancellation)
+            terminal: dict[str, Any] = {"type": "done", "result": result}
+        except Exception:
+            terminal = {"type": "error", "message": _FAILURE}
+        with self._lock:
+            if self._stop_requested:
+                terminal = {"type": "cancelled"}
+            try:
+                self._append(terminal)
+            except ValueError:
+                self._events = [{"type": "error", "message": _FAILURE}]
+                self._size = 0
+            self._active = False
+
+    def _require(self, identity: UUID) -> None:
+        if self._identity != identity:
+            raise ValueError("The local model stream identity is not current.")
+
+    def read(self, identity: UUID) -> dict[str, Any]:
+        with self._lock:
+            self._require(identity)
+            events, self._events = self._events, []
+            self._size = 0
+            return {"events": events, "active": self._active}
+
+    def cancel(self, identity: UUID) -> dict[str, object]:
+        with self._lock:
+            self._require(identity)
+            self._stop_requested = True
+            cancellation = self._cancellation
+            if not self._active:
+                self._events = [{"type": "cancelled"}]
+                self._size = 0
+        if cancellation is not None:
+            cancellation.cancel()
+        return {"stream_id": str(identity)}
+
+    def close(self) -> None:
+        with self._lock:
+            self._stop_requested = True
+            cancellation, worker = self._cancellation, self._worker
+        if cancellation is not None:
+            cancellation.cancel()
+        if worker is not None:
+            worker.join(timeout=3)

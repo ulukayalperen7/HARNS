@@ -21,7 +21,7 @@ Keep the database and artifacts together; follow the consistent backup guidance 
 
 ## Bounded bridge
 
-The native chat adapter additionally exposes local runtime status, conversation, managed model startup and host-supplied MCP configuration. Model conversation can call only read-only tools, and these methods are not external MCP tools.
+The native chat adapter additionally exposes local runtime status, conversation, UUID-scoped streaming start/read/cancel, managed model startup and host-supplied MCP configuration. Model conversation can call only read-only tools, and these methods are not external MCP tools.
 
 | Action | Contract |
 |---|---|
@@ -33,7 +33,7 @@ The native chat adapter additionally exposes local runtime status, conversation,
 | `review_scenario(payload)` | Exactly `attempt_id`, `source_run_id`, `kind`, exact `as_of`, boolean `descriptive`; delegates registered retained-scenario control. |
 | `inspect_run(run_id)` | UUID of a supported retained-review, technical or weekday lifecycle; verifies the result and actual lifecycle events without publication. |
 
-Requests are bounded64KiB JSON with strict keys/types and nonzero UUIDs. Responses use `ok/data` or sanitized `ok:false/error` envelopes. Service attributes stay private. No arbitrary SQL, shell, paths, roles, policy changes, model invocation or general method dispatch are exposed. Matching attempts preserve retry semantics; changed inputs conflict. Inspection retains unsupported-state and integrity failures rather than manufacturing a successful result.
+Requests are bounded64KiB JSON with strict keys/types and nonzero UUIDs. Responses use `ok/data` or sanitized `ok:false/error` envelopes. Service attributes stay private. No arbitrary SQL, shell, paths, roles, policy changes or general method dispatch are exposed. Financial methods do not invoke a model; the separate chat methods own bounded local inference. Matching attempts preserve retry semantics; changed inputs conflict. Inspection retains unsupported-state and integrity failures rather than manufacturing a successful result.
 
 See [weekday requests](WEEKDAY_ANALYSIS.md), [technical requests](TECHNICAL_ANALYSIS.md), [scenario recipes](SCENARIO_RECIPES.md), [workflow control](WORKFLOW_CONTROL.md) and [accepted desktop boundary](adr/0007-local-desktop-workspaces.md) for the authoritative financial and lifecycle contracts.
 

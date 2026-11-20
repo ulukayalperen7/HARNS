@@ -27,7 +27,7 @@ Bounded single-session/wider-window requeries retain the April9 gaps for two sam
 affected stocks, with a complete control; provider-versus-SDK cause remains unresolved.
 The inspected2026 partition is chronological OOS, not a certified untouched holdout.
 
-Latest local verification: 1969 tests, mypy over 278 source files and Ruff over 420 files.
+Latest local verification: 1994 tests, mypy over 281 source files and Ruff checks.
 Linux/Windows/PG CI is required on each proposed merge.
 This is implementation evidence, not certification of provider data or course completion.
 
@@ -72,8 +72,9 @@ transactional lifecycle history and the same research/inspection commands withou
 database service. The desktop direction preserves the existing React interface, with a
 Python webview shell and bounded bridge to these services. Workspace catalogs, price capture, explicit missing-OHLC derivatives, controlled weekday and technical
 origination, five registered retained-scenario reviews and verified lifecycle/report
-inspection are implemented. The interface follows Sources, New study, Research history
-and Workspace; it contains no illustrative financial dashboards.
+inspection are implemented. The interface follows Chat, Sources, New study, History
+and Settings; it contains no illustrative financial dashboards.
+Local chat uses runtime SSE, incremental native-bridge delivery, Stop and completed-only model history. Actual MLX streaming and cancellation are verified; model claims remain unverified.
 The frozen macOS arm64 weekday UI workflow is verified; signed/notarized distribution and other-platform builds remain unverified.
 
 ## Execution queue
@@ -89,7 +90,7 @@ The frozen macOS arm64 weekday UI workflow is verified; signed/notarized distrib
 | 7 | Harness and MCP | In-process pinned tools, context admission audit and transactional versioned lifecycle journal and five registered retained-scenario recipes with semantic read-only inspection implemented; controlled weekday/technical origination, bounded local read-only conversation and stdio MCP implemented; multi-source/disclosure origination, authenticated permissions, committed evidence and verified AI explanations remain pending |
 | 8 | Review and memory | Pending: append-only human review/events and temporal/episodic/procedural evidence with replay |
 | 9 | Local LLM data/evaluation | Pending: document/time-aware splits, held-out permutations, numerical/tool/rule metrics, unchanged base-model baseline |
-| 10 | Local fine-tuning | Pending: isolated MLX-LM environment, pinned permitted weights, measured LoRA pilot and base-versus-tuned results |
+| 10 | Local fine-tuning | Isolated local MLX inference runtime and pinned base weights installed; training data, measured LoRA pilot and base-versus-tuned results pending |
 | 11 | End-to-end experiments | Pending: separate strategy/model/harness comparisons, offline integration and unseen-question checks |
 | 12 | Delivery | Source-pinned four-scenario/performance stored views, coverage diagnostics and packaged data dictionary implemented; full source coverage/complete scenario claims, technical report, live demo and submission remain pending |
 | 13 | Desktop application | Bounded native bridge and frozen macOS arm64 weekday UI workflow verified; DMG integrity and mounted empty-workspace startup verified; signing/notarization, other-platform builds, multi-source/disclosure origination and verified model/workflow integration remain open |

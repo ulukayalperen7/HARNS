@@ -21,6 +21,26 @@ the original parameters, caveats and a bounded preview of retained summaries; om
 rows are not inferred. Chat history stays in the running client and is not an immutable
 approved research record.
 
+## Streaming and Stop
+
+The local runtime returns OpenAI-compatible Server-Sent Events (SSE). Text arrives
+incrementally; fragmented tool arguments are assembled and validated before dispatch.
+A terminal finish reason and SSE completion marker are required. Malformed, oversized,
+truncated or disconnected responses are errors, not completed replies. Thinking fields
+are not displayed. The synchronous Python chat method remains available.
+
+The native client uses `start_chat_stream`, `read_chat_stream` and `cancel_chat_stream`
+with a nonzero generation UUID. It drains events through the existing native bridge at
+100 ms intervals; the browser is not given an additional HTTP chat endpoint. There is
+one active stream, with a128-event/4MiB in-memory queue and coalesced text chunks. A stale
+ID cannot read or stop another stream. Stop interrupts the active upstream socket;
+cancellation wins over late completion. Closing the native window cancels its stream.
+
+Only completed prompt/reply pairs enter subsequent model history. Failed/cancelled
+partial replies stay visibly interrupted and are excluded. Stream events are transient,
+not persisted research or a resumable conversation log. External MCP tools do not expose
+these chat-session operations.
+
 ## Managed Apple Silicon runtime
 
 The optional MLX environment is separate from the HARNS runtime under
