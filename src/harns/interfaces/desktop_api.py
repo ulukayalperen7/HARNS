@@ -10,6 +10,7 @@ from uuid import UUID
 
 from harns.application.chat_context import ChatSelection, ResolvedChatContext
 from harns.application.chat_sessions import ChatSessions
+from harns.application.chat_studies import ChatStudies
 from harns.application.lifecycle import LifecycleService
 from harns.application.local_chat import LocalChat
 from harns.application.local_runtime import ManagedLocalModel
@@ -143,7 +144,14 @@ class DesktopAPI:
         self._capture_lock = Lock()
         self._mcp_command = mcp_command
         self._model_connected = False
-        self._chat = LocalChat(self._chat_tool, self._resolve_chat_context)
+        self._chat = LocalChat(
+            self._chat_tool,
+            self._resolve_chat_context,
+            study_factory=ChatStudies(
+                self._study_operations,
+                lambda run_id: self._chat_tool("inspect_run", {"run_id": run_id}),
+            ),
+        )
         self._chat_sessions = ChatSessions(self._chat)
         self._local_model = ManagedLocalModel(lambda: self._chat.runtime_status({"runtime": "mlx"}))
 
@@ -489,7 +497,7 @@ class DesktopAPI:
         except Exception as error:
             return _error(error)
 
-    def _chat_tool(self, name: str, arguments: dict[str, object]) -> object:
+    def _chat_tool(self, name: str, arguments: dict[str, object]) -> dict[str, Any]:
         if name == "get_workspace" and not arguments:
             response = self.get_workspace()
         elif name == "inspect_run" and set(arguments) == {"run_id"}:

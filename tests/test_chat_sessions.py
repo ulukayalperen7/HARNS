@@ -196,3 +196,98 @@ def test_failed_submission_copy_does_not_leave_a_session_active(
         assert terminal(sessions, identity)[0]["type"] == "done"
     finally:
         sessions.close()
+
+
+@pytest.mark.parametrize("ending", ["stop", "fail", "overflow"])
+def test_operation_receipts_survive_stop_failure_and_queue_overflow(
+    monkeypatch: pytest.MonkeyPatch,
+    ending: str,
+) -> None:
+    entered, release = Event(), Event()
+    view: dict[str, Any] = {"operation": {"operation_id": "operation-1"}, "status": "PREPARED"}
+
+    def generate(payload: object, **kwargs: Any) -> dict[str, object]:
+        kwargs["emit"]({"type": "operation", "operation": view})
+        entered.set()
+        assert release.wait(2)
+        updated = {**view, "status": "RETAINED"}
+        kwargs["emit"]({"type": "operation", "operation": updated})
+        updated["status"] = "MUTATED"
+        if ending == "overflow":
+            kwargs["emit"]({"type": "delta", "text": "x" * (4 * 1024 * 1024 + 1)})
+        if ending == "fail":
+            raise RuntimeError("model failed after publication")
+        return {"message": "done"}
+
+    chat = LocalChat()
+    monkeypatch.setattr(chat, "chat", generate)
+    sessions, identity = ChatSessions(chat), uuid4()
+    try:
+        sessions.start(identity, {})
+        assert entered.wait(1)
+        batch = sessions.read(identity)
+        assert batch["operations"] == [view]
+        batch["operations"][0]["status"] = "CLIENT_MUTATION"
+        if ending == "stop":
+            sessions.cancel(identity)
+        release.set()
+        terminal(sessions, identity)
+        final = sessions.read(identity)
+        assert final["operations"][0]["status"] == "RETAINED"
+    finally:
+        release.set()
+        sessions.close()
+
+
+def test_second_operation_identity_cannot_replace_first_receipt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def generate(payload: object, **kwargs: Any) -> dict[str, object]:
+        for identity in ("operation-1", "operation-2"):
+            kwargs["emit"](
+                {
+                    "type": "operation",
+                    "operation": {
+                        "operation": {"operation_id": identity},
+                        "status": "PREPARED",
+                    },
+                }
+            )
+        return {"message": "unexpected"}
+
+    chat = LocalChat()
+    monkeypatch.setattr(chat, "chat", generate)
+    sessions, identity = ChatSessions(chat), uuid4()
+    try:
+        sessions.start(identity, {})
+        assert terminal(sessions, identity)[-1]["type"] == "error"
+        assert (
+            sessions.read(identity)["operations"][0]["operation"]["operation_id"] == "operation-1"
+        )
+    finally:
+        sessions.close()
+
+
+def test_operation_receipt_outlives_an_oversized_update_and_new_session_clears_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def generate(payload: object, **kwargs: Any) -> dict[str, object]:
+        if payload:
+            view = {"operation": {"operation_id": "operation-1"}, "status": "PREPARED"}
+            kwargs["emit"]({"type": "operation", "operation": view})
+            kwargs["emit"]({"type": "operation", "operation": {**view, "huge": "x" * 131072}})
+        return {"message": "done"}
+
+    chat = LocalChat()
+    monkeypatch.setattr(chat, "chat", generate)
+    sessions, identity = ChatSessions(chat), uuid4()
+    try:
+        sessions.start(identity, {"study": True})
+        assert terminal(sessions, identity)[-1]["type"] == "error"
+        assert sessions.read(identity)["operations"][0]["status"] == "PREPARED"
+        replacement = uuid4()
+        sessions.start(replacement, {})
+        assert terminal(sessions, replacement)[-1]["type"] == "done"
+        assert "operations" not in sessions.read(replacement)
+    finally:
+        sessions.close()

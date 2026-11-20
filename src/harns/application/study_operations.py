@@ -1,5 +1,6 @@
 """Durable registration and explicit reconciliation of fixed study workflows."""
 
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, date, datetime
 from typing import Any
@@ -156,15 +157,27 @@ class StudyOperations:
             operation_id, "cancel", max(datetime.now(UTC), receipt.operation.created_at)
         )
 
-    def execute(self, operation_id: UUID) -> HarnessRun:
+    def execute(
+        self,
+        operation_id: UUID,
+        *,
+        dispatch_guard: Callable[[Callable[[], OperationReceipt]], OperationReceipt] | None = None,
+    ) -> HarnessRun:
         receipt = self.operations.get(operation_id)
         if receipt.signal is not None and receipt.signal.action == "cancel":
             raise ValueError("operation was cancelled before dispatch")
         operation = receipt.operation
         self._pinned(operation, current=True)
-        self.operations.signal(
-            operation_id, "dispatch", max(datetime.now(UTC), operation.created_at)
-        )
+
+        def dispatch() -> OperationReceipt:
+            return self.operations.signal(
+                operation_id, "dispatch", max(datetime.now(UTC), operation.created_at)
+            )
+
+        if dispatch_guard is None:
+            dispatch()
+        else:
+            dispatch_guard(dispatch)
         existing = self.lifecycle.find_creation(operation.attempt_id)
         if existing is not None and existing.state in TERMINAL:
             if self.inspect(operation_id)["status"] == "UNVERIFIED":

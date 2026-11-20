@@ -131,8 +131,10 @@ database write privileges into an untrusted-client permission boundary.
 
 The [desktop client](DESKTOP_APP.md) originates weekday and technical studies through
 pinned deterministic lifecycle recipes. [Local conversation](LOCAL_CHAT.md) uses a
-bounded MLX/Ollama tool loop with only workspace listing and saved-run inspection;
-model text is unverified conversation, not an approved workflow explanation.
+bounded MLX/Ollama tool loop with workspace/run/capability reads and one explicitly
+configured weekday/technical action per message. User-selected settings bind the durable
+operation; Stop and operation receipts are independent from generated prose. Model text
+is unverified conversation, not an approved workflow explanation.
 The [MCP stdio adapter](MCP_CLIENTS.md) exposes seven validated financial actions through
 the same application services. SDK transport/client tests do not establish a configured
 Claude Code, Codex, OpenCode or pi session. Evidence commitment, authenticated closure,

@@ -4,7 +4,7 @@ HARNS uses a React/TypeScript research client in HARNS-UI and a Python pywebview
 
 ## Working application surface
 
-- **Chat:** selected source/run context, local report citations, bounded read-only tools and saved study cards. Accepted sources open the weekday/technical forms; the model does not originate financial writes. Responses remain separate from verified research. See [local chat](LOCAL_CHAT.md).
+- **Chat:** selected source/run context, local report citations, bounded tools and durable study cards. Accepted sources open weekday/technical forms or explicitly configured per-message model actions. Responses remain separate from verified research. See [local chat](LOCAL_CHAT.md).
 
 - **Sources:** acquire actual BIST equity prices, inspect retained snapshots and diagnostics, and explicitly derive missing-OHLC exclusions from eligible rejected captures. The original stays retained. No prices are imputed and historical source eligibility is not approved.
 - **New study:** originate a controlled weekday or full-catalogue technical request from a usable retained snapshot, or run a registered review of an existing catch-up, weekday, technical-events, disclosure-reaction or FX-stock calculation. A retained review verifies the original calculation; it does not originate a new one.
@@ -26,7 +26,7 @@ Keep the database and artifacts together; follow the consistent backup guidance 
 
 ## Bounded bridge
 
-The native chat adapter additionally exposes local runtime status, conversation, UUID-scoped streaming start/read/cancel, managed model startup and host-supplied MCP configuration. Model conversation can call only read-only tools, and these methods are not external MCP tools.
+The native chat adapter additionally exposes local runtime status, conversation, UUID-scoped streaming start/read/cancel, managed model startup and host-supplied MCP configuration. Model conversation can read workspace/run/capability records and invoke one explicitly configured weekday/technical study per message. These methods are not external MCP tools.
 
 | Action | Contract |
 |---|---|
