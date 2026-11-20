@@ -177,10 +177,12 @@ reports preserve missing windows and leave cause and candidate status unclassifi
 **Dependencies:** T04,T06; authoritative source access and compatibility are explicit external gates.
 
 The controlled TUPRS run covers 11 filings from 2023 year-end to 2026 half-year and 33 complete windows. Independent arithmetic over retained closes matches stock returns and both reference differences. Ten current standalone-quarter margins and ten current issuer-reported leverage multiples are available under explicit descriptive assumptions. All 22 independent leverage calculations and all numeric period changes remain unavailable. The strict run has no measurements. See [issuer source coverage](ISSUER_METRICS.md#eleven-disclosure-tuprs-source-execution).
-The [official announcement inventory](ISSUER_METRICS.md#official-presentation-availability-acquisition-inventory)
-adds ten KAP presentation-availability clocks and an official dated Q3 2024
-presentation. Original document revisions, release clocks for the exact files and
-compatible independent TTM inputs remain external evidence requirements.
+The [official eleven-period source matrix](ISSUER_METRICS.md#official-presentation-availability-acquisition-inventory)
+records distinct KAP HTML and PDF cover clocks, presentation dates and correction flags.
+An archived Q3 2024 deck matches the Turkish file on the next day. The annual FY2024
+and FY2025 leverage ratios reproduce from statutory line items at each year-end IAS 29
+price level. First-release file identities, clock semantics, complete revision histories,
+interim TTM inputs and the FY2023 price-level bridge remain open.
 
 ### T11 — FX, macro, news and approved speech context
 
@@ -194,9 +196,11 @@ compatible independent TTM inputs remain external evidence requirements.
 **Dependencies:** T04,T06. Code completion and external source approval are separate states.
 
 The controlled EREGL/CBRT replay preserves 660 complete pairs and 13 exclusions. The same-cutoff descriptive macro bundle has four of five components, with inflation unavailable. The actual Fed written release contributes one unverified observed excerpt. The 1,149-cue transcript remains excluded for unknown availability. Strict pricing and context claim text remain gated. See [macro evidence](MACRO_CONTEXT.md#controlled-fx-stock-studies) and [cohort readiness](COURSE_DATA_READINESS.md).
-The [offline BIST bulletin importer](BIST_BULLETIN.md) preserves the April 9 source
-ZIP and CSV. The exchange file covers 20 affected symbols directly and the historical
-KOZAL row for TRALT. Compare adjustment and quantity bases before replacing any bars.
+The [offline BIST bulletin importer and basis audit](BIST_BULLETIN.md) preserve the
+April 9 source ZIP and CSV and compare a selected exchange row with a pinned price
+snapshot. The exchange file covers 20 affected symbols directly and the historical
+KOZAL row for TRALT. Source identity, adjustment compatibility and original vintage
+remain open for price replacement and strict analysis.
 
 ### T12 — Evidence verification, review, memory and remaining evaluation
 
@@ -220,9 +224,11 @@ measurements, opposing outcome counts and required caveats. Scenario evidence co
 technical summary scopes, complete descriptive catch-up records within the artifact
 limit and descriptive disclosure price reactions. Disclosure issuer attachments stay
 in the pinned source report. Fixed-capital portfolio replay can assess explicit risk
-limits on verified closing marks.
-Broader research memory, Strategy E, shared order-level risk enforcement and
-remaining statistical evaluations are open.
+limits on verified closing marks. The offline shared-cash simulator applies cash,
+position-count and concentration limits at the signal close for fixed-size long
+buys, then checks the reservation at the next open.
+Broader research memory, Strategy E, sales and stops, partial fills, continuous risk
+checks, simulator integration and remaining statistical evaluations are open.
 
 ## Packet 5 — Group model and external-client delivery
 
@@ -268,6 +274,8 @@ remaining statistical evaluations are open.
 
 - [x] Save a workspace watchlist and reusable Markets filters for ticker/sector, price availability and watchlist membership.
 - [x] Record dated, manually entered BIST holdings in a local research portfolio.
+- [x] Screen an explicit BIST session for closing price, percentage change and volume
+  with source references and unknown values retained.
 - [ ] Validate descriptive holding valuation using an explicitly selected retained close
   and compatible share basis.
 - [ ] Add saved deterministic screens with source-backed financial metrics.
