@@ -176,7 +176,7 @@ class StudyReview:
                 raise ReviewHistoryConflict("This run was closed with a different review.")
             return run
         if run.state != "HUMAN_REVIEW_PENDING" or run.assessment != "INCONCLUSIVE":
-            raise ValueError("Closing requires a pending descriptive FX-stock study.")
+            raise ValueError("Closing requires a pending descriptive study.")
         reviews = self.repository.recent(run_id)
         if not reviews or reviews[0]["review_id"] != str(review_id):
             raise ReviewHistoryConflict("Select the latest retained review before closing.")

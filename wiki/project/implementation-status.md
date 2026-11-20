@@ -82,11 +82,13 @@ Chat, Sources, New study, History and Settings share the same workspace.
 Local chat uses runtime SSE, incremental native-bridge delivery, Stop and completed-only model history. Actual MLX streaming and cancellation are verified; model claims remain unverified.
 History commits and reopens typed supporting and contradicting FX-stock measurements.
 The [structured claim verifier](../domains/harness/ai-policy.md) checks exact values, provenance and
-required caveats against that saved evidence. The CLI and History generate bounded descriptive
-FX-stock interpretations through an isolated MLX worker and replay their recorded
-outcomes without inference. macOS History records device-authenticated reviews
-against the verified FX-stock result and can explicitly close the lifecycle using
-the latest review. Free-form publication and other evidence policies remain open.
+required caveats against that saved evidence. The CLI and desktop bridge generate bounded
+descriptive FX-stock and weekday interpretations through an isolated MLX worker and replay
+their recorded outcomes without inference. macOS History records device-authenticated
+reviews against the verified FX-stock result and can explicitly close the lifecycle using
+the latest review; the bridge applies the same review and closure to weekday results.
+Free-form publication, History weekday controls and the technical, catch-up and
+disclosure evidence policies remain open.
 
 ## Capability status
 

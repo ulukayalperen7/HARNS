@@ -100,7 +100,7 @@ own tool catalog.
 | `import_observed_context(payload)` | Strict source metadata, retrieval timestamp or null, and up to 2 MiB of decoded UTF-8 plaintext or WebVTT. |
 | `select_observed_context(payload)` | Pinned source manifest references, assumed availability instants, matching cutoff, query and item/text limits, and explicit observed mode. |
 | `start_fx_stock(payload)` | Exact `attempt_id` and `request`; register and execute a durable FX-stock analysis. |
-| `commit_study_evidence(payload)` | Exact lifecycle `run_id`; save the registered evidence for a reproduced descriptive FX-stock report. |
+| `commit_study_evidence(payload)` | Exact lifecycle `run_id`; save the registered evidence for a reproduced descriptive FX-stock or weekday report. |
 | `get_study_evidence(payload)` | Exact lifecycle `run_id`; verify the saved evidence and its source, or return null when no evidence has been saved. |
 | `verify_study_claims(payload)` | Exact lifecycle `run_id` and bounded `proposal`; verify typed statements against saved evidence. |
 | `get_study_interpretation(payload)` | Exact lifecycle `run_id`. Recheck and display the latest saved interpretation attempt without inference, or return null. |
@@ -132,4 +132,4 @@ Install the core from this checkout and the native dependencies in the desktop P
 
 ## Scope limits
 
-Controlled calculations include FX-stock, disclosure reaction, catch-up, weekday and technical research. The descriptive FX-stock evidence policy supports committed measurements, verified structured claims and device-authenticated review and closure. Broader evidence and review coverage, strict historical source eligibility and model adaptation/evaluation remain open. See the [course acceptance status](../../project/implementation-status.md).
+Controlled calculations include FX-stock, disclosure reaction, catch-up, weekday and technical research. The descriptive FX-stock and weekday evidence policies support committed measurements, verified structured claims, local interpretation and device-authenticated review and closure; History presents the FX-stock flow. Broader evidence and review coverage, strict historical source eligibility and model adaptation/evaluation remain open. See the [course acceptance status](../../project/implementation-status.md).

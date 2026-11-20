@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
 
-from harns.application.evidence_verification import POLICY_ID, POLICY_VERSION
 from harns.application.snapshots import ArtifactRef
 from harns.application.study_interpretation import InterpretationAttempt
 from harns.application.verification import artifact_ref
@@ -18,12 +17,19 @@ class SQLiteStudyInterpretations:
     def __init__(self, path: Path) -> None:
         self.path = database_path(path)
 
-    def reserve(self, attempt_id: UUID, run_id: UUID, request: ArtifactRef) -> bool:
+    def reserve(
+        self,
+        attempt_id: UUID,
+        run_id: UUID,
+        policy_id: str,
+        policy_version: str,
+        request: ArtifactRef,
+    ) -> bool:
         identifier(attempt_id)
         identifier(run_id)
         ref = artifact_ref(asdict(request))
         key = str(attempt_id)
-        scope = (str(run_id), POLICY_ID, POLICY_VERSION)
+        scope = (str(run_id), policy_id, policy_version)
         with connect(self.path, write=True) as connection:
             row = connection.execute(
                 "SELECT run_id, policy_id, policy_version, request_digest, request_size "
@@ -57,11 +63,7 @@ class SQLiteStudyInterpretations:
 
     def latest(self, run_id: UUID) -> InterpretationAttempt | None:
         identifier(run_id)
-        return self._find(
-            "WHERE a.run_id = ? AND a.policy_id = ? AND a.policy_version = ? "
-            "ORDER BY a.rowid DESC LIMIT 1",
-            (str(run_id), POLICY_ID, POLICY_VERSION),
-        )
+        return self._find("WHERE a.run_id = ? ORDER BY a.rowid DESC LIMIT 1", (str(run_id),))
 
     def _find(self, selection: str, parameters: tuple[str, ...]) -> InterpretationAttempt | None:
         with connect(self.path) as connection:
@@ -83,8 +85,6 @@ class SQLiteStudyInterpretations:
             ).fetchone()
         if row is None:
             return None
-        if (row["policy_id"], row["policy_version"]) != (POLICY_ID, POLICY_VERSION):
-            raise ValueError("Retained study interpretation policy is unsupported.")
         request = ArtifactRef(row["request_digest"], row["request_digest"], row["request_size"])
         result = (
             ArtifactRef(row["result_digest"], row["result_digest"], row["result_size"])
@@ -92,5 +92,11 @@ class SQLiteStudyInterpretations:
             else None
         )
         return InterpretationAttempt(
-            UUID(row["attempt_id"]), UUID(row["run_id"]), request, row["created_at"], result
+            UUID(row["attempt_id"]),
+            UUID(row["run_id"]),
+            row["policy_id"],
+            row["policy_version"],
+            request,
+            row["created_at"],
+            result,
         )

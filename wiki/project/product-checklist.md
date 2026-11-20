@@ -214,8 +214,12 @@ History records authenticated dispositions and explicit closure for this verifie
 interpretation policy. A closed request for more analysis can refer the same user to
 the FX form for an explicitly changed, linked study. The episode CLI lists verified
 closures and replays the closed study, evidence, interpretation and closing review
-at an explicit visibility cutoff. The weekday evidence CLI verifies exact IS/OOS
-measurements, opposing outcome counts and required caveats. Scenario evidence covers bounded
+at an explicit visibility cutoff. The weekday policy uses the same evidence,
+interpretation, review and closure path through the CLI and desktop bridge; it verifies
+exact IS/OOS measurements, opposing outcome counts and required caveats. On the
+retained THYAO run, the local MLX model reproduced all 34 measurements and the holdout
+conclusion `not_observed` (0 of 3 completed holdout weeks), and an earlier FX
+interpretation replayed unchanged. History controls for weekday evidence are open. Scenario evidence covers bounded
 technical summary scopes, complete descriptive catch-up records within the artifact
 limit and descriptive disclosure price reactions. Disclosure issuer attachments stay
 in the pinned source report. Fixed-capital portfolio replay can assess explicit risk

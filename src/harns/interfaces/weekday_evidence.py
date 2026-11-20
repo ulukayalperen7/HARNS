@@ -5,9 +5,9 @@ from json import dumps
 from typing import Any
 
 from harns.application.snapshots import ArtifactStore
-from harns.application.study_evidence import MAX_EVIDENCE_BYTES
+from harns.application.study_evidence import MAX_EVIDENCE_BYTES, StudyEvidence
 from harns.application.verification import read_json
-from harns.application.weekday_evidence import WeekdayStudyEvidence
+from harns.application.weekday_analysis import inspect_weekday_analysis
 from harns.data.bist_calendar import bist_calendar
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_research import SQLiteResearchStore
@@ -19,12 +19,14 @@ def run_weekday_evidence(
 ) -> int:
     if not research.path.is_file():
         raise ValueError("existing research workspace required")
-    service = WeekdayStudyEvidence(
+    lifecycle = SQLiteLifecycleStore(research.path)
+    calendar = bist_calendar()
+    service = StudyEvidence(
         artifacts,
         SQLiteStudyEvidence(research.path),
-        research,
-        SQLiteLifecycleStore(research.path),
-        calendar=bist_calendar(),
+        lambda run_id: inspect_weekday_analysis(
+            run_id, artifacts, research, lifecycle, calendar=calendar
+        ),
     )
     result: dict[str, Any] | None
     if arguments.command == "select-weekday-evidence":

@@ -81,6 +81,8 @@ commits policy `weekday_descriptive_measurement:1` to the existing local workspa
 `inspect-weekday-evidence` with the same arguments independently reloads and
 reproduces the saved study before checking the committed artifact. Both require a
 completed, unblocked descriptive weekday lifecycle. No symbol-specific rules apply.
+The shared study evidence commands and desktop bridge use the same policy and add
+[local interpretation, review and closure](../../harness/ai-policy.md#registered-weekday-measurement-evidence).
 
 The policy retains every summary measurement in both IS/OOS periods, including
 positive/nonpositive endpoints, full-pattern matches/failures, cost sensitivity,

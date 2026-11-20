@@ -3,7 +3,7 @@
 from argparse import Namespace
 from json import dumps
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from harns.application.fx_stock_analysis import inspect_fx_stock_analysis
 from harns.application.local_runtime import interpretation_model_profile, run_interpretation_model
@@ -15,6 +15,8 @@ from harns.application.study_evidence import (
 )
 from harns.application.study_interpretation import StudyInterpretation
 from harns.application.verification import read_json
+from harns.application.weekday_analysis import POLICY as WEEKDAY_POLICY
+from harns.application.weekday_analysis import inspect_weekday_analysis
 from harns.data.bist_calendar import bist_calendar
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_research import SQLiteResearchStore
@@ -29,13 +31,13 @@ def run_evidence(
         raise ValueError("existing research workspace required")
     lifecycle = SQLiteLifecycleStore(research.path)
     calendar = bist_calendar()
-    service = StudyEvidence(
-        artifacts,
-        SQLiteStudyEvidence(research.path),
-        lambda run_id: inspect_fx_stock_analysis(
-            run_id, artifacts, research, lifecycle, calendar=calendar
-        ),
-    )
+
+    def inspect(run_id: UUID) -> dict[str, Any]:
+        weekday = lifecycle.get(run_id).policy == WEEKDAY_POLICY
+        study = inspect_weekday_analysis if weekday else inspect_fx_stock_analysis
+        return study(run_id, artifacts, research, lifecycle, calendar=calendar)
+
+    service = StudyEvidence(artifacts, SQLiteStudyEvidence(research.path), inspect)
     result: dict[str, Any] | None
     if arguments.command == "commit-study-evidence":
         research.migrate()

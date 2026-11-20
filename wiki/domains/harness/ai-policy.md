@@ -319,11 +319,23 @@ caveats or opposing evidence. Reads reproduce the financial report and compare t
 saved evidence reference with the derived bundle. The original measured assessment
 and lifecycle history retain their identities.
 
-### Local FX-stock interpretation and replay
+### Registered weekday measurement evidence
 
-The local CLI and desktop History accept an explicitly committed descriptive FX-stock
-bundle. HARNS starts an isolated Apple Silicon MLX process and supplies the approved measurements
-and required caveat indexes. The worker loads a private copy of the pinned model
+The same commands and desktop bridge actions commit the registered descriptive weekday
+evidence from a verified completed lifecycle. The policy keeps every summary field of
+both the discovery and holdout periods, with full-pattern matches and positive endpoints
+as supporting rows, failures and nonpositive endpoints as contradicting rows and the
+report warnings, exclusions, selection, outcome and cost policy as required context.
+Verification requires the complete committed bundle. Strict blocked weekday runs cannot
+commit evidence. A review closure keeps the run reproducible, so its evidence and
+interpretation remain readable after closing.
+
+### Local interpretation and replay
+
+The local CLI and desktop bridge accept an explicitly committed descriptive FX-stock
+or weekday bundle; desktop History offers the FX-stock action. HARNS starts an
+isolated Apple Silicon MLX process and supplies the approved measurements and
+required caveat indexes. The worker loads a private copy of the pinned model
 files after HARNS checks every copied file. It checks the recorded Python and
 MLX-LM versions and runs with offline settings and a fixed prompt, schema and
 generation profile.
@@ -338,8 +350,12 @@ uv run --locked harns inspect-study-interpretation --run-id LIFECYCLE_UUID --att
 ```
 
 Successful verification requires each registered measurement, exact decimal
-strings, every required caveat index and a direction that agrees with the measured
-coefficient. Absent correlation yields an explicit unavailable result. The published
+strings, every required caveat index and a policy conclusion derived from the
+measurements. For FX-stock the direction agrees with the measured coefficient, and an
+absent correlation yields an explicit unavailable result. For weekday studies
+(`weekday-study-holdout/1`) `holdout_pattern` is `unavailable` without a completed
+holdout week, `observed` when a holdout week matched the full pattern and
+`not_observed` otherwise; integers stay numbers and fractions stay exact strings. The published
 structure contains the verified claims and a bounded direction summary. Altered
 values, missing caveats, unsupported fields and truncated generation are retained
 as rejected outcomes. Strict source eligibility and the measured assessment remain
@@ -352,7 +368,9 @@ envelope. Replay validates the saved response and its evidence without calling
 the runtime. Repeating the same attempt ID replays that attempt. A reservation
 without an outcome remains unresolved and repeats of its ID do not dispatch it.
 Supply a known UUID when an attempt must be recoverable after interruption.
-Other evidence policies and free-form AI explanations remain open.
+Each attempt records its evidence policy and replays only against that policy.
+Technical, catch-up and disclosure evidence policies and free-form AI explanations
+remain open.
 
 ---
 
@@ -465,15 +483,16 @@ Neither recomputation nor reinterpretation rewrites a completed run. Re-fetching
 A reviewer records disposition and reason/notes separately from the measured assessment. Human rejection cannot rewrite the assessment.
 
 In macOS History, the reviewer selects a disposition and adds a note beneath a
-verified descriptive FX-stock interpretation. The native host requests device-owner
+verified descriptive FX-stock interpretation. The desktop bridge applies the same
+review and closure contract to verified weekday interpretations. The native host requests device-owner
 authentication for that action and records the active macOS account. Each review pins
 the exact interpretation outcome and, when present, the review it supersedes.
 Authentication cancellation leaves the review history intact. The latest 20 reviews
 are inspectable in History without authentication or inference.
 
 The review surface appends a disposition independently of the measured assessment.
-For a pending descriptive FX-stock run, the reviewer can then explicitly close the
-run using its latest verified review. The macOS account recorded on that review
+For a pending descriptive FX-stock or weekday run, the reviewer can then explicitly
+close the run using its latest verified review. The macOS account recorded on that review
 authenticates the closure. SQLite checks the latest review and lifecycle revision
 in the transaction that writes the closing event and updates the run header.
 The event pins a copy of the closing review. Later review notes and dispositions
