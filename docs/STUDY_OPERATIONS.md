@@ -35,16 +35,17 @@ Missing/corrupt evidence retains known identity with explicit UNVERIFIED status.
 - `list_study_operations`: exact offset/limit, at most50 rows; metadata and next_offset, without report HTML.
 - `cancel_study_operation`: exact operation_id; cancels only before the dispatch signal.
 
-These native methods do not expand the local model's read-only tools or the existing
-seven external MCP tools. Status inspection never dispatches a calculation.
+The existing seven external MCP tools remain separate. Local chat uses a validated
+per-message scope over this service; model arguments cannot supply operation identities
+or alter the pinned request. Status inspection never dispatches a calculation.
 
-History discovers operations on startup and Refresh. Check status, Resume study and
+History discovers operations on startup, entry and Refresh. Check status, Resume study and
 Open report remain distinct actions. Known receipts survive refresh failure; reports
 are invalidated when their lifecycle header changes. A completed report not included
 in a metadata page is not labeled unavailable. Existing conversations/cards remain
 in-memory; restart recovery does not reconstruct a transcript or attach prior origins
-to a new conversation. Model-triggered research and full conversation persistence
-remain separate [product tasks](PRODUCT_TODO.md).
+to a new conversation. Configured model actions keep operation cards independently of
+text completion. Full conversation persistence remains a separate [product task](PRODUCT_TODO.md).
 
 ## Storage
 

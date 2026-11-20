@@ -6,15 +6,15 @@ the API accepts no cloud URL, API key, caller-selected executable or filesystem 
 Model selection is restricted to models advertised by the selected local server.
 
 Conversation is separate from verified financial research. Model text does not approve
-evidence, certify numbers or complete human review. The model can request two read-only
-operations: a bounded workspace preview and inspection of an existing research run.
-The backend dispatches only those operations and preserves actual run references.
-Financial writes and calculations remain in the explicit research screens or the
-registered external MCP tool adapter. Prompt restrictions are not a claim that every
-model response has passed numerical or financial-advice verification.
+evidence, certify numbers or complete human review. Read tools provide a bounded workspace
+preview, saved-run inspection and an actual capability catalog. A user-configured study
+scope enables exactly one corresponding weekday or technical action for that message.
+Financial checks and mandatory stage ordering remain in the application recipes, shared
+with the native research forms. Prompt restrictions do not certify generated numerical
+claims or financial-advice compliance.
 
 Requests accept only user/assistant history, at most24 messages and64KiB of text.
-Generation is bounded to512 output tokens, three model turns and four read-only calls.
+Generation is bounded to512 output tokens, three model turns and four tool calls.
 Provider responses are bounded2MiB. Invalid calls, unsupported roles, redirects,
 unadvertised models and malformed responses fail explicitly. Source inspection includes
 the original parameters, caveats and a bounded preview of retained summaries; omitted
@@ -38,7 +38,7 @@ the read-only inspection tool supplies its explicitly bounded measurement previe
 
 Backend-returned run references provide local Open report actions through verified
 inspection. Model-authored Markdown does not create trusted application navigation.
-Actual read-only tool receipts are expandable and bounded. Generated explanations
+Actual tool receipts are expandable and bounded. Generated explanations
 remain unverified, including when their referenced calculation is reproducible.
 
 Accepted snapshot chips open the existing weekday/technical forms. The split and
@@ -48,8 +48,37 @@ submitted source/configuration and assessment; Discuss result selects that saved
 for a follow-up. Blocked calculations stay visibly blocked. Unchanged-request retries
 use the same registered server attempt. Restart recovery and
 explicit saved-operation reconciliation are available in History through
-[durable study operations](STUDY_OPERATIONS.md). Model-triggered financial writes and
-conversation persistence remain separate work under the [product checklist](PRODUCT_TODO.md).
+[durable study operations](STUDY_OPERATIONS.md). Conversation persistence remains separate
+work under the [product checklist](PRODUCT_TODO.md).
+
+## Configured conversational analysis
+
+Analysis is off by default. Select one accepted snapshot, enable one study for the next
+message and fill its start, out-of-sample split, research cutoff and explicit mode.
+Weekday analysis requires a per-side cost in basis points, including zero when intended.
+Technical analysis uses the Python-owned `technical-catalog:1` preset: the current
+TechnicalEventConfig indicator/trend defaults,1/3/5/10-session horizons, volume ratio1.5,
+minimum sample20 and persistence3. The expanded configuration is pinned in the operation.
+Settings are copied per submitted turn and permission resets off after submission.
+Missing settings fail visibly; the model cannot fill them with unacknowledged assumptions.
+
+The optional `study` request contains kind/source/start/split/as_of/descriptive plus
+weekday cost or technical preset, and conversation/turn correlation UUIDs. Python checks
+that its source is the single selected snapshot. `analyze_weekday` or `analyze_technical`
+accepts only an empty object and executes that pinned scope. `get_capabilities` describes
+actual callable tools, read/calculate scope and missing study prerequisites. A single
+backend submission UUID deduplicates repeated action calls within a turn, regardless of
+provider call IDs. User text, model arguments and tool evidence cannot supply execution
+identities, change mode, alter presets or add lifecycle/review authority.
+
+Prepared/completed/uncertain operations emit independent native receipts. Cards remain
+visible when model prose fails or stops, with explicit Check status, Resume study and
+lifecycle-ID Open report actions. History refreshes on entry and discovers durable
+operations after restart. Strict quality blocks retain their blocked assessment;
+descriptive results remain conditional. No model-generated text is a verified explanation.
+The synchronous Python chat method can originate the same scoped action; if its final
+answer fails, recover the durable record in History. Streaming additionally exposes its
+independent receipts before final prose.
 
 ## Streaming and Stop
 
@@ -68,8 +97,12 @@ cancellation wins over late completion. A100ms raw-read cancellation check keeps
 
 Only completed prompt/reply pairs enter subsequent model history. Failed/cancelled
 partial replies stay visibly interrupted and are excluded. Stream events are transient,
-not persisted research or a resumable conversation log. External MCP tools do not expose
-these chat-session operations.
+not a resumable conversation log. Operation receipts are separate: a bounded latest-operation
+map survives text Stop, failure and event-queue overflow and is returned by stream reads.
+Stop and the short durable dispatch signal share an atomic admission guard. Stop before
+dispatch cancels prepared work; Stop after dispatch allows that financial handler to finish
+or reconcile and prohibits subsequent action calls. Financial work runs outside the
+cancellation lock. External MCP tools do not expose these chat-session operations.
 
 ## Managed Apple Silicon runtime
 
@@ -87,7 +120,8 @@ The selected local base-model setup uses `mlx-community/Qwen3.5-4B-4bit`, revisi
 `Qwen/Qwen3.5-4B` revision `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` supplies the
 Apache-2.0 license evidence. This is a base model for local application work, not a
 group-fine-tuned course model or a measured improvement over a baseline. MLX request
-template settings disable thinking to keep the bounded response budget usable.
+template settings disable thinking to keep the bounded response budget usable. Validated
+scope instructions share the single initial system message required by the Qwen template.
 
 Model weights and runtime logs are private generated artifacts outside Git and the
 desktop download. See the official [MLX-LM project](https://github.com/ml-explore/mlx-lm)
