@@ -17,9 +17,11 @@ from harns.application.research import CompletedRun
 from harns.application.snapshots import ArtifactRef, canonical_json
 from harns.storage.errors import PublicationConflict
 from harns.storage.sqlite_connection import _statements, connect, migrate
+from harns.storage.sqlite_context_catalog import SQLiteContextCatalog
 from harns.storage.sqlite_conversations import SQLiteConversationStore
 from harns.storage.sqlite_operations import SQLiteOperationStore
 from harns.storage.sqlite_research import SQLiteResearchStore
+from harns.storage.sqlite_study_evidence import SQLiteStudyEvidence
 from tests.test_weekday_research import inputs
 
 
@@ -236,13 +238,13 @@ def test_populated_sqlite_migration_one_upgrades_without_rewriting_records(tmp_p
         (1, digest),
         (2, "9df92ef264926f9dfde119f00d6873d4024a6e782b857119c3a38fc4c0d92c5c"),
     ]
-    assert [row["version"] for row in rows] == [1, 2, 3, 4, 5, 6]
+    assert [row["version"] for row in rows] == [1, 2, 3, 4, 5, 6, 7]
     assert [row["snapshot_id"] for row in inputs_for_run] == [str(snapshot.snapshot_id)]
     operation = candidate()
     assert SQLiteOperationStore(path).register(operation) == operation
 
 
-@pytest.mark.parametrize("workspace_version", [3, 4, 5])
+@pytest.mark.parametrize("workspace_version", [3, 4, 5, 6])
 def test_migration_preserves_operation_signals_and_conversation_links(
     tmp_path: Path, workspace_version: int
 ) -> None:
@@ -264,6 +266,10 @@ def test_migration_preserves_operation_signals_and_conversation_links(
         (
             "sqlite_disclosure_operations.sql",
             "1f51912b5552e5e07da9072768bffe42eb34e7006a1c1a3061a20e50b4a9af45",
+        ),
+        (
+            "sqlite_fx_context_operations.sql",
+            "bd09d090639e21ec6ef117cb2cd1378a8f9f5e3cb3dd176eeaceaa7ad3f7e587",
         ),
     )
     with closing(sqlite3.connect(path)) as connection, connection:
@@ -318,20 +324,31 @@ def test_migration_preserves_operation_signals_and_conversation_links(
     before = chat.open(conversation_id, 2)
     assert before["turns"][0]["operation_ids"] == [str(r.operation.operation_id) for r in receipts]
     disclosure_ref = canonical_json(prior.to_dict()["configuration"]).decode()
-    if workspace_version == 5:
+    if workspace_version >= 5:
         with connect(path, write=True) as connection:
             connection.execute(
                 "INSERT INTO desktop_disclosure_inputs VALUES (?, ?)",
                 (prior.configuration.digest, disclosure_ref),
             )
 
+    catalog = SQLiteContextCatalog(path)
+    if workspace_version == 6:
+        catalog.add("source_manifest", prior.configuration, None)
+        assert SQLiteStudyEvidence(path).get(uuid4(), "fx-stock", "1") is None
+        with connect(path) as connection:
+            assert (
+                connection.execute("SELECT max(version) FROM schema_migrations").fetchone()[0] == 6
+            )
+
     migrate(path)
 
+    if workspace_version == 6:
+        assert catalog.list("source_manifest") == (prior.configuration,)
     assert [operations.get(r.operation.operation_id) for r in receipts] == receipts
     assert chat.open(conversation_id, 2) == before
     with connect(path) as connection:
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
-        if workspace_version == 5:
+        if workspace_version >= 5:
             assert connection.execute("SELECT ref FROM desktop_disclosure_inputs").fetchone()[
                 0
             ] == (disclosure_ref)

@@ -298,6 +298,29 @@ A verifier does not infer truth from fluent prose or claim to validate every int
 
 `CLAIMS_VERIFIED` records successful verification. When AI is legitimately omitted, its generation/verification stages are recorded as not applicable; data/evidence gates still apply.
 
+### Registered FX-stock measurement evidence
+
+History can commit the registered descriptive FX-stock evidence from a verified
+completed lifecycle. The policy binds supporting and contradicting quadrant counts,
+the available correlation and its limits to the exact report, stock snapshot, FX
+context, analysis interval and clock assumptions. Observed news and speech remain
+separate. A strict blocked report cannot commit measurement evidence.
+
+```sh
+uv run --locked harns commit-study-evidence --run-id LIFECYCLE_UUID
+uv run --locked harns inspect-study-evidence --run-id LIFECYCLE_UUID
+uv run --locked harns verify-study-claims --run-id LIFECYCLE_UUID --proposal claims.json
+```
+
+The commit and inspect responses include an exact structured proposal suitable for
+checking the contract. Verification rejects changed claims, evidence identities,
+values, units, dates, source references, measurement locators and omitted required
+caveats or opposing evidence. Reads reproduce the financial report and compare the
+saved evidence reference with the derived bundle. The original measured assessment
+and lifecycle history retain their identities. This step validates typed statements.
+Free-form and model-generated explanation publication requires its own controlled
+runtime and model provenance record.
+
 ---
 
 ## 15. Data Quality Gates

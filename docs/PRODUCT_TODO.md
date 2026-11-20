@@ -199,6 +199,12 @@ The controlled EREGL/CBRT replay preserves 660 complete pairs and 13 exclusions.
 **Closes when:** modified numbers, omitted contradictions, stage skips, forged roles and stale/future context are rejected; measured assessment cannot be overwritten by review; replay preserves source/result/model/policy identity. Remaining strategy/risk gaps have real acceptance evidence or explicitly recorded external blocks.
 **Dependencies:** T09–T11 and existing owning contracts in `AI_AND_HARNESS.md`/research policy. Split this packet into focused implementation plans before coding.
 
+The first slice commits versioned supporting and contradicting FX-stock measurements
+and verifies an exact structured proposal against that saved evidence. It covers the
+actual retained EREGL descriptive report. Other evidence policies, authenticated
+review, model-output provenance and publication, episodic replay and remaining
+strategy/risk evaluation are separate open work.
+
 ## Packet 5 — Group model and external-client delivery
 
 ### T13 — Training data, baseline and held-out evaluation

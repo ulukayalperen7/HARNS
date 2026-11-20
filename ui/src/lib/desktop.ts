@@ -123,6 +123,44 @@ export type HarnessRun = JsonObject & { run_id: string; state: string }
 export type ResearchView = JsonObject & { run: HarnessRun; result: JsonObject | null; analytical_state: string | null }
 export type LifecycleEvent = { command: { target: string; at: string; actor_role: string; actor_id: string; skip_reason: string | null }; before: HarnessRun; after: HarnessRun }
 export type ResearchReport = { view: ResearchView; report_html: string; events: LifecycleEvent[] }
+export type StudyEvidenceRow = {
+  evidence_id: string
+  claim_id: string
+  value: string | number
+  unit: string
+  period: { start: string; end: string }
+  sample_count: number
+  source_refs: {
+    report: ArtifactReference
+    financial_run_id: string
+    stock_snapshot_id: string
+    macro_context: ArtifactReference
+    calendar: { calendar_id: string; digest: string; artifact: ArtifactReference }
+  }
+  artifact_locator: string
+  role: "supporting" | "contradicting" | "context"
+  label: string
+}
+export type StoredStudyEvidence = {
+  binding: {
+    run_id: string
+    policy_id: string
+    policy_version: string
+    evidence: ArtifactReference
+    selected_at: string
+  }
+  bundle: {
+    bundle_id: string
+    run_id: string
+    policy_id: string
+    policy_version: string
+    hypothesis_id: string
+    as_of: string
+    evidence: StudyEvidenceRow[]
+    caveats: { caveat_id: string; label: string; artifact_locator: string | null }[]
+    proposal: JsonObject
+  }
+}
 export type MeasurementFilters = { family: string | null; cohort: string | null; period: string | null; horizon: number | null }
 export type MeasurementSource = {
   status: "available" | "blocked" | "unavailable"
@@ -271,6 +309,8 @@ export interface DesktopBridge {
   start_weekday(payload: { attempt_id: string; request: WeekdayRequest }): Promise<DesktopEnvelope<ResearchReport>>
   start_technical(payload: { attempt_id: string; request: TechnicalRequest }): Promise<DesktopEnvelope<ResearchReport>>
   inspect_run(run_id: string): Promise<DesktopEnvelope<ResearchReport>>
+  get_study_evidence?(payload: { run_id: string }): Promise<DesktopEnvelope<StoredStudyEvidence | null>>
+  commit_study_evidence?(payload: { run_id: string }): Promise<DesktopEnvelope<StoredStudyEvidence>>
   get_measurement_catalog(payload: { run_id: string }): Promise<DesktopEnvelope<MeasurementCatalog>>
   get_measurement_summaries(payload: { run_id: string; report_digest: string; filters: MeasurementFilters; offset: number; limit: number }): Promise<DesktopEnvelope<MeasurementPage>>
   review_scenario(payload: { attempt_id: string; source_run_id: string; kind: ScenarioKind; as_of: string; descriptive: boolean }): Promise<DesktopEnvelope<ResearchReport>>

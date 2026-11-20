@@ -68,6 +68,7 @@ from harns.application.scenario_recipes import (
 )
 from harns.application.scenario_sources import read_scenario_source
 from harns.application.snapshots import ArtifactRef, canonical_json, publish_acquisition
+from harns.application.study_evidence import ClaimVerificationError, StudyEvidence
 from harns.application.study_operations import StudyOperations
 from harns.application.technical_analysis import (
     inspect_technical_analysis,
@@ -100,6 +101,7 @@ from harns.storage.sqlite_disclosures import SQLiteDisclosureCatalog
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_operations import SQLiteOperationStore
 from harns.storage.sqlite_research import SQLiteResearchStore
+from harns.storage.sqlite_study_evidence import SQLiteStudyEvidence
 from harns.storage.sqlite_workspace import (
     ASSET_SNAPSHOT_LIMIT,
     WORKSPACE_RUN_LIMIT,
@@ -152,6 +154,8 @@ def _error(error: Exception) -> dict[str, Any]:
         code, message = "invalid_asset_history", str(error)
     elif isinstance(error, MeasurementQueryError):
         code, message = "invalid_measurement_query", str(error)
+    elif isinstance(error, ClaimVerificationError):
+        code, message = "claim_verification_failed", str(error)
     elif isinstance(error, PublicationConflict) or (
         isinstance(error, ValueError) and "conflict" in str(error)
     ):
@@ -215,6 +219,11 @@ class DesktopAPI:
             self._lifecycle,
             self._research,
             calendar=self._calendar,
+        )
+        self._study_evidence = StudyEvidence(
+            self._artifacts,
+            SQLiteStudyEvidence(database),
+            lambda run_id: self._verified_view(run_id)[0],
         )
         self._capture_lock = Lock()
         self._mcp_command = mcp_command
@@ -847,6 +856,33 @@ class DesktopAPI:
                     "report_html": html,
                     "events": [event.to_dict() for event in events],
                 },
+            }
+        except Exception as error:
+            return _error(error)
+
+    def commit_study_evidence(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            request = require_fields(payload, {"run_id"})
+            return {"ok": True, "data": self._study_evidence.commit(_uuid(request["run_id"]))}
+        except Exception as error:
+            return _error(error)
+
+    def get_study_evidence(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            request = require_fields(payload, {"run_id"})
+            return {"ok": True, "data": self._study_evidence.get(_uuid(request["run_id"]))}
+        except Exception as error:
+            return _error(error)
+
+    def verify_study_claims(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            request = require_fields(payload, {"run_id", "proposal"})
+            return {
+                "ok": True,
+                "data": self._study_evidence.verify(_uuid(request["run_id"]), request["proposal"]),
             }
         except Exception as error:
             return _error(error)
