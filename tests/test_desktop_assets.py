@@ -192,6 +192,35 @@ def test_watchlist_persists_by_workspace_and_can_be_updated_idempotently(tmp_pat
     assert api.get_asset_catalog()["data"]["watched_symbols"] == ["THYAO"]
 
 
+def test_market_filter_save_open_retry_and_remove_preserve_workspace_state(tmp_path: Path) -> None:
+    workspace = tmp_path / "workspace"
+    api = DesktopAPI(workspace)
+    selected = {"name": "Bankalar", "query": "Banks", "saved_prices": True, "watchlist_only": False}
+    assert api.get_asset_catalog()["data"]["saved_filters"] == []
+    assert api.save_market_filter(selected | {"name": " Bankalar "}) == {
+        "ok": True,
+        "data": selected,
+    }
+    assert api.save_market_filter(selected)["ok"]
+    assert not api.save_market_filter(selected | {"watchlist_only": True})["ok"]
+    assert not api.save_market_filter(selected | {"saved_prices": 0})["ok"]
+    assert not api.save_market_filter(selected | {"name": " "})["ok"]
+    assert not api.save_market_filter(selected | {"query": "x" * 81})["ok"]
+    assert not api.remove_market_filter({"name": "Bankalar", "path": "/tmp"})["ok"]
+
+    reopened = DesktopAPI(workspace)
+    assert reopened.get_asset_catalog()["data"]["saved_filters"] == [selected]
+    assert DesktopAPI(tmp_path / "other").get_asset_catalog()["data"]["saved_filters"] == []
+    for count in range(19):
+        assert reopened.save_market_filter(selected | {"name": f"Filter {count}"})["ok"]
+    assert not reopened.save_market_filter(selected | {"name": "Too many"})["ok"]
+    assert len(reopened.get_asset_catalog()["data"]["saved_filters"]) == 20
+    assert reopened.remove_market_filter({"name": "Bankalar"})["ok"]
+    assert reopened.remove_market_filter({"name": "Bankalar"})["ok"]
+    assert reopened.save_market_filter(selected | {"name": "Replacement"})["ok"]
+    assert selected not in api.get_asset_catalog()["data"]["saved_filters"]
+
+
 def test_catalog_and_asset_sources_are_exact_bounded_and_link_saved_studies(tmp_path: Path) -> None:
     api = DesktopAPI(tmp_path)
     catalog = api.get_asset_catalog()["data"]

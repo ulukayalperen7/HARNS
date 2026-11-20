@@ -7,8 +7,9 @@ export type WorkspacePage = "sources" | "study" | "history" | "workspace"
 export type ScenarioKind = "catch-up" | "weekday" | "technical-events" | "disclosure-reaction" | "fx-stock"
 export type Snapshot = { snapshot_id: string; symbol: string; start: string; end_exclusive: string; row_count: number; rejected: boolean; diagnostics: { code: string; severity: string; session_date: string | null }[]; quarantine_available: boolean; parent_snapshot_id: string | null; provider: string | null; source: string | null; fetched_at: string | null; price_unit?: string | null; currency?: string | null }
 export type Asset = { symbol: string; sector_label: string }
-export type AssetCatalog = { assets: Asset[]; selection_semantics: string; symbols_with_prices: string[]; watched_symbols: string[] }
+export type AssetCatalog = { assets: Asset[]; selection_semantics: string; symbols_with_prices: string[]; watched_symbols: string[]; saved_filters: MarketFilter[] }
 export type AssetWatch = { symbol: string; watched: boolean }
+export type MarketFilter = { name: string; query: string; saved_prices: boolean; watchlist_only: boolean }
 export type AssetStudy = { run_id: string; snapshot_id: string; kind: ScenarioKind; assessment: string | null; as_of: string }
 export type AssetSources = { snapshots: Snapshot[]; studies: AssetStudy[]; snapshot_limit: number; study_scan_limit: number }
 export type AssetRange = { start: string; as_of: string }
@@ -339,6 +340,8 @@ export interface DesktopBridge {
   get_workspace(): Promise<DesktopEnvelope<Workspace>>
   get_asset_catalog(): Promise<DesktopEnvelope<AssetCatalog>>
   set_asset_watched(payload: AssetWatch): Promise<DesktopEnvelope<AssetWatch>>
+  save_market_filter(payload: MarketFilter): Promise<DesktopEnvelope<MarketFilter>>
+  remove_market_filter(payload: { name: string }): Promise<DesktopEnvelope<{ name: string }>>
   get_asset_sources(payload: { symbol: string }): Promise<DesktopEnvelope<AssetSources>>
   get_asset_history(payload: AssetHistoryRequest): Promise<DesktopEnvelope<AssetHistory>>
   start_weekday(payload: { attempt_id: string; request: WeekdayRequest }): Promise<DesktopEnvelope<ResearchReport>>

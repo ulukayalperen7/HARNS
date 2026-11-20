@@ -41,6 +41,9 @@ bars after the inclusive cutoff. Comparisons align on the same effective calenda
 compatible units and price basis. The chart identifies whether each schedule comes
 from the retained capture or the installed calendar.
 
+Markets can save a named combination of search text, the price-availability filter
+and the watchlist filter. Select its name to apply it to the current workspace catalog.
+
 Markets uses the declared course cohort. When the chart's calendar differs from the
 installed one, the chart keeps its retained schedule and the study shortcut is disabled.
 The study form asks for its sample split and mode.

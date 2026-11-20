@@ -1,7 +1,7 @@
 """Bounded stored-record catalog for the local desktop workspace."""
 
 import json
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from uuid import UUID
 
@@ -12,6 +12,15 @@ from harns.storage.sqlite_connection import connect, database_path
 
 ASSET_SNAPSHOT_LIMIT = 20
 WORKSPACE_RUN_LIMIT = 100
+MARKET_FILTER_LIMIT = 20
+
+
+@dataclass(frozen=True)
+class MarketFilter:
+    name: str
+    query: str
+    saved_prices: bool
+    watchlist_only: bool
 
 
 def snapshot_projection(manifest: SnapshotManifest) -> dict[str, object]:
@@ -72,6 +81,54 @@ class SQLiteWorkspaceCatalog:
                 )
             else:
                 connection.execute("DELETE FROM watchlist WHERE symbol = ?", (symbol,))
+
+    def market_filters(self) -> list[MarketFilter]:
+        with connect(self._path) as connection:
+            rows = connection.execute(
+                "SELECT name, query, saved_prices, watchlist_only "
+                "FROM market_filters ORDER BY name COLLATE NOCASE, name LIMIT ?",
+                (MARKET_FILTER_LIMIT,),
+            ).fetchall()
+        return [
+            MarketFilter(
+                row["name"], row["query"], bool(row["saved_prices"]), bool(row["watchlist_only"])
+            )
+            for row in rows
+        ]
+
+    def save_market_filter(self, selected: MarketFilter) -> None:
+        values = (
+            selected.name,
+            selected.query,
+            int(selected.saved_prices),
+            int(selected.watchlist_only),
+        )
+        with connect(self._path, write=True) as connection:
+            retained = connection.execute(
+                "SELECT name, query, saved_prices, watchlist_only "
+                "FROM market_filters WHERE name = ?",
+                (selected.name,),
+            ).fetchone()
+            if retained is not None:
+                if tuple(retained) == values:
+                    return
+                raise ValueError(
+                    "Choose a different name or remove the saved filter with this name."
+                )
+            if (
+                connection.execute("SELECT count(*) FROM market_filters").fetchone()[0]
+                >= MARKET_FILTER_LIMIT
+            ):
+                raise ValueError(f"Remove a filter before saving more than {MARKET_FILTER_LIMIT}.")
+            connection.execute(
+                "INSERT INTO market_filters (name, query, saved_prices, watchlist_only) "
+                "VALUES (?, ?, ?, ?)",
+                values,
+            )
+
+    def remove_market_filter(self, name: str) -> None:
+        with connect(self._path, write=True) as connection:
+            connection.execute("DELETE FROM market_filters WHERE name = ?", (name,))
 
     def price_symbols(self, provider_symbols: tuple[str, ...]) -> set[str]:
         with connect(self._path) as connection:

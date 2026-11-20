@@ -89,6 +89,9 @@ Migration 10 adds the workspace watchlist. A toggle saves or removes one
 BIST cohort symbol in a short transaction. The watchlist is included in the
 same SQLite backup as the workspace.
 
+Migration 11 adds named Markets filters. Each stores the directory query and
+the saved-prices and watchlist toggles. Up to 20 filters can be saved per workspace.
+
 ## Desktop presentation
 
 The React/TypeScript interface and native launcher live under `ui/`. Python owns the

@@ -238,7 +238,7 @@ def test_populated_sqlite_migration_one_upgrades_without_rewriting_records(tmp_p
         (1, digest),
         (2, "9df92ef264926f9dfde119f00d6873d4024a6e782b857119c3a38fc4c0d92c5c"),
     ]
-    assert [row["version"] for row in rows] == list(range(1, 11))
+    assert [row["version"] for row in rows] == list(range(1, 12))
     assert [row["snapshot_id"] for row in inputs_for_run] == [str(snapshot.snapshot_id)]
     operation = candidate()
     assert SQLiteOperationStore(path).register(operation) == operation
@@ -402,7 +402,7 @@ def test_invalid_migration_history_preserves_registered_operation(
         if change == "gap":
             connection.execute("DELETE FROM schema_migrations WHERE version = 1")
         elif change == "future":
-            connection.execute("INSERT INTO schema_migrations VALUES (11, 'future')")
+            connection.execute("INSERT INTO schema_migrations VALUES (12, 'future')")
         else:
             connection.execute("UPDATE schema_migrations SET digest = 'invalid' WHERE version = 2")
     with pytest.raises(ValueError, match="version|checksum"):

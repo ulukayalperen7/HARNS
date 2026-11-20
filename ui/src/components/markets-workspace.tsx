@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react"
 import { ArrowRight, Database, FlaskConical, MessageSquare, Search, Star } from "lucide-react"
 import { AssetHistoryView } from "@/components/asset-history"
+import { SavedMarketFilters } from "@/components/saved-market-filters"
 import {
   desktopError, getDesktopBridge, onDesktopReady, unwrapDesktop,
   type Asset, type AssetCatalog, type AssetHistory, type AssetHistoryRequest, type AssetRange,
-  type AssetSources, type AssetStudy, type Snapshot,
+  type AssetSources, type AssetStudy, type MarketFilter, type Snapshot,
 } from "@/lib/desktop"
 import "./markets-workspace.css"
 
@@ -104,10 +105,14 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
   const assets = data?.assets ?? []
   const savedSymbols = new Set(data?.symbols_with_prices)
   const watched = new Set(data?.watched_symbols)
-  const search = searchText(query.trim())
-  const filtered = assets.filter(asset => (!savedOnly || savedSymbols.has(asset.symbol))
-    && (!watchlistOnly || watched.has(asset.symbol))
-    && searchText(`${asset.symbol} ${asset.sector_label}`).includes(search))
+  function matchingAssets(criteria: Omit<MarketFilter, "name">) {
+    const search = searchText(criteria.query.trim())
+    return assets.filter(asset => (!criteria.saved_prices || savedSymbols.has(asset.symbol))
+      && (!criteria.watchlist_only || watched.has(asset.symbol))
+      && searchText(`${asset.symbol} ${asset.sector_label}`).includes(search))
+  }
+  const criteria = { query, saved_prices: savedOnly, watchlist_only: watchlistOnly }
+  const filtered = matchingAssets(criteria)
   const asset = assets.find(item => item.symbol === symbol)
 
   async function toggleWatch(ticker: string) {
@@ -154,12 +159,29 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
       {assets.length > 0 && <label className="market-search">
         <Search size={15} aria-hidden="true" />
         <span className="screen-reader-only">Search ticker or sector</span>
-        <input type="search" placeholder="Search ticker or sector" value={query} onChange={event => setQuery(event.target.value)} />
+        <input type="search" maxLength={80} placeholder="Search ticker or sector" value={query} onChange={event => setQuery(event.target.value)} />
       </label>}
       {assets.length > 0 && <label className="market-saved-filter">
         <input type="checkbox" checked={savedOnly} onChange={event => setSavedOnly(event.target.checked)} />
         With saved prices <span>{savedSymbols.size}</span>
       </label>}
+      {assets.length > 0 && <SavedMarketFilters filters={data?.saved_filters ?? []} current={criteria}
+        onApply={filter => {
+          setQuery(filter.query)
+          setSavedOnly(filter.saved_prices)
+          setWatchlistOnly(filter.watchlist_only)
+          const results = matchingAssets(filter)
+          if (results.length && !results.some(item => item.symbol === symbol)) setSymbol(results[0].symbol)
+        }}
+        onSaved={filter => setCatalog(current => current && "data" in current ? {
+          data: { ...current.data, saved_filters: [
+            ...(current.data.saved_filters ?? []).filter(item => item.name !== filter.name), filter,
+          ].sort((a, b) => a.name.localeCompare(b.name)) },
+        } : current)}
+        onRemoved={name => setCatalog(current => current && "data" in current ? {
+          data: { ...current.data, saved_filters: current.data.saved_filters.filter(item => item.name !== name) },
+        } : current)}
+      />}
       {watchError && <p role="alert" className="market-error">{watchError}</p>}
       {filtered.length > 0 && <ul className="market-instruments">{filtered.map(item => <li key={item.symbol}>
         <button className="market-instrument-select" type="button" aria-pressed={symbol === item.symbol} onClick={() => setSymbol(item.symbol)}>
