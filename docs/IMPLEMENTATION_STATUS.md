@@ -1,9 +1,8 @@
 # Course implementation status
 
-This is the current execution checklist. The user requests continuous implementation of
-the full course scope, deterministic workflows before model work, local MLX-LM training
-and offline final inference. The native desktop uses the existing React/TypeScript UI
-with a Python webview shell. Application/domain modules stay independent of presentation.
+The course scope covers deterministic workflows, local MLX-LM training and offline
+inference. The native desktop uses React/TypeScript with a Python webview shell.
+Application and domain modules stay independent of presentation.
 
 ## Implemented foundations
 
@@ -62,9 +61,9 @@ originates a new study from retained snapshots with a standalone report and resu
 financial publication. The [HARNS-owned runtime design](HARNS_HARNESS.md) stages domain
 recipes, evidence/review, the local-model loop and external coding-agent clients. LLM
 training remains separate. Deterministic source coverage and acceptance gates persist.
-External source approval, historical vintages and comparability cannot be inferred to make
-reports pass. [Native desktop weekday delivery](DESKTOP_APP.md) has an executed frozen
-macOS arm64 UI proof; verified model/workflow integration and broader scenario UI coverage remain open.
+External source approval, historical vintages and comparability remain independent
+acceptance requirements. [Native desktop delivery](DESKTOP_APP.md) includes a frozen
+macOS arm64 weekday UI proof and controlled origination for the supported scenarios.
 
 [Local SQLite storage](SQLITE_STORAGE.md) supports immutable snapshot/result publication,
 transactional lifecycle history and the same research/inspection commands without a
@@ -75,7 +74,11 @@ inspection are implemented. Markets opens the 30-stock declared course catalog a
 charts retained sources with explicit date ranges, quality markers and links into research.
 Chat, Sources, New study, History and Settings share the same workspace.
 Local chat uses runtime SSE, incremental native-bridge delivery, Stop and completed-only model history. Actual MLX streaming and cancellation are verified; model claims remain unverified.
-The frozen macOS arm64 weekday UI workflow is verified; signed/notarized distribution and other-platform builds remain unverified.
+History commits and reopens typed supporting and contradicting FX-stock measurements.
+The [structured claim verifier](AI_AND_HARNESS.md) checks exact values, provenance and
+required caveats against that saved evidence. This policy covers descriptive FX-stock
+studies. Model-output provenance and publication, other evidence policies, and
+authenticated human review remain open.
 
 ## Capability status
 
@@ -91,13 +94,13 @@ remaining source/model gates; it is not a second task-completion checklist.
 | 4 | Scenario completion | Stored indicators, exact frozen course peers and complete22-family causal technical catalogue implemented; historical identity bindings, integrated fundamentals/macro and four complete reports pending |
 | 5 | Statistical evaluation | Wilson/Holm primitives, technical IS/OOS censoring/nominal bounds/nonoverlap sensitivity, catch-up chronology, reproduced strategy Newey–West diagnostics and prior index trend/volatility groups implemented; other scenario inference and full market-regime validation pending |
 | 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer B, temporal C, macro D, buy-and-hold, A/index, reproduced-ledger diagnostics and fixed-capital sleeve aggregation implemented; actual C/D evidence remains blocked, E, shared portfolio risk rules and full market-regime validation pending |
-| 7 | Harness and MCP | In-process pinned tools, context admission audit, transactional lifecycle journal, five retained-scenario reviews and controlled FX-stock, disclosure reaction, catch-up, weekday and technical origination implemented. Scoped local conversational analysis and stdio MCP are available. Authenticated permissions, committed evidence and verified AI explanations are pending. |
+| 7 | Harness and MCP | In-process pinned tools, context admission audit, transactional lifecycle journal, five retained-scenario reviews and controlled FX-stock, disclosure reaction, catch-up, weekday and technical origination implemented. Scoped local conversational analysis and stdio MCP are available. Descriptive FX-stock evidence commitment and exact structured-claim verification are implemented. Authenticated permissions and verified AI explanation publication remain open. |
 | 8 | Review and memory | Pending: append-only human review/events and temporal/episodic/procedural evidence with replay |
 | 9 | Local LLM data/evaluation | Pending: document/time-aware splits, held-out permutations, numerical/tool/rule metrics, unchanged base-model baseline |
 | 10 | Local fine-tuning | Isolated local MLX inference runtime and pinned base weights installed; training data, measured LoRA pilot and base-versus-tuned results pending |
 | 11 | End-to-end experiments | Pending: separate strategy/model/harness comparisons, offline integration and unseen-question checks |
 | 12 | Delivery | Source-pinned four-scenario/performance stored views, coverage diagnostics and packaged data dictionary implemented; full source coverage/complete scenario claims, technical report, live demo and submission remain pending |
-| 13 | Desktop application | Bounded native bridge and frozen macOS arm64 weekday UI workflow verified; DMG integrity and mounted empty-workspace startup verified; signing/notarization, other-platform builds, multi-source/disclosure origination and verified model/workflow integration remain open |
+| 13 | Desktop application | Bounded native bridge, weekday UI, controlled multi-source and disclosure origination, and retained FX-stock evidence in History verified. Frozen macOS arm64 DMG integrity and mounted empty-workspace startup verified. Signing, notarization, other-platform builds and verified AI explanation publication remain open. |
 
 ## Source and completion gates
 
