@@ -12,6 +12,7 @@ from psycopg.types.json import Jsonb
 
 from harns.application.research import CompletedRun
 from harns.application.snapshots import SnapshotManifest
+from harns.domain.reference import identifier
 from harns.storage.errors import PublicationConflict as PublicationConflict
 
 
@@ -35,18 +36,20 @@ class PostgresResearchStore:
             )
             connection.execute("""CREATE TABLE IF NOT EXISTS schema_migrations (
                 version integer PRIMARY KEY, digest text NOT NULL)""")
+            migrations = []
             for version, filename in enumerate(
-                ("schema.sql", "research.sql", "lifecycle.sql"), start=1
+                ("schema.sql", "research.sql", "lifecycle.sql", "operations.sql"), start=1
             ):
                 migration = files("harns.storage").joinpath(filename).read_text()
                 digest = sha256(migration.encode()).hexdigest()
-                existing = connection.execute(
-                    "SELECT digest FROM schema_migrations WHERE version = %s", (version,)
-                ).fetchone()
-                if existing is not None:
-                    if existing[0] != digest:
-                        raise ValueError("migration checksum mismatch")
-                    continue
+                migrations.append((version, digest, migration))
+            existing = connection.execute(
+                "SELECT version, digest FROM schema_migrations ORDER BY version"
+            ).fetchall()
+            expected = [(version, digest) for version, digest, _ in migrations]
+            if existing != expected[: len(existing)] or len(existing) > len(expected):
+                raise ValueError("migration version or checksum mismatch")
+            for version, digest, migration in migrations[len(existing) :]:
                 connection.execute(migration)
                 connection.execute(
                     "INSERT INTO schema_migrations (version, digest) VALUES (%s, %s)",
@@ -141,3 +144,14 @@ class PostgresResearchStore:
         if row is None:
             raise KeyError("unknown research run")
         return CompletedRun.from_dict(row["record"])
+
+    def find_run_attempt(self, attempt_id: UUID) -> CompletedRun | None:
+        identifier(attempt_id)
+        with psycopg.connect(self.dsn, row_factory=dict_row) as connection:
+            row = connection.execute(
+                sql.SQL("SELECT record FROM {}.completed_runs WHERE attempt_id = %s").format(
+                    sql.Identifier(self.schema)
+                ),
+                (attempt_id,),
+            ).fetchone()
+        return None if row is None else CompletedRun.from_dict(row["record"])

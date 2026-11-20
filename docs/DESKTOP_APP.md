@@ -8,10 +8,15 @@ HARNS uses a React/TypeScript research client in HARNS-UI and a Python pywebview
 
 - **Sources:** acquire actual BIST equity prices, inspect retained snapshots and diagnostics, and explicitly derive missing-OHLC exclusions from eligible rejected captures. The original stays retained. No prices are imputed and historical source eligibility is not approved.
 - **New study:** originate a controlled weekday or full-catalogue technical request from a usable retained snapshot, or run a registered review of an existing catch-up, weekday, technical-events, disclosure-reaction or FX-stock calculation. A retained review verifies the original calculation; it does not originate a new one.
-- **Research history:** search actual saved runs, inspect their verified lifecycle events, quality/risk outcomes and source-linked report. Reports display in a sandboxed iframe.
+- **Research history:** discover and reconcile durable study operations after restart, search saved runs and inspect their verified lifecycle events, quality/risk outcomes and source-linked report. Reports display in a sandboxed iframe.
 - **Workspace:** inspect local runtime capability information. Local model and [MCP client configuration](MCP_CLIENTS.md) are available; authenticated human-review closure remains unavailable.
 
 One mounted controller preserves request identity and state through navigation. Forms validate dates, source bounds and costs before submission; Python validates again. Unknown write outcomes retain their attempt identity for retry. A failed list refresh cannot turn an already successful publication into a failed write.
+
+Weekday/technical forms register immutable server-owned operation identities before
+execution. History provides paged discovery, read-only status checks and explicit
+resume using pinned inputs. See [durable study operations](STUDY_OPERATIONS.md) for
+dispatch/cancel, receipt identity, migration and terminal-state contracts.
 
 ## Local persistence
 
@@ -32,6 +37,11 @@ The native chat adapter additionally exposes local runtime status, conversation,
 | `start_weekday(payload)` | Exactly `attempt_id`, strict `request`; delegates controlled origination and returns verified view, report HTML and lifecycle events. |
 | `review_scenario(payload)` | Exactly `attempt_id`, `source_run_id`, `kind`, exact `as_of`, boolean `descriptive`; delegates registered retained-scenario control. |
 | `inspect_run(run_id)` | UUID of a supported retained-review, technical or weekday lifecycle; verifies the result and actual lifecycle events without publication. |
+| `prepare_study_operation(payload)` | Exact submission_id, kind, request and origin; registers pinned inputs without executing. |
+| `execute_study_operation(payload)` | Exact operation_id; executes or reconciles that saved operation. |
+| `get_study_operation(payload)` | Exact operation_id; reads authoritative operation/lifecycle/financial receipts and report where available. |
+| `list_study_operations(payload)` | Exact offset/limit, at most50 records per metadata page, with next_offset. |
+| `cancel_study_operation(payload)` | Exact operation_id; cancels only before dispatch, never cancels dispatched financial work. |
 
 Requests are bounded64KiB JSON with strict keys/types and nonzero UUIDs. Responses use `ok/data` or sanitized `ok:false/error` envelopes. Service attributes stay private. No arbitrary SQL, shell, paths, roles, policy changes or general method dispatch are exposed. Financial methods do not invoke a model; the separate chat methods own bounded local inference. Matching attempts preserve retry semantics; changed inputs conflict. Inspection retains unsupported-state and integrity failures rather than manufacturing a successful result.
 

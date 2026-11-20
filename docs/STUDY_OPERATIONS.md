@@ -1,0 +1,55 @@
+# Durable study operations
+
+Weekday and technical desktop forms register a durable operation before execution.
+The server assigns an operation UUID and a separate lifecycle creation-attempt UUID.
+A caller submission UUID deduplicates registration; changed kind, canonical request
+or origin conflicts. Origin is null or exactly conversation/turn/handoff UUIDs.
+The configuration artifact pins the actual source manifest, request, recipe
+name/version/namespace and calendar identity/digest.
+
+## Execution and recovery
+
+Immutable operation and signal tables exist in SQLite and PostgreSQL. A single
+dispatch-or-cancel signal arbitrates the pre-dispatch race in a short transaction.
+Cancellation after dispatch is rejected with instructions to reconcile the same
+operation. Text-generation Stop does not roll back or cancel dispatched financial work.
+
+Dispatch does not certify a live worker. An interrupted outcome is labeled
+NEEDS_RECONCILIATION. Explicit resume uses the saved server attempt and pinned inputs,
+through the existing idempotent study handler. Repeated execution can repeat CPU work
+but publishes one retained result for that attempt. No scheduler or automatic restart
+execution is installed. Incompatible source, recipe or calendar changes block execution.
+
+The lifecycle run and financial calculation have different IDs and attempt IDs.
+Financial attempts derive from the lifecycle run and pinned recipe namespace. A direct
+attempt lookup exposes a financial publication committed before lifecycle acknowledgement,
+including when the lifecycle independently becomes terminal. Recovery preserves terminal
+states and reports retained financial references separately; it never revives a stopped run.
+Missing/corrupt evidence retains known identity with explicit UNVERIFIED status.
+
+## Native interface
+
+- `prepare_study_operation`: exact submission_id, kind, request and origin; returns the saved binding without dispatch.
+- `execute_study_operation`: exact operation_id; executes/reconciles that binding.
+- `get_study_operation`: exact operation_id; reads status and an integrity-checked lifecycle report where available.
+- `list_study_operations`: exact offset/limit, at most50 rows; metadata and next_offset, without report HTML.
+- `cancel_study_operation`: exact operation_id; cancels only before the dispatch signal.
+
+These native methods do not expand the local model's read-only tools or the existing
+seven external MCP tools. Status inspection never dispatches a calculation.
+
+History discovers operations on startup and Refresh. Check status, Resume study and
+Open report remain distinct actions. Known receipts survive refresh failure; reports
+are invalidated when their lifecycle header changes. A completed report not included
+in a metadata page is not labeled unavailable. Existing conversations/cards remain
+in-memory; restart recovery does not reconstruct a transcript or attach prior origins
+to a new conversation. Model-triggered research and full conversation persistence
+remain separate [product tasks](PRODUCT_TODO.md).
+
+## Storage
+
+SQLite migration2 adds operation tables while preserving migration1 bytes and checksum.
+PostgreSQL migration4 follows the existing three migrations. Both runners validate the
+ordered checksum prefix and reject missing, changed or unknown migrations. Calculations
+run outside metadata transactions. Keep database and immutable artifacts together using
+the [consistent backup guidance](SQLITE_STORAGE.md).

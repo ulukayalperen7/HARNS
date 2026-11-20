@@ -42,14 +42,17 @@ Schema initialization is transactional and checksum pinned. Network filesystem w
 are outside this profile; keep the database, WAL state and referenced artifacts together
 when backing up. Use SQLite backup mechanisms rather than copying a live database alone.
 
+Ordered migration2 adds immutable study-operation bindings and dispatch/cancel signals.
+Migration1 bytes and checksum remain pinned. Existing databases upgrade atomically;
+unknown, missing or changed migration prefixes are rejected. See
+[operation recovery](STUDY_OPERATIONS.md) for the shared SQLite/PostgreSQL contract.
+
 ## Desktop presentation
 
 The existing React/TypeScript interface is kept in the separate HARNS-UI project. Python
 owns financial services and SQLite. The [native desktop application](DESKTOP_APP.md)
-exposes four bounded operations for workspace listing, price capture, controlled weekday
-origination and verified inspection/reporting. Its frozen macOS arm64 weekday workflow
-is verified; live native provider capture, signed/notarized distribution and other-platform
-builds remain unverified. Other UI pages are illustrative; no LLM is connected.
+exposes bounded financial services and durable operation recovery. The desktop document
+owns the current verified interface, local-model and distribution capabilities and limits.
 
 ## Performance
 

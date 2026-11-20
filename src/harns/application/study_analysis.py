@@ -61,7 +61,7 @@ def _attempt(recipe: StudyRecipe[Any], run: HarnessRun, step: str) -> UUID:
     return uuid5(run.run_id, recipe.namespace + ":" + step)
 
 
-def _configuration[RequestT: StudyRequest](
+def study_configuration[RequestT: StudyRequest](
     recipe: StudyRecipe[RequestT],
     request: RequestT,
     snapshot: SnapshotManifest,
@@ -284,7 +284,7 @@ def start_study_analysis[RequestT: StudyRequest](
     identifier(attempt_id)
     inputs = recipe.prepare(request, artifacts, research, calendar)
     configuration = retain_verified(
-        _configuration(recipe, request, inputs.snapshot, calendar), artifacts
+        study_configuration(recipe, request, inputs.snapshot, calendar), artifacts
     )
     run = lifecycle.find_creation(attempt_id)
     if run is None:
@@ -378,7 +378,9 @@ def inspect_study_analysis[RequestT: StudyRequest](
     if run.state == "HUMAN_REVIEW_PENDING":
         retained = RetainedArtifacts(artifacts)
         inputs = recipe.prepare(request, retained, research, calendar)
-        if canonical_json(config) != _configuration(recipe, request, inputs.snapshot, calendar):
+        if canonical_json(config) != study_configuration(
+            recipe, request, inputs.snapshot, calendar
+        ):
             raise ValueError("study snapshot or calendar differs from pinned input")
         if len(events) != 11 or events[-1].command.artifact is None:
             raise ValueError("study completed event sequence required")
