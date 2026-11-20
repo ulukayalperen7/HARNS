@@ -201,10 +201,13 @@ def test_risk_limits_use_closing_equity_and_initial_cash_peak() -> None:
     days = (date(2026, 1, 5), date(2026, 1, 6))
     sleeve = MarkedPortfolioSleeve(
         PortfolioSleeve(
-            uuid4(), "TRY", days,
+            uuid4(),
+            "TRY",
+            days,
             PerformanceInput(Decimal(100), (Decimal(80), Decimal(100)), (2, 0), (), (), ()),
         ),
-        (Decimal(40), Decimal(100)), (Decimal(20), Decimal(20)),
+        (Decimal(40), Decimal(100)),
+        (Decimal(20), Decimal(20)),
     )
     policy = PortfolioRiskPolicy(0, Decimal(".5"), Decimal(".4"), Decimal(".1"))
     result = assess_portfolio_risk((sleeve,), policy)
@@ -217,9 +220,12 @@ def test_risk_limits_use_closing_equity_and_initial_cash_peak() -> None:
     with localcontext() as context:
         context.prec = 2
         assert assess_portfolio_risk((sleeve,), policy) == result
-    assert assess_portfolio_risk(
-        (sleeve,), PortfolioRiskPolicy(1, Decimal(".5"), Decimal(".5"), Decimal(".2"))
-    ).status == "WITHIN_LIMITS"
+    assert (
+        assess_portfolio_risk(
+            (sleeve,), PortfolioRiskPolicy(1, Decimal(".5"), Decimal(".5"), Decimal(".2"))
+        ).status
+        == "WITHIN_LIMITS"
+    )
 
 
 @pytest.mark.parametrize("value", [Decimal("NaN"), Decimal("Infinity"), Decimal(-1), Decimal(2)])

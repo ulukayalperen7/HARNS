@@ -88,7 +88,9 @@ def run_command(arguments: argparse.Namespace) -> int:
 
             return run_recipe(arguments, artifacts, repository, SQLiteLifecycleStore(database))
         if arguments.command in {
-            "select-scenario-evidence", "inspect-scenario-evidence", "verify-scenario-claims"
+            "select-scenario-evidence",
+            "inspect-scenario-evidence",
+            "verify-scenario-claims",
         }:
             from harns.interfaces.scenario_evidence import run_scenario_evidence
 

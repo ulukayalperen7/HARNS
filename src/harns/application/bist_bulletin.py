@@ -39,10 +39,7 @@ def import_bist_bulletin(
     bulletin = parse_bist_bulletin(payload, session, symbols)
     capture = retain_verified(payload, artifacts)
     csv_capture = retain_verified(bulletin.csv_payload, artifacts)
-    source_url = (
-        "https://www.borsaistanbul.com/data/thb/"
-        f"{session:%Y/%m}/thb{session:%Y%m%d}1.zip"
-    )
+    source_url = f"https://www.borsaistanbul.com/data/thb/{session:%Y/%m}/thb{session:%Y%m%d}1.zip"
     document = {
         "schema_version": "1",
         "parser_version": PARSER_VERSION,

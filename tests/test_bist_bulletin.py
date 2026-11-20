@@ -16,11 +16,30 @@ from harns.storage.artifacts import LocalArtifacts
 
 DAY = date(2024, 4, 9)
 HEADER = [
-    "TARIH", "ISLEM  KODU", "ENSTRUMAN GRUBU", "ACILIS FIYATI",
-    "EN DUSUK FIYAT", "EN YUKSEK FIYAT", "KAPANIS FIYATI",
-    "TOPLAM ISLEM HACMI", "TOPLAM ISLEM ADEDI", "OZSERMAYE HALI",
+    "TARIH",
+    "ISLEM  KODU",
+    "ENSTRUMAN GRUBU",
+    "ACILIS FIYATI",
+    "EN DUSUK FIYAT",
+    "EN YUKSEK FIYAT",
+    "KAPANIS FIYATI",
+    "TOPLAM ISLEM HACMI",
+    "TOPLAM ISLEM ADEDI",
+    "OZSERMAYE HALI",
 ]
 ROW = ["2024-04-09", "TEST.E", "EQT", "10", "9", "12", "11", "1050", "100", ""]
+ENGLISH_HEADER = [
+    "TRADE DATE",
+    "INSTRUMENT SERIES CODE",
+    "INSTRUMENT GROUP",
+    "OPENING PRICE",
+    "LOWEST PRICE",
+    "HIGHEST PRICE",
+    "CLOSING PRICE",
+    "TOTAL TRADED VALUE",
+    "TOTAL TRADED VOLUME",
+    "CORPORATE ACTION",
+]
 
 
 def _zip(rows: list[list[str]], member: str = "thb202404091.csv") -> bytes:
@@ -38,6 +57,14 @@ def test_session_fields_and_missing_symbols_are_distinct() -> None:
     assert bulletin.bars[0].trade_quantity == Decimal("100")
     assert bulletin.bars[0].trade_value == Decimal("1050")
     assert bulletin.bars[0].close == Decimal("11")
+
+
+def test_bilingual_bulletin_counts_only_instrument_rows() -> None:
+    bulletin = parse_bist_bulletin(_zip([ENGLISH_HEADER, ROW]), DAY, ("TEST",))
+    assert bulletin.source_row_count == 1
+    assert bulletin.bars[0].close == Decimal("11")
+    with pytest.raises(ValueError, match="bulletin session mismatch"):
+        parse_bist_bulletin(_zip([ROW, ENGLISH_HEADER]), DAY, ("TEST",))
 
 
 @pytest.mark.parametrize(

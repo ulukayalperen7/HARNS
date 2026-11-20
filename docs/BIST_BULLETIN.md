@@ -22,7 +22,8 @@ unique instrument rows, required distinct header fields, selected `.E`/`EQT`
 equities, positive consistent OHLC and positive integral traded quantities.
 Missing requested symbols are reported explicitly; selected nontraded or malformed
 rows fail the import. Derivative instruments and AOF rows cannot replace equities.
-Raw source field names drive parsing; documentation column positions are not assumed.
+Raw source field names drive parsing. The standard second English header is recognized
+by its field labels, and the row count covers instruments only.
 
 Prices represent exchange-reported session trades in TRY, without cumulative split
 or dividend adjustment factors. `TOPLAM ISLEM ADEDI` is retained as traded quantity;
@@ -39,7 +40,7 @@ links [its file-path inventory](https://www.borsaistanbul.com/files/DataFilePath
 which identifies `/data/thb/YYYY/AA/` and `thbYYYYAAGGS.zip` for bulletin files.
 The official [April 9, 2024 ZIP](https://www.borsaistanbul.com/data/thb/2024/04/thb202404091.zip)
 returned HTTP 200 without an account during the November 20, 2026 read-only review.
-It contains `thb202404091.csv`: 5,939 instrument rows and 29 exact course symbols
+It contains `thb202404091.csv`: two header rows, 5,938 instrument rows and 29 exact course symbols
 with complete OHLC and traded quantity. `TRALT.E` is absent; `KOZAL.E` is present.
 Any mapping between them requires separate official identity evidence.
 
@@ -61,8 +62,9 @@ The ZIP SHA-256 is
 `210bf58f76727cc7945374f12c9853f716b64f1354a5b99e892303d74e75692c`;
 the CSV SHA-256 is
 `7f62f7618918b01997c1dfb19ec9f43c02c1ea64dbee061c44de2cfd3410bc98`.
-The inspection downloaded and parsed bytes in memory; it did not retain a source file,
-run the application importer or mutate existing artifacts.
+The source review used the exact bytes in memory. Local CLI validation ran against a
+temporary artifact store and imported the 29 exact cohort matches and the explicitly
+selected KOZAL row.
 
 Observed sample session prices (O/H/L/C) are ASELS.E 59.1/59.1/58.45/58.5,
 THYAO.E 309.5/311/308.5/309.25 and BIMAS.E 404.5/405/394/398.5.
@@ -80,6 +82,5 @@ is a separate archive schema. The [historical-data sales route](https://www.bors
 remains useful for additional history/reference products; no account entitlement,
 redistribution permission or complete corporate-action adjustment feed is established.
 
-No tests, lint, build or application import were executed for this implementation,
-per the task restriction. Original publication time, original file vintage, historical
-identity and provider-compatible adjustment factors remain unresolved.
+Original publication time, original file vintage and provider-compatible adjustment
+factors remain unresolved.

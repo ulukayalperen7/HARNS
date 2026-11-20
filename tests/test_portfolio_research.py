@@ -421,12 +421,19 @@ def test_risk_policy_is_pinned_and_unknown_sources_gate_status(tmp_path: Path) -
     assert report["analytical_state"] == "ANALYSIS_UNSAFE"
     assert report["assessment"] == "BLOCKED_BY_DATA_QUALITY"
     assert all(p["strategy_risk"]["status"] == "UNKNOWN" for p in report["periods"].values())
-    assert run_portfolio(
-        attempt, (source.run_id,), store, repo, calendar=bist_calendar(), risk_policy=policy
-    ) == run
+    assert (
+        run_portfolio(
+            attempt, (source.run_id,), store, repo, calendar=bist_calendar(), risk_policy=policy
+        )
+        == run
+    )
     with pytest.raises(ValueError):
         run_portfolio(
-            attempt, (source.run_id,), store, repo, calendar=bist_calendar(),
+            attempt,
+            (source.run_id,),
+            store,
+            repo,
+            calendar=bist_calendar(),
             risk_policy=PortfolioRiskPolicy(max_closing_positions=1),
         )
 
@@ -437,7 +444,12 @@ def test_closing_risk_breach_gates_descriptive_report(tmp_path: Path) -> None:
 
     store, repo, source = performance(tmp_path, "A")
     run = run_portfolio(
-        uuid4(), (source.run_id,), store, repo, calendar=bist_calendar(), descriptive=True,
+        uuid4(),
+        (source.run_id,),
+        store,
+        repo,
+        calendar=bist_calendar(),
+        descriptive=True,
         risk_policy=PortfolioRiskPolicy(max_closing_positions=0),
     )
     report = json.loads(store.read(run.report))

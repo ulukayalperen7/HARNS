@@ -11,7 +11,7 @@ from zlib import error as ZlibError
 
 MAX_PAYLOAD_BYTES = 4 * 1024 * 1024
 MAX_CSV_BYTES = 16 * 1024 * 1024
-PARSER_VERSION = "1"
+PARSER_VERSION = "2"
 _FIELDS = (
     "TARIH",
     "ISLEM  KODU",
@@ -23,6 +23,18 @@ _FIELDS = (
     "TOPLAM ISLEM HACMI",
     "TOPLAM ISLEM ADEDI",
     "OZSERMAYE HALI",
+)
+_ENGLISH_FIELDS = (
+    "TRADE DATE",
+    "INSTRUMENT SERIES CODE",
+    "INSTRUMENT GROUP",
+    "OPENING PRICE",
+    "LOWEST PRICE",
+    "HIGHEST PRICE",
+    "CLOSING PRICE",
+    "TOTAL TRADED VALUE",
+    "TOTAL TRADED VOLUME",
+    "CORPORATE ACTION",
 )
 
 
@@ -54,9 +66,7 @@ def _number(value: str) -> Decimal:
     return Decimal(value)
 
 
-def parse_bist_bulletin(
-    payload: bytes, session: date, symbols: tuple[str, ...]
-) -> Bulletin:
+def parse_bist_bulletin(payload: bytes, session: date, symbols: tuple[str, ...]) -> Bulletin:
     """Validate selected .E equity rows; preserve the original session price basis."""
     if type(session) is not date:
         raise ValueError("bulletin requires a session date")
@@ -105,13 +115,20 @@ def _parse_csv(
         raise ValueError("missing bulletin header") from error
     if len(header) > 128 or len(set(header)) != len(header) or not set(_FIELDS) <= set(header):
         raise ValueError("unsupported bulletin header")
+    english_labels = tuple(
+        zip((header.index(field) for field in _FIELDS), _ENGLISH_FIELDS, strict=True)
+    )
     requested = {symbol + ".E" for symbol in symbols}
     selected: dict[str, BulletinBar] = {}
     seen: set[str] = set()
     count = 0
-    for cells in reader:
+    for index, cells in enumerate(reader):
+        if len(cells) != len(header) or any(len(value) > 1024 for value in cells):
+            raise ValueError("bulletin row size or column limit")
+        if index == 0 and all(cells[column] == label for column, label in english_labels):
+            continue
         count += 1
-        if count > 50000 or len(cells) != len(header) or any(len(v) > 1024 for v in cells):
+        if count > 50000:
             raise ValueError("bulletin row size or column limit")
         row = dict(zip(header, cells, strict=True))
         if row["TARIH"] != session.isoformat():
@@ -124,9 +141,7 @@ def _parse_csv(
             continue
         if row["ENSTRUMAN GRUBU"] != "EQT":
             raise ValueError("selected bulletin instrument must be an equity")
-        opening, low, high, close, value, quantity = (
-            _number(row[key]) for key in _FIELDS[3:9]
-        )
+        opening, low, high, close, value, quantity = (_number(row[key]) for key in _FIELDS[3:9])
         if not 0 < low <= min(opening, close) <= max(opening, close) <= high:
             raise ValueError("selected equity requires positive consistent OHLC")
         if quantity <= 0 or quantity != quantity.to_integral_value() or value <= 0:

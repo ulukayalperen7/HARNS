@@ -333,7 +333,9 @@ class DesktopAPI:
                 payload, {"holding_id", "snapshot_id", "session", "assume_share_basis"}
             )
             if data["assume_share_basis"] is not True:
-                raise AssetHistoryError("Confirm the holding uses the source's adjusted share basis.")
+                raise AssetHistoryError(
+                    "Confirm the holding uses the source's adjusted share basis."
+                )
             holding_id = str(_uuid(data["holding_id"]))
             holding = next(
                 (item for item in self._portfolio.holdings() if item.holding_id == holding_id), None
@@ -342,7 +344,9 @@ class DesktopAPI:
                 raise KeyError("holding unavailable")
             session = _date(data["session"])
             if session < _date(holding.acquired_on):
-                raise AssetHistoryError("Choose a session on or after the holding's acquisition date.")
+                raise AssetHistoryError(
+                    "Choose a session on or after the holding's acquisition date."
+                )
             snapshot_id = _uuid(data["snapshot_id"])
             snapshot = self._research.get_snapshot(snapshot_id)
             if snapshot.snapshot_id != snapshot_id:

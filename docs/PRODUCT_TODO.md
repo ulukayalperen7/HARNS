@@ -217,9 +217,10 @@ the FX form for an explicitly changed, linked study. The episode CLI replays the
 closed study, evidence, interpretation and closing review at an explicit visibility
 cutoff. The weekday evidence CLI verifies exact IS/OOS measurements, opposing
 outcome counts and required caveats. Scenario evidence code covers bounded
-technical summary scopes and complete descriptive catch-up and disclosure records
-that fit the artifact limit. Fixed-capital portfolio replay can assess explicit risk
-limits on verified closing marks. The new paths await the final validation run.
+technical summary scopes, complete descriptive catch-up records within the artifact
+limit and descriptive disclosure price reactions. Disclosure issuer attachments stay
+in the pinned source report. Fixed-capital portfolio replay can assess explicit risk
+limits on verified closing marks.
 Broader research memory, Strategy E, shared order-level risk enforcement and
 remaining statistical evaluations are open.
 

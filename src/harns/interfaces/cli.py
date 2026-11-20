@@ -265,10 +265,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     inspect_fx.add_argument("--run-id", type=UUID, required=True)
     inspect_fx.add_argument("--output", type=Path)
     _workspace_artifacts(inspect_fx)
-    for command in ("select-scenario-evidence", "inspect-scenario-evidence", "verify-scenario-claims"):
-        evidence = commands.add_parser(command, help="Retain or verify complete descriptive scenario evidence")
+    for command in (
+        "select-scenario-evidence",
+        "inspect-scenario-evidence",
+        "verify-scenario-claims",
+    ):
+        evidence = commands.add_parser(
+            command, help="Retain or verify complete descriptive scenario evidence"
+        )
         evidence.add_argument("--run-id", type=UUID, required=True)
-        evidence.add_argument("--kind", choices=("technical-events", "catch-up", "disclosure-reaction"), required=True)
+        evidence.add_argument(
+            "--kind", choices=("technical-events", "catch-up", "disclosure-reaction"), required=True
+        )
         evidence.add_argument("--family")
         evidence.add_argument("--cohort")
         evidence.add_argument("--horizon", type=int)

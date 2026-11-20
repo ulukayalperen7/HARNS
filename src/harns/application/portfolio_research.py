@@ -10,8 +10,8 @@ from harns.analytics.arithmetic import financial_arithmetic
 from harns.analytics.performance import PerformanceConfig, measure_performance
 from harns.analytics.portfolio import (
     MarkedPortfolioSleeve,
-    PortfolioSleeve,
     PortfolioRiskPolicy,
+    PortfolioSleeve,
     assess_portfolio_risk,
     combine_sleeves,
     measure_holdings,
