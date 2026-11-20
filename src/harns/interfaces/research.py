@@ -53,6 +53,8 @@ def run_command(arguments: argparse.Namespace) -> int:
                 "commit-study-evidence",
                 "inspect-study-evidence",
                 "verify-study-claims",
+                "interpret-study-evidence",
+                "inspect-study-interpretation",
                 "replay",
                 "report-package",
             }
@@ -86,6 +88,8 @@ def run_command(arguments: argparse.Namespace) -> int:
             "commit-study-evidence",
             "inspect-study-evidence",
             "verify-study-claims",
+            "interpret-study-evidence",
+            "inspect-study-interpretation",
         }:
             from harns.interfaces.study_evidence import run_evidence
 

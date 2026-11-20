@@ -73,6 +73,13 @@ policy revision. SQLite records its first selection time. The typed bundle and i
 exact provenance live in the artifact store. Re-registering the same evidence preserves
 the first timestamp. A different reference for the same binding conflicts.
 
+Migration 8 adds immutable interpretation reservations keyed by attempt ID and
+bound to a committed evidence policy revision. A separate immutable row records
+the outcome. The artifact store preserves the request, raw response when
+available and outcome manifest. A reservation prevents duplicate generation for
+the same ID while the model runs outside the write transaction. Replay reads the
+retained artifacts and does not require an active runtime.
+
 ## Desktop presentation
 
 The React/TypeScript interface and native launcher live under `ui/`. Python owns the
