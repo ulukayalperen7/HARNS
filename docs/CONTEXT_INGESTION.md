@@ -106,3 +106,30 @@ and the complete E strategy remain required work.
 The fixed [context admission audit](WORKFLOW_CONTROL.md#context-admission-audit) reproduces
 this chain under controlled tool order and records those missing requirements as a
 blocked gate. Integrity success does not bypass admission or commit source claims.
+
+## Read-only context readiness
+
+```shell
+uv run --locked harns context-readiness \
+  --selection-ref /private/references/selection.ref.json \
+  --artifacts /private/references/context-artifacts
+```
+
+The reference contains exactly key/digest/size for a retained context selection. The
+command bounds reference input to 4 KiB and reproduces the selection and every source
+before returning per-source item/match/selection counts, exclusion reasons, unknown versus
+assumed availability and pending admission requirements. It prints references and diagnostic
+codes, never claim text, titles, URLs or declared speakers. It writes no report or source
+artifact. A corrupted source or forged selection returns a sanitized failure (exit 2).
+A valid diagnostic returns exit 1 because strict admission remains blocked, including when
+an observed source is selectable. `observed_selectable_source_count` describes selection
+under explicit assumptions, not instructor approval or historical eligibility.
+
+This inspection is separate from `audit-context`, which publishes a controlled two-step
+admission transcript. Neither command grants approval, fills unknown clocks, commits claims
+or corroborates financial assertions. Source capture/selection reports remain unchanged.
+
+Read-only execution against the retained Fed statement/captions reproduces two sources:
+strict selection has zero excerpts, observed selection has one statement, and both
+readiness views identify one unknown-availability source. The caption count remains
+1,149 and strict readiness remains `ANALYSIS_UNSAFE`; no source reports are republished.
