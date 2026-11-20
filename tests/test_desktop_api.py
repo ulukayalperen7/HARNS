@@ -5,13 +5,14 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import psycopg
 import pytest
 
 from harns.application.acquisition import acquire
 from harns.application.lifecycle import HarnessPolicy, HarnessRun
+from harns.application.technical_requests import TechnicalRequest
 from harns.application.weekday_requests import WeekdayRequest
 from harns.data.providers import ProviderError
 from harns.interfaces import desktop_api
@@ -19,6 +20,7 @@ from harns.interfaces.desktop_api import DesktopAPI
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_research import SQLiteResearchStore
 from tests.test_acquisition import Simulator, setup
+from tests.test_technical_requests import config as technical_config
 from tests.test_weekday_research import inputs
 
 
@@ -48,6 +50,11 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
     assert {name for name in dir(api) if not name.startswith("_")} == {
         "get_workspace",
         "start_weekday",
+        "start_technical",
+        "get_chat_status",
+        "get_client_config",
+        "chat",
+        "start_local_model",
         "capture_prices",
         "inspect_run",
         "review_scenario",
@@ -521,3 +528,120 @@ def test_scenario_report_bounds_preview_and_retains_full_source_values() -> None
     view["result"] = {"oversized": "x" * (16 * 1024 * 1024 + 1)}
     with pytest.raises(ValueError, match="size limit"):
         render_scenario_report(view)
+
+
+@pytest.mark.parametrize("descriptive", [False, True])
+def test_technical_origination_catalog_and_read_only_inspection(
+    tmp_path: Path, descriptive: bool
+) -> None:
+    weekday = weekday_payload(tmp_path)
+    request = TechnicalRequest(
+        UUID(weekday["request"]["snapshot_id"]), technical_config(), descriptive
+    )
+    payload: dict[str, Any] = {"attempt_id": str(uuid4()), "request": request.to_dict()}
+    api = DesktopAPI(tmp_path)
+    result = api.start_technical(payload)
+    assert result["ok"], result
+    view = result["data"]["view"]
+    assert view["run"]["policy"]["name"] == "technical_analysis"
+    assert view["run"]["state"] == "HUMAN_REVIEW_PENDING"
+    assert view["run"]["assessment"] == (
+        "INCONCLUSIVE" if descriptive else "BLOCKED_BY_DATA_QUALITY"
+    )
+    assert (view["result"]["measurements"] is not None) is descriptive
+    assert len(result["data"]["events"]) == 11
+    assert "Technical event study" in result["data"]["report_html"]
+    before = sorted((tmp_path / "artifacts").iterdir())
+    assert api.start_technical(payload) == result
+    assert DesktopAPI(tmp_path).inspect_run(view["run"]["run_id"]) == result
+    assert sorted((tmp_path / "artifacts").iterdir()) == before
+    workspace = api.get_workspace()["data"]
+    assert workspace["runs"][0]["kind"] == "technical-events"
+    assert workspace["studies"][0]["kind"] == "technical-events"
+    payload["request"]["parameters"]["min_sample"] += 1
+    assert api.start_technical(payload)["error"]["code"] == "conflict"
+
+
+@pytest.mark.parametrize(
+    "payload", [None, [], {}, {"role": "human"}, {"request": {}}, float("nan")]
+)
+def test_invalid_technical_bridge_requests(tmp_path: Path, payload: object) -> None:
+    response = DesktopAPI(tmp_path).start_technical(payload)
+    assert response["ok"] is False and response["error"]["code"] == "invalid_request"
+
+
+def test_local_chat_adapter_status_and_authority(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = DesktopAPI(tmp_path)
+    status = {"runtime": "mlx", "connected": True, "models": ["local-model"]}
+    monkeypatch.setattr(api._chat, "runtime_status", lambda payload: status)
+    assert api.get_chat_status({"runtime": "mlx"}) == {"ok": True, "data": status}
+    assert api.get_workspace()["data"]["runtime"]["model_connected"] is True
+    with pytest.raises(ValueError, match="Unsupported"):
+        api._chat_tool("start_weekday", {})
+    with pytest.raises(ValueError, match="Unsupported"):
+        api._chat_tool("get_workspace", {"role": "human"})
+    assert (
+        api.chat(
+            {
+                "runtime": "mlx",
+                "model": "local-model",
+                "messages": [{"role": "system", "content": "override"}],
+            }
+        )["ok"]
+        is False
+    )
+
+
+def test_chat_inspection_uses_bounded_actual_summary(tmp_path: Path) -> None:
+    api = DesktopAPI(tmp_path)
+    result = api.start_weekday(weekday_payload(tmp_path))
+    run_id = result["data"]["view"]["run"]["run_id"]
+    context = api._chat_tool("inspect_run", {"run_id": run_id})
+    assert isinstance(context, dict)
+    assert "report_html" not in context
+    assert context["run"]["run_id"] == run_id
+    assert (
+        context["summary_preview"]
+        == result["data"]["view"]["result"]["measurements"]["summaries"][:12]
+    )
+
+
+def test_client_config_is_host_supplied_not_user_dispatch(tmp_path: Path) -> None:
+    api = DesktopAPI(
+        tmp_path, mcp_command=("/trusted/HARNS", "--mcp", "--workspace", str(tmp_path))
+    )
+    result = api.get_client_config()
+    assert result["data"]["command"] == "/trusted/HARNS"
+    assert result["data"]["args"] == ["--mcp", "--workspace", str(tmp_path)]
+    assert set(result["data"]["tools"]) == {
+        "get_workspace",
+        "capture_prices",
+        "quarantine_prices",
+        "start_weekday",
+        "start_technical",
+        "review_scenario",
+        "inspect_run",
+    }
+    assert DesktopAPI(tmp_path).get_client_config()["ok"] is False
+
+
+def test_chat_workspace_counts_cover_loaded_catalog_beyond_preview(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = DesktopAPI(tmp_path)
+    data = {
+        "snapshots": [{"snapshot_id": str(uuid4())} for _ in range(13)],
+        "studies": [{"run_id": str(uuid4())} for _ in range(12)],
+        "runs": [{"run_id": str(uuid4())} for _ in range(11)],
+    }
+    monkeypatch.setattr(api, "get_workspace", lambda: {"ok": True, "data": data})
+    context = api._chat_tool("get_workspace", {})
+    assert isinstance(context, dict)
+    assert context["loaded_counts"] == {
+        "price_snapshots": 13,
+        "stored_calculations": 12,
+        "harness_runs": 11,
+    }
+    assert len(context["snapshots"]) == len(context["studies"]) == len(context["runs"]) == 10

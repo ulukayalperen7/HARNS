@@ -101,7 +101,7 @@ def _payload(ref: ArtifactRef, artifacts: ArtifactStore) -> bytes:
     return payload
 
 
-def _technical(value: object) -> TechnicalEventConfig:
+def parse_technical_parameters(value: object) -> TechnicalEventConfig:
     p = require_fields(
         value,
         {
@@ -238,7 +238,7 @@ def _configuration(kind: str, report: dict[str, Any]) -> Any:
     if kind == "technical-events":
         if report.get("indicator_version") != "1" or report.get("trend_version") != "1":
             raise ValueError("unsupported scenario indicator or trend version")
-        return _technical(value)
+        return parse_technical_parameters(value)
     if kind == "disclosure-reaction":
         p = require_fields(value, {"symbol", "benchmark", "peers", "as_of", "horizons"})
         _disclosure_flags(report)

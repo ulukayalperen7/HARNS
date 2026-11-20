@@ -72,14 +72,17 @@ class SQLiteWorkspaceCatalog:
             rows = connection.execute(
                 "SELECT record FROM harness_sessions "
                 "WHERE json_extract(record, '$.policy.name') IN "
-                "('weekday_analysis', 'retained_scenario_review') "
+                "('weekday_analysis', 'technical_analysis', 'retained_scenario_review') "
                 "ORDER BY json_extract(record, '$.created_at') DESC, rowid DESC LIMIT 100"
             ).fetchall()
         return [
             {
                 **{key: record[key] for key in ("run_id", "created_at", "state", "assessment")},
                 "policy": record["policy"]["name"],
-                "kind": "weekday" if record["policy"]["name"] == "weekday_analysis" else None,
+                "kind": {
+                    "weekday_analysis": "weekday",
+                    "technical_analysis": "technical-events",
+                }.get(record["policy"]["name"]),
             }
             for row in rows
             for record in [json.loads(row["record"])]
