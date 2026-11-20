@@ -471,9 +471,13 @@ the exact interpretation outcome and, when present, the review it supersedes.
 Authentication cancellation leaves the review history intact. The latest 20 reviews
 are inspectable in History without authentication or inference.
 
-This review surface appends a disposition separately from the financial assessment
-and run lifecycle. Explicit lifecycle closure and origination of a linked follow-up
-remain separate work.
+The review surface appends a disposition independently of the measured assessment.
+For a pending descriptive FX-stock run, the reviewer can then explicitly close the
+run using its latest verified review. The macOS account recorded on that review
+authenticates the closure. SQLite checks the latest review and lifecycle revision
+in the transaction that writes the closing event and updates the run header.
+The event pins a copy of the closing review. Later review notes and dispositions
+append to the history. Linked follow-up origination remains open.
 
 Initial concepts are `ACCEPT`, `REJECT` and `REQUEST_MORE_ANALYSIS`; the final vocabulary and optional modify/ignore actions remain in [OPEN_QUESTIONS](OPEN_QUESTIONS.md#course-mvp). "Modify" must not mean editing measured historical results.
 

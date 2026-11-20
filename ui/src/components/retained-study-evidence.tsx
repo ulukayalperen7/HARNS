@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { RetainedStudyInterpretation } from "@/components/retained-study-interpretation"
-import { desktopError, getDesktopBridge, unwrapDesktop, type StoredStudyEvidence, type StudyEvidenceRow } from "@/lib/desktop"
+import { desktopError, getDesktopBridge, unwrapDesktop, type ResearchReport, type StoredStudyEvidence, type StudyEvidenceRow } from "@/lib/desktop"
 
 type EvidenceState =
   | { status: "loading" | "committing" | "uncommitted" }
@@ -13,8 +13,9 @@ const roleLabels: Record<StudyEvidenceRow["role"], string> = {
   context: "Context",
 }
 
-export function RetainedStudyEvidence({ runId, financialRunId, reportDigest }: {
-  runId: string; financialRunId: string; reportDigest: string
+export function RetainedStudyEvidence({ runId, financialRunId, reportDigest, closingReviewId, onClosed }: {
+  runId: string; financialRunId: string; reportDigest: string; closingReviewId?: string
+  onClosed: (report: ResearchReport) => void
 }) {
   const [state, setState] = useState<EvidenceState>({ status: "loading" })
   const request = useCallback(async (action: "read" | "commit"): Promise<EvidenceState> => {
@@ -70,17 +71,20 @@ export function RetainedStudyEvidence({ runId, financialRunId, reportDigest }: {
     <p role="status">{state.status === "uncommitted" ? "No evidence has been committed for this run."
       : state.status === "committed" ? `${state.entry.bundle.evidence.length} evidence rows committed.` : ""}</p>
     {state.status === "error" && <p className="notice is-error" role="alert">{state.message}</p>}
-    {state.status === "committed" && <EvidenceBundle entry={state.entry} />}
+    {state.status === "committed" && <EvidenceBundle entry={state.entry} closingReviewId={closingReviewId} onClosed={onClosed} />}
   </section>
 }
 
-function EvidenceBundle({ entry }: { entry: StoredStudyEvidence }) {
+function EvidenceBundle({ entry, closingReviewId, onClosed }: {
+  entry: StoredStudyEvidence; closingReviewId?: string; onClosed: (report: ResearchReport) => void
+}) {
   const { binding, bundle } = entry
   const bridge = getDesktopBridge()
   return <>
     <p>The hypothesis is positive co-movement between FX and stock returns on paired sessions.</p>
     {bridge?.get_study_interpretation && bridge.start_study_interpretation &&
-      <RetainedStudyInterpretation key={bundle.bundle_id} runId={bundle.run_id} bundleId={bundle.bundle_id} />}
+      <RetainedStudyInterpretation key={bundle.bundle_id} runId={bundle.run_id} bundleId={bundle.bundle_id}
+        closingReviewId={closingReviewId} onClosed={onClosed} />}
     <div className="table-wrap" tabIndex={0} role="region" aria-label="Committed study evidence rows">
       <table className="data-table">
         <thead><tr><th scope="col">Role</th><th scope="col">Measurement</th><th scope="col">Value and unit</th><th scope="col">Period and sample</th><th scope="col">Source</th></tr></thead>

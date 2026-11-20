@@ -236,7 +236,7 @@ def _inspect_prepared(
     research: ResearchRepository,
 ) -> dict[str, Any]:
     retained = RetainedArtifacts(artifacts)
-    if run.state in {"FAILED", "CANCELLED"}:
+    if run.state in TERMINAL:
         events = events[:-1]
     source, result = None, None
     analysis_step = STAGES.index("ANALYSIS_EXECUTED")

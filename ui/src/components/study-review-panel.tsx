@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
-import { desktopError, getDesktopBridge, unwrapDesktop, type ReviewDisposition, type StoredStudyReview, type StudyReviewHistory, type StudyReviewRequest } from "@/lib/desktop"
+import { desktopError, getDesktopBridge, unwrapDesktop, type ResearchReport, type ReviewDisposition, type StoredStudyReview, type StudyReviewHistory, type StudyReviewRequest } from "@/lib/desktop"
 
 const labels: Record<ReviewDisposition, string> = {
   ACCEPT: "Accept",
@@ -7,10 +7,11 @@ const labels: Record<ReviewDisposition, string> = {
   REQUEST_MORE_ANALYSIS: "Request more analysis",
 }
 
-function ReviewDetails({ review }: { review: StoredStudyReview }) {
+function ReviewDetails({ review, closedWith }: { review: StoredStudyReview; closedWith: boolean }) {
   return <div className="study-review-entry">
     <strong>{labels[review.disposition]}</strong>
     <p>{review.note}</p>
+    {closedWith && <p>Run closed with this review.</p>}
     <small>{review.reviewer} · <time dateTime={review.at}>{review.at.slice(0, 10)} {review.at.slice(11, 16)} UTC</time></small>
     <details>
       <summary>Review references</summary>
@@ -24,7 +25,9 @@ function ReviewDetails({ review }: { review: StoredStudyReview }) {
   </div>
 }
 
-export function StudyReviewPanel({ runId, attemptId }: { runId: string; attemptId: string | null }) {
+export function StudyReviewPanel({ runId, attemptId, closingReviewId, onClosed }: {
+  runId: string; attemptId: string | null; closingReviewId?: string; onClosed: (report: ResearchReport) => void
+}) {
   const [history, setHistory] = useState<StudyReviewHistory | null>(null)
   const [disposition, setDisposition] = useState<ReviewDisposition | "">("")
   const [note, setNote] = useState("")
@@ -105,15 +108,42 @@ export function StudyReviewPanel({ runId, attemptId }: { runId: string; attemptI
     }
   }
 
+  async function close() {
+    const api = getDesktopBridge()
+    if (active.current || !latest || closingReviewId || !history?.can_record || !api?.close_study_run) return
+    active.current = true
+    setBusy(true)
+    setError(undefined)
+    try {
+      const report = await unwrapDesktop(api.close_study_run({ run_id: runId, review_id: latest.review_id }))
+      const closing = report.events.at(-1)?.command
+      if (report.view.run.run_id !== runId || report.view.run.state !== "CLOSED"
+        || closing?.target !== "CLOSED" || closing.attempt_id !== latest.review_id) {
+        throw new Error("The closing receipt does not match this review.")
+      }
+      onClosed(report)
+    } catch (failure) {
+      setError(desktopError(failure))
+    } finally {
+      active.current = false
+      setBusy(false)
+    }
+  }
+
   return <section className="study-review-panel" aria-label="Human review">
     <div className="section-heading">
       <h4>Human review</h4>
       {(latest || error) && <button type="button" className="text-button" disabled={busy} onClick={() => void refresh()}>Refresh reviews</button>}
     </div>
-    {latest && <ReviewDetails review={latest} />}
+    {latest && <ReviewDetails review={latest} closedWith={latest.review_id === closingReviewId} />}
+    {latest && history?.can_record && !closingReviewId && getDesktopBridge()?.close_study_run &&
+      <button type="button" className="secondary-button" disabled={busy} onClick={() => void close()}>
+        Authenticate and close run
+      </button>}
     {history && history.reviews.length > 1 && <details>
       <summary>Earlier reviews ({history.reviews.length - 1})</summary>
-      {history.reviews.slice(1).map(review => <ReviewDetails key={review.review_id} review={review} />)}
+      {history.reviews.slice(1).map(review => <ReviewDetails key={review.review_id} review={review}
+        closedWith={review.review_id === closingReviewId} />)}
     </details>}
     {error && <p className="notice is-error" role="alert">{error}</p>}
     {saved && <p role="status">Review saved.</p>}

@@ -121,7 +121,7 @@ export const technicalIndicatorDefaults: TechnicalParameters["indicators"] = { b
 export const technicalTrendDefaults: TechnicalParameters["trend"] = { sma_periods: [20, 50, 200], ema_periods: [12, 26], kama_period: 10, kama_fast: 2, kama_slow: 30, macd_fast: 12, macd_slow: 26, macd_signal: 9, pivot_left: 3, pivot_right: 3 }
 export type HarnessRun = JsonObject & { run_id: string; state: string }
 export type ResearchView = JsonObject & { run: HarnessRun; result: JsonObject | null; analytical_state: string | null }
-export type LifecycleEvent = { command: { target: string; at: string; actor_role: string; actor_id: string; skip_reason: string | null }; before: HarnessRun; after: HarnessRun }
+export type LifecycleEvent = { command: { attempt_id: string; target: string; at: string; actor_role: string; actor_id: string; skip_reason: string | null }; before: HarnessRun; after: HarnessRun }
 export type ResearchReport = { view: ResearchView; report_html: string; events: LifecycleEvent[] }
 export type StudyEvidenceRow = {
   evidence_id: string
@@ -348,6 +348,7 @@ export interface DesktopBridge {
   start_study_interpretation?(payload: { run_id: string; attempt_id: string }): Promise<DesktopEnvelope<StoredStudyInterpretation>>
   get_study_reviews?(payload: { run_id: string }): Promise<DesktopEnvelope<StudyReviewHistory>>
   record_study_review?(payload: StudyReviewRequest): Promise<DesktopEnvelope<StoredStudyReview>>
+  close_study_run?(payload: { run_id: string; review_id: string }): Promise<DesktopEnvelope<ResearchReport>>
   get_measurement_catalog(payload: { run_id: string }): Promise<DesktopEnvelope<MeasurementCatalog>>
   get_measurement_summaries(payload: { run_id: string; report_digest: string; filters: MeasurementFilters; offset: number; limit: number }): Promise<DesktopEnvelope<MeasurementPage>>
   review_scenario(payload: { attempt_id: string; source_run_id: string; kind: ScenarioKind; as_of: string; descriptive: boolean }): Promise<DesktopEnvelope<ResearchReport>>

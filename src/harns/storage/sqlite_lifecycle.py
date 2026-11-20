@@ -8,9 +8,11 @@ from uuid import UUID
 from harns.application.lifecycle import (
     HarnessRun,
     LifecycleEvent,
+    check_closure_review,
     check_event,
 )
 from harns.application.snapshots import canonical_json
+from harns.application.study_review import ReviewHistoryConflict
 from harns.storage.errors import PublicationConflict
 from harns.storage.sqlite_connection import connect, database_path
 
@@ -87,6 +89,16 @@ class SQLiteLifecycleStore:
         return HarnessRun.from_dict(json.loads(row["record"])) if row is not None else None
 
     def append(self, event: LifecycleEvent) -> LifecycleEvent:
+        if event.command.target == "CLOSED":
+            raise ValueError("human review closure adapter required")
+        return self._append(event)
+
+    def append_review_closure(self, event: LifecycleEvent) -> LifecycleEvent:
+        if event.command.target != "CLOSED":
+            raise ValueError("study closure requires a closing event")
+        return self._append(event)
+
+    def _append(self, event: LifecycleEvent) -> LifecycleEvent:
         check_event(event)
         with connect(self.path, write=True) as connection:
             collision = connection.execute(
@@ -112,6 +124,16 @@ class SQLiteLifecycleStore:
                 raise KeyError("unknown harness session")
             if HarnessRun.from_dict(json.loads(row["record"])) != event.before:
                 raise PublicationConflict("lifecycle revision conflict")
+            if event.command.target == "CLOSED":
+                latest = connection.execute(
+                    "SELECT * FROM study_reviews WHERE run_id = ? ORDER BY rowid DESC LIMIT 1",
+                    (str(event.before.run_id),),
+                ).fetchone()
+                if latest is None or latest["review_id"] != str(event.command.attempt_id):
+                    raise ReviewHistoryConflict(
+                        "The closing review changed. Refresh the review history."
+                    )
+                check_closure_review(event, dict(latest))
             connection.execute(
                 "INSERT INTO lifecycle_events (attempt_id, run_id, revision, record) "
                 "VALUES (?, ?, ?, ?)",
@@ -143,6 +165,16 @@ class SQLiteLifecycleStore:
                 "SELECT record FROM lifecycle_events WHERE run_id = ? ORDER BY revision",
                 (str(run_id),),
             ).fetchall()
-            return HarnessRun.from_dict(json.loads(row["record"])), tuple(
+            run = HarnessRun.from_dict(json.loads(row["record"]))
+            decoded = tuple(
                 LifecycleEvent.from_dict(json.loads(event["record"])) for event in events
             )
+            if run.state == "CLOSED" and decoded:
+                closing_review = connection.execute(
+                    "SELECT * FROM study_reviews WHERE review_id = ?",
+                    (str(decoded[-1].command.attempt_id),),
+                ).fetchone()
+                if closing_review is None:
+                    raise ValueError("closing review is unavailable")
+                check_closure_review(decoded[-1], dict(closing_review))
+            return run, decoded

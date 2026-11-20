@@ -7,7 +7,7 @@ from hashlib import sha256
 from typing import Any, Protocol, Self
 from uuid import UUID, uuid4
 
-from harns.application.snapshots import ArtifactRef, ArtifactStore
+from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
 from harns.application.verification import artifact_ref, read_json, require_fields, require_string
 from harns.domain.reference import identifier
 
@@ -31,6 +31,7 @@ ASSESSMENTS = frozenset(
 )
 TERMINAL = frozenset({"FAILED", "CANCELLED", "CLOSED"})
 MAX_ARTIFACT_BYTES = 16 * 1024 * 1024
+REVIEW_CLOSURE_ACTOR = "macos-device-owner"
 
 
 def _code(value: str) -> None:
@@ -253,7 +254,19 @@ def next_run(current: HarnessRun, command: LifecycleCommand) -> HarnessRun:
             current, state=target, revision=current.revision + 1, last_event_at=command.at
         )
     if target == "CLOSED":
-        raise ValueError("human review closure adapter required")
+        if (
+            current.state != "HUMAN_REVIEW_PENDING"
+            or current.assessment != "INCONCLUSIVE"
+            or command.actor_role != "human"
+            or command.actor_id != REVIEW_CLOSURE_ACTOR
+            or command.artifact is None
+            or command.skip_reason is not None
+            or command.assessment is not None
+        ):
+            raise ValueError("authenticated human review closure requires a pending study")
+        return replace(
+            current, state=target, revision=current.revision + 1, last_event_at=command.at
+        )
     if target != STAGES[STAGES.index(current.state) + 1]:
         raise ValueError("lifecycle stage order differs")
     if target == "PLAN_APPROVED":
@@ -335,6 +348,39 @@ def check_event(event: LifecycleEvent) -> None:
         raise ValueError("lifecycle event does not reproduce")
 
 
+def closure_receipt(review: object) -> bytes:
+    return canonical_json({"schema_version": "1", "closing_review": review})
+
+
+def check_closure_review(event: LifecycleEvent, value: object) -> None:
+    review = require_fields(
+        value,
+        {
+            "review_id",
+            "run_id",
+            "attempt_id",
+            "previous_review_id",
+            "disposition",
+            "note",
+            "reviewer",
+            "at",
+            "interpretation_result_digest",
+        },
+    )
+    command = event.command
+    proof = closure_receipt(review)
+    if (
+        command.target != "CLOSED"
+        or command.artifact is None
+        or review["run_id"] != str(event.before.run_id)
+        or review["review_id"] != str(command.attempt_id)
+        or _instant(datetime.fromisoformat(require_string(review["at"]))) > command.at
+        or len(proof) != command.artifact.size
+        or sha256(proof).hexdigest() != command.artifact.digest
+    ):
+        raise ValueError("closure receipt differs from the retained review")
+
+
 class LifecycleRepository(Protocol):
     def create(self, run: HarnessRun) -> HarnessRun: ...
     def get(self, run_id: UUID) -> HarnessRun: ...
@@ -368,6 +414,8 @@ class LifecycleService:
         identifier(run_id)
         if not isinstance(command, LifecycleCommand):
             raise ValueError("typed lifecycle command required")
+        if command.target == "CLOSED":
+            raise ValueError("human review closure adapter required")
         existing = self.repository.find_event(command.attempt_id)
         if existing is not None:
             return self._retry(run_id, command, existing)
@@ -413,6 +461,15 @@ class LifecycleService:
             check_event(event)
             if event.command.artifact is not None:
                 self._verify(event.command.artifact)
+            if event.command.target == "CLOSED":
+                assert event.command.artifact is not None
+                receipt = require_fields(
+                    read_json(self.artifacts.read(event.command.artifact)),
+                    {"schema_version", "closing_review"},
+                )
+                if receipt["schema_version"] != "1":
+                    raise ValueError("unsupported review closure receipt")
+                check_closure_review(event, receipt["closing_review"])
             expected = event.after
         if expected != current:
             raise ValueError("lifecycle header and history differ")
