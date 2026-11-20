@@ -21,6 +21,31 @@ export type HarnessRun = JsonObject & { run_id: string; state: string }
 export type ResearchView = JsonObject & { run: HarnessRun; result: JsonObject | null; analytical_state: string | null }
 export type LifecycleEvent = { command: { target: string; at: string; actor_role: string; actor_id: string; skip_reason: string | null }; before: HarnessRun; after: HarnessRun }
 export type ResearchReport = { view: ResearchView; report_html: string; events: LifecycleEvent[] }
+export type MeasurementFilters = { family: string | null; cohort: string | null; period: string | null; horizon: number | null }
+export type MeasurementSource = {
+  status: "available" | "blocked" | "unavailable"
+  run_id: string
+  source_run_id: string | null
+  snapshot_ids: string[]
+  report_digest: string | null
+  workflow: string | null
+  symbol: string | null
+  return_unit: string | null
+  analytical_state: string | null
+  blocked_reasons: string[]
+  full_catalog_count: number
+}
+export type MeasurementCatalog = MeasurementSource & {
+  families: { family: string; cohorts: string[] }[]
+  periods: string[]
+  horizons: number[]
+}
+export type MeasurementPage = MeasurementSource & {
+  matched_count: number
+  returned_count: number
+  next_offset: number | null
+  rows: { index: number; summary: JsonObject }[]
+}
 export type CapturePayload = { attempt_id: string; symbol: string; start: string; end: string }
 export type ChatRuntime = "mlx" | "ollama"
 export type ChatStatus = { runtime: ChatRuntime; connected: boolean; models: string[]; error?: string }
@@ -86,6 +111,8 @@ export interface DesktopBridge {
   start_weekday(payload: { attempt_id: string; request: WeekdayRequest }): Promise<DesktopEnvelope<ResearchReport>>
   start_technical(payload: { attempt_id: string; request: TechnicalRequest }): Promise<DesktopEnvelope<ResearchReport>>
   inspect_run(run_id: string): Promise<DesktopEnvelope<ResearchReport>>
+  get_measurement_catalog(payload: { run_id: string }): Promise<DesktopEnvelope<MeasurementCatalog>>
+  get_measurement_summaries(payload: { run_id: string; report_digest: string; filters: MeasurementFilters; offset: number; limit: number }): Promise<DesktopEnvelope<MeasurementPage>>
   review_scenario(payload: { attempt_id: string; source_run_id: string; kind: ScenarioKind; as_of: string; descriptive: boolean }): Promise<DesktopEnvelope<ResearchReport>>
   capture_prices(payload: CapturePayload): Promise<DesktopEnvelope<{ snapshot: Snapshot }>>
   quarantine_prices(payload: { attempt_id: string; snapshot_id: string }): Promise<DesktopEnvelope<{ snapshot: Snapshot }>>

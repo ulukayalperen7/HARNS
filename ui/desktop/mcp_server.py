@@ -13,6 +13,8 @@ from mcp.server.lowlevel import Server
 from mcp.server.stdio import stdio_server
 from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool, ToolAnnotations
 
+from harns.application.retained_measurements import MEASUREMENT_DESCRIPTIONS, MEASUREMENT_SCHEMAS
+
 if TYPE_CHECKING:
     from harns.interfaces.desktop_api import DesktopAPI
 
@@ -60,6 +62,7 @@ _SCHEMAS = {
     "start_technical": _schema({"attempt_id": _STRING, "request": _TECHNICAL}),
     "review_scenario": _schema({"attempt_id": _STRING, "source_run_id": _STRING, "kind": {"enum": ["catch-up", "weekday", "technical-events", "disclosure-reaction", "fx-stock"]}, "as_of": _STRING, "descriptive": {"type": "boolean"}}),
     "inspect_run": _schema({"run_id": _STRING}),
+    **MEASUREMENT_SCHEMAS,
 }
 _DESCRIPTIONS = {
     "get_workspace": "List retained price snapshots, studies and research runs in the configured local workspace.",
@@ -69,11 +72,12 @@ _DESCRIPTIONS = {
     "start_technical": "Originate the deterministic full technical-event catalogue. Request contains snapshot_id, descriptive and complete TechnicalEventConfig parameters (start, split, as_of, indicators, trend, horizons, high_volume_ratio, min_sample, persistence).",
     "review_scenario": "Review a retained scenario calculation using its original cutoff and explicit descriptive consent. Does not approve research.",
     "inspect_run": "Verify a saved research report and return its persisted lifecycle events without publishing a new run.",
+    **MEASUREMENT_DESCRIPTIONS,
 }
 
 
 def create_server(api: DesktopAPI) -> Server:
-    """Expose only the seven financial actions; the core remains authoritative."""
+    """Expose bounded financial actions with the core as the authority."""
     actions = {
         "get_workspace": api.get_workspace,
         "capture_prices": api.capture_prices,
@@ -82,9 +86,12 @@ def create_server(api: DesktopAPI) -> Server:
         "start_technical": api.start_technical,
         "review_scenario": api.review_scenario,
         "inspect_run": api.inspect_run,
+        "get_measurement_catalog": api.get_measurement_catalog,
+        "get_measurement_summaries": api.get_measurement_summaries,
     }
+    reads = {"get_workspace", "inspect_run", *MEASUREMENT_SCHEMAS}
     tools = [Tool(name=name, description=_DESCRIPTIONS[name], inputSchema=schema,
-                  annotations=ToolAnnotations(readOnlyHint=name in {"get_workspace", "inspect_run"},
+                  annotations=ToolAnnotations(readOnlyHint=name in reads,
                                               destructiveHint=False, idempotentHint=True,
                                               openWorldHint=name == "capture_prices"))
              for name, schema in _SCHEMAS.items()]

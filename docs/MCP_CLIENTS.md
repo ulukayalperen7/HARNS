@@ -18,9 +18,10 @@ coding-agent client has been exercised.
 
 ## Tool surface
 
-The server exposes exactly seven financial actions: `get_workspace`, `capture_prices`,
-`quarantine_prices`, `start_weekday`, `start_technical`, `review_scenario` and
-`inspect_run`. JSON schemas prohibit extra request fields, and all calls pass through
+The server exposes `get_workspace`, `capture_prices`, `quarantine_prices`,
+`start_weekday`, `start_technical`, `review_scenario`, `inspect_run`,
+`get_measurement_catalog` and `get_measurement_summaries`. JSON schemas prohibit
+extra request fields, and all calls pass through
 the same strict DesktopAPI and application gates. Matching `attempt_id` and unchanged requests retain the
 same registered-handler retry semantics as desktop actions. The server exposes no shell, SQL, arbitrary
 file access, model process control, client-asserted role or human approval action.
@@ -51,5 +52,15 @@ Full technical inspection can exceed a client's model-context text limit. A succ
 result and a truncated model-visible view are distinct outcomes. The tested pi direct
 view shortened a2.17MB report; code mode accessed its complete structuredContent and
 returned the24 selected rows, matching the direct baseline in both tested models.
-Application-owned bounded measurement selectors remain T06 work. Native chat's pinned
-per-message action and durable operation receipts are not additional public MCP tools.
+For weekday and technical studies, call `get_measurement_catalog` with the lifecycle
+`run_id` and use its `report_digest` in `get_measurement_summaries`. Send
+`filters` containing `family`, `cohort`, `period` and `horizon`. Use null for
+any unfiltered field. Weekday summaries support period selection. Request a
+zero-based `offset` and a `limit` of 1 to 20. The application response is capped at 16 KiB.
+Follow `next_offset` when the byte limit or page size shortens a page.
+
+Each row preserves the report's zero-based summary index, fields and decimal strings.
+The response includes the lifecycle and financial run IDs, snapshot IDs and summary
+counts. A quality block has its own status and reasons. An invalid combination or
+changed digest returns an error. Opening measurements does not grant approval or
+create a calculation. Native chat's pinned actions and durable receipts remain local.

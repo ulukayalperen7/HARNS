@@ -11,12 +11,21 @@ from uuid import UUID
 from harns.application.chat_context import ChatSelection, ResolvedChatContext
 from harns.application.chat_sessions import ChatSessions
 from harns.application.chat_studies import ChatStudies
-from harns.application.lifecycle import LifecycleService
+from harns.application.lifecycle import LifecycleEvent, LifecycleService
 from harns.application.local_chat import LocalChat
 from harns.application.local_runtime import ManagedLocalModel
 from harns.application.price_demo import acquire_selected_price
 from harns.application.quarantine import quarantine_snapshot
 from harns.application.research import CompletedRun
+from harns.application.retained_measurements import (
+    CATALOG_TOOL,
+    SUMMARIES_TOOL,
+    MeasurementQueryError,
+    catalog_request,
+    measurement_catalog,
+    measurement_summaries,
+    summary_request,
+)
 from harns.application.scenario_recipes import (
     ScenarioRequest,
     inspect_scenario_review,
@@ -81,7 +90,9 @@ def _date(value: object) -> date:
 
 
 def _error(error: Exception) -> dict[str, Any]:
-    if isinstance(error, PublicationConflict) or (
+    if isinstance(error, MeasurementQueryError):
+        code, message = "invalid_measurement_query", str(error)
+    elif isinstance(error, PublicationConflict) or (
         isinstance(error, ValueError) and "conflict" in str(error)
     ):
         code, message = (
@@ -231,36 +242,18 @@ class DesktopAPI:
             raise ValueError("source report object required")
         return result
 
-    def _inspection(self, run_id: UUID, *, technical: bool = False) -> dict[str, Any]:
-        inspect = inspect_technical_analysis if technical else inspect_weekday_analysis
-        view = inspect(
-            run_id, self._artifacts, self._research, self._lifecycle, calendar=self._calendar
-        )
-        current, events = LifecycleService(self._artifacts, self._lifecycle).inspect(run_id)
-        if current.to_dict() != view["run"]:
-            raise ValueError("run changed during inspection; retry")
-        return {
-            "ok": True,
-            "data": {
-                "view": view,
-                "report_html": render_scenario_report(view, study_kind="technical-events")
-                if technical
-                else render_weekday_report(view),
-                "events": [event.to_dict() for event in events],
-            },
-        }
-
-    def inspect_run(self, run_id: object) -> dict[str, Any]:
-        try:
-            _bounded_json(run_id)
-            identity = _uuid(run_id)
-            run = self._lifecycle.get(identity)
-            if run.policy.name == "weekday_analysis":
-                return self._inspection(identity)
-            if run.policy.name == "technical_analysis":
-                return self._inspection(identity, technical=True)
-            if run.policy.name != "retained_scenario_review":
-                raise ValueError("unsupported desktop recipe")
+    def _verified_view(self, identity: UUID) -> tuple[dict[str, Any], tuple[LifecycleEvent, ...]]:
+        run = self._lifecycle.get(identity)
+        if run.policy.name in {"weekday_analysis", "technical_analysis"}:
+            inspect = (
+                inspect_technical_analysis
+                if run.policy.name == "technical_analysis"
+                else inspect_weekday_analysis
+            )
+            view = inspect(
+                identity, self._artifacts, self._research, self._lifecycle, calendar=self._calendar
+            )
+        elif run.policy.name == "retained_scenario_review":
             view = inspect_scenario_review(
                 identity, self._artifacts, self._research, self._lifecycle, calendar=self._calendar
             )
@@ -284,17 +277,49 @@ class DesktopAPI:
                 )
             else:
                 view["result"] = None
-            current, events = LifecycleService(self._artifacts, self._lifecycle).inspect(identity)
-            if current.to_dict() != view["run"] or current != run:
-                raise ValueError("run changed during inspection; retry")
+        else:
+            raise ValueError("unsupported desktop recipe")
+        current, events = LifecycleService(self._artifacts, self._lifecycle).inspect(identity)
+        if current.to_dict() != view["run"] or current != run:
+            raise ValueError("run changed during inspection; retry")
+        return view, events
+
+    def inspect_run(self, run_id: object) -> dict[str, Any]:
+        try:
+            _bounded_json(run_id)
+            view, events = self._verified_view(_uuid(run_id))
+            policy = view["run"]["policy"]["name"]
+            if policy == "weekday_analysis":
+                html = render_weekday_report(view)
+            elif policy == "technical_analysis":
+                html = render_scenario_report(view, study_kind="technical-events")
+            else:
+                html = render_scenario_report(view)
             return {
                 "ok": True,
                 "data": {
                     "view": view,
-                    "report_html": render_scenario_report(view),
+                    "report_html": html,
                     "events": [event.to_dict() for event in events],
                 },
             }
+        except Exception as error:
+            return _error(error)
+
+    def get_measurement_catalog(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            view, _ = self._verified_view(catalog_request(payload))
+            return {"ok": True, "data": measurement_catalog(view)}
+        except Exception as error:
+            return _error(error)
+
+    def get_measurement_summaries(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            run_id, digest, filters, offset, limit = summary_request(payload)
+            view, _ = self._verified_view(run_id)
+            return {"ok": True, "data": measurement_summaries(view, digest, filters, offset, limit)}
         except Exception as error:
             return _error(error)
 
@@ -431,7 +456,7 @@ class DesktopAPI:
                 self._lifecycle,
                 calendar=self._calendar,
             )
-            return self._inspection(run.run_id)
+            return self.inspect_run(str(run.run_id))
         except Exception as error:
             return _error(error)
 
@@ -493,7 +518,7 @@ class DesktopAPI:
                 self._lifecycle,
                 calendar=self._calendar,
             )
-            return self._inspection(run.run_id, technical=True)
+            return self.inspect_run(str(run.run_id))
         except Exception as error:
             return _error(error)
 
@@ -502,6 +527,10 @@ class DesktopAPI:
             response = self.get_workspace()
         elif name == "inspect_run" and set(arguments) == {"run_id"}:
             response = self.inspect_run(arguments["run_id"])
+        elif name == CATALOG_TOOL:
+            return self._measurement_tool_result(self.get_measurement_catalog(arguments))
+        elif name == SUMMARIES_TOOL:
+            return self._measurement_tool_result(self.get_measurement_summaries(arguments))
         else:
             raise ValueError("Unsupported conversation tool.")
         if not response["ok"]:
@@ -520,6 +549,13 @@ class DesktopAPI:
             "studies": data["studies"][:10],
             "catalog_preview_limit": 10,
         }
+
+    @staticmethod
+    def _measurement_tool_result(response: dict[str, Any]) -> dict[str, Any]:
+        if not response["ok"]:
+            return {"error": response["error"]}
+        result: dict[str, Any] = response["data"]
+        return result
 
     def _chat_run_projection(
         self, data: dict[str, Any], *, summary_limit: int = 12
@@ -693,6 +729,8 @@ class DesktopAPI:
                     "start_technical",
                     "review_scenario",
                     "inspect_run",
+                    CATALOG_TOOL,
+                    SUMMARIES_TOOL,
                 ],
             },
         }

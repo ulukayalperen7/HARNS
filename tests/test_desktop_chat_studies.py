@@ -61,6 +61,8 @@ def test_actual_model_tool_roundtrip_creates_saved_study_and_reopens_report(
         "get_workspace",
         "inspect_run",
         "get_capabilities",
+        "get_measurement_catalog",
+        "get_measurement_summaries",
         "analyze_weekday",
     }
     assert all("attempt_id" not in str(schema) for schema in schemas)
@@ -113,5 +115,7 @@ def test_no_configured_scope_has_no_calculation_and_catalog_explains_prerequisit
         "get_workspace",
         "inspect_run",
         "get_capabilities",
+        "get_measurement_catalog",
+        "get_measurement_summaries",
     }
     assert api.get_workspace()["data"]["runs"] == []

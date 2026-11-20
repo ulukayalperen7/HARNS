@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react"
 import { ArrowRight, Check, Database, FileText, RefreshCw, ShieldCheck } from "lucide-react"
+import { RetainedMeasurements } from "@/components/retained-measurements"
 import { desktopError, getDesktopBridge, onDesktopReady, technicalIndicatorDefaults, technicalTrendDefaults, unwrapDesktop, type ClientConfig, type JsonObject, type JsonValue, type ResearchReport, type ScenarioKind, type Snapshot, type StoredStudy, type StudyOperationView, type StudyOperationRequest, type Workspace } from "@/lib/desktop"
 
 import type { ResearchPanelProps, StudyHandoff, StudyKind } from "@/lib/research-workspace"
@@ -467,12 +468,22 @@ function RunInspector({ report, reference, onDiscuss }: { report: ResearchReport
   const warnings = list(result?.warnings)
   const evidence = Array.isArray(view.committed_evidence) ? view.committed_evidence.length : 0
   const source = object(view.source_run)
+  const reportDigest = text(object(source?.report)?.digest)
+  const policy = text(object(view.run.policy)?.name)
+  const scenario = text(object(view.request)?.kind)
+  const supportsMeasurements = policy === "weekday_analysis" || policy === "technical_analysis"
+    || scenario === "weekday" || scenario === "technical-events"
   const transcript = object(view.transcript)
   const receipts = Array.isArray(transcript?.receipts) ? transcript.receipts.map(object).filter(item => item !== null) : []
   return <section className="inspector" ref={reference} tabIndex={-1} aria-labelledby="inspector-title">
     <div className="section-heading"><div><h2 id="inspector-title">Run details</h2><button className="text-button" onClick={onDiscuss}>Discuss result</button><p className="source-id">{view.run.run_id}</p></div><span className="status-badge">{label(view.run.state)}</span></div>
     <div className="stat-strip"><div><span>Financial assessment</span><strong>{assessment ? label(assessment) : "Not assessed"}</strong></div><div><span>Analytical state</span><strong>{analyticalState ?? "Not available"}</strong></div><div><span>Committed evidence</span><strong>{evidence}</strong></div></div>
     <div className="notice">{view.run.state === "HUMAN_REVIEW_PENDING" && "Human review pending. "}Historical source eligibility: {view.point_in_time_eligible === true ? "confirmed" : "not established"}.</div>
+    {supportsMeasurements && <RetainedMeasurements
+      key={`${view.run.run_id}:${view.run.state}:${reportDigest}`}
+      runId={view.run.run_id}
+      reportDigest={reportDigest}
+    />}
     <div className="run-layout"><section className="surface"><h3>Lifecycle</h3><ol className="lifecycle-list">{report.events.map((event, index) => <li key={`${event.command.target}-${index}`} className={event.command.skip_reason ? "is-skipped" : ""}><span className="event-number">{index + 1}</span><div><strong>{label(event.command.target)}</strong><small>{event.command.skip_reason ? `Skipped · ${event.command.skip_reason}` : `${label(event.before.state)} → ${label(event.after.state)}`}</small><time dateTime={event.command.at}>{event.command.at}</time></div></li>)}</ol>{!report.events.length && <p>No lifecycle transitions are retained.</p>}{receipts.length > 0 && <><h4>Tool receipts</h4><ol className="lifecycle-list">{receipts.map((receipt, index) => <li key={index}><span className="event-number">{index + 1}</span><div><strong>{text(receipt.tool) ?? "Unnamed tool"}</strong><small>{text(receipt.gate) ?? "No gate returned"} · {text(receipt.reason) ?? "No reason returned"}</small></div></li>)}</ol></>}{transcript && <details><summary>Retained tool transcript</summary><pre>{JSON.stringify(transcript, null, 2)}</pre></details>}</section>
       <section className="surface"><h3>Source and quality</h3><dl className="detail-grid"><div><dt>Source run</dt><dd className="source-id">{text(source?.run_id) ?? "Not published"}</dd></div><div><dt>Data mode</dt><dd>{text(result?.mode) ?? "Not available"}</dd></div><div><dt>Verification scope</dt><dd>{text(view.verification_scope) ?? "Not available"}</dd></div></dl><h4>Blocking reasons</h4>{blocks.length ? <ul>{blocks.map((item, index) => <li key={index}>{item}</li>)}</ul> : <p>{result ? "None returned." : "No financial result has been published."}</p>}<h4>Retained warnings</h4>{warnings.length ? <ul>{warnings.map((item, index) => <li key={index}>{item}</li>)}</ul> : <p>None returned.</p>}{result?.quality_diagnostics && <details><summary>Quality diagnostics</summary><pre>{JSON.stringify(result.quality_diagnostics, null, 2)}</pre></details>}</section>
     </div>
