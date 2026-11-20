@@ -20,7 +20,8 @@ def terminal(sessions: ChatSessions, identity: Any, *, timeout: float = 2) -> li
         if not batch["active"]:
             return events
         Event().wait(0.005)
-    pytest.fail("stream worker did not finish")
+    event_types = [event.get("type", "unknown") for event in events]
+    pytest.fail(f"stream worker did not finish within {timeout:g}s; received {event_types}")
 
 
 def test_partial_text_is_available_before_completion_and_drains(

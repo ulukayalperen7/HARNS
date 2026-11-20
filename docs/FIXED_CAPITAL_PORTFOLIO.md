@@ -46,6 +46,30 @@ eligibility and blocking reasons persist. Incomplete or blocked aggregate report
 signal or source certification. Reports are bounded2MiB; each source16MiB and each
 equity vector10000 sessions. The command downloads nothing and calls no model.
 
+## Opt-in closing holdings diagnostics
+
+Add `--include-holdings` to `strategy-portfolio` to retain separately versioned
+closing holdings diagnostics for strategy and buy-and-hold in each partition.
+The default report bytes and request meaning are unchanged. Use a new attempt ID
+when changing this option; a saved attempt cannot be reused for different output.
+
+The calculator validates each reproduced sleeve's `cash + quantity * close == equity`
+under the fixed Decimal context. It records aligned session vectors for summed cash,
+summed marked long holdings, invested fraction, largest single position fraction and
+number of distinct positive closing positions, plus the maximum simultaneous closing
+position count. Both fractions divide by total net portfolio equity, including cash;
+flat sessions have zero exposure and concentration. Quantities from different instruments
+are never added. Strategy and benchmark availability remain independent: one missing
+sleeve makes the corresponding diagnostics null and retains the unavailable source IDs.
+
+These are ex-post closing marks in source-defined normalized-price units, not certified
+historical share inventories or intraday peak exposures. Diagnostics do not alter sizing,
+fills, stops, cash allocation, costs or assessment. Shared cash/order allocation,
+position limits, sector caps and portfolio drawdown gates remain unimplemented; this
+option does not complete shared portfolio-risk simulation or establish financial validity.
+No model, provider acquisition or saved-report rewrite is involved. Source integrity and
+exact reproduction remain mandatory; the existing report size bound still applies.
+
 ## Executed validation
 
 Ten real-source cases cover the30-stock A cohort, the explicitly selected nine complete
@@ -58,3 +82,8 @@ scheduled-price gap. All30 strategy paths complete in the inspected2026 OOS part
 The nine-stock subset is an explicit completeness selection, not evidence for the whole
 cohort. Four strict controls remain unsafe. Source vintages, adjustments, historical
 identity and publication eligibility are not certified; OOS is not an untouched holdout.
+
+Synthetic holdings tests independently check unequal price/quantity units, flat cash,
+simultaneous positions, invested and largest-position fractions, mark consistency,
+ambient Decimal context, missing sleeves, strict blocks, CLI opt-in and reversed source
+retries. They establish implementation behavior, not actual-market investment validity.

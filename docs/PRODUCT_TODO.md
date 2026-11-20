@@ -2,7 +2,8 @@
 
 > **For agentic workers:** Implement approved work packets using superpowers:executing-plans or superpowers:subagent-driven-development. Keep this checklist current; do not start multiple independent product milestones at once.
 
-**Status:** T01–T09 complete. T10 is next. Later packets retain their source and evaluation gates.
+**Status:** T01–T09 complete. T10–T11 have controlled analysis flows and open
+historical source gates. T12 has partial evidence, review and replay coverage.
 **Goal:** A local research assistant that turns a question into controlled, reproducible financial research with an inspectable result.
 **Architecture:** Reuse the deterministic application services and native bridge. Connect the existing evidence/forms/results journey first, then add durable controlled conversational actions. External MCP shares the same financial authority.
 **Tech stack:** Python, SQLite, React/TypeScript, pywebview, MLX/Ollama, official MCP SDK.
@@ -204,8 +205,13 @@ measurements and verifies structured claims against the saved evidence. The loca
 CLI and desktop History record bounded MLX interpretations with pinned inputs, model
 provenance, explicit rejection outcomes and replay without inference. macOS
 History records authenticated dispositions and explicit closure for this verified
-interpretation policy. Other evidence policies, linked follow-up origination, episodic replay and remaining
-strategy/risk evaluation are open.
+interpretation policy. A closed request for more analysis can refer the same user to
+the FX form for an explicitly changed, linked study. The episode CLI replays the
+closed study, evidence, interpretation and closing review at an explicit visibility
+cutoff. The weekday evidence CLI verifies exact IS/OOS measurements, opposing
+outcome counts and required caveats. Fixed-capital portfolio replay can retain closing
+exposure and concentration diagnostics. Other evidence policies, broader research memory, strategy E, shared
+portfolio risk enforcement and remaining statistical evaluations are open.
 
 ## Packet 5 — Group model and external-client delivery
 
@@ -260,5 +266,6 @@ strategy/risk evaluation are open.
 
 ## Next closure
 
-Implement **T10** next. Quarterly reaction origination depends on retained
-disclosures, comparable financial definitions and publication timestamps.
+T10–T11 need verified historical source availability and compatible data to close
+their strict acceptance gates. T12 needs broader evidence policies, research memory
+and reproducible strategy and risk evaluation before the course deliverables can close.

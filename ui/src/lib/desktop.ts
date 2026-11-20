@@ -123,7 +123,7 @@ export const technicalIndicatorDefaults: TechnicalParameters["indicators"] = { b
 export const technicalTrendDefaults: TechnicalParameters["trend"] = { sma_periods: [20, 50, 200], ema_periods: [12, 26], kama_period: 10, kama_fast: 2, kama_slow: 30, macd_fast: 12, macd_slow: 26, macd_signal: 9, pivot_left: 3, pivot_right: 3 }
 export type HarnessRun = JsonObject & { run_id: string; state: string }
 export type ResearchView = JsonObject & { run: HarnessRun; result: JsonObject | null; analytical_state: string | null }
-export type LifecycleEvent = { command: { attempt_id: string; target: string; at: string; actor_role: string; actor_id: string; skip_reason: string | null }; before: HarnessRun; after: HarnessRun }
+export type LifecycleEvent = { command: { artifact?: ArtifactReference | null; attempt_id: string; target: string; at: string; actor_role: string; actor_id: string; skip_reason: string | null }; before: HarnessRun; after: HarnessRun }
 export type ResearchReport = { view: ResearchView; report_html: string; events: LifecycleEvent[] }
 export type StudyEvidenceRow = {
   evidence_id: string
@@ -296,7 +296,8 @@ export function completeChatTurn(history: ChatMessage[], prompt: string, state: 
 }
 export type ClientConfig = {transport: "stdio"; command: string; args: string[]; tools: string[]}
 export type StudyOperationKind = "weekday" | "technical" | "catch-up" | "disclosure-reaction" | "fx-stock"
-export type StudyOperationOrigin = { conversation_id: string; turn_id: string; handoff_id: string }
+export type StudyFollowupOrigin = { follow_up: { parent_run_id: string; parent_review_id: string; closure: ArtifactReference } }
+export type StudyOperationOrigin = { conversation_id: string; turn_id: string; handoff_id: string } | StudyFollowupOrigin
 export type StudyOperationRequest = WeekdayRequest | TechnicalRequest | CatchUpRequest | DisclosureReactionRequest | FxStockRequest
 export type StudyOperationView = {
   operation: { operation_id: string; submission_id: string; attempt_id: string; kind: StudyOperationKind; request: StudyOperationRequest; origin: StudyOperationOrigin | null; configuration: { key: string; digest: string; size: number }; created_at: string }
@@ -309,6 +310,7 @@ export type StudyOperationView = {
 }
 export interface DesktopBridge {
   prepare_study_operation(payload: { submission_id: string; kind: StudyOperationKind; request: StudyOperationRequest; origin: StudyOperationOrigin | null }): Promise<DesktopEnvelope<StudyOperationView>>
+  prepare_study_followup?(payload: { submission_id: string; parent_run_id: string; parent_review_id: string; request: FxStockRequest }): Promise<DesktopEnvelope<StudyOperationView>>
   execute_study_operation(payload: { operation_id: string }): Promise<DesktopEnvelope<StudyOperationView>>
   get_study_operation(payload: { operation_id: string }): Promise<DesktopEnvelope<StudyOperationView>>
   list_study_operations(payload: { offset: number; limit: number }): Promise<DesktopEnvelope<{ operations: StudyOperationView[]; next_offset: number | null }>>

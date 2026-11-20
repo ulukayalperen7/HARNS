@@ -9,6 +9,7 @@ from harns.interfaces.cli import main
 from tests.test_stability_research import performance
 
 
+@pytest.mark.parametrize("include_holdings", [False, True])
 @pytest.mark.parametrize("descriptive,expected", [(True, 0), (False, 1)])
 def test_cli_publishes_exact_source_portfolio(
     tmp_path: Path,
@@ -16,6 +17,7 @@ def test_cli_publishes_exact_source_portfolio(
     capsys: pytest.CaptureFixture[str],
     descriptive: bool,
     expected: int,
+    include_holdings: bool,
 ) -> None:
     import harns.interfaces.research as composition
 
@@ -24,9 +26,13 @@ def test_cli_publishes_exact_source_portfolio(
     args = ["strategy-portfolio", "--source-run", str(source.run_id), "--artifacts", str(tmp_path)]
     if descriptive:
         args.append("--descriptive")
+    if include_holdings:
+        args.append("--include-holdings")
     assert main(args) == expected
     output = capsys.readouterr().out
-    assert json.loads(output)["report"]["workflow"] == "fixed_capital_portfolio"
+    report = json.loads(output)["report"]
+    assert report["workflow"] == "fixed_capital_portfolio"
+    assert ("holdings_policy" in report) is include_holdings
     assert "never-disclose" not in output
 
 

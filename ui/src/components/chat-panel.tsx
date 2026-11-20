@@ -10,6 +10,7 @@ import { ChatConversations, ChatConversationTitle } from "@/components/chat-conv
 import { ChatStudyOperations } from "@/components/chat-study-operations"
 import { ChatTurnMessages } from "@/components/chat-turn"
 import { acceptStudyOperation } from "@/lib/study-operations"
+import { conversationStudyOrigin } from "@/lib/study-operations"
 import { addEvidence } from "@/lib/workspace-state"
 import { runEvidence } from "@/lib/research-handoff"
 import "./chat-conversations.css"
@@ -188,7 +189,7 @@ export function ChatPanel({ active, discussRequest, onOpenRun, onOpenModelSettin
         if (!active) return
         try {
           const view = await unwrapDesktop(api.get_study_operation({ operation_id: id }))
-          if (view.operation.operation_id !== id || view.operation.origin?.conversation_id !== conversationId) throw new Error("Linked study identity mismatch.")
+          if (view.operation.operation_id !== id || conversationStudyOrigin(view.operation.origin)?.conversation_id !== conversationId) throw new Error("Linked study identity mismatch.")
           if (active) setOperations(current => retainChatOperation(current, view))
         } catch {
           failed = true
@@ -421,7 +422,7 @@ export function ChatPanel({ active, discussRequest, onOpenRun, onOpenModelSettin
   }
 
   const currentResults = conversationId ? visibleStudyResults(studyResults, conversationId) : []
-  const currentOperations = operations.filter(view => view.operation.origin?.conversation_id === conversationId && !currentResults.some(result => result.report.view.run.run_id === view.run?.run_id))
+  const currentOperations = operations.filter(view => conversationStudyOrigin(view.operation.origin)?.conversation_id === conversationId && !currentResults.some(result => result.report.view.run.run_id === view.run?.run_id))
   const savedTurns = conversation?.turns ?? []
   const standaloneTurn = turn && !savedTurns.some(item => item.turn_id === turn.turnId) ? turn : null
   const disableNavigation = pending || conversationBusy || operationBusy !== null

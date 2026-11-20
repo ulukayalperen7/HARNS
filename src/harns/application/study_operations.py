@@ -97,6 +97,7 @@ class StudyOperations:
             if retained.binding != (submission_id, kind, request_json, origin_json):
                 raise ValueError("operation submission conflict")
             return retained
+        self._verify_followup(kind, request_json, origin_json)
         namespace, study = self._configuration(kind, read_json(request_json.encode()))
         config = retain_verified(
             canonical_json({"namespace": namespace, "study": read_json(study)}),
@@ -114,6 +115,55 @@ class StudyOperations:
                 datetime.now(UTC),
             )
         )
+
+    def register_followup(
+        self, submission_id: UUID, parent_run_id: UUID, parent_review_id: UUID, request: object
+    ) -> StudyOperation:
+        """Originate an explicit changed FX request from the parent's closing review."""
+        parent, events = LifecycleService(self.artifacts, self.lifecycle).inspect(parent_run_id)
+        if parent.state != "CLOSED" or not events or events[-1].command.artifact is None:
+            raise ValueError("follow-up requires an authenticated closed parent")
+        return self.register(
+            submission_id,
+            "fx-stock",
+            request,
+            {
+                "follow_up": {
+                    "parent_run_id": str(parent_run_id),
+                    "parent_review_id": str(parent_review_id),
+                    "closure": asdict(events[-1].command.artifact),
+                }
+            },
+        )
+
+    def _verify_followup(self, kind: str, request_json: str, origin_json: str | None) -> None:
+        origin = None if origin_json is None else read_json(origin_json.encode())
+        if not isinstance(origin, dict) or "follow_up" not in origin:
+            return
+        if kind != "fx-stock":
+            raise ValueError("linked follow-up supports only the registered FX-stock policy")
+        link = origin["follow_up"]
+        parent, events = LifecycleService(self.artifacts, self.lifecycle).inspect(
+            UUID(link["parent_run_id"])
+        )
+        if parent.state != "CLOSED" or not events:
+            raise ValueError("follow-up requires an authenticated closed parent")
+        closing = events[-1].command
+        closure = artifact_ref(link["closure"])
+        if closing.artifact != closure or str(closing.attempt_id) != link["parent_review_id"]:
+            raise ValueError("follow-up parent closing review differs")
+        receipt = require_fields(
+            read_json(self._read(closure, 65536)), {"schema_version", "closing_review"}
+        )
+        review = receipt["closing_review"]
+        if not isinstance(review, dict) or review["disposition"] != "REQUEST_MORE_ANALYSIS":
+            raise ValueError("follow-up requires REQUEST_MORE_ANALYSIS at closure")
+        config = read_json(self._read(parent.configuration, 65536))
+        parent_request, _, _ = fx_stock_analysis.read_fx_stock_configuration(
+            config, self.artifacts, self.research
+        )
+        if canonical_request("fx-stock", parent_request.to_dict()) == request_json:
+            raise ValueError("follow-up requires explicitly changed financial inputs")
 
     def _configuration(self, kind: str, request: object) -> tuple[str, bytes]:
         if kind == "catch-up":
@@ -161,6 +211,7 @@ class StudyOperations:
         return recipe.namespace, study_configuration(recipe, parsed, inputs.snapshot, self.calendar)
 
     def _pinned(self, operation: StudyOperation, *, current: bool = False) -> _PinnedStudy:
+        self._verify_followup(operation.kind, operation.request_json, operation.origin_json)
         envelope = require_fields(
             read_json(self._read(operation.configuration, 65536)), {"namespace", "study"}
         )

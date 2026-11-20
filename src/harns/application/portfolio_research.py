@@ -8,7 +8,12 @@ from uuid import UUID, uuid4
 
 from harns.analytics.arithmetic import financial_arithmetic
 from harns.analytics.performance import PerformanceConfig, measure_performance
-from harns.analytics.portfolio import PortfolioSleeve, combine_sleeves
+from harns.analytics.portfolio import (
+    MarkedPortfolioSleeve,
+    PortfolioSleeve,
+    combine_sleeves,
+    measure_holdings,
+)
 from harns.application.performance_ledger import performance_ledger
 from harns.application.performance_verification import load_performance
 from harns.application.research import CompletedRun, ResearchRepository
@@ -48,8 +53,11 @@ def run_portfolio(
     *,
     calendar: MarketCalendar,
     descriptive: bool = False,
+    include_holdings: bool = False,
 ) -> CompletedRun:
     identifier(attempt_id)
+    if type(include_holdings) is not bool:
+        raise ValueError("include_holdings must be a boolean")
     if (
         not isinstance(source_run_ids, tuple)
         or not 1 <= len(source_run_ids) <= 30
@@ -108,6 +116,7 @@ def run_portfolio(
         fields: dict[str, Any] = {}
         for kind in ("strategy", "buy_and_hold"):
             sleeves, unavailable = [], []
+            marked = []
             for source, report, identity, parent in members:
                 part = report["periods"][name]
                 if (part["start"], part["as_of"]) != (prototype["start"], prototype["as_of"]):
@@ -131,13 +140,26 @@ def run_portfolio(
                 days = tuple(date.fromisoformat(row["session_date"]) for row in raw["equity"])
                 if days != sessions:
                     raise ValueError("portfolio ledger scheduled sessions mismatch")
-                sleeves.append(PortfolioSleeve(identity, currency, days, data))
+                sleeve = PortfolioSleeve(identity, currency, days, data)
+                sleeves.append(sleeve)
+                if include_holdings:
+                    marked.append(
+                        MarkedPortfolioSleeve(
+                            sleeve,
+                            tuple(require_decimal(row["cash"]) for row in raw["equity"]),
+                            tuple(require_decimal(row["close"]) for row in raw["equity"]),
+                        )
+                    )
             combined = combine_sleeves(tuple(sleeves)) if not unavailable else None
             fields[kind] = (
                 asdict(measure_performance(combined, config)) if combined is not None else None
             )
             fields[kind + "_equity"] = combined.equity if combined is not None else None
             fields[kind + "_unavailable_sources"] = unavailable
+            if include_holdings:
+                fields[kind + "_holdings"] = (
+                    asdict(measure_holdings(tuple(marked))) if not unavailable else None
+                )
         with financial_arithmetic():
             difference = (
                 fields["strategy"]["total_return"] - fields["buy_and_hold"]["total_return"]
@@ -212,6 +234,17 @@ def run_portfolio(
             "chronological_oos_not_certified_untouched_holdout",
         ],
     }
+    if include_holdings:
+        document["holdings_policy"] = "closing_long_only_marks_not_shared_risk_enforcement"
+        document["holdings_calculation_version"] = "1"
+        document["warnings"].extend(
+            [
+                "holdings_use_source_normalized_price_units_not_certified_historical_shares",
+                "closing_marks_exclude_intraday_peak_exposure_and_execution_order",
+                "exposure_and_largest_position_fractions_use_total_net_portfolio_equity",
+                "no_position_limits_sector_caps_drawdown_gates_or_shared_order_allocation",
+            ]
+        )
     payload = canonical_json(document)
     if len(payload) > MAX_REPORT_BYTES:
         raise ValueError("portfolio report size limit")

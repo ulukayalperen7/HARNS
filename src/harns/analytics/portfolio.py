@@ -64,3 +64,64 @@ def combine_sleeves(sleeves: tuple[PortfolioSleeve, ...]) -> PerformanceInput:
             tuple(value for s in sleeves for value in s.ledger.trade_returns),
             tuple(value for s in sleeves for value in s.ledger.commissions),
         )
+
+
+@dataclass(frozen=True)
+class MarkedPortfolioSleeve:
+    sleeve: PortfolioSleeve
+    cash: tuple[Decimal, ...]
+    closes: tuple[Decimal, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.sleeve, PortfolioSleeve):
+            raise ValueError("portfolio sleeve required")
+        for values in (self.cash, self.closes):
+            if not isinstance(values, tuple) or len(values) != len(self.sleeve.sessions):
+                raise ValueError("aligned closing mark tuples required")
+            if any(not isinstance(v, Decimal) or not v.is_finite() for v in values):
+                raise ValueError("finite Decimal marks required")
+        if any(v < 0 for v in self.cash) or any(v <= 0 for v in self.closes):
+            raise ValueError("nonnegative cash and positive closes required")
+        with financial_arithmetic():
+            for cash, close, quantity, equity in zip(
+                self.cash,
+                self.closes,
+                self.sleeve.ledger.quantities,
+                self.sleeve.ledger.equity,
+                strict=True,
+            ):
+                if cash + quantity * close != equity:
+                    raise ValueError("closing cash and holdings must reproduce sleeve equity")
+
+
+@dataclass(frozen=True)
+class PortfolioHoldings:
+    closing_cash: tuple[Decimal, ...]
+    closing_market_value: tuple[Decimal, ...]
+    closing_invested_fraction: tuple[Decimal, ...]
+    closing_largest_position_fraction: tuple[Decimal, ...]
+    closing_position_count: tuple[int, ...]
+    max_closing_position_count: int
+
+
+def measure_holdings(sleeves: tuple[MarkedPortfolioSleeve, ...]) -> PortfolioHoldings:
+    """Describe closing long-only marks; enforce no portfolio execution policy."""
+    if not isinstance(sleeves, tuple) or any(
+        not isinstance(sleeve, MarkedPortfolioSleeve) for sleeve in sleeves
+    ):
+        raise ValueError("immutable marked sleeves required")
+    ordered = sleeves
+    combined = combine_sleeves(tuple(item.sleeve for item in ordered))
+    cash, market, invested, largest, counts = [], [], [], [], []
+    with financial_arithmetic():
+        for i, equity in enumerate(combined.equity):
+            values = tuple(s.sleeve.ledger.quantities[i] * s.closes[i] for s in ordered)
+            cash.append(sum((s.cash[i] for s in ordered), Decimal(0)))
+            total = sum(values, Decimal(0))
+            market.append(total)
+            invested.append(total / equity)
+            largest.append(max(values) / equity)
+            counts.append(sum(s.sleeve.ledger.quantities[i] > 0 for s in ordered))
+    return PortfolioHoldings(
+        tuple(cash), tuple(market), tuple(invested), tuple(largest), tuple(counts), max(counts)
+    )

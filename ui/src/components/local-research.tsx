@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type React
 import { ArrowRight, Check, Database, FileText, RefreshCw, ShieldCheck } from "lucide-react"
 import { CatchUpStudy } from "@/components/catch-up-study"
 import { DisclosureStudy } from "@/components/disclosure-study"
+import { StudyFollowupLink } from "@/components/study-followup-link"
 import { FxStockStudy } from "@/components/fx-stock-study"
 import { ResearchContextSources } from "@/components/research-context-sources"
 import { LocalModelSettingsPanel } from "@/components/local-model-settings"
@@ -10,7 +11,7 @@ import { RetainedStudyEvidence } from "@/components/retained-study-evidence"
 import { catchUpRequest, initialCatchUpDraft, type CatchUpDraft } from "@/lib/catch-up-study"
 import { disclosureStudyRequest, initialDisclosureDraft, type DisclosureDraft } from "@/lib/disclosure-study"
 import { emptyResearchContextCatalog, fxStockRequest, initialFxStockDraft, retainResearchContext, type FxStockDraft } from "@/lib/fx-stock-study"
-import { desktopError, getDesktopBridge, onDesktopReady, technicalIndicatorDefaults, technicalTrendDefaults, unwrapDesktop, type AssetRange, type ClientConfig, type JsonObject, type JsonValue, type ResearchContextRecord, type ResearchReport, type ScenarioKind, type Snapshot, type StoredStudy, type StudyOperationKind, type StudyOperationView, type StudyOperationRequest, type Workspace } from "@/lib/desktop"
+import { desktopError, getDesktopBridge, onDesktopReady, technicalIndicatorDefaults, technicalTrendDefaults, unwrapDesktop, type AssetRange, type ClientConfig, type JsonObject, type JsonValue, type ResearchContextRecord, type ResearchReport, type ScenarioKind, type Snapshot, type StoredStudy, type StudyFollowupOrigin, type StudyOperationKind, type StudyOperationView, type StudyOperationRequest, type Workspace } from "@/lib/desktop"
 
 import type { ResearchPanelProps, StudyHandoff, StudyKind } from "@/lib/research-workspace"
 import { buildStudyResult, dequeueInspection, enqueueInspection, freezeWeekdayParameters, handoffAfterResult, nextHandoffBinding, retainStudyResult, runEvidence, snapshotEvidence, shouldApplyStudyHandoff, studyFormModeForHandoff, type StudyFormMode } from "@/lib/research-handoff"
@@ -60,6 +61,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   const [catchUp, setCatchUp] = useState(initialCatchUpDraft)
   const [disclosure, setDisclosure] = useState(initialDisclosureDraft)
   const [fxStock, setFxStock] = useState(initialFxStockDraft)
+  const [followup, setFollowup] = useState<StudyFollowupOrigin | null>(null)
   const [contextCatalog, setContextCatalog] = useState(emptyResearchContextCatalog)
   const [contextLoading, setContextLoading] = useState(false)
   const [contextError, setContextError] = useState("")
@@ -285,7 +287,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
       let submission = studySubmissions.current.get(submissionId)
       if (!submission) {
         const binding = (kind === "weekday" || kind === "technical") && handoffBinding.current ? structuredClone(handoffBinding.current) : null
-        submission = createStudySubmission(submissionId, kind, request, binding ? { conversation_id: binding.conversation_id, turn_id: binding.turn_id, handoff_id: binding.id } : null)
+        submission = createStudySubmission(submissionId, kind, request, binding ? { conversation_id: binding.conversation_id, turn_id: binding.turn_id, handoff_id: binding.id } : kind === "fx-stock" ? followup : null)
         studySubmissions.current.set(submissionId, submission)
         submittedBindings.current.set(submissionId, binding)
         setPendingRegistrations(current => [...current.filter(item => item.submission_id !== submissionId), submission!])
@@ -304,6 +306,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
         if (operationReport(result)) {
           attempt.current = null
           clearStudyAttempts(submissionId)
+          if (kind === "fx-stock") setFollowup(null)
         }
         onNavigate("history")
         await reloadAfterWrite()
@@ -329,6 +332,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   }
   function prepareStudy(snapshot: Snapshot, range?: AssetRange) {
     handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-source" })
+    setFollowup(null)
     selectSnapshot(snapshot.snapshot_id, snapshot)
     if (range) {
       runAttempt.current = null; technicalAttempt.current = null
@@ -348,6 +352,8 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   function updateDisclosure(update: (draft: DisclosureDraft) => DisclosureDraft) { disclosureAttempt.current = null; setFormError(""); setDisclosure(update) }
   function updateFxStock(draft: FxStockDraft) { fxStockAttempt.current = null; setFormError(""); setFxStock(draft) }
   function chooseStudyMode(mode: StudyFormMode) {
+    setFollowup(null)
+    fxStockAttempt.current = null
     handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-mode" })
     setStudyMode(mode)
     setFormError("")
@@ -472,6 +478,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
 
   const applyPendingHandoff = useEffectEvent(() => {
     if (!studyHandoff || !shouldApplyStudyHandoff(studyHandoff.id, appliedHandoff.current, busy.current)) return
+    setFollowup(null)
     appliedHandoff.current = studyHandoff.id
     handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "applied", handoff: structuredClone(studyHandoff) })
     runAttempt.current = null; technicalAttempt.current = null
@@ -560,7 +567,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
           <label className="consent-field"><input type="checkbox" checked={descriptive} onChange={event => { runAttempt.current = null; technicalAttempt.current = null; setDescriptive(event.target.checked) }} /><span>Allow descriptive analysis<small>Use the retained data vintage without certifying it was available at the historical cutoff. Strict quality checks still apply.</small></span></label>
           {formError && <p className="inline-error" role="alert">{formError}</p>}<div className="form-actions"><button className="action-button" type="submit" disabled={!selected || selected.rejected}>{pending === "technical" ? "Running…" : "Run technical study"}<ArrowRight size={16} aria-hidden="true" /></button></div>
         </fieldset></form>
-      </section> : studyMode === "catch-up" ? <CatchUpStudy snapshots={formSnapshots} draft={catchUp} disabled={disabled} pending={pending === "study-operation"} error={formError} onChange={updateCatchUp} onSubmit={startCatchUp} onOpenSources={() => onNavigate("sources")} /> : studyMode === "disclosure-reaction" ? <DisclosureStudy snapshots={formSnapshots} draft={disclosure} connected={connected} disabled={disabled} pending={pending === "study-operation"} error={formError} onChange={updateDisclosure} onSubmit={startDisclosure} onOpenSources={() => onNavigate("sources")} /> : studyMode === "fx-stock" ? <><FxStockStudy snapshots={formSnapshots} catalog={contextCatalog} draft={fxStock} disabled={disabled} pending={pending === "study-operation"} loading={contextLoading} catalogError={contextError} error={formError} onChange={updateFxStock} onRefresh={() => void refreshContext()} onSubmit={startFxStock} onOpenSources={openContextSources} />{contextMore}</> : <section className="surface"><div className="section-heading"><div><h2>Registered scenario review</h2></div><ShieldCheck size={22} aria-hidden="true" /></div>
+      </section> : studyMode === "catch-up" ? <CatchUpStudy snapshots={formSnapshots} draft={catchUp} disabled={disabled} pending={pending === "study-operation"} error={formError} onChange={updateCatchUp} onSubmit={startCatchUp} onOpenSources={() => onNavigate("sources")} /> : studyMode === "disclosure-reaction" ? <DisclosureStudy snapshots={formSnapshots} draft={disclosure} connected={connected} disabled={disabled} pending={pending === "study-operation"} error={formError} onChange={updateDisclosure} onSubmit={startDisclosure} onOpenSources={() => onNavigate("sources")} /> : studyMode === "fx-stock" ? <>{followup && <div className="notice" role="status">Linked follow-up for run {shortId(followup.follow_up.parent_run_id)} · closing review {shortId(followup.follow_up.parent_review_id)}. Select sources and explicitly enter changed inputs. The parent stays closed.<button type="button" className="text-button" disabled={disabled} onClick={() => { setFollowup(null); fxStockAttempt.current = null }}>Cancel follow-up link</button></div>}<FxStockStudy snapshots={formSnapshots} catalog={contextCatalog} draft={fxStock} disabled={disabled} pending={pending === "study-operation"} loading={contextLoading} catalogError={contextError} error={formError} onChange={updateFxStock} onRefresh={() => void refreshContext()} onSubmit={startFxStock} onOpenSources={openContextSources} />{contextMore}</> : <section className="surface"><div className="section-heading"><div><h2>Registered scenario review</h2></div><ShieldCheck size={22} aria-hidden="true" /></div>
         <form onSubmit={reviewScenario}><fieldset disabled={disabled}><Field label="Research scenario"><select value={reviewKind} onChange={event => { setReviewKind(event.target.value as ScenarioKind); chooseStudy(undefined) }}>{scenarios.map(item => <option key={item.kind} value={item.kind}>{item.title}</option>)}</select></Field><p className="field-hint">{scenarios.find(item => item.kind === reviewKind)?.detail}</p>
           <Field label="Saved calculation"><select required value={studyId} onChange={event => chooseStudy(workspace?.studies.find(item => item.run_id === event.target.value))}><option value="">Select a retained calculation</option>{studies.map(study => <option key={study.run_id} value={study.run_id}>{study.symbol} · {study.as_of} · {shortId(study.run_id)}</option>)}</select></Field>
           {!studies.length && <div className="notice">No retained {titleFor(reviewKind).toLowerCase()} calculation.</div>}
@@ -584,7 +591,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
             return <div key={id}><small className="source-id" title={id}>{role}{snapshot?.symbol ?? "Source"} · {shortId(id)}</small><button className="text-button" aria-label={"snapshot_ids" in operation.request ? `Discuss source ${snapshot?.symbol ?? shortId(id)}` : undefined} onClick={() => {
               if (snapshot) onDiscuss(snapshotEvidence(snapshot)); else setError("The source is not in the loaded snapshot list. Refresh Sources to locate it.")
             }}>Discuss source</button></div>
-          })}</td><td>{"start" in inputs ? <>{inputs.start} — {inputs.as_of}{"split" in inputs && <small>Split: {inputs.split ?? "None"}</small>}</> : <>Cutoff {inputs.as_of}</>}<small>{operation.request.descriptive ? "Descriptive" : "Strict"}</small>{"reference" in inputs && <small>{inputs.reference === "selected_group" ? "Selected group median" : "Other peers median"} · Lag ≥ {inputs.lag_threshold}</small>}{"macro_context" in operation.request && <><small>FX context: {shortId(operation.request.macro_context.digest)}</small>{operation.request.macro_bundle && <small>Macro bundle: {shortId(operation.request.macro_bundle.digest)}</small>}{operation.request.context_selection && <small>Observed claims: {shortId(operation.request.context_selection.digest)}</small>}</>}{"disclosure_refs" in operation.request && <small>{operation.request.disclosure_refs.length} disclosure(s) · {operation.request.issuer_evidence.length} issuer attachment(s)</small>}<details><summary>Exact submitted request</summary><pre>{JSON.stringify(operation.request, null, 2)}</pre><small>Submission: {operation.submission_id}</small><small>Workflow attempt: {operation.attempt_id}</small></details></td><td>{operationLabel(view)}{view.financial_receipt && <small className="source-id" title={view.financial_receipt.run_id}>Financial receipt: {shortId(view.financial_receipt.run_id)}</small>}{view.error && <small>{view.error.message}</small>}</td><td><button className="text-button" disabled={disabled} onClick={() => void reconcileOperation(view, false)}>Check status</button>{canResumeOperation(view) && <button className="text-button" disabled={disabled} onClick={() => void reconcileOperation(view, true)}>Resume study</button>}{runId && <button className="text-button" disabled={disabled} onClick={() => void inspect(runId)}>Open report</button>}</td></tr>
+          })}</td><td>{"start" in inputs ? <>{inputs.start} — {inputs.as_of}{"split" in inputs && <small>Split: {inputs.split ?? "None"}</small>}</> : <>Cutoff {inputs.as_of}</>}<small>{operation.request.descriptive ? "Descriptive" : "Strict"}</small>{"reference" in inputs && <small>{inputs.reference === "selected_group" ? "Selected group median" : "Other peers median"} · Lag ≥ {inputs.lag_threshold}</small>}{"macro_context" in operation.request && <><small>FX context: {shortId(operation.request.macro_context.digest)}</small>{operation.request.macro_bundle && <small>Macro bundle: {shortId(operation.request.macro_bundle.digest)}</small>}{operation.request.context_selection && <small>Observed claims: {shortId(operation.request.context_selection.digest)}</small>}</>}{"disclosure_refs" in operation.request && <small>{operation.request.disclosure_refs.length} disclosure(s) · {operation.request.issuer_evidence.length} issuer attachment(s)</small>}<details><summary>Exact submitted request</summary><pre>{JSON.stringify(operation.request, null, 2)}</pre><small>Submission: {operation.submission_id}</small><small>Workflow attempt: {operation.attempt_id}</small>{operation.origin && "follow_up" in operation.origin && <p>Parent run: {operation.origin.follow_up.parent_run_id}<br />Closing review: {operation.origin.follow_up.parent_review_id}<br /><button type="button" className="text-button" disabled={disabled} onClick={() => { if (operation.origin && "follow_up" in operation.origin) void inspect(operation.origin.follow_up.parent_run_id) }}>Open parent report</button></p>}</details></td><td>{operationLabel(view)}{view.financial_receipt && <small className="source-id" title={view.financial_receipt.run_id}>Financial receipt: {shortId(view.financial_receipt.run_id)}</small>}{view.error && <small>{view.error.message}</small>}</td><td><button className="text-button" disabled={disabled} onClick={() => void reconcileOperation(view, false)}>Check status</button>{canResumeOperation(view) && <button className="text-button" disabled={disabled} onClick={() => void reconcileOperation(view, true)}>Resume study</button>}{runId && <button className="text-button" disabled={disabled} onClick={() => void inspect(runId)}>Open report</button>}</td></tr>
         })}</tbody></table></div>}
         <div className="form-actions"><button className="secondary-button" disabled={disabled || operationOffset === 0} onClick={() => void perform("workspace", async () => { await loadOperations(Math.max(0, operationOffset - 20)) })}>Previous</button><button className="secondary-button" disabled={disabled || nextOperationOffset === null} onClick={() => void perform("workspace", async () => { if (nextOperationOffset !== null) await loadOperations(nextOperationOffset) })}>Next</button></div>
       </section>
@@ -592,7 +599,16 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
       <section className="surface"><div className="section-heading"><div><h2>Research runs</h2></div><Field label="Filter loaded runs"><input type="search" placeholder="Scenario, state or run ID" value={filter} onChange={event => setFilter(event.target.value)} /></Field></div>
         {!workspace?.runs.length ? <Empty title="No research runs yet">Saved studies and reviews appear here.</Empty> : !runs.length ? <div className="empty-state"><h3>No matching loaded runs</h3><p>Change the filter to search the currently loaded records.</p></div> : <div className="table-wrap"><table className="data-table"><thead><tr><th>Research</th><th>Created</th><th>Harness state</th><th>Assessment</th><th><span className="screen-reader-only">Actions</span></th></tr></thead><tbody>{runs.map(run => <tr key={run.run_id} aria-selected={report?.view.run.run_id === run.run_id}><td><strong>{titleFor(run.kind)}</strong><small className="source-id" title={run.run_id}>{shortId(run.run_id)} · {run.policy}</small></td><td><time dateTime={run.created_at}>{run.created_at.replace("T", " ").slice(0, 19)} UTC</time></td><td><span className="status-badge">{label(run.state)}</span></td><td>{run.assessment ? label(run.assessment) : "Not assessed"}</td><td><button className="text-button" onClick={() => onDiscuss(runEvidence(run.run_id, titleFor(run.kind)))}>Discuss</button><button className="text-button" disabled={disabled} onClick={() => void inspect(run.run_id)} aria-label={`Inspect run ${run.run_id}`}>Inspect <ArrowRight size={14} aria-hidden="true" /></button></td></tr>)}</tbody></table></div>}
       </section>
-      {report && <RunInspector report={report} reference={inspector} onDiscuss={() => onDiscuss(runEvidence(report.view.run.run_id, "Research run"))} onClosed={closed => {
+      {report && <RunInspector report={report} reference={inspector} followupDisabled={disabled} onFollowup={origin => {
+        if (busy.current) return
+        handoffBinding.current = null
+        fxStockAttempt.current = null
+        setFollowup(structuredClone(origin))
+        setFxStock({ ...initialFxStockDraft, minimumPairs: "" })
+        setStudyMode("fx-stock")
+        setFormError("")
+        onNavigate("study")
+      }} onDiscuss={() => onDiscuss(runEvidence(report.view.run.run_id, "Research run"))} onClosed={closed => {
         const id = closed.view.run.run_id
         setReport(current => current?.view.run.run_id === id ? closed : current)
         setWorkspace(current => current && {
@@ -616,11 +632,13 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   </div>
 }
 
-function RunInspector({ report, reference, onDiscuss, onClosed }: {
+function RunInspector({ report, reference, onDiscuss, onClosed, onFollowup, followupDisabled }: {
   report: ResearchReport
   reference: RefObject<HTMLElement | null>
   onDiscuss: () => void
   onClosed: (report: ResearchReport) => void
+  followupDisabled: boolean
+  onFollowup: (origin: StudyFollowupOrigin) => void
 }) {
   const { view } = report
   const result = view.result
@@ -656,6 +674,7 @@ function RunInspector({ report, reference, onDiscuss, onClosed }: {
       closingReviewId={report.events.find(event => event.command.target === "CLOSED")?.command.attempt_id}
       onClosed={onClosed}
     />}
+    {supportsStudyEvidence && view.run.state === "CLOSED" && <StudyFollowupLink key={view.run.run_id} report={report} disabled={followupDisabled} onFollowup={onFollowup} />}
     {supportsMeasurements && <RetainedMeasurements
       key={`${view.run.run_id}:${view.run.state}:${reportDigest}`}
       runId={view.run.run_id}
