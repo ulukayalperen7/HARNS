@@ -246,6 +246,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     inspect_disclosure.add_argument("--run-id", type=UUID, required=True)
     inspect_disclosure.add_argument("--output", type=Path)
+    inspect_disclosure.add_argument(
+        "--overlap-sensitivity", action="store_true", help="Compare overlapping return windows"
+    )
     _workspace_artifacts(inspect_disclosure)
     analyze_fx = commands.add_parser("analyze-fx-stock", help="Start a durable stock and FX study")
     analyze_fx.add_argument("--request", type=Path, required=True)

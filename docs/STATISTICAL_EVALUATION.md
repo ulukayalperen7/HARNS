@@ -31,3 +31,16 @@ for positive relative return and full gap closure in each period, using complete
 events only. IS outcomes cannot cross the split; OOS selection restarts with historical
 warmup. Selected/common-peer events remain potentially dependent; no stability, significance
 or untouched-holdout certification follows. Zero completed samples retain null intervals.
+
+## Disclosure-window overlap sensitivity
+
+`inspect-disclosure-reaction --run-id UUID --overlap-sensitivity` adds a
+descriptive diagnostic to the verified price-reaction view. Each horizon compares
+the original complete outcomes with a reduced sample. In the reduced sample the
+earliest anchor is retained first, ties use disclosure ID, and the next anchor must
+come strictly after the last retained window's endpoint. The report lists retained
+and overlap-excluded IDs. Missing and incomplete outcomes remain in the full sample's
+exclusion counts. The original report and assessment stay pinned. The reduced
+sample is descriptive and does not establish independence or causality.
+The retained TUPRS run has 11 completed windows at each of 1, 5 and 20
+sessions. The reduced sample retains all 11 at each horizon.

@@ -204,6 +204,59 @@ def summarize_disclosure_reactions(
     return tuple(summaries)
 
 
+@dataclass(frozen=True)
+class DisclosureOverlapSensitivity:
+    all_windows: DisclosureHorizonSummary
+    nonoverlapping_windows: DisclosureHorizonSummary
+    retained_disclosure_ids: tuple[int, ...]
+    overlapping_disclosure_ids: tuple[int, ...]
+
+
+def disclosure_overlap_sensitivity(
+    result: DisclosureReactionResult, horizons: tuple[int, ...]
+) -> tuple[DisclosureOverlapSensitivity, ...]:
+    """Compare complete windows before and after removing intersecting intervals."""
+    comparisons = []
+    for summary in summarize_disclosure_reactions(result, horizons):
+        candidates = []
+        for event in result.events:
+            outcome = next(item for item in event.outcomes if item.horizon == summary.horizon)
+            if outcome.reason is not None or any(
+                value is None
+                for value in (
+                    outcome.stock_return,
+                    outcome.benchmark_difference,
+                    outcome.sector_difference,
+                )
+            ):
+                continue
+            anchor, end = event.anchor_session, outcome.end_session
+            if anchor is None or end is None or end <= anchor:
+                raise ValueError("completed disclosure outcome requires an ordered window")
+            candidates.append((anchor, event.disclosure_id, end, event))
+        kept: list[DisclosureReaction] = []
+        excluded = []
+        previous_end = None
+        for anchor, disclosure_id, end, event in sorted(candidates, key=lambda row: row[:2]):
+            if previous_end is not None and anchor <= previous_end:
+                excluded.append(disclosure_id)
+                continue
+            kept.append(event)
+            previous_end = end
+        (nonoverlapping,) = summarize_disclosure_reactions(
+            DisclosureReactionResult(tuple(kept)), (summary.horizon,)
+        )
+        comparisons.append(
+            DisclosureOverlapSensitivity(
+                summary,
+                nonoverlapping,
+                tuple(event.disclosure_id for event in kept),
+                tuple(excluded),
+            )
+        )
+    return tuple(comparisons)
+
+
 def analyze_disclosure_reactions(
     prices: Mapping[str, Mapping[date, Decimal]],
     sessions: tuple[SessionClose, ...],
