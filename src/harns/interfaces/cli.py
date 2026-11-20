@@ -571,6 +571,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     bulletin.add_argument("--symbol", action="append")
     bulletin.add_argument("--retrieved-at", type=datetime.fromisoformat)
     bulletin.add_argument("--artifacts", type=Path, required=True)
+    basis_audit = commands.add_parser(
+        "audit-bist-basis", help="Compare one bulletin equity session with a pinned local snapshot"
+    )
+    basis_audit.add_argument("--input", type=Path, required=True, help="Local BIST bulletin ZIP")
+    basis_audit.add_argument("--date", type=date.fromisoformat, required=True)
+    basis_audit.add_argument("--symbol", required=True, help="Exact bulletin ticker, without .E")
+    basis_audit.add_argument(
+        "--snapshot", type=UUID, required=True, help="Local price snapshot UUID"
+    )
+    _workspace_artifacts(basis_audit)
     arguments = parser.parse_args(argv)
 
     try:
@@ -585,6 +595,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         from harns.interfaces.bist_bulletin import run_import as run_bulletin_import
 
         return run_bulletin_import(arguments)
+    if arguments.command == "audit-bist-basis":
+        from harns.interfaces.bist_bulletin import run_audit
+
+        return run_audit(arguments)
     if arguments.command == "course-cohort":
         from harns.interfaces.course import run_course
 

@@ -84,3 +84,49 @@ redistribution permission or complete corporate-action adjustment feed is establ
 
 Original publication time, original file vintage and provider-compatible adjustment
 factors remain unresolved.
+
+## Compare a session with a local price snapshot
+
+```shell
+uv run --locked harns --database /private/workspace/harns.sqlite audit-bist-basis \
+  --input /private/references/thb202404091.zip --date 2024-04-09 \
+  --symbol BIMAS --snapshot SNAPSHOT_UUID
+```
+
+Use the exact bulletin ticker without `.E` and a specific daily BIST equity snapshot
+UUID. The command reads the ZIP and the existing SQLite workspace and verifies the
+referenced price and capture artifacts. Use `--artifacts` if those artifacts are stored
+outside the database's sibling `artifacts` directory. The JSON includes ZIP and CSV
+checksums, the expected exchange URL, the snapshot and instrument UUIDs, the snapshot
+fingerprint and its artifact references.
+
+Each source reports its session status, OHLC, price currency and basis, and volume
+unit and basis. The snapshot distinguishes a missing session within the requested
+window, a rejected capture, and a session outside the window. An explicit
+missing-OHLC exclusion is shown when archived in the snapshot manifest. Decimal
+differences are snapshot minus bulletin using like units. A difference is null when
+a required observation is absent or the units differ. Reported zero volume is
+preserved. Both price and quantity compatibility remain unknown.
+
+To inspect the TRALT snapshot for April 9, pass `--symbol KOZAL` with the TRALT
+snapshot UUID. The command cites notice 41008, dated 2025-11-12, and requires a
+bulletin session before the 2025-11-24 effective date and a snapshot captured on or
+after that date in Istanbul. Passing `--symbol TRALT` for this bulletin reports
+the absent TRALT row. The exchange notice supports the code change. Independent
+historical provider identity, original bulletin availability and vintage, and
+provider-compatible cumulative price and volume adjustment conventions remain open.
+
+### April 9, 2024 local verification
+
+The official ZIP and isolated copies of retained Yahoo/yfinance snapshots gave:
+
+| Bulletin / snapshot | Bulletin OHLC | Bulletin trade quantity | Snapshot OHLC | Snapshot volume | Snapshot session status |
+|---|---|---:|---|---:|---|
+| ASELS.E / ASELS.IS | 59.1 / 59.1 / 58.45 / 58.5 | 10,142,074 | — | — | Missing (archived OHLC exclusion) |
+| BIMAS.E / BIMAS.IS | 404.5 / 405 / 394 / 398.5 | 1,535,393 | 201.125 / 201.125 / 201.125 / 201.125 | 0 | Present |
+| KOZAL.E / TRALT.IS | 24.68 / 25.06 / 24.4 / 24.72 | 50,161,321 | — | — | Missing (archived OHLC exclusion) |
+
+BIMAS differences were −203.375 / −203.875 / −192.875 / −197.375 TRY for
+O/H/L/C and −1,535,393 for volume. This single-session diagnostic leaves historical
+and replacement eligibility false. The audit prints JSON and leaves all input
+files intact.

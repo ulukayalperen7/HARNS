@@ -66,7 +66,9 @@ def _number(value: str) -> Decimal:
     return Decimal(value)
 
 
-def parse_bist_bulletin(payload: bytes, session: date, symbols: tuple[str, ...]) -> Bulletin:
+def parse_bist_bulletin(
+    payload: bytes, session: date, symbols: tuple[str, ...], *, require_selected: bool = True
+) -> Bulletin:
     """Validate selected .E equity rows; preserve the original session price basis."""
     if type(session) is not date:
         raise ValueError("bulletin requires a session date")
@@ -100,13 +102,21 @@ def parse_bist_bulletin(payload: bytes, session: date, symbols: tuple[str, ...])
     if "\x00" in text:
         raise ValueError("invalid bulletin text")
     try:
-        return _parse_csv(csv_payload, text, session, symbols, member)
+        return _parse_csv(
+            csv_payload, text, session, symbols, member, require_selected=require_selected
+        )
     except csv.Error as error:
         raise ValueError("invalid bulletin CSV") from error
 
 
 def _parse_csv(
-    csv_payload: bytes, text: str, session: date, symbols: tuple[str, ...], member: str
+    csv_payload: bytes,
+    text: str,
+    session: date,
+    symbols: tuple[str, ...],
+    member: str,
+    *,
+    require_selected: bool,
 ) -> Bulletin:
     reader = csv.reader(io.StringIO(text), delimiter=";", strict=True)
     try:
@@ -149,7 +159,7 @@ def _parse_csv(
         selected[code] = BulletinBar(
             code, opening, high, low, close, quantity, value, row["OZSERMAYE HALI"]
         )
-    if not count or not selected:
+    if not count or (require_selected and not selected):
         raise ValueError("bulletin has no requested traded equity rows")
     return Bulletin(
         session,
