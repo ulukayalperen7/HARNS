@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tarfile
 import time
 from collections.abc import Callable
@@ -269,6 +270,8 @@ def _run(command: list[str], cwd: Path, cancellation: Event, deadline: float) ->
 
 def install_profile(runtime: Path, progress: Progress, cancellation: Event) -> None:
     """Stage private downloads and publish the complete fixed-path profile together."""
+    if sys.platform == "win32":
+        raise LocalModelError("Managed MLX requires Apple Silicon and macOS 14 or later.")
     import fcntl
 
     runtime.mkdir(parents=True, exist_ok=True)

@@ -221,6 +221,8 @@ class ManagedLocalModel:
         status = self._status()
         if status.get("connected"):
             return status
+        if sys.platform == "win32":
+            raise LocalModelError("Managed MLX requires Apple Silicon and macOS 14 or later.")
         root = model_directory()
         installed = _installed(root)
         with self._lock:
