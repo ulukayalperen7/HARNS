@@ -99,7 +99,10 @@ def test_duplicate_sources_rejected(tmp_path: Path) -> None:
     assert set(repo.runs) == before
 
 
-def test_two_stocks_sum_actual_capital_equity_and_trade_ledgers(tmp_path: Path) -> None:
+@pytest.mark.parametrize("include_holdings", [False, True])
+def test_two_stocks_sum_actual_capital_equity_and_trade_ledgers(
+    tmp_path: Path, include_holdings: bool
+) -> None:
     from harns.application.portfolio_research import run_portfolio
 
     store, repo, first = performance(tmp_path, "A")
@@ -114,6 +117,7 @@ def test_two_stocks_sum_actual_capital_equity_and_trade_ledgers(tmp_path: Path) 
         repo,
         calendar=bist_calendar(),
         descriptive=True,
+        include_holdings=include_holdings,
     )
     report, single = (json.loads(store.read(r.report)) for r in (run, first))
     assert Decimal(report["initial_cash"]) == 2000
@@ -135,6 +139,7 @@ def test_two_stocks_sum_actual_capital_equity_and_trade_ledgers(tmp_path: Path) 
             repo,
             calendar=bist_calendar(),
             descriptive=True,
+            include_holdings=include_holdings,
         )
         == run
     )
@@ -189,7 +194,10 @@ def test_output_limit_precedes_run_publication(
     assert set(repo.runs) == before
 
 
-def test_missing_stock_path_blocks_whole_strategy_without_dropping_member(tmp_path: Path) -> None:
+@pytest.mark.parametrize("include_holdings", [False, True])
+def test_missing_stock_path_blocks_whole_strategy_without_dropping_member(
+    tmp_path: Path, include_holdings: bool
+) -> None:
     from harns.analytics.performance import PerformanceConfig
     from harns.application.backtest_research import run_sma_backtest
     from harns.application.performance_research import run_performance
@@ -236,6 +244,7 @@ def test_missing_stock_path_blocks_whole_strategy_without_dropping_member(tmp_pa
         repo,
         calendar=bist_calendar(),
         descriptive=True,
+        include_holdings=include_holdings,
     )
     report = json.loads(store.read(run.report))
     assert report["sleeve_count"] == 2 and Decimal(report["initial_cash"]) == 2000
@@ -243,6 +252,9 @@ def test_missing_stock_path_blocks_whole_strategy_without_dropping_member(tmp_pa
     assert report["periods"]["full"]["strategy_equity"] is None
     assert report["periods"]["full"]["strategy_unavailable_sources"] == [str(second.run_id)]
     assert report["analytical_state"] == "ANALYSIS_UNSAFE"
+
+    if include_holdings:
+        assert report["periods"]["full"]["strategy_holdings"] is None
 
 
 def test_incompatible_performance_conventions_rejected(tmp_path: Path) -> None:
@@ -328,3 +340,67 @@ def test_execution_and_sma_conventions_must_match(tmp_path: Path, change: str) -
             descriptive=True,
         )
     assert set(repo.runs) == before
+
+
+def test_opt_in_holdings_keep_default_report_and_attempt_meaning(tmp_path: Path) -> None:
+    from harns.application.portfolio_research import run_portfolio
+
+    store, repo, source = performance(tmp_path, "A")
+    default = run_portfolio(
+        uuid4(), (source.run_id,), store, repo, calendar=bist_calendar(), descriptive=True
+    )
+    original = store.read(default.report)
+    assert "holdings_policy" not in json.loads(original)
+    attempt = uuid4()
+    measured = run_portfolio(
+        attempt,
+        (source.run_id,),
+        store,
+        repo,
+        calendar=bist_calendar(),
+        descriptive=True,
+        include_holdings=True,
+    )
+    report = json.loads(store.read(measured.report))
+    assert report["holdings_policy"] == "closing_long_only_marks_not_shared_risk_enforcement"
+    for part in report["periods"].values():
+        for kind in ("strategy", "buy_and_hold"):
+            diagnostics = part[kind + "_holdings"]
+            assert len(diagnostics["closing_cash"]) == len(part["sessions"])
+            assert all(0 <= Decimal(x) <= 1 for x in diagnostics["closing_invested_fraction"])
+    assert store.read(default.report) == original
+    baseline = dict(report)
+    baseline.pop("holdings_policy")
+    baseline.pop("holdings_calculation_version")
+    baseline["warnings"] = baseline["warnings"][:-4]
+    for part in baseline["periods"].values():
+        part.pop("strategy_holdings")
+        part.pop("buy_and_hold_holdings")
+    assert canonical_json(baseline) == original
+    assert (
+        run_portfolio(
+            attempt,
+            (source.run_id,),
+            store,
+            repo,
+            calendar=bist_calendar(),
+            descriptive=True,
+            include_holdings=True,
+        )
+        == measured
+    )
+    with pytest.raises(ValueError):
+        run_portfolio(
+            attempt, (source.run_id,), store, repo, calendar=bist_calendar(), descriptive=True
+        )
+
+
+def test_strict_holdings_are_unavailable_instead_of_zero(tmp_path: Path) -> None:
+    from harns.application.portfolio_research import run_portfolio
+
+    store, repo, source = performance(tmp_path, "A", False)
+    run = run_portfolio(
+        uuid4(), (source.run_id,), store, repo, calendar=bist_calendar(), include_holdings=True
+    )
+    report = json.loads(store.read(run.report))
+    assert all(part["strategy_holdings"] is None for part in report["periods"].values())

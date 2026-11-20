@@ -348,6 +348,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     portfolio.add_argument("--source-run", type=UUID, action="append", required=True)
     portfolio.add_argument("--descriptive", action="store_true")
     portfolio.add_argument("--attempt-id", type=UUID)
+    portfolio.add_argument("--include-holdings", action="store_true")
     _workspace_artifacts(portfolio)
     stability = commands.add_parser(
         "strategy-stability", help="Diagnose reproduced daily returns under explicit lag/lookback"
