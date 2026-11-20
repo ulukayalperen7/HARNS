@@ -2,7 +2,7 @@
 
 > **For agentic workers:** Implement approved work packets using superpowers:executing-plans or superpowers:subagent-driven-development. Keep this checklist current; do not start multiple independent product milestones at once.
 
-**Status:** T01–T05 complete with native acceptance evidence. T06 evidence selectors are next; later packets retain their source/evaluation gates.
+**Status:** T01–T06 complete. T07 is next. Later packets retain their source and evaluation gates.
 **Goal:** A local research assistant that turns a question into controlled, reproducible financial research with an inspectable result.
 **Architecture:** Reuse the deterministic application services and native bridge. Connect the existing evidence/forms/results journey first, then add durable controlled conversational actions. External MCP shares the same financial authority.
 **Tech stack:** Python, SQLite, React/TypeScript, pywebview, MLX/Ollama, official MCP SDK.
@@ -99,12 +99,18 @@
 
 ### T06 — Retrieve the exact evidence needed for an answer
 
-- [ ] Add bounded typed selectors/pages for original measurements by event family, cohort, period and horizon; preserve source/artifact references and full-catalog counts.
-- [ ] Connect selected measurements to result tables/charts and explanation input; keep arithmetic in Python.
+- [x] Add bounded typed selectors/pages for original measurements by event family, cohort, period and horizon; preserve source/artifact references and full-catalog counts.
+- [x] Connect selected measurements to the saved-report table and local model tool input. The asset chart is part of T07.
 
 **Reuse:** verified source/run inspection and retained technical/weekday reports. Do not infer omitted rows from the first12-summary preview.
 **Closes when:** ASELS1/3/5/10-session requested cohorts and THYAOIS/OOS comparisons can all be retrieved by the model and opened by the user. Unknown/warm-up/incomplete outcomes remain explicit; unsupported selectors/limits fail.
 **Dependencies:** T05.
+
+**Verification:** The official SDK returned 48 exact ASELS lower-band rows across
+four cohorts, three periods and four horizons, plus both THYAO weekday periods,
+from retained course reports. Tests exercised local model tool input over loopback,
+bounded pages, stale digests, quality blocks and corrupt artifacts. Browser checks
+opened the measurement table through the real desktop API.
 
 ## Packet 3 — Asset-centered financial workspace
 
@@ -219,4 +225,5 @@
 
 ## Next closure
 
-Implement **T06** exact evidence selectors next. T05 permits one explicit per-message weekday/technical action through the durable T04 service. Do not equate successful tool execution with verified model prose or close later source/model/course gates on its behalf.
+Implement **T07** next. Saved reports, local chat and MCP can retrieve exact weekday
+and technical summary rows through the T06 selectors.

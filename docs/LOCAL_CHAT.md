@@ -36,6 +36,12 @@ limited to16KiB within the existing64KiB conversation budget. It grants no autho
 Selected runs include metadata and total summary counts, without measurement rows;
 the read-only inspection tool supplies its explicitly bounded measurement preview.
 
+Select a saved run with Discuss before asking for exact measurements. The local model
+can call `get_measurement_catalog` and then `get_measurement_summaries` in the two
+available tool rounds. These tools return the same digest-bound rows used by the
+Measurements table in History. They preserve retained numbers and source limitations.
+Further pages can be requested in another turn.
+
 Backend-returned run references provide local Open report actions through verified
 inspection. Model-authored Markdown does not create trusted application navigation.
 Actual tool receipts are expandable and bounded. Generated explanations

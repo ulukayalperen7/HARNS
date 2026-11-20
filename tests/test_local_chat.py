@@ -290,6 +290,8 @@ def test_pinned_scope_enables_only_its_action_and_capability_catalog(
         "get_workspace",
         "inspect_run",
         "get_capabilities",
+        "get_measurement_catalog",
+        "get_measurement_summaries",
         "analyze_weekday",
     }
     assert catalog["study"] == scope.context

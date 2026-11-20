@@ -62,6 +62,8 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
         "cancel_study_operation",
         "capture_prices",
         "inspect_run",
+        "get_measurement_catalog",
+        "get_measurement_summaries",
         "review_scenario",
         "quarantine_prices",
     }
@@ -628,6 +630,8 @@ def test_client_config_is_host_supplied_not_user_dispatch(tmp_path: Path) -> Non
         "start_technical",
         "review_scenario",
         "inspect_run",
+        "get_measurement_catalog",
+        "get_measurement_summaries",
     }
     assert DesktopAPI(tmp_path).get_client_config()["ok"] is False
 

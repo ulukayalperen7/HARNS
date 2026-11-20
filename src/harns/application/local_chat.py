@@ -18,6 +18,14 @@ from harns.application.chat_context import (
     render_context_message,
     validate_selection,
 )
+from harns.application.retained_measurements import (
+    CATALOG_TOOL,
+    MEASUREMENT_DESCRIPTIONS,
+    MEASUREMENT_SCHEMAS,
+    SUMMARIES_TOOL,
+    catalog_request,
+    summary_request,
+)
 
 _PORTS = {"mlx": 18080, "ollama": 11434}
 _LIMIT = 2 * 1024 * 1024
@@ -25,6 +33,7 @@ _SYSTEM = (
     "You are HARNS's local research assistant. All conversation is unverified. "
     "Never claim approved research, verified facts, or workflow authority. "
     "Use tools for workspace facts and retained research. Cite retrieved run IDs. "
+    "For exact measurements use the saved run's measurement catalog and summary tools. "
     "Only a pinned study scope enables calculation; never change its settings. "
     "When no study is enabled, explain its prerequisites instead of inventing parameters. "
     "Do not invent prices, research results or authoritative financial calculations. "
@@ -65,6 +74,17 @@ _TOOLS: list[dict[str, Any]] = [
         },
     },
 ]
+_TOOLS.extend(
+    {
+        "type": "function",
+        "function": {
+            "name": name,
+            "description": MEASUREMENT_DESCRIPTIONS[name],
+            "parameters": schema,
+        },
+    }
+    for name, schema in MEASUREMENT_SCHEMAS.items()
+)
 
 
 class ChatStudyScope(Protocol):
@@ -484,11 +504,11 @@ class LocalChat:
                         encoded = json.dumps(output)
                     else:
                         if (
-                            name == "inspect_run"
+                            name in {"inspect_run", CATALOG_TOOL, SUMMARIES_TOOL}
                             and isinstance(output, dict)
                             and "error" not in output
                         ):
-                            run_id = str(arguments["run_id"])
+                            run_id = str(output.get("run_id", arguments["run_id"]))
                             if run_id not in cited:
                                 cited.append(run_id)
                         elif (
@@ -685,6 +705,10 @@ class LocalChat:
                 run_id = arguments["run_id"]
                 if not isinstance(run_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", run_id):
                     raise ValueError("Invalid local model tool call.")
+            elif name == CATALOG_TOOL:
+                catalog_request(arguments)
+            elif name == SUMMARIES_TOOL:
+                summary_request(arguments)
             return call_id, name, arguments
         except (TypeError, json.JSONDecodeError) as exc:
             raise ValueError("Invalid local model tool call.") from exc

@@ -1,7 +1,11 @@
 """MCP discovery and calls through the official SDK stdio client."""
 
+import asyncio
+import json
 import os
 from contextlib import asynccontextmanager
+from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
 import sys
 import tempfile
@@ -10,15 +14,55 @@ from uuid import uuid4
 
 from mcp import Client, StdioServerParameters
 
+from harns.analytics.weekday import WeekdayConfig
+from harns.application.acquisition import Acquisition, Attempt
+from harns.application.snapshots import publish_acquisition
+from harns.application.weekday_requests import WeekdayRequest
+from harns.data.bist_calendar import bist_calendar
+from harns.data.normalization import normalize
+from harns.data.providers import Capture
+from harns.domain.prices import PriceRequest
+from harns.storage.artifacts import LocalArtifacts
+from harns.storage.sqlite_research import SQLiteResearchStore
 
-TOOLS = {"get_workspace", "capture_prices", "quarantine_prices", "start_weekday", "start_technical", "review_scenario", "inspect_run"}
+
+MEASUREMENT_TOOLS = {"get_measurement_catalog", "get_measurement_summaries"}
+TOOLS = {"get_workspace", "capture_prices", "quarantine_prices", "start_weekday", "start_technical", "review_scenario", "inspect_run", *MEASUREMENT_TOOLS}
+
+
+def weekday_request(workspace: Path) -> WeekdayRequest:
+    calendar = bist_calendar()
+    request = PriceRequest(uuid4(), date(2026, 1, 2), date(2026, 1, 17))
+    sessions = calendar.sessions(request.start, request.end)
+    rows = [
+        {"label": f"{day}T00:00:00+03:00", "Open": price, "High": price, "Low": price,
+         "Close": price, "Volume": 100}
+        for day, price in zip(sessions, (100, 90, 81, 72, 80, 90, 81, 72, 64, 60, 56), strict=True)
+    ]
+    capture = Capture(
+        "fixture", "synthetic", "1", "fixture", "SYN.IS", request,
+        datetime(2026, 1, 18, tzinfo=UTC), "TRY", calendar.timezone, json.dumps(rows).encode(), (),
+    )
+    acquisition = Acquisition(
+        normalize(capture), capture, (), (Attempt("fixture", "selected", capture),),
+        venue=calendar.venue, quote_asset="TRY",
+    )
+    repository = SQLiteResearchStore(workspace / "harns.sqlite")
+    repository.migrate()
+    snapshot = publish_acquisition(
+        uuid4(), acquisition, LocalArtifacts(workspace / "artifacts"), repository,
+    )
+    config = WeekdayConfig(date(2026, 1, 5), date(2026, 1, 12), date(2026, 1, 16), Decimal(0))
+    return WeekdayRequest(snapshot.snapshot_id, config, descriptive=True)
 
 
 class MCPTests(unittest.IsolatedAsyncioTestCase):
-    @asynccontextmanager
-    async def connection(self):
+    def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
+
+    @asynccontextmanager
+    async def connection(self):
         launcher = (
             "from pathlib import Path; from harns.interfaces.desktop_api import DesktopAPI; "
             "from mcp_server import run_server; import sys; run_server(DesktopAPI(Path(sys.argv[1])))"
@@ -35,6 +79,9 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual({tool.name for tool in result.tools}, TOOLS)
             for tool in result.tools:
                 self.assertFalse(tool.input_schema["additionalProperties"])
+                if tool.name in MEASUREMENT_TOOLS:
+                    self.assertTrue(tool.annotations.read_only_hint)
+                    self.assertTrue(tool.annotations.idempotent_hint)
 
     async def test_empty_workspace_returns_actual_core_records(self):
         async with self.connection() as client:
@@ -69,6 +116,54 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
             records = await client.call_tool("get_workspace", {})
             self.assertEqual(records.structured_content["data"]["runs"], [])
             self.assertEqual(records.structured_content["data"]["snapshots"], [])
+
+    async def test_measurement_tools_reject_extra_fields(self):
+        async with self.connection() as client:
+            run_id = str(uuid4())
+            extra = await client.call_tool("get_measurement_catalog", {"run_id": run_id, "approve": True})
+            self.assertTrue(extra.is_error)
+            self.assertIsNone(extra.structured_content)
+            nested = await client.call_tool("get_measurement_summaries", {
+                "run_id": run_id, "report_digest": "a" * 64, "offset": 0, "limit": 1,
+                "filters": {"family": None, "cohort": None, "period": None, "horizon": None, "approve": True},
+            })
+            self.assertTrue(nested.is_error)
+            self.assertIsNone(nested.structured_content)
+
+    async def test_measurement_page_preserves_original_weekday_rows(self):
+        request = await asyncio.to_thread(weekday_request, Path(self.temporary.name))
+        async with self.connection() as client:
+            study = await client.call_tool("start_weekday", {
+                "attempt_id": str(uuid4()), "request": request.to_dict(),
+            })
+            self.assertFalse(study.is_error, study.content)
+            run_id = study.structured_content["data"]["view"]["run"]["run_id"]
+            original = study.structured_content["data"]["view"]["result"]["measurements"]["summaries"]
+            self.assertEqual([row["mean_return"] for row in original], ["0.25", "-0.125"])
+
+            catalog = await client.call_tool("get_measurement_catalog", {"run_id": run_id})
+            self.assertFalse(catalog.is_error, catalog.content)
+            metadata = catalog.structured_content["data"]
+            self.assertEqual(metadata["status"], "available")
+            self.assertEqual(metadata["full_catalog_count"], 2)
+            self.assertEqual(metadata["periods"], ["in_sample", "out_of_sample"])
+
+            arguments = {
+                "run_id": run_id, "report_digest": metadata["report_digest"], "offset": 0, "limit": 1,
+                "filters": {"family": None, "cohort": None, "period": None, "horizon": None},
+            }
+            for index, row in enumerate(original):
+                result = await client.call_tool("get_measurement_summaries", arguments)
+                self.assertFalse(result.is_error, result.content)
+                page = result.structured_content["data"]
+                self.assertEqual(page["rows"], [{"index": index, "summary": row}])
+                self.assertEqual(page["report_digest"], metadata["report_digest"])
+                self.assertEqual(page["matched_count"], 2)
+                self.assertEqual(page["next_offset"], 1 if index == 0 else None)
+                arguments["offset"] = page["next_offset"]
+
+            records = await client.call_tool("get_workspace", {})
+            self.assertEqual(len(records.structured_content["data"]["runs"]), 1)
 
 
 if __name__ == "__main__":
