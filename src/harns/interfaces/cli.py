@@ -247,6 +247,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     analyze_fx.add_argument("--attempt-id", type=UUID)
     analyze_fx.add_argument("--output", type=Path)
     _workspace_artifacts(analyze_fx)
+    episode = commands.add_parser(
+        "replay-study-episode", help="Replay a closed FX episode visible at an explicit cutoff"
+    )
+    episode.add_argument("--run-id", type=UUID, required=True)
+    episode.add_argument("--as-of", type=datetime.fromisoformat, required=True)
+    _workspace_artifacts(episode)
+
     inspect_fx = commands.add_parser(
         "inspect-fx-stock", help="Verify a retained stock and FX study"
     )
@@ -592,6 +599,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         return 0
+    if arguments.command == "replay-study-episode":
+        from harns.interfaces.study_episode import run_episode
+
+        return run_episode(arguments)
     if arguments.command in {
         "storage-init",
         "harness-history",

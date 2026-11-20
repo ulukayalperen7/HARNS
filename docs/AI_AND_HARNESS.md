@@ -736,3 +736,40 @@ The AI/harness design is successful if:
 - base-versus-fine-tuned results are reported separately from harness A–E results,
 - both contributors can access the configured shared model without sharing privileged credentials,
 - and future models/frameworks can be changed without rewriting the research core.
+
+### Closed FX episode possession replay
+
+`replay-study-episode` is a read-only local CLI view of one authenticated, closed
+FX-stock study. Supply an aware cutoff explicitly:
+
+```sh
+uv run --locked harns --database /path/to/harns.sqlite replay-study-episode \
+  --run-id LIFECYCLE_UUID --as-of 2026-11-20T18:00:00+03:00
+```
+
+The versioned `closed-episode-possession/1` visibility policy requires closure at
+or before the cutoff. Closure anchors the retained configuration, source/result,
+evidence, verified model attempt and exact closing human review. It checks the
+append-only lifecycle and closure receipt, reuses the deterministic FX/evidence
+inspectors, and revalidates the stored model response using its pinned request
+profile. It neither loads a model nor creates an attempt, review or migration.
+SQLite read-only access can create transient WAL/shared-memory sidecars; research
+records and immutable artifacts are not written.
+
+A cutoff before closure returns `unsafe_to_answer` without study, review, model or
+event content. The command deliberately withholds partial pre-closure episodes:
+interpretation result reservations do not record a result completion timestamp.
+It reads the closing attempt and review by identity, never the latest attempt or
+review, so subsequent interpretations and dispositions cannot enter this view.
+
+Missing, altered or unsupported retained artifacts/policies yield an explicit
+`unsafe_to_answer`, without substituting current sources or a new model answer.
+The installed deterministic verifier must support the pinned policy and schema;
+this command does not retain or execute historical code environments. The pinned
+model profile can be replayed without the current model installation.
+
+This is local recorded-possession episode inspection, not certification of
+public-information availability or historical signal eligibility. The descriptive
+FX result remains `point_in_time_eligible=false`; review does not replace its
+measured assessment. Partial temporal retrieval, procedural policy execution,
+other study policies and outcome-linked episodes remain outside this slice.
