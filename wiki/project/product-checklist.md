@@ -262,6 +262,16 @@ checks, simulator integration and remaining statistical evaluations are open.
 - [ ] Prepare required four-scenario reports, model/strategy/harness comparisons, reproducibility instructions, limitations and live offline demonstration.
 - [ ] Verify clean-machine model setup, backup/restore and the final macOS DMG. Finish Developer ID signing and notarization.
 
+**Partial evidence:** On an isolated copy of the retained workspace, the desktop
+operation path (`prepare_study_operation` → `execute_study_operation` → `inspect_run`)
+retained a strict and a descriptive run for each of the five questions. Same-submission
+retries returned the same operation and run. All five strict runs are
+`BLOCKED_BY_DATA_QUALITY` with explicit reasons. The weekday, technical and FX reports
+are byte-identical to the rehearsal. Catch-up uses the selected-group reference (27
+events), and TUPRS uses the 11-disclosure bundle (33 complete windows). Strict requests
+that carried descriptive clocks or a descriptive macro context were rejected. React form
+interaction and model-originated calls were not exercised.
+
 **Closes when:** the complete acceptance matrix has inspectable outcomes and all required course gates are satisfied or an explicit course scope/source decision is recorded. Passing tests or an installer alone does not establish course completion.
 **Dependencies:** T09–T15 for the corresponding claims; run rehearsal early and repeat only when relevant changes require it.
 
