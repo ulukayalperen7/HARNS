@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from harns.application.chat_context import ChatSelection
+from harns.application.chat_context import ChatSelection, render_context_message
 from harns.interfaces.desktop_api import DesktopAPI
 from harns.storage.sqlite_research import SQLiteResearchStore
 from tests.test_desktop_api import weekday_payload
@@ -71,3 +71,32 @@ def test_exact_saved_run_preserves_cutoff_and_missing_ids_remain_explicit(tmp_pa
     record = runs[0]["record"]  # type: ignore[index]
     assert record["run"]["run_id"] == identity
     assert record["request"]["parameters"]["as_of"] == payload["request"]["parameters"]["as_of"]
+
+
+def test_large_measurements_require_inspection_instead_of_overflowing_selected_context(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    identity = str(uuid4())
+    summaries = [{"family": f"event_{i}", "details": "x" * 2000} for i in range(20)]
+    api = DesktopAPI(tmp_path)
+    monkeypatch.setattr(
+        api,
+        "inspect_run",
+        lambda _: {
+            "ok": True,
+            "data": {
+                "view": {
+                    "run": {"run_id": identity, "state": "HUMAN_REVIEW_PENDING"},
+                    "result": {"measurements": {"summaries": summaries}},
+                }
+            },
+        },
+    )
+    resolved = api._resolve_chat_context(ChatSelection((), (identity,)))
+    assert len(render_context_message(resolved).encode()) <= 16384
+    record = resolved.records["runs"][0]["record"]  # type: ignore[index]
+    assert record["summary_count"] == 20
+    assert record["summary_preview_limit"] == 0
+    assert record["summary_preview"] == []
+    inspected = api._chat_tool("inspect_run", {"run_id": identity})
+    assert inspected["summary_preview"] == summaries[:12]  # type: ignore[index]

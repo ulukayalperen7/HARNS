@@ -1,6 +1,6 @@
 # Product research workspace design
 
-Status: Packet1 approved for implementation; subsequent work follows the staged checklist. This document does not amend accepted ADRs or claim planned capabilities exist.
+Status: Packet1 implemented and verified; subsequent work follows the staged checklist. This document does not amend accepted ADRs or claim planned capabilities exist.
 
 ## Intent
 

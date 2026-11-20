@@ -33,6 +33,8 @@ Pinned source artifacts are size-bounded and integrity-checked. Missing or corru
 records remain explicit unresolved entries; rejected snapshots expose diagnostics and
 cannot originate a study. The resolved data is a labeled untrusted user-data message,
 limited to16KiB within the existing64KiB conversation budget. It grants no authority.
+Selected runs include metadata and total summary counts, without measurement rows;
+the read-only inspection tool supplies its explicitly bounded measurement preview.
 
 Backend-returned run references provide local Open report actions through verified
 inspection. Model-authored Markdown does not create trusted application navigation.

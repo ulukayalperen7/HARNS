@@ -2,7 +2,7 @@
 
 > **For agentic workers:** Implement approved work packets using superpowers:executing-plans or superpowers:subagent-driven-development. Keep this checklist current; do not start multiple independent product milestones at once.
 
-**Status:** Packet1 implementation approved and in progress. Later packets retain their dependency and source/evaluation gates.
+**Status:** Packet1 / T01–T03 complete with native acceptance evidence. Later packets retain their dependency and source/evaluation gates.
 **Goal:** A local research assistant that turns a question into controlled, reproducible financial research with an inspectable result.
 **Architecture:** Reuse the deterministic application services and native bridge. Connect the existing evidence/forms/results journey first, then add durable controlled conversational actions. External MCP shares the same financial authority.
 **Tech stack:** Python, SQLite, React/TypeScript, pywebview, MLX/Ollama, official MCP SDK.
@@ -35,9 +35,9 @@
 
 ### T01 — Select evidence in conversation
 
-- [ ] Add “Discuss” to actual source/run rows and removable snapshot/run context chips beside the composer.
-- [ ] Share selected evidence between Chat, Sources and History; freeze its bounded IDs and cutoff per submitted turn. Changes/clearing affect the next turn only; the current reply/receipts retain their original context. Bound context together with the conversation request.
-- [ ] Send explicit source/run IDs through a bounded validated context contract. Python resolves the records; never trust a client-provided textual summary as evidence.
+- [x] Add “Discuss” to actual source/run rows and removable snapshot/run context chips beside the composer.
+- [x] Share selected evidence between Chat, Sources and History; freeze its bounded IDs and cutoff per submitted turn. Changes/clearing affect the next turn only; the current reply/receipts retain their original context. Bound context together with the conversation request.
+- [x] Send explicit source/run IDs through a bounded validated context contract. Python resolves the records; never trust a client-provided textual summary as evidence.
 
 **Files:** HARNS-UI `src/App.tsx`, `src/components/chat-panel.tsx`, `src/components/local-research.tsx`, `src/lib/desktop.ts`; core `interfaces/desktop_api.py` and conversation request validation as required by the explicit context contract.
 **Closes when:** selecting a real saved run and asking “what are its limitations?” retrieves that exact run without copying a UUID. Clearing removes the explicit selection from the next turn without rewriting completed history. A rejected snapshot can be discussed for diagnostics but cannot be used to originate a study. Verify changing/clearing selection during a stream, navigation, missing records and aggregate context/request limits.
@@ -45,9 +45,9 @@
 
 ### T02 — Open citations and results from chat
 
-- [ ] Render actual cited run IDs as local “Open report” actions outside model-generated Markdown.
-- [ ] Show bounded expandable tool receipts and an evidence/result panel, preserving the conversation and stream.
-- [ ] Display source, cutoff, calculation assessment and explanation status separately.
+- [x] Render actual cited run IDs as local “Open report” actions outside model-generated Markdown.
+- [x] Show bounded expandable tool receipts and an evidence/result panel, preserving the conversation and stream.
+- [x] Display source, cutoff, calculation assessment and explanation status separately.
 
 **Files:** same UI controller/components and typed bridge; reuse core `inspect_run` and sandboxed report rendering.
 **Closes when:** a citation from returned metadata opens the exact retained report/lifecycle through inspect_run without publication. Invalid IDs or inspection errors preserve completed history and the active stream; failed/stopped prompt/partial pairs stay excluded. Model-authored Markdown URLs cannot impersonate trusted report actions.
@@ -55,13 +55,17 @@
 
 ### T03 — Complete a study from the conversation workspace
 
-- [ ] Open the existing validated weekday/technical form with selected evidence and explicit dates/mode; keep its authoritative submission handler and attempt ID.
-- [ ] Return a real saved-result card bound to the originating conversation/turn, exact submitted snapshot/parameters and returned run ID, with “Open report” and “Discuss result”.
-- [ ] Make “New calculation” and “Review retained calculation” visibly distinct; unavailable origination actions remain unavailable.
+- [x] Open the existing validated weekday/technical form with selected evidence and explicit dates/mode; keep its authoritative submission handler and attempt ID.
+- [x] Return a real saved-result card bound to the originating conversation/turn, exact submitted snapshot/parameters and returned run ID, with “Open report” and “Discuss result”.
+- [x] Make “New calculation” and “Review retained calculation” visibly distinct; unavailable origination actions remain unavailable.
 
 **Files:** HARNS-UI controller/research/chat components and typed state; existing core weekday/technical requests remain the financial authority.
 **Closes when:** source selection -> chat -> weekday/technical form -> actual saved run -> report -> follow-up succeeds. Python revalidates source eligibility and source.start <= start < split <= as_of < source.end_exclusive. Selection never silently supplies a split or descriptive mode. Verify duplicate submit/unchanged-request retry and lost acknowledgement within the mounted app, navigation during execution, cancelled forms, changed inputs, blocked/failed saved runs and failed refresh. A blocked saved run is not presented as a successful calculation. Restart recovery belongs to T04; this handoff is not autonomous model execution.
 **Dependencies:** T01,T02. **First product checkpoint:** demonstrate this complete native journey before expanding scope.
+
+**Acceptance evidence (2026-11-20):** 2044 core tests with SQLite/PostgreSQL,39 frontend tests and10 desktop-host/MCP tests passed; build, lint (three existing component-export warnings), Ruff and mypy passed. Native execution used snapshot `067fc246-ecae-4a55-b4c1-017db451d2e6`, explicit2026-01-01 split and2026-09-10 cutoff. Weekday run `39e2a793-de6b-4fd5-96e2-a2e6413c51ba` and descriptive technical run `7b45cf34-5f12-4ac9-95a7-93b7d0a83a30` retained INCONCLUSIVE/HUMAN_REVIEW_PENDING outcomes; strict technical run `2881eaa7-a42d-4063-a710-fb20c533aa71` retained BLOCKED_BY_DATA_QUALITY and a visibly blocked card. Verified context clearing during streaming, rejected-source study controls, canonical report navigation, actual result follow-up and new-conversation card isolation. Regression tests cover nested submission mutation, failed copying, corrupt artifacts, beyond-preview selection, context limits, retry identity and late completion/newer handoff. The final packaged app completed a technical-run follow-up after compact metadata selection; measurement rows require explicit inspection. DMG checksum/startup and packaged official-SDK MCP discovery/read/rejection checks passed. UI commit `0a6ac3c`; core implementation is on `feature/research-workspace`. Generated proof and packages stay outside Git.
+
+**Limits:** Base-model text remains unverified and can hallucinate issuer names; source eligibility is not established by these descriptive studies. Conversations/cards are in-memory and financial actions remain explicit forms. Restart recovery, model-triggered financial writes, model training and signed/notarized distribution remain open.
 
 ## Packet 2 — Let chat originate controlled research
 
@@ -205,4 +209,4 @@
 
 ## Next closure
 
-Implement **Packet1 / T01 -> T02 -> T03** first. Demonstrate one complete native research journey. Then design the minimal durable request contract in T04 and expand conversational authority in T05. Do not label T01–T03 as autonomous model execution or close later source/model/course gates on their behalf.
+Design the minimal durable request contract in **T04** next, then expand conversational authority in T05. Packet1 provides the verified native form-handoff journey. Do not label T01–T03 as autonomous model execution or close later source/model/course gates on their behalf.

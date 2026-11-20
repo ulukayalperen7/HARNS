@@ -409,7 +409,9 @@ class DesktopAPI:
             "catalog_preview_limit": 10,
         }
 
-    def _chat_run_projection(self, data: dict[str, Any]) -> dict[str, Any]:
+    def _chat_run_projection(
+        self, data: dict[str, Any], *, summary_limit: int = 12
+    ) -> dict[str, Any]:
         view = data["view"]
         result = view.get("result")
         context = {
@@ -441,9 +443,9 @@ class DesktopAPI:
             if isinstance(measurements, dict):
                 summaries = measurements.get("summaries")
                 if isinstance(summaries, list):
-                    context["summary_preview"] = summaries[:12]
+                    context["summary_preview"] = summaries[:summary_limit]
                     context["summary_count"] = len(summaries)
-                    context["summary_preview_limit"] = 12
+                    context["summary_preview_limit"] = summary_limit
         return context
 
     def _resolve_chat_context(self, selection: ChatSelection) -> ResolvedChatContext:
@@ -501,7 +503,7 @@ class DesktopAPI:
             return {
                 "run_id": run_id,
                 "status": "resolved",
-                "record": self._chat_run_projection(response["data"]),
+                "record": self._chat_run_projection(response["data"], summary_limit=0),
             }
         failure = response["error"]
         return {
