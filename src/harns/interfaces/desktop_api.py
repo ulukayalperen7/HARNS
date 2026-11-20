@@ -291,12 +291,25 @@ class DesktopAPI:
         except Exception as error:
             return _error(error)
 
+    def _require_study_source(self, snapshot_id: UUID, start: date, as_of: date) -> None:
+        snapshot = self._research.get_snapshot(snapshot_id)
+        if snapshot.prices is None:
+            raise ValueError("Rejected sources cannot originate a study.")
+        if len(snapshot.details_json.encode()) > 65536:
+            raise ValueError("Source metadata exceeded its size limit.")
+        details = json.loads(snapshot.details_json)
+        if not _date(details["start"]) <= start <= as_of < _date(details["end_exclusive"]):
+            raise ValueError("Study dates must remain within the retained source interval.")
+
     def start_weekday(self, payload: object) -> dict[str, Any]:
         try:
             _bounded_json(payload)
             document = require_fields(payload, {"attempt_id", "request"})
             attempt = _uuid(document["attempt_id"])
             request = WeekdayRequest.from_dict(document["request"])
+            self._require_study_source(
+                request.snapshot_id, request.config.start, request.config.as_of
+            )
             run = start_weekday_analysis(
                 attempt,
                 request,
@@ -356,6 +369,9 @@ class DesktopAPI:
             _bounded_json(payload)
             document = require_fields(payload, {"attempt_id", "request"})
             request = TechnicalRequest.from_dict(document["request"])
+            self._require_study_source(
+                request.snapshot_id, request.config.start, request.config.as_of
+            )
             run = start_technical_analysis(
                 _uuid(document["attempt_id"]),
                 request,
