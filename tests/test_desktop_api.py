@@ -54,6 +54,9 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
         "get_chat_status",
         "get_client_config",
         "chat",
+        "start_chat_stream",
+        "read_chat_stream",
+        "cancel_chat_stream",
         "start_local_model",
         "capture_prices",
         "inspect_run",
@@ -645,3 +648,51 @@ def test_chat_workspace_counts_cover_loaded_catalog_beyond_preview(
         "harness_runs": 11,
     }
     assert len(context["snapshots"]) == len(context["studies"]) == len(context["runs"]) == 10
+
+
+def test_native_chat_stream_drains_completed_result_without_research_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from threading import Event
+    from time import monotonic
+
+    api = DesktopAPI(tmp_path)
+    before = api.get_workspace()
+    identity = str(uuid4())
+
+    def generate(payload: object, **kwargs: Any) -> dict[str, object]:
+        kwargs["emit"]({"type": "delta", "text": "hello"})
+        return {"message": "hello", "unverified": True}
+
+    monkeypatch.setattr(api._chat, "chat", generate)
+    assert api.start_chat_stream({"stream_id": identity, "request": {}}) == {
+        "ok": True,
+        "data": {"stream_id": identity},
+    }
+    events = []
+    deadline = monotonic() + 2
+    while monotonic() < deadline:
+        result = api.read_chat_stream({"stream_id": identity})
+        assert result["ok"]
+        events.extend(result["data"]["events"])
+        if not result["data"]["active"]:
+            break
+        Event().wait(0.005)
+    assert events[-1] == {"type": "done", "result": {"message": "hello", "unverified": True}}
+    assert api.read_chat_stream({"stream_id": str(uuid4())})["ok"] is False
+    assert api.cancel_chat_stream({"stream_id": identity, "role": "human"})["ok"] is False
+    assert api.get_workspace() == before
+    api._chat_sessions.close()
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        None,
+        {},
+        {"stream_id": "not-an-id"},
+        {"stream_id": str(uuid4()), "request": {}, "role": "system"},
+    ],
+)
+def test_native_stream_rejects_invalid_start(tmp_path: Path, payload: object) -> None:
+    assert DesktopAPI(tmp_path).start_chat_stream(payload)["ok"] is False

@@ -1,0 +1,141 @@
+"""Bounded native conversation stream lifecycle."""
+
+from threading import Event
+from time import monotonic
+from typing import Any
+from uuid import uuid4
+
+import pytest
+
+from harns.application.chat_sessions import ChatSessions
+from harns.application.local_chat import LocalChat
+
+
+def terminal(sessions: ChatSessions, identity: Any) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
+    deadline = monotonic() + 2
+    while monotonic() < deadline:
+        batch = sessions.read(identity)
+        events.extend(batch["events"])
+        if not batch["active"]:
+            return events
+        Event().wait(0.005)
+    pytest.fail("stream worker did not finish")
+
+
+def test_partial_text_is_available_before_completion_and_drains(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    emitted, release = Event(), Event()
+    reply = {"message": "AB", "unverified": True}
+
+    def generate(payload: object, **kwargs: Any) -> dict[str, object]:
+        kwargs["emit"]({"type": "reset"})
+        kwargs["emit"]({"type": "delta", "text": "A"})
+        kwargs["emit"]({"type": "delta", "text": "B"})
+        emitted.set()
+        assert release.wait(2)
+        return reply
+
+    chat = LocalChat()
+    monkeypatch.setattr(chat, "chat", generate)
+    sessions = ChatSessions(chat)
+    identity = uuid4()
+    try:
+        assert sessions.start(identity, {}) == {"stream_id": str(identity)}
+        assert emitted.wait(1)
+        batch = sessions.read(identity)
+        assert batch == {
+            "events": [{"type": "reset"}, {"type": "delta", "text": "AB"}],
+            "active": True,
+        }
+        assert sessions.read(identity) == {"events": [], "active": True}
+        with pytest.raises(ValueError):
+            sessions.start(uuid4(), {})
+        release.set()
+        assert terminal(sessions, identity) == [{"type": "done", "result": reply}]
+    finally:
+        release.set()
+        sessions.close()
+
+
+def test_stop_wins_over_late_completion_and_stale_identity_cannot_cancel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entered, release = Event(), Event()
+    token: list[Any] = []
+
+    def generate(payload: object, **kwargs: Any) -> dict[str, object]:
+        token.append(kwargs["cancellation"])
+        entered.set()
+        assert release.wait(2)
+        kwargs["emit"]({"type": "delta", "text": "late"})
+        return {"message": "late"}
+
+    chat = LocalChat()
+    monkeypatch.setattr(chat, "chat", generate)
+    sessions = ChatSessions(chat)
+    identity = uuid4()
+    try:
+        sessions.start(identity, {})
+        assert entered.wait(1)
+        with pytest.raises(ValueError):
+            sessions.cancel(uuid4())
+        with pytest.raises(ValueError):
+            sessions.read(uuid4())
+        assert not token[0].cancelled
+        sessions.cancel(identity)
+        assert token[0].cancelled
+        with pytest.raises(ValueError):
+            sessions.start(uuid4(), {})
+        release.set()
+        assert terminal(sessions, identity) == [{"type": "cancelled"}]
+    finally:
+        release.set()
+        sessions.close()
+
+
+def test_failed_stream_has_one_sanitized_terminal_and_can_restart(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    chat = LocalChat()
+
+    def fail(payload: object, **kwargs: Any) -> dict[str, object]:
+        raise RuntimeError("PRIVATE_INTERNAL_DETAILS")
+
+    monkeypatch.setattr(chat, "chat", fail)
+    sessions = ChatSessions(chat)
+    identity = uuid4()
+    try:
+        sessions.start(identity, {})
+        events = terminal(sessions, identity)
+        assert len(events) == 1 and events[0]["type"] == "error"
+        assert "PRIVATE" not in str(events)
+        replacement = uuid4()
+        sessions.start(replacement, {})
+        assert terminal(sessions, replacement)[0]["type"] == "error"
+        with pytest.raises(ValueError):
+            sessions.read(identity)
+    finally:
+        sessions.close()
+
+
+def test_oversized_queued_stream_fails_without_retaining_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    chat = LocalChat()
+
+    def generate(payload: object, **kwargs: Any) -> dict[str, object]:
+        kwargs["emit"]({"type": "delta", "text": "x" * (4 * 1024 * 1024 + 1)})
+        return {"message": "unexpected"}
+
+    monkeypatch.setattr(chat, "chat", generate)
+    sessions = ChatSessions(chat)
+    identity = uuid4()
+    try:
+        sessions.start(identity, {})
+        events = terminal(sessions, identity)
+        assert len(events) == 1 and events[0]["type"] == "error"
+        assert len(str(events)) < 512
+    finally:
+        sessions.close()

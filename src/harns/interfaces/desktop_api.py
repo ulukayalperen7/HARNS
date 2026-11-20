@@ -8,6 +8,7 @@ from threading import Lock
 from typing import Any
 from uuid import UUID
 
+from harns.application.chat_sessions import ChatSessions
 from harns.application.lifecycle import LifecycleService
 from harns.application.local_chat import LocalChat
 from harns.application.local_runtime import ManagedLocalModel
@@ -122,6 +123,7 @@ class DesktopAPI:
         self._mcp_command = mcp_command
         self._model_connected = False
         self._chat = LocalChat(self._chat_tool)
+        self._chat_sessions = ChatSessions(self._chat)
         self._local_model = ManagedLocalModel(lambda: self._chat.runtime_status({"runtime": "mlx"}))
 
     def get_workspace(self) -> dict[str, Any]:
@@ -439,6 +441,31 @@ class DesktopAPI:
             result = self._chat.chat(payload)
             self._model_connected = True
             return {"ok": True, "data": result}
+        except Exception as error:
+            return _error(error)
+
+    def start_chat_stream(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(payload, {"stream_id", "request"})
+            result = self._chat_sessions.start(_uuid(document["stream_id"]), document["request"])
+            return {"ok": True, "data": result}
+        except Exception as error:
+            return _error(error)
+
+    def read_chat_stream(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(payload, {"stream_id"})
+            return {"ok": True, "data": self._chat_sessions.read(_uuid(document["stream_id"]))}
+        except Exception as error:
+            return _error(error)
+
+    def cancel_chat_stream(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(payload, {"stream_id"})
+            return {"ok": True, "data": self._chat_sessions.cancel(_uuid(document["stream_id"]))}
         except Exception as error:
             return _error(error)
 
