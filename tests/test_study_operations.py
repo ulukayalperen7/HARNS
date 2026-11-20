@@ -2,14 +2,16 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
 
+from harns.analytics.catchup import CatchUpConfig
 from harns.application import study_operations
+from harns.application.catchup_requests import CatchUpRequest
 from harns.application.lifecycle import LifecycleCommand, LifecycleService
 from harns.application.operation_records import OperationReceipt, OperationSignal, StudyOperation
 from harns.application.research import CompletedRun
@@ -22,6 +24,7 @@ from harns.data.bist_calendar import bist_calendar
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_operations import SQLiteOperationStore
 from harns.storage.sqlite_research import SQLiteResearchStore
+from tests.test_research import inputs as catchup_inputs
 from tests.test_scenario_recipes import RecipeMemory
 from tests.test_technical_requests import config as technical_config
 from tests.test_weekday_research import inputs
@@ -70,35 +73,44 @@ def setup(
     tmp_path: Path,
     kind: str = "weekday",
 ) -> tuple[StudyOperations, MemoryOperations, Any, Any, RecipeMemory, dict[str, Any]]:
-    artifacts, research, snapshot, config = inputs(tmp_path)
+    if kind == "catch-up":
+        artifacts, research, ids = catchup_inputs(tmp_path)
+        request = CatchUpRequest(
+            ids,
+            CatchUpConfig(date(2026, 11, 1), date(2026, 11, 3), reference="selected_group"),
+            descriptive=True,
+        ).to_dict()
+    else:
+        artifacts, research, snapshot, config = inputs(tmp_path)
+        request = (
+            WeekdayRequest(snapshot.snapshot_id, config, True)
+            if kind == "weekday"
+            else TechnicalRequest(snapshot.snapshot_id, technical_config(), True)
+        ).to_dict()
     operations = MemoryOperations()
     lifecycle = RecipeMemory()
     service = StudyOperations(
         operations, artifacts, research, lifecycle, Receipts(research), calendar=bist_calendar()
     )
-    request = (
-        WeekdayRequest(snapshot.snapshot_id, config, True)
-        if kind == "weekday"
-        else TechnicalRequest(snapshot.snapshot_id, technical_config(), True)
-    ).to_dict()
     return service, operations, artifacts, research, lifecycle, request
 
 
+@pytest.mark.parametrize("kind", ["weekday", "catch-up"])
 def test_registration_retry_lost_ack_and_cancel_before_dispatch_publish_no_study(
-    tmp_path: Path,
+    tmp_path: Path, kind: str
 ) -> None:
-    service, operations, _, research, lifecycle, request = setup(tmp_path)
+    service, operations, _, research, lifecycle, request = setup(tmp_path, kind)
     submission = uuid4()
     origin = {"conversation_id": str(uuid4()), "turn_id": str(uuid4()), "handoff_id": str(uuid4())}
-    record = service.register(submission, "weekday", request, origin)
+    record = service.register(submission, kind, request, origin)
     assert record.attempt_id != submission and record.operation_id != submission
-    assert service.register(submission, "weekday", request, origin) == record
+    assert service.register(submission, kind, request, origin) == record
     assert service.inspect(record.operation_id)["status"] == "PREPARED"
     assert not research.runs and not lifecycle.runs
     with pytest.raises(ValueError, match="conflict"):
-        service.register(submission, "weekday", request, {**origin, "turn_id": str(uuid4())})
+        service.register(submission, kind, request, {**origin, "turn_id": str(uuid4())})
     with pytest.raises(ValueError, match="conflict"):
-        service.register(submission, "weekday", {**request, "descriptive": False}, origin)
+        service.register(submission, kind, {**request, "descriptive": False}, origin)
     service.cancel(record.operation_id)
     assert operations.get(record.operation_id).signal is not None
     assert service.inspect(record.operation_id)["status"] == "CANCELLED_BEFORE_DISPATCH"
@@ -135,7 +147,7 @@ def test_dispatch_crash_and_completion_before_response_reuse_server_attempt(
 
 
 @pytest.mark.parametrize("terminal", [False, True])
-@pytest.mark.parametrize("kind", ["weekday", "technical"])
+@pytest.mark.parametrize("kind", ["weekday", "technical", "catch-up"])
 def test_financial_publication_without_ack_is_visible_even_after_terminal_cancellation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, terminal: bool, kind: str
 ) -> None:
@@ -177,11 +189,12 @@ def test_financial_publication_without_ack_is_visible_even_after_terminal_cancel
     assert tuple(research.runs.values()) == (committed,)
 
 
+@pytest.mark.parametrize("kind", ["weekday", "catch-up"])
 def test_calendar_mismatch_blocks_dispatch_and_corrupt_configuration_stays_explicit(
-    tmp_path: Path,
+    tmp_path: Path, kind: str
 ) -> None:
-    service, operations, artifacts, research, lifecycle, request = setup(tmp_path)
-    record = service.register(uuid4(), "weekday", request, None)
+    service, operations, artifacts, research, lifecycle, request = setup(tmp_path, kind)
+    record = service.register(uuid4(), kind, request, None)
     other = StudyOperations(
         operations,
         artifacts,
@@ -275,6 +288,68 @@ def test_concurrent_durable_dispatch_publishes_one_result(tmp_path: Path) -> Non
     assert all(result == results[0] for result in results)
     assert len(lifecycle.history(results[0].run_id)[1]) == 11
     assert service.inspect(registered.operation_id)["financial_receipt"] is not None
+
+
+@pytest.mark.parametrize("split", [None, "2026-11-02"])
+def test_actual_sqlite_catchup_reopens_and_preserves_ordered_input_binding(
+    tmp_path: Path, split: str | None
+) -> None:
+    _, _, artifacts, fixtures, _, request = setup(tmp_path / "artifacts", "catch-up")
+    request["parameters"]["split"] = split
+    path = tmp_path / "harns.sqlite"
+    research = SQLiteResearchStore(path)
+    research.migrate()
+    for identity in request["snapshot_ids"]:
+        research.publish(fixtures.get_snapshot(UUID(identity)))
+
+    def reopen() -> StudyOperations:
+        repository = SQLiteResearchStore(path)
+        return StudyOperations(
+            SQLiteOperationStore(path),
+            artifacts,
+            repository,
+            SQLiteLifecycleStore(path),
+            repository,
+            calendar=bist_calendar(),
+        )
+
+    submission = uuid4()
+    operation = reopen().register(submission, "catch-up", request, None)
+    service = reopen()
+    assert service.register(submission, "catch-up", request, None) == operation
+    assert service.inspect(operation.operation_id)["status"] == "PREPARED"
+    with pytest.raises(ValueError, match="conflict"):
+        service.register(
+            submission, "catch-up", {**request, "snapshot_ids": request["snapshot_ids"][::-1]}, None
+        )
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        results = list(pool.map(lambda _: service.execute(operation.operation_id), range(3)))
+    run = results[0]
+    assert all(result == run for result in results)
+    assert run.state == "HUMAN_REVIEW_PENDING"
+    assert run.creation_attempt == operation.attempt_id
+    before = service.lifecycle.history(run.run_id)
+    retained = reopen()
+    assert retained.execute(operation.operation_id) == run
+    assert retained.lifecycle.history(run.run_id) == before
+    status = retained.inspect(operation.operation_id)
+    assert status["status"] == "RETAINED"
+    assert status["financial_receipt"]["snapshot_ids"] == request["snapshot_ids"]
+
+
+def test_catchup_wrong_financial_sources_keep_known_identity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, _, _, research, _, request = setup(tmp_path, "catch-up")
+    operation = service.register(uuid4(), "catch-up", request, None)
+    run = service.execute(operation.operation_id)
+    financial = next(iter(research.runs.values()))
+    wrong = replace(financial, snapshot_ids=financial.snapshot_ids[::-1])
+    monkeypatch.setattr(service.receipts, "find_run_attempt", lambda _: wrong)
+    result = service.inspect(operation.operation_id)
+    assert result["status"] == "UNVERIFIED"
+    assert result["run"]["run_id"] == str(run.run_id)
+    assert result["financial_receipt"] == wrong.to_dict()
 
 
 @pytest.mark.parametrize("kind", ["weekday", "technical"])

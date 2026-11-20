@@ -2,7 +2,7 @@
 
 > **For agentic workers:** Implement approved work packets using superpowers:executing-plans or superpowers:subagent-driven-development. Keep this checklist current; do not start multiple independent product milestones at once.
 
-**Status:** T01–T08 complete. T09 is next. Later packets retain their source and evaluation gates.
+**Status:** T01–T09 complete. T10 is next. Later packets retain their source and evaluation gates.
 **Goal:** A local research assistant that turns a question into controlled, reproducible financial research with an inspectable result.
 **Architecture:** Reuse the deterministic application services and native bridge. Connect the existing evidence/forms/results journey first, then add durable controlled conversational actions. External MCP shares the same financial authority.
 **Tech stack:** Python, SQLite, React/TypeScript, pywebview, MLX/Ollama, official MCP SDK.
@@ -149,13 +149,20 @@ fixtures. A full first-run model download is pending operational verification.
 
 ### T09 — Controlled multi-source catch-up origination
 
-- [ ] Wrap the existing catch-up calculator in an explicit multi-snapshot lifecycle request and expose it through the shared controlled surfaces.
-- [ ] Support the instructor's selected-group median separately from target-excluded peers,20-session ranking and5/10/20-session outcomes/false-positive limitations.
-- [ ] Require actual comparable fundamental/macro evidence before structural/temporary lag adjudication or a candidate label.
+- [x] Wrap the existing catch-up calculator in an explicit multi-snapshot lifecycle request and expose it through the shared controlled surfaces.
+- [x] Support the instructor's selected-group median separately from target-excluded peers, 20-session ranking and 5/10/20-session outcomes and false-positive limitations.
+- [x] Require actual comparable fundamental/macro evidence before structural/temporary lag adjudication or a candidate label.
 
 **Reuse:** `application/research.py::run_catchup`; do not force multiple inputs into the single-snapshot study contract.
 **Closes when:** BIMAS/MGROS/MAVI produces a reproducible new run and report with complete/incomplete counts, chosen reference and conditional conclusions. Full gap closure and positive relative return are not conflated.
 **Dependencies:** T04–T06; source/evidence gates in T10/T11.
+
+**Verification:** BIMAS, MGROS and MAVI produced new controlled runs over
+2024-01-01 through 2026-09-10 with a 2026-01-01 split. The selected-group median
+selected 22 in-sample and 5 out-of-sample events. Target-excluded medians selected
+32 and 11. Reproduction and independent recomputation of the out-of-sample ranks
+matched. The strict request retained a source-eligibility block. Both descriptive
+reports preserve missing windows and leave cause and candidate status unclassified.
 
 ### T10 — Quarterly fundamentals and disclosure reaction
 
@@ -237,6 +244,5 @@ fixtures. A full first-run model download is pending operational verification.
 
 ## Next closure
 
-Implement **T09** next. The declared course cohort and saved research context can
-support a controlled multi-source catch-up request once its inputs and source gates
-are satisfied.
+Implement **T10** next. Quarterly reaction origination depends on retained
+disclosures, comparable financial definitions and publication timestamps.

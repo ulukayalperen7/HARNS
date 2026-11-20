@@ -15,6 +15,8 @@ from harns.application.asset_history import (
     course_provider_alias,
     inspect_asset_history,
 )
+from harns.application.catchup_analysis import inspect_catchup_analysis
+from harns.application.catchup_requests import CatchUpRequest
 from harns.application.chat_context import ChatSelection, ResolvedChatContext
 from harns.application.chat_conversations import (
     ChatGeneration,
@@ -238,6 +240,9 @@ class DesktopAPI:
                         "technical-events",
                         technical.config.as_of,
                     )
+                elif run.policy.name == "catchup_analysis":
+                    catchup = CatchUpRequest.from_dict(config["request"])
+                    snapshots, kind, as_of = catchup.snapshot_ids, "catch-up", catchup.config.as_of
                 else:
                     continue
                 for snapshot_id in snapshots:
@@ -386,12 +391,13 @@ class DesktopAPI:
 
     def _verified_view(self, identity: UUID) -> tuple[dict[str, Any], tuple[LifecycleEvent, ...]]:
         run = self._lifecycle.get(identity)
-        if run.policy.name in {"weekday_analysis", "technical_analysis"}:
-            inspect = (
-                inspect_technical_analysis
-                if run.policy.name == "technical_analysis"
-                else inspect_weekday_analysis
-            )
+        originated = {
+            "weekday_analysis": inspect_weekday_analysis,
+            "technical_analysis": inspect_technical_analysis,
+            "catchup_analysis": inspect_catchup_analysis,
+        }
+        if run.policy.name in originated:
+            inspect = originated[run.policy.name]
             view = inspect(
                 identity, self._artifacts, self._research, self._lifecycle, calendar=self._calendar
             )
@@ -435,6 +441,8 @@ class DesktopAPI:
                 html = render_weekday_report(view)
             elif policy == "technical_analysis":
                 html = render_scenario_report(view, study_kind="technical-events")
+            elif policy == "catchup_analysis":
+                html = render_scenario_report(view, study_kind="catch-up")
             else:
                 html = render_scenario_report(view)
             return {
@@ -664,6 +672,21 @@ class DesktopAPI:
         except Exception as error:
             return _error(error)
 
+    def start_catchup(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(payload, {"attempt_id", "request"})
+            operation = self._study_operations.register(
+                _uuid(document["attempt_id"]), "catch-up", document["request"], None
+            )
+            run = self._study_operations.execute(operation.operation_id)
+            response = self.inspect_run(str(run.run_id))
+            if response["ok"]:
+                response["data"]["operation_id"] = str(operation.operation_id)
+            return response
+        except Exception as error:
+            return _operation_error(error)
+
     def _chat_tool(self, name: str, arguments: dict[str, object]) -> dict[str, Any]:
         if name == "get_workspace" and not arguments:
             response = self.get_workspace()
@@ -736,6 +759,22 @@ class DesktopAPI:
                     context["summary_preview"] = summaries[:summary_limit]
                     context["summary_count"] = len(summaries)
                     context["summary_preview_limit"] = summary_limit
+                if result.get("workflow") == "sector_catchup_price_event_study":
+                    periods = measurements.get("periods")
+                    if isinstance(periods, list) and periods:
+                        limit_per_period = summary_limit // len(periods)
+                        context["measurement_periods"] = [
+                            {
+                                "period": period["period"],
+                                "summary_preview": period["result"]["summaries"][:limit_per_period],
+                                "summary_count": len(period["result"]["summaries"]),
+                                "summary_preview_limit": limit_per_period,
+                            }
+                            for period in periods
+                        ]
+            if result.get("workflow") == "sector_catchup_price_event_study":
+                context["result"]["reference_definition"] = result.get("reference_definition")
+                context["adjudication"] = view.get("adjudication")
         return context
 
     def _resolve_chat_context(self, selection: ChatSelection) -> ResolvedChatContext:

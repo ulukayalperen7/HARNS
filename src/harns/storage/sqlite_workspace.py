@@ -94,7 +94,8 @@ class SQLiteWorkspaceCatalog:
             rows = connection.execute(
                 "SELECT record FROM harness_sessions "
                 "WHERE json_extract(record, '$.policy.name') IN "
-                "('weekday_analysis', 'technical_analysis', 'retained_scenario_review') "
+                "('weekday_analysis', 'technical_analysis', 'catchup_analysis', "
+                "'retained_scenario_review') "
                 "ORDER BY json_extract(record, '$.created_at') DESC, rowid DESC LIMIT ?",
                 (WORKSPACE_RUN_LIMIT,),
             ).fetchall()
@@ -105,6 +106,7 @@ class SQLiteWorkspaceCatalog:
                 "kind": {
                     "weekday_analysis": "weekday",
                     "technical_analysis": "technical-events",
+                    "catchup_analysis": "catch-up",
                 }.get(record["policy"]["name"]),
             }
             for row in rows

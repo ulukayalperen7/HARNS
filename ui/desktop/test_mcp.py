@@ -27,10 +27,10 @@ from harns.storage.sqlite_research import SQLiteResearchStore
 
 
 MEASUREMENT_TOOLS = {"get_measurement_catalog", "get_measurement_summaries"}
-TOOLS = {"get_workspace", "capture_prices", "quarantine_prices", "start_weekday", "start_technical", "review_scenario", "inspect_run", *MEASUREMENT_TOOLS}
+TOOLS = {"get_workspace", "capture_prices", "quarantine_prices", "start_weekday", "start_technical", "start_catchup", "review_scenario", "inspect_run", *MEASUREMENT_TOOLS}
 
 
-def weekday_request(workspace: Path) -> WeekdayRequest:
+def weekday_request(workspace: Path, symbol: str = "SYN.IS") -> WeekdayRequest:
     calendar = bist_calendar()
     request = PriceRequest(uuid4(), date(2026, 1, 2), date(2026, 1, 17))
     sessions = calendar.sessions(request.start, request.end)
@@ -40,7 +40,7 @@ def weekday_request(workspace: Path) -> WeekdayRequest:
         for day, price in zip(sessions, (100, 90, 81, 72, 80, 90, 81, 72, 64, 60, 56), strict=True)
     ]
     capture = Capture(
-        "fixture", "synthetic", "1", "fixture", "SYN.IS", request,
+        "fixture", "synthetic", "1", "fixture", symbol, request,
         datetime(2026, 1, 18, tzinfo=UTC), "TRY", calendar.timezone, json.dumps(rows).encode(), (),
     )
     acquisition = Acquisition(
@@ -129,6 +129,36 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
             })
             self.assertTrue(nested.is_error)
             self.assertIsNone(nested.structured_content)
+
+    async def test_catchup_is_explicit_bound_and_resumable_over_stdio(self):
+        workspace = Path(self.temporary.name)
+        sources = [
+            str((await asyncio.to_thread(weekday_request, workspace, symbol)).snapshot_id)
+            for symbol in ("BIMAS.IS", "MGROS.IS", "MAVI.IS")
+        ]
+        parameters = {"start": "2026-01-05", "as_of": "2026-01-16", "split": None,
+                      "lag_threshold": "0.05", "reference": "selected_group"}
+        request = {"attempt_id": str(uuid4()), "request": {
+            "snapshot_ids": sources, "parameters": parameters, "descriptive": True,
+        }}
+        async with self.connection() as client:
+            invalid = {**request, "request": {**request["request"], "snapshot_ids": sources[:1]}}
+            self.assertTrue((await client.call_tool("start_catchup", invalid)).is_error)
+            first = await client.call_tool("start_catchup", request)
+            self.assertFalse(first.is_error, first.content)
+            data = first.structured_content["data"]
+            self.assertNotIn("report_html", data)
+            view = data["view"]
+            self.assertEqual(view["run"]["assessment"], "INCONCLUSIVE")
+            self.assertEqual(view["result"]["snapshot_ids"], sources)
+            self.assertEqual(view["result"]["reference_definition"], "explicit_group_including_target")
+            retry = await client.call_tool("start_catchup", request)
+            self.assertFalse(retry.is_error, retry.content)
+            self.assertEqual(retry.structured_content["data"], data)
+            changed = {**request, "request": {**request["request"], "descriptive": False}}
+            self.assertTrue((await client.call_tool("start_catchup", changed)).is_error)
+            records = await client.call_tool("get_workspace", {})
+            self.assertEqual(len(records.structured_content["data"]["runs"]), 1)
 
     async def test_measurement_page_preserves_original_weekday_rows(self):
         request = await asyncio.to_thread(weekday_request, Path(self.temporary.name))

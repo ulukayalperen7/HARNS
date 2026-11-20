@@ -1,4 +1,4 @@
-"""Originate single-source studies through trusted pinned lifecycle recipes."""
+"""Originate studies through trusted pinned lifecycle recipes."""
 
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
@@ -57,8 +57,8 @@ class StudyRecipe[RequestT: StudyRequest]:
     cutoff: Callable[[RequestT], date]
 
 
-def _attempt(recipe: StudyRecipe[Any], run: HarnessRun, step: str) -> UUID:
-    return uuid5(run.run_id, recipe.namespace + ":" + step)
+def _attempt(namespace: str, run: HarnessRun, step: str) -> UUID:
+    return uuid5(run.run_id, namespace + ":" + step)
 
 
 def study_configuration[RequestT: StudyRequest](
@@ -116,8 +116,8 @@ def _proof(
     return retain_verified(canonical_json(body), artifacts)
 
 
-def _command(
-    recipe: StudyRecipe[Any],
+def study_stage_command(
+    namespace: str,
     run: HarnessRun,
     stage: str,
     proof: ArtifactRef,
@@ -125,11 +125,11 @@ def _command(
     blocked: bool,
 ) -> LifecycleCommand:
     return LifecycleCommand(
-        _attempt(recipe, run, stage),
+        _attempt(namespace, run, stage),
         STAGES.index(stage) - 1,
         stage,
         "policy" if stage == "PLAN_APPROVED" else "harness",
-        recipe.policy.name,
+        run.policy.name,
         at,
         proof,
         "quality_block"
@@ -157,7 +157,7 @@ def _command(
 
 
 def _advance(
-    recipe: StudyRecipe[Any],
+    namespace: str,
     service: LifecycleService,
     run: HarnessRun,
     stage: str,
@@ -167,9 +167,9 @@ def _advance(
     current = service.repository.get(run.run_id)
     if current.state in TERMINAL:
         return False
-    prior = service.repository.find_event(_attempt(recipe, run, stage))
-    command = _command(
-        recipe,
+    prior = service.repository.find_event(_attempt(namespace, run, stage))
+    command = study_stage_command(
+        namespace,
         run,
         stage,
         proof,
@@ -198,18 +198,19 @@ class _CancelledPublication(Exception):
 class _Publication:
     def __init__(
         self,
-        recipe: StudyRecipe[Any],
+        namespace: str,
         research: ResearchRepository,
         lifecycle: ScenarioLifecycleRepository,
         run: HarnessRun,
-        snapshot: SnapshotManifest,
+        snapshots: tuple[SnapshotManifest, ...],
     ) -> None:
-        self.recipe = recipe
-        self.research, self.lifecycle, self.run, self.snapshot = research, lifecycle, run, snapshot
+        self.namespace = namespace
+        self.research, self.lifecycle, self.run = research, lifecycle, run
+        self.snapshots = {snapshot.snapshot_id: snapshot for snapshot in snapshots}
 
     def get_snapshot(self, identity: UUID) -> SnapshotManifest:
         snapshot = self.research.get_snapshot(identity)
-        if snapshot != self.snapshot:
+        if snapshot != self.snapshots.get(identity):
             raise ValueError("study snapshot differs from pinned input")
         return snapshot
 
@@ -221,8 +222,8 @@ class _Publication:
 
     def save_run(self, record: CompletedRun) -> CompletedRun:
         if record.attempt_id != _attempt(
-            self.recipe, self.run, "financial"
-        ) or record.snapshot_ids != (self.snapshot.snapshot_id,):
+            self.namespace, self.run, "financial"
+        ) or record.snapshot_ids != tuple(self.snapshots):
             raise ValueError("study publication identity differs")
         if self.lifecycle.get(self.run.run_id).state in TERMINAL:
             raise _CancelledPublication
@@ -234,7 +235,7 @@ def _source(value: object) -> CompletedRun:
     return CompletedRun.from_dict(fields)
 
 
-def _proof_source(payload: bytes) -> CompletedRun:
+def study_proof_source(payload: bytes) -> CompletedRun:
     body = read_json(payload)
     if not isinstance(body, dict) or "source_run" not in body:
         raise ValueError("study result proof required")
@@ -251,7 +252,7 @@ def _verify_source[RequestT: StudyRequest](
     research: ResearchRepository,
     calendar: MarketCalendar,
 ) -> dict[str, Any]:
-    if source.attempt_id != _attempt(recipe, run, "financial") or source.snapshot_ids != (
+    if source.attempt_id != _attempt(recipe.namespace, run, "financial") or source.snapshot_ids != (
         request.snapshot_id,
     ):
         raise ValueError("study result identity differs")
@@ -271,6 +272,65 @@ def _verify_source[RequestT: StudyRequest](
     return result
 
 
+def create_pinned_study(
+    attempt_id: UUID,
+    configuration: ArtifactRef,
+    policy: HarnessPolicy,
+    artifacts: ArtifactStore,
+    lifecycle: ScenarioLifecycleRepository,
+) -> HarnessRun:
+    run = lifecycle.find_creation(attempt_id)
+    service = LifecycleService(artifacts, lifecycle)
+    if run is None:
+        try:
+            run = service.create(attempt_id, configuration, policy, at=datetime.now(UTC))
+        except ValueError:
+            run = lifecycle.find_creation(attempt_id)
+            if run is None:
+                raise
+    if run.configuration != configuration or run.policy != policy:
+        raise ValueError("study analysis attempt conflict")
+    return service.inspect(run.run_id)[0]
+
+
+def complete_pinned_study(
+    run: HarnessRun,
+    artifacts: ArtifactStore,
+    research: ResearchRepository,
+    lifecycle: ScenarioLifecycleRepository,
+    *,
+    namespace: str,
+    snapshots: tuple[SnapshotManifest, ...],
+    blocked: bool,
+    proof: Callable[[str, CompletedRun | None], ArtifactRef],
+    publish: Callable[[UUID, ResearchRepository], CompletedRun],
+    verify: Callable[[CompletedRun], object],
+) -> HarnessRun:
+    service = LifecycleService(artifacts, lifecycle)
+    for stage in STAGES[1:5]:
+        if not _advance(namespace, service, run, stage, proof(stage, None), blocked):
+            return lifecycle.get(run.run_id)
+    acknowledged = lifecycle.find_event(_attempt(namespace, run, "ANALYSIS_EXECUTED"))
+    if acknowledged is not None:
+        assert acknowledged.command.artifact is not None
+        source = study_proof_source(artifacts.read(acknowledged.command.artifact))
+    else:
+        if lifecycle.get(run.run_id).state in TERMINAL:
+            return lifecycle.get(run.run_id)
+        try:
+            source = publish(
+                _attempt(namespace, run, "financial"),
+                _Publication(namespace, research, lifecycle, run, snapshots),
+            )
+        except _CancelledPublication:
+            return lifecycle.get(run.run_id)
+    verify(source)
+    for stage in STAGES[5:12]:
+        if not _advance(namespace, service, run, stage, proof(stage, source), blocked):
+            break
+    return lifecycle.get(run.run_id)
+
+
 def start_study_analysis[RequestT: StudyRequest](
     attempt_id: UUID,
     request: RequestT,
@@ -286,65 +346,28 @@ def start_study_analysis[RequestT: StudyRequest](
     configuration = retain_verified(
         study_configuration(recipe, request, inputs.snapshot, calendar), artifacts
     )
-    run = lifecycle.find_creation(attempt_id)
-    if run is None:
-        try:
-            run = LifecycleService(artifacts, lifecycle).create(
-                attempt_id, configuration, recipe.policy, at=datetime.now(UTC)
-            )
-        except ValueError:
-            run = lifecycle.find_creation(attempt_id)
-            if run is None:
-                raise
-    if run.configuration != configuration or run.policy != recipe.policy:
-        raise ValueError("study analysis attempt conflict")
-    service = LifecycleService(artifacts, lifecycle)
-    run, _ = service.inspect(run.run_id)
+    run = create_pinned_study(attempt_id, configuration, recipe.policy, artifacts, lifecycle)
     if run.state in TERMINAL or run.state == "HUMAN_REVIEW_PENDING":
         inspect_study_analysis(
             run.run_id, artifacts, research, lifecycle, recipe=recipe, calendar=calendar
         )
         return run
-    blocked = bool(inputs.blocked)
-    for stage in STAGES[1:5]:
-        if not _advance(
-            recipe,
-            service,
-            run,
-            stage,
-            _proof(recipe, run, stage, inputs, None, artifacts),
-            blocked,
-        ):
-            return lifecycle.get(run.run_id)
-    acknowledged = lifecycle.find_event(_attempt(recipe, run, "ANALYSIS_EXECUTED"))
-    if acknowledged is not None:
-        assert acknowledged.command.artifact is not None
-        source = _proof_source(artifacts.read(acknowledged.command.artifact))
-    else:
-        if lifecycle.get(run.run_id).state in TERMINAL:
-            return lifecycle.get(run.run_id)
-        try:
-            source = recipe.publish(
-                _attempt(recipe, run, "financial"),
-                request,
-                artifacts,
-                _Publication(recipe, research, lifecycle, run, inputs.snapshot),
-                calendar,
-            )
-        except _CancelledPublication:
-            return lifecycle.get(run.run_id)
-    _verify_source(recipe, source, run, request, inputs, artifacts, research, calendar)
-    for stage in STAGES[5:12]:
-        if not _advance(
-            recipe,
-            service,
-            run,
-            stage,
-            _proof(recipe, run, stage, inputs, source, artifacts),
-            blocked,
-        ):
-            break
-    return lifecycle.get(run.run_id)
+    return complete_pinned_study(
+        run,
+        artifacts,
+        research,
+        lifecycle,
+        namespace=recipe.namespace,
+        snapshots=(inputs.snapshot,),
+        blocked=bool(inputs.blocked),
+        proof=lambda stage, source: _proof(recipe, run, stage, inputs, source, artifacts),
+        publish=lambda attempt, repository: recipe.publish(
+            attempt, request, artifacts, repository, calendar
+        ),
+        verify=lambda source: _verify_source(
+            recipe, source, run, request, inputs, artifacts, research, calendar
+        ),
+    )
 
 
 def inspect_study_analysis[RequestT: StudyRequest](
@@ -390,12 +413,12 @@ def inspect_study_analysis[RequestT: StudyRequest](
             recipe, request, inputs.snapshot, calendar
         ):
             raise ValueError("study snapshot or calendar differs from pinned input")
-        source = _proof_source(final_proof)
+        source = study_proof_source(final_proof)
         result = _verify_source(recipe, source, run, request, inputs, artifacts, research, calendar)
         for event, stage in zip(events, STAGES[1:12], strict=True):
             proof = _proof(recipe, run, stage, inputs, source, retained)
-            if event.command != _command(
-                recipe, run, stage, proof, event.command.at, bool(inputs.blocked)
+            if event.command != study_stage_command(
+                recipe.namespace, run, stage, proof, event.command.at, bool(inputs.blocked)
             ):
                 raise ValueError("study stage proof differs from registered recipe")
     return {

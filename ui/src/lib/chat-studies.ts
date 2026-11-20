@@ -22,7 +22,7 @@ export function operationMatchesScope(view: StudyOperationView, scope: ChatStudy
   const operation = view.operation
   const origin = operation.origin
   const request = operation.request
-  return Boolean(origin && origin.conversation_id === scope.origin.conversation_id && origin.turn_id === scope.origin.turn_id && operation.kind === scope.kind && request.snapshot_id === scope.snapshot_id && request.descriptive === scope.descriptive && request.parameters.start === scope.start && request.parameters.split === scope.split && request.parameters.as_of === scope.as_of && (scope.kind !== "weekday" || ("per_side_cost_bps" in request.parameters && request.parameters.per_side_cost_bps === scope.per_side_cost_bps)))
+  return Boolean(origin && origin.conversation_id === scope.origin.conversation_id && origin.turn_id === scope.origin.turn_id && operation.kind === scope.kind && "snapshot_id" in request && request.snapshot_id === scope.snapshot_id && request.descriptive === scope.descriptive && request.parameters.start === scope.start && request.parameters.split === scope.split && request.parameters.as_of === scope.as_of && (scope.kind !== "weekday" || ("per_side_cost_bps" in request.parameters && request.parameters.per_side_cost_bps === scope.per_side_cost_bps)))
 }
 export function retainChatOperation(current: StudyOperationView[], view: StudyOperationView): StudyOperationView[] {
   const prior = current.find(item => item.operation.operation_id === view.operation.operation_id)

@@ -44,6 +44,8 @@ def run_command(arguments: argparse.Namespace) -> int:
                 "inspect-scenario",
                 "analyze-weekday",
                 "inspect-weekday",
+                "analyze-catch-up",
+                "inspect-catch-up",
                 "replay",
                 "report-package",
             }
@@ -55,6 +57,10 @@ def run_command(arguments: argparse.Namespace) -> int:
             from harns.interfaces.weekday_analysis import run_analysis
 
             return run_analysis(arguments, artifacts, repository, SQLiteLifecycleStore(database))
+        if arguments.command in {"analyze-catch-up", "inspect-catch-up"}:
+            from harns.interfaces.catchup_analysis import run_analysis as run_catchup_analysis
+
+            return run_catchup_analysis(arguments, artifacts, repository)
         if arguments.command in {"review-scenario", "inspect-scenario"}:
             from harns.interfaces.scenario_recipes import run_recipe
 

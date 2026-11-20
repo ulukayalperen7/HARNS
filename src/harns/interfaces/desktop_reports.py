@@ -1,6 +1,8 @@
 """Escaped presentation of verified retained-scenario inspection values."""
 
 import json
+from collections import Counter
+from decimal import Decimal
 from html import escape
 from typing import Any
 
@@ -69,6 +71,100 @@ def _values(value: object, budget: list[int], depth: int = 0) -> str:
     return _text(value)
 
 
+def _percentage(value: object, unit: str) -> str:
+    if value is None:
+        return "—"
+    return f"{Decimal(str(value)) * 100:.2f}{unit}"
+
+
+def _catchup_tables(measurements: dict[str, Any]) -> str:
+    sections: list[str] = []
+    periods = measurements.get("periods")
+    samples = (
+        [
+            ("In sample" if part["period"] == "in_sample" else "Out of sample", part["result"])
+            for part in periods
+        ]
+        if isinstance(periods, list)
+        else [("Selected range", measurements)]
+    )
+    for label, sample in samples:
+        sections.extend(
+            (
+                "<h2>",
+                _text(label),
+                "</h2>",
+                "<p>Ranking session ",
+                _text(sample.get("latest_session")),
+                "</p>",
+            )
+        )
+        sections.append("<h3>20-session ranking</h3>")
+        if sample["ranking"]:
+            sections.append(
+                "<div class='table-scroll'><table><thead><tr><th scope='col'>Ticker</th>"
+                "<th scope='col'>Stock return</th><th scope='col'>Median reference return</th>"
+                "<th scope='col'>Gap</th></tr></thead><tbody>"
+            )
+            for row in sample["ranking"]:
+                sections.append(
+                    "<tr><th scope='row'>"
+                    + _text(row["symbol"])
+                    + "</th><td>"
+                    + _percentage(row["stock_return"], "%")
+                    + "</td><td>"
+                    + _percentage(row["reference_return"], "%")
+                    + "</td><td>"
+                    + _percentage(row["gap"], " pp")
+                    + "</td></tr>"
+                )
+            sections.append("</tbody></table></div>")
+        else:
+            sections.append("<p>No ranking was available for this range.</p>")
+        sections.append("<h3>5, 10 and 20-session outcomes</h3>")
+        if not sample["events"]:
+            sections.append("<p>No eligible lag events in this range.</p>")
+        if not sample["summaries"]:
+            continue
+        continued_underperformance = Counter(
+            (event["symbol"], outcome["horizon"])
+            for event in sample["events"]
+            for outcome in event["outcomes"]
+            if outcome["relative_return"] is not None and Decimal(outcome["relative_return"]) < 0
+        )
+        sections.append(
+            "<div class='table-scroll'><table><thead><tr><th scope='col'>Ticker</th>"
+            "<th scope='col'>Sessions</th><th scope='col'>Completed</th>"
+            "<th scope='col'>Incomplete</th><th scope='col'>Positive relative return</th>"
+            "<th scope='col'>Full gap closure</th><th scope='col'>Gap stayed open</th>"
+            "<th scope='col'>Continued underperformance</th>"
+            "</tr></thead><tbody>"
+        )
+        for row in sample["summaries"]:
+            cells = (
+                _text(row["horizon"]),
+                _text(row["completed"]),
+                _text(row["incomplete"]),
+                _text(row["positive"])
+                + " · "
+                + _percentage(row["positive_relative_return_rate"], "%"),
+                _text(row["closed_gaps"]) + " · " + _percentage(row["gap_closure_rate"], "%"),
+                _text(row["unclosed_gaps"]) + " · " + _percentage(row["unclosed_gap_rate"], "%"),
+                _text(continued_underperformance[(row["symbol"], row["horizon"])]),
+            )
+            sections.extend(
+                (
+                    "<tr><th scope='row'>",
+                    _text(row["symbol"]),
+                    "</th><td>",
+                    "</td><td>".join(cells),
+                    "</td></tr>",
+                )
+            )
+        sections.append("</tbody></table></div>")
+    return "".join(sections)
+
+
 def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = None) -> str:
     request, run = view["request"], view["run"]
     result = view.get("result")
@@ -80,6 +176,8 @@ def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = Non
     )
     cutoff = request["as_of"] if study_kind is None else request["parameters"]["as_of"]
     title = "Retained study review" if study_kind is None else "Technical event study"
+    if study_kind == "catch-up":
+        title = "Sector catch-up study"
     source_json = json.dumps(result, indent=2, ensure_ascii=False)
     transcript_json = json.dumps(view.get("transcript"), indent=2, ensure_ascii=False)
     if (
@@ -125,19 +223,52 @@ def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = Non
     ):
         parts.extend(("<dt>", escape(label), "</dt><dd>", escape(str(value)), "</dd>"))
     parts.append("</dl>")
+    if study_kind == "catch-up":
+        reference = request["parameters"]["reference"]
+        reference_label = (
+            "Median of the selected group, including the target"
+            if reference == "selected_group"
+            else "Median of the other selected peers, excluding the target"
+        )
+        parts.extend(
+            (
+                "<h2>Reference</h2><p>",
+                reference_label,
+                ".</p>",
+                "<p>Eligible historical events are selected by the pinned lag threshold and "
+                "a positive median reference return. Counts separate positive relative return "
+                "from full closure of the original gap. Continued underperformance counts "
+                "completed windows with a negative relative return. This describes the "
+                "selected events and does not estimate a population false-positive rate.</p>",
+                "<aside>Lag cause and candidate status remain unclassified. "
+                "Comparable fundamentals and macro evidence are required to assess them.</aside>",
+            )
+        )
+        if isinstance(result, dict) and isinstance(result.get("measurements"), dict):
+            parts.append(_catchup_tables(result["measurements"]))
     if result is None:
         parts.append(
             "<p>No verified financial conclusion is available for this operational state.</p>"
         )
     else:
         budget = [800]
-        for label, key in (
+        blocks: tuple[tuple[str, str], ...] = (
             ("Pinned parameters", "parameters"),
             ("Quality blocks", "blocked_reasons"),
-            ("Source diagnostics", "quality_diagnostics"),
-            ("Warnings", "warnings"),
-            ("Measurements", "measurements"),
-        ):
+        )
+        if study_kind == "catch-up":
+            blocks += (
+                ("Session coverage", "calendar_coverage"),
+                ("Retained sources", "source_quality"),
+                ("Warnings", "warnings"),
+            )
+        else:
+            blocks += (
+                ("Source diagnostics", "quality_diagnostics"),
+                ("Warnings", "warnings"),
+                ("Measurements", "measurements"),
+            )
+        for label, key in blocks:
             parts.extend(
                 (
                     "<h2>",

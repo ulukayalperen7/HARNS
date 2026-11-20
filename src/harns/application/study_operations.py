@@ -6,6 +6,8 @@ from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID, uuid4, uuid5
 
+from harns.application import catchup_analysis
+from harns.application.catchup_requests import CatchUpRequest, prepare_catchup
 from harns.application.lifecycle import TERMINAL, HarnessRun, LifecycleService
 from harns.application.operation_records import (
     FinancialReceiptLookup,
@@ -75,30 +77,9 @@ class StudyOperations:
             if retained.binding != (submission_id, kind, request_json, origin_json):
                 raise ValueError("operation submission conflict")
             return retained
-        recipe = _recipe(kind)
-        parsed = recipe.parse_request(read_json(request_json.encode()))
-        snapshot = self.research.get_snapshot(parsed.snapshot_id)
-        if snapshot.prices is None:
-            raise ValueError("rejected sources cannot originate a study")
-        if len(snapshot.details_json.encode()) > 65536:
-            raise ValueError("source metadata size limit")
-        details = read_json(snapshot.details_json.encode())
-        if not isinstance(details, dict):
-            raise ValueError("source metadata object required")
-        start = date.fromisoformat(require_string(details["start"]))
-        end = date.fromisoformat(require_string(details["end_exclusive"]))
-        if not start <= parsed.config.start < parsed.config.split <= parsed.config.as_of < end:
-            raise ValueError("study dates must remain within retained source bounds")
-        inputs = recipe.prepare(parsed, self.artifacts, self.research, self.calendar)
+        namespace, study = self._configuration(kind, read_json(request_json.encode()))
         config = retain_verified(
-            canonical_json(
-                {
-                    "namespace": recipe.namespace,
-                    "study": read_json(
-                        study_configuration(recipe, parsed, inputs.snapshot, self.calendar)
-                    ),
-                }
-            ),
+            canonical_json({"namespace": namespace, "study": read_json(study)}),
             self.artifacts,
         )
         return self.operations.register(
@@ -114,6 +95,32 @@ class StudyOperations:
             )
         )
 
+    def _configuration(self, kind: str, request: object) -> tuple[str, bytes]:
+        if kind == "catch-up":
+            parsed_catchup = CatchUpRequest.from_dict(request)
+            inputs_catchup = prepare_catchup(
+                parsed_catchup, self.artifacts, self.research, calendar=self.calendar
+            )
+            return catchup_analysis.NAMESPACE, catchup_analysis.catchup_configuration(
+                parsed_catchup, inputs_catchup, self.calendar
+            )
+        recipe = _recipe(kind)
+        parsed = recipe.parse_request(request)
+        snapshot = self.research.get_snapshot(parsed.snapshot_id)
+        if snapshot.prices is None:
+            raise ValueError("rejected sources cannot originate a study")
+        if len(snapshot.details_json.encode()) > 65536:
+            raise ValueError("source metadata size limit")
+        details = read_json(snapshot.details_json.encode())
+        if not isinstance(details, dict):
+            raise ValueError("source metadata object required")
+        start = date.fromisoformat(require_string(details["start"]))
+        end = date.fromisoformat(require_string(details["end_exclusive"]))
+        if not start <= parsed.config.start < parsed.config.split <= parsed.config.as_of < end:
+            raise ValueError("study dates must remain within retained source bounds")
+        inputs = recipe.prepare(parsed, self.artifacts, self.research, self.calendar)
+        return recipe.namespace, study_configuration(recipe, parsed, inputs.snapshot, self.calendar)
+
     def _pinned(
         self, operation: StudyOperation, *, current: bool = False
     ) -> tuple[dict[str, Any], str]:
@@ -123,32 +130,47 @@ class StudyOperations:
         namespace = require_string(envelope["namespace"])
         if not namespace or len(namespace) > 128:
             raise ValueError("operation namespace required")
+        catchup = operation.kind == "catch-up"
         config = require_fields(
             envelope["study"],
             {
                 "workflow",
                 "workflow_version",
                 "request",
-                "snapshot",
+                "snapshots" if catchup else "snapshot",
                 "calendar",
             },
         )
-        recipe = _recipe(operation.kind)
-        if config["workflow"] != recipe.policy.name:
-            raise ValueError("operation workflow differs from pinned kind")
         if canonical_json(config["request"]).decode() != operation.request_json:
             raise ValueError("operation configuration request differs")
-        request = recipe.parse_request(read_json(operation.request_json.encode()))
-        snapshot = self.research.get_snapshot(request.snapshot_id)
-        if canonical_json(config["snapshot"]) != canonical_json(snapshot.to_dict()):
-            raise ValueError("operation snapshot differs from pinned configuration")
-        self._read(snapshot.capture, 16 * 1024 * 1024)
-        if snapshot.prices is not None:
-            self._read(snapshot.prices, 16 * 1024 * 1024)
-        if current:
-            expected = study_configuration(recipe, request, snapshot, self.calendar)
-            if canonical_json(config) != expected or namespace != recipe.namespace:
+        if catchup:
+            if namespace != catchup_analysis.NAMESPACE:
+                raise ValueError("operation namespace differs from the pinned catch-up recipe")
+            _, _, pinned_calendar = catchup_analysis.read_catchup_configuration(
+                config, self.artifacts, self.research
+            )
+            if current and (
+                pinned_calendar.calendar_id != self.calendar.calendar_id
+                or pinned_calendar.digest != self.calendar.digest
+            ):
                 raise ValueError("operation configuration requires its pinned recipe and calendar")
+        else:
+            recipe = _recipe(operation.kind)
+            if config["workflow"] != recipe.policy.name:
+                raise ValueError("operation workflow differs from pinned kind")
+            request = recipe.parse_request(config["request"])
+            snapshot = self.research.get_snapshot(request.snapshot_id)
+            if canonical_json(config["snapshot"]) != canonical_json(snapshot.to_dict()):
+                raise ValueError("operation snapshot differs from pinned configuration")
+            self._read(snapshot.capture, 16 * 1024 * 1024)
+            if snapshot.prices is not None:
+                self._read(snapshot.prices, 16 * 1024 * 1024)
+            if current:
+                expected = study_configuration(recipe, request, snapshot, self.calendar)
+                if canonical_json(config) != expected or namespace != recipe.namespace:
+                    raise ValueError(
+                        "operation configuration requires its pinned recipe and calendar"
+                    )
         return config, namespace
 
     def cancel(self, operation_id: UUID) -> OperationReceipt:
@@ -183,11 +205,20 @@ class StudyOperations:
             if self.inspect(operation_id)["status"] == "UNVERIFIED":
                 raise ValueError("retained operation could not be verified")
             return self.lifecycle.get(existing.run_id)
+        request = read_json(operation.request_json.encode())
+        if operation.kind == "catch-up":
+            return catchup_analysis.start_catchup_analysis(
+                operation.attempt_id,
+                CatchUpRequest.from_dict(request),
+                self.artifacts,
+                self.research,
+                self.lifecycle,
+                calendar=self.calendar,
+            )
         recipe = _recipe(operation.kind)
-        request = recipe.parse_request(read_json(operation.request_json.encode()))
         return start_study_analysis(
             operation.attempt_id,
-            request,
+            recipe.parse_request(request),
             self.artifacts,
             self.research,
             self.lifecycle,
@@ -196,25 +227,41 @@ class StudyOperations:
         )
 
     def _verify_financial(
-        self, operation: StudyOperation, run: HarnessRun, namespace: str, receipt: CompletedRun
+        self,
+        operation: StudyOperation,
+        run: HarnessRun,
+        namespace: str,
+        config: dict[str, Any],
+        receipt: CompletedRun,
     ) -> None:
         attempt = uuid5(run.run_id, namespace + ":financial")
-        request = _recipe(operation.kind).parse_request(read_json(operation.request_json.encode()))
-        if receipt.attempt_id != attempt or receipt.snapshot_ids != (request.snapshot_id,):
+        if operation.kind == "catch-up":
+            catchup = CatchUpRequest.from_dict(config["request"])
+            snapshot_ids = catchup.snapshot_ids
+            descriptive = catchup.descriptive
+            parameters = catchup.report_parameters()
+            workflow = "sector_catchup_price_event_study"
+        else:
+            request = _recipe(operation.kind).parse_request(config["request"])
+            snapshot_ids = (request.snapshot_id,)
+            descriptive = request.descriptive
+            parameters = request.to_dict()["parameters"]
+            workflow = {
+                "weekday": "weekday_pattern_event_study",
+                "technical": "technical_event_catalog_study",
+            }[operation.kind]
+        if receipt.attempt_id != attempt or receipt.snapshot_ids != snapshot_ids:
             raise ValueError("financial receipt differs from operation")
         report = read_json(self._read(receipt.report, 16 * 1024 * 1024))
         if not isinstance(report, dict):
             raise ValueError("financial receipt report required")
         if (
-            report.get("parameters") != request.to_dict()["parameters"]
-            or report.get("snapshot_ids") != [str(request.snapshot_id)]
-            or report.get("mode")
-            != ("descriptive_latest_vintage" if request.descriptive else "strict")
-            or report.get("workflow")
-            != {
-                "weekday": "weekday_pattern_event_study",
-                "technical": "technical_event_catalog_study",
-            }[operation.kind]
+            report.get("parameters") != parameters
+            or report.get("snapshot_ids") != list(map(str, snapshot_ids))
+            or report.get("mode") != ("descriptive_latest_vintage" if descriptive else "strict")
+            or report.get("workflow") != workflow
+            or operation.kind == "catch-up"
+            and report.get("calendar") != config["calendar"]
         ):
             raise ValueError("financial receipt request differs from operation")
 
@@ -252,7 +299,7 @@ class StudyOperations:
                 )
                 result["financial_receipt"] = None if financial is None else financial.to_dict()
                 if financial is not None:
-                    self._verify_financial(operation, run, namespace, financial)
+                    self._verify_financial(operation, run, namespace, config, financial)
                 if run.state == "HUMAN_REVIEW_PENDING" and financial is None:
                     raise ValueError("completed operation lacks its financial receipt")
                 result["status"] = (

@@ -242,7 +242,8 @@ def test_real_operation_and_source_refs_survive_reopening_even_when_model_fails(
     identity = api.create_chat_conversation({})["data"]["conversation_id"]
     context = {"snapshot_ids": [request["snapshot_id"]], "run_ids": []}
     stream = start(api, identity, "Run this study.", context=context, study=configured)
-    events = terminal(api._chat_sessions, UUID(stream["stream_id"]))
+    # The worker commits and verifies real SQLite and artifact data before reporting completion.
+    events = terminal(api._chat_sessions, UUID(stream["stream_id"]), timeout=15)
     assert events[-1]["type"] == ("done" if status == "completed" else "error")
 
     reopened = DesktopAPI(tmp_path)

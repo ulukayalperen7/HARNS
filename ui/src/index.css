@@ -167,7 +167,7 @@ summary { cursor: pointer; }
 .stat-strip > div { padding: 10px 0; border-bottom: 1px solid var(--border); }
 .stat-strip span { display: block; color: var(--muted-foreground); font-size: 10px; }
 .stat-strip strong { display: block; margin-top: 3px; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
-.mode-choice[role="group"] { display: flex; gap: 3px; width: fit-content; margin-bottom: 14px; padding: 3px; border: 1px solid var(--border); border-radius: 5px; background: var(--muted); }
+.mode-choice[role="group"] { display: flex; flex-wrap: wrap; gap: 3px; width: fit-content; margin-bottom: 14px; padding: 3px; border: 1px solid var(--border); border-radius: 5px; background: var(--muted); }
 .mode-choice[role="group"] > button { min-width: 85px; padding: 5px 13px; border: 1px solid transparent; border-radius: 3px; font-size: 11px; }
 .mode-choice[role="group"] > button.is-active { border-color: var(--border); background: var(--card); color: var(--primary); }
 .consent-field { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; font-size: 11px; }
@@ -175,6 +175,11 @@ summary { cursor: pointer; }
 .consent-field small { display: block; margin-top: 3px; color: var(--muted-foreground); font-size: 10px; }
 .review-summary { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 12px; padding: 10px; background: var(--muted); font-size: 11px; }
 .review-summary strong { display: block; overflow-wrap: anywhere; }
+.catch-up-sources { display: grid; gap: 6px; list-style: none; margin: 12px 0 0; padding: 0; }
+.catch-up-sources li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
+.catch-up-sources strong { font-size: 12px; }
+.catch-up-sources .field-hint { display: inline-block; margin: 0 0 0 8px; }
+.catch-up-dates { margin-top: 12px; }
 .operation-status { margin: 0 0 12px; color: var(--primary); font-size: 11px; }
 .run-layout { display: grid; grid-template-columns: minmax(0,1fr); }
 .chat-view { display: flex; flex-direction: column; height: 100%; min-height: 0; }

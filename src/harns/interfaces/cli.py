@@ -206,6 +206,29 @@ def main(argv: Sequence[str] | None = None) -> int:
     catchup.add_argument("--descriptive", action="store_true")
     catchup.add_argument("--attempt-id", type=UUID)
     _workspace_artifacts(catchup)
+    analyze_catchup = commands.add_parser(
+        "analyze-catch-up", help="Start a durable multi-source catch-up study"
+    )
+    analyze_catchup.add_argument("--snapshot", type=UUID, action="append", required=True)
+    analyze_catchup.add_argument("--start", type=date.fromisoformat, required=True)
+    analyze_catchup.add_argument("--as-of", type=date.fromisoformat, required=True)
+    analyze_catchup.add_argument("--split", type=date.fromisoformat)
+    analyze_catchup.add_argument("--threshold", type=Decimal, default=Decimal("0.05"))
+    analyze_catchup.add_argument(
+        "--reference", choices=("selected_group", "other_peers"), required=True
+    )
+    analyze_catchup.add_argument("--descriptive", action="store_true")
+    analyze_catchup.add_argument(
+        "--attempt-id", type=UUID, help="Reuse this submission UUID to retry unchanged inputs"
+    )
+    analyze_catchup.add_argument("--output", type=Path)
+    _workspace_artifacts(analyze_catchup)
+    inspect_catchup = commands.add_parser(
+        "inspect-catch-up", help="Verify a retained multi-source catch-up study"
+    )
+    inspect_catchup.add_argument("--run-id", type=UUID, required=True)
+    inspect_catchup.add_argument("--output", type=Path)
+    _workspace_artifacts(inspect_catchup)
     weekday = commands.add_parser("weekday", help="Run a pinned weekday pattern event study")
     weekday.add_argument("--snapshot", type=UUID, required=True)
     weekday.add_argument("--start", type=date.fromisoformat, required=True)
@@ -535,6 +558,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "inspect-scenario",
         "analyze-weekday",
         "inspect-weekday",
+        "analyze-catch-up",
+        "inspect-catch-up",
         "capture",
         "quarantine",
         "catch-up",
