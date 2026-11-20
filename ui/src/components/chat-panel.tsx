@@ -1,63 +1,78 @@
-import { useEffect, useRef, useState } from "react"
-import Markdown from "react-markdown"
-import remarkGfm from "remark-gfm"
-import { markdownComponents } from "@/lib/markdown"
-import { applyChatStreamEvents, createChatStreamState, desktopError, getDesktopBridge, onDesktopReady, unwrapDesktop, type ChatStreamState, type DesktopBridge, type ChatStudyScope, type StudyOperationView } from "@/lib/desktop"
-import { boundedReceipts, canOriginateStudy, citedRunIds, completeResearchTurn, contextSummary, createStudyHandoff, freezeContext, hasTurnContext, latestTurnId, requestContext, shortId, visibleStudyResults, type ResearchChatMessage, type SnapshotEvidence, type ToolReceipt } from "@/lib/chat-evidence"
-import type { ResearchChatProps, StudyKind, SubmittedChatContext } from "@/lib/research-workspace"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { applyChatStreamEvents, createChatStreamState, desktopError, getDesktopBridge, onDesktopReady, unwrapDesktop, type ChatConversation, type ChatConversationSummary, type ChatModelPreference, type ChatRuntime, type ChatStreamState, type DesktopBridge, type StudyOperationView } from "@/lib/desktop"
+import { conversationOperationIds, createStudyHandoff, freezeContext, restoreConversationEvidence, visibleStudyResults, type SnapshotEvidence, type ToolReceipt } from "@/lib/chat-evidence"
+import type { ResearchChatProps, SelectedEvidence, StudyKind, SubmittedChatContext } from "@/lib/research-workspace"
 import { ChatContextChips } from "@/components/chat-context-chips"
 import { ChatStudyResults } from "@/components/chat-study-results"
-import { captureStudyScope, operationMatchesScope, retainChatOperation, type ChatStudyDraft } from "@/lib/chat-studies"
+import { captureStudyConfiguration, operationMatchesScope, retainChatOperation, type ChatStudyDraft } from "@/lib/chat-studies"
 import { ChatAnalysisSettings } from "@/components/chat-analysis-settings"
+import { ChatConversations, ChatConversationTitle } from "@/components/chat-conversations"
 import { ChatStudyOperations } from "@/components/chat-study-operations"
+import { ChatTurnMessages } from "@/components/chat-turn"
+import { acceptStudyOperation } from "@/lib/study-operations"
+import { addEvidence } from "@/lib/workspace-state"
+import { runEvidence } from "@/lib/research-handoff"
+import "./chat-conversations.css"
 
-type Runtime = "mlx" | "ollama"
-type StreamSession = { id: string; generation: number; started: boolean; cancelRequested: boolean; cancelSent: boolean; bridge: DesktopBridge }
-type ActiveTurn = { prompt: string; turnId: string; context: SubmittedChatContext; stream: ChatStreamState }
+const conversationPageSize = 25
+const initialAnalysis: ChatStudyDraft = { enabled: false, kind: "weekday", start: "", split: "", as_of: "", descriptive: false, per_side_cost_bps: "" }
+type StreamSession = { id: string | null; cancelRequested: boolean; cancelSent: boolean; bridge: DesktopBridge }
+type ActiveTurn = { admitted: boolean; prompt: string; turnId: string | null; context: SubmittedChatContext; stream: ChatStreamState }
 
-export function ChatPanel({ selectedEvidence, onRemoveEvidence, onOpenRun, onDiscussResult, onStartStudy, studyResults }: ResearchChatProps) {
-  const [runtime, setRuntime] = useState<Runtime>("mlx")
+export function ChatPanel({ active, discussRequest, onOpenRun, onOpenModelSettings, onDiscussResult, onStartStudy, studyResults }: ResearchChatProps) {
+  const [runtime, setRuntime] = useState<ChatRuntime>("mlx")
   const [models, setModels] = useState<string[]>([])
   const [model, setModel] = useState("")
   const [connected, setConnected] = useState(false)
   const [connecting, setConnecting] = useState(false)
+  const [modelError, setModelError] = useState("")
+  const preferredModel = useRef<string | null>(null)
+  const [conversations, setConversations] = useState<ChatConversationSummary[]>([])
+  const [conversation, setConversation] = useState<ChatConversation | null>(null)
+  const [nextOffset, setNextOffset] = useState<number | null>(null)
+  const [selectedEvidence, setSelectedEvidence] = useState<SelectedEvidence[]>([])
+  const [conversationBusy, setConversationBusy] = useState(false)
+  const [conversationError, setConversationError] = useState("")
+  const conversationWorking = useRef(false)
+  const initialized = useRef(false)
+  const lastDiscuss = useRef<ResearchChatProps["discussRequest"]>(null)
   const [pending, setPending] = useState(false)
-  const [messages, setMessages] = useState<ResearchChatMessage[]>([])
   const [turn, setTurn] = useState<ActiveTurn | null>(null)
+  const [receipts, setReceipts] = useState<Record<string, ToolReceipt[]>>({})
   const [stopping, setStopping] = useState(false)
   const [draft, setDraft] = useState("")
   const [error, setError] = useState("")
-  const [analysis, setAnalysis] = useState<ChatStudyDraft>({ enabled: false, kind: "weekday", start: "", split: "", as_of: "", descriptive: false, per_side_cost_bps: "" })
+  const [analysis, setAnalysis] = useState(initialAnalysis)
   const [operations, setOperations] = useState<StudyOperationView[]>([])
+  const [operationError, setOperationError] = useState("")
   const [operationBusy, setOperationBusy] = useState<string | null>(null)
-  const operationScopes = useRef(new Map<string, ChatStudyScope>())
   const operationWorking = useRef(false)
-  const [conversationId, setConversationId] = useState(() => crypto.randomUUID())
   const scrollEnd = useRef<HTMLDivElement>(null)
   const generation = useRef(0)
-  const streamGeneration = useRef(0)
   const session = useRef<StreamSession | null>(null)
   const mounted = useRef(false)
+  const conversationReady = conversation !== null
 
-  async function connect(selected: Runtime) {
+  async function connect(selected: ChatRuntime) {
     if (session.current) return
     const current = ++generation.current
     setConnecting(true)
     setConnected(false)
     setModels([])
     setModel("")
-    setError("")
+    setModelError("")
     try {
       const bridge = getDesktopBridge()
-      if (!bridge) throw new Error("Open the HARNS desktop app to connect to a local model.")
+      if (!bridge) return
       const status = await unwrapDesktop(bridge.get_chat_status({ runtime: selected }))
       if (!mounted.current || current !== generation.current) return
       setConnected(status.connected)
       setModels(status.models)
-      setModel(status.models[0] ?? "")
-      if (status.error) setError(status.error)
+      const preferred = preferredModel.current
+      setModel(preferred && status.models.includes(preferred) ? preferred : status.models[0] ?? "")
+      if (status.error) setModelError(status.error)
     } catch (failure) {
-      if (mounted.current && current === generation.current) setError(desktopError(failure))
+      if (mounted.current && current === generation.current) setModelError(desktopError(failure))
     } finally {
       if (mounted.current && current === generation.current) setConnecting(false)
     }
@@ -69,22 +84,202 @@ export function ChatPanel({ selectedEvidence, onRemoveEvidence, onOpenRun, onDis
       mounted.current = false
       const current = session.current
       session.current = null
-      if (current) void current.bridge.cancel_chat_stream({ stream_id: current.id }).catch(() => {})
+      if (current?.id) void current.bridge.cancel_chat_stream({ stream_id: current.id }).catch(() => {})
     }
   }, [])
   useEffect(() => {
+    if (!conversationReady) return
     let active = true
     void Promise.resolve().then(() => { if (active) void connect(runtime) })
     const unsubscribe = onDesktopReady(() => { if (active) void connect(runtime) })
     return () => { active = false; unsubscribe() }
-  }, [runtime])
-  useEffect(() => { scrollEnd.current?.scrollIntoView({ behavior: "smooth" }) }, [messages, pending, turn, studyResults])
+  }, [conversationReady, runtime])
+
+  const runConversationAction = useCallback(async (task: (bridge: DesktopBridge) => Promise<void>) => {
+    if (conversationWorking.current) return false
+    const bridge = getDesktopBridge()
+    if (!bridge) { setConversationError("Open the HARNS desktop app to access saved conversations."); return false }
+    conversationWorking.current = true
+    setConversationBusy(true)
+    setConversationError("")
+    try {
+      await task(bridge)
+      return true
+    } catch (failure) {
+      setConversationError(desktopError(failure))
+      return false
+    } finally {
+      conversationWorking.current = false
+      setConversationBusy(false)
+    }
+  }, [])
+
+  const rememberConversation = useCallback((updated: ChatConversationSummary) => {
+    setConversations(current => [updated, ...current.filter(item => item.conversation_id !== updated.conversation_id)]
+      .sort((first, second) => second.updated_at.localeCompare(first.updated_at) || second.conversation_id.localeCompare(first.conversation_id)))
+  }, [])
+
+  const applyConversation = useCallback((detail: ChatConversation) => {
+    setConversation(detail)
+    setSelectedEvidence(restoreConversationEvidence(detail))
+    setDraft("")
+    setTurn(null)
+    setAnalysis(initialAnalysis)
+    setError("")
+    setOperationError("")
+  }, [])
+
+  const loadConversations = useCallback(() => runConversationAction(async bridge => {
+    const page = await unwrapDesktop(bridge.list_chat_conversations({ offset: 0, limit: conversationPageSize }))
+    const selected = page.active_conversation_id ?? page.conversations[0]?.conversation_id
+    const [detail, preference] = await Promise.all([
+      selected ? unwrapDesktop(bridge.get_chat_conversation({ conversation_id: selected })) : unwrapDesktop(bridge.create_chat_conversation({})),
+      unwrapDesktop(bridge.get_chat_model_preference()),
+    ])
+    if (!mounted.current) return
+    preferredModel.current = preference?.model ?? null
+    setRuntime(preference?.runtime ?? "mlx")
+    setConversations(page.conversations)
+    setNextOffset(page.next_offset)
+    rememberConversation(detail)
+    applyConversation(detail)
+    initialized.current = true
+  }), [applyConversation, rememberConversation, runConversationAction])
+
+  useEffect(() => {
+    if (!active) return
+    let mountedEffect = true
+    const load = () => { if (mountedEffect && !initialized.current && getDesktopBridge()) void loadConversations() }
+    void Promise.resolve().then(load)
+    const unsubscribe = onDesktopReady(load)
+    return () => { mountedEffect = false; unsubscribe() }
+  }, [active, loadConversations])
+
+  const saveEvidence = useCallback((next: SelectedEvidence[]) => {
+    if (!conversation) return Promise.resolve(false)
+    return runConversationAction(async bridge => {
+      const summary = await unwrapDesktop(bridge.set_chat_conversation_context({ conversation_id: conversation.conversation_id, context: freezeContext(next) }))
+      setSelectedEvidence(next)
+      setConversation(current => current && { ...current, ...summary })
+      rememberConversation(summary)
+    })
+  }, [conversation, rememberConversation, runConversationAction])
+
+  const startingTurn = pending && !turn?.admitted
+  useEffect(() => {
+    if (!discussRequest || lastDiscuss.current === discussRequest || !conversation || conversationBusy || startingTurn) return
+    lastDiscuss.current = discussRequest
+    const selection = addEvidence(selectedEvidence, discussRequest.evidence)
+    void Promise.resolve().then(() => {
+      if (selection.error) setConversationError(selection.error)
+      else if (selection.evidence !== selectedEvidence) void saveEvidence(selection.evidence)
+    })
+  }, [conversation, conversationBusy, discussRequest, saveEvidence, selectedEvidence, startingTurn])
+
+  const conversationId = conversation?.conversation_id
+  const operationIds = useMemo(() => conversationOperationIds({ turns: conversation?.turns ?? [], operation_ids: conversation?.operation_ids ?? [] }), [conversation?.turns, conversation?.operation_ids])
+  useEffect(() => {
+    const bridge = getDesktopBridge()
+    if (!bridge || !operationIds.length) return
+    let active = true
+    async function loadLinkedOperations(api: DesktopBridge) {
+      let failed = false
+      for (const id of operationIds) {
+        if (!active) return
+        try {
+          const view = await unwrapDesktop(api.get_study_operation({ operation_id: id }))
+          if (view.operation.operation_id !== id || view.operation.origin?.conversation_id !== conversationId) throw new Error("Linked study identity mismatch.")
+          if (active) setOperations(current => retainChatOperation(current, view))
+        } catch {
+          failed = true
+        }
+      }
+      if (active) setOperationError(failed ? "A linked study could not be loaded. Reopen this conversation or check History." : "")
+    }
+    void loadLinkedOperations(bridge)
+    return () => { active = false }
+  }, [conversationId, operationIds])
+
+  useEffect(() => { scrollEnd.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }) }, [conversationId, pending, turn, studyResults])
+
+  function chooseConversation(id: string) {
+    if (session.current || operationWorking.current) return
+    void runConversationAction(async bridge => {
+      const detail = await unwrapDesktop(bridge.get_chat_conversation({ conversation_id: id }))
+      if (id === conversationId) {
+        setConversation(detail)
+        setSelectedEvidence(restoreConversationEvidence(detail))
+        setTurn(null)
+        setError("")
+      } else applyConversation(detail)
+      rememberConversation(detail)
+    })
+  }
+
+  function newConversation() {
+    if (session.current || operationWorking.current) return
+    void runConversationAction(async bridge => {
+      const detail = await unwrapDesktop(bridge.create_chat_conversation({}))
+      applyConversation(detail)
+      rememberConversation(detail)
+      setNextOffset(offset => offset === null ? null : offset + 1)
+    })
+  }
+
+  function listMoreConversations() {
+    if (nextOffset === null) return
+    void runConversationAction(async bridge => {
+      const page = await unwrapDesktop(bridge.list_chat_conversations({ offset: nextOffset, limit: conversationPageSize }))
+      setConversations(current => [...current, ...page.conversations.filter(item => !current.some(existing => existing.conversation_id === item.conversation_id))])
+      setNextOffset(page.next_offset)
+    })
+  }
+
+  function loadEarlierTurns() {
+    if (!conversationId || conversation?.before_turn == null) return
+    const cursor = conversation.before_turn
+    void runConversationAction(async bridge => {
+      const detail = await unwrapDesktop(bridge.get_chat_conversation({ conversation_id: conversationId, before_turn: cursor }))
+      setConversation(current => current && {
+        ...current, turns: [...detail.turns, ...current.turns], before_turn: detail.before_turn,
+        operation_ids: [...new Set([...current.operation_ids, ...detail.operation_ids])],
+      })
+    })
+  }
+
+  function renameConversation(title: string) {
+    if (!conversationId || session.current) return Promise.resolve(false)
+    return runConversationAction(async bridge => {
+      const summary = await unwrapDesktop(bridge.rename_chat_conversation({ conversation_id: conversationId, title }))
+      setConversation(current => current && { ...current, ...summary })
+      rememberConversation(summary)
+    })
+  }
+
+  function saveModelPreference(preference: ChatModelPreference) {
+    if (session.current) return
+    void runConversationAction(async bridge => {
+      const saved = await unwrapDesktop(bridge.set_chat_model_preference(preference))
+      preferredModel.current = saved.model
+      if (saved.runtime !== runtime) {
+        setConnected(false)
+        setModels([])
+        setModel("")
+        setRuntime(saved.runtime)
+      } else if (saved.model && models.includes(saved.model)) setModel(saved.model)
+    })
+  }
+
+  function discussRun(runId: string) {
+    const next = addEvidence(selectedEvidence, runEvidence(runId, null))
+    if (next.error) setConversationError(next.error)
+    else if (next.evidence !== selectedEvidence) void saveEvidence(next.evidence)
+  }
 
   async function requestStop(current: StreamSession) {
     current.cancelRequested = true
     setStopping(true)
-    setTurn(value => value?.stream.streamId === current.id ? { ...value, stream: { ...value.stream, cancelRequested: true } } : value)
-    if (!current.started || current.cancelSent) return
+    if (!current.id || current.cancelSent) return
     current.cancelSent = true
     try {
       await unwrapDesktop(current.bridge.cancel_chat_stream({ stream_id: current.id }))
@@ -92,161 +287,188 @@ export function ChatPanel({ selectedEvidence, onRemoveEvidence, onOpenRun, onDis
       if (mounted.current && session.current === current) {
         current.cancelSent = false
         setStopping(false)
-        setError(`Stop failed: ${desktopError(failure)} Retry Stop or wait for the stream to finish.`)
+        setError(`Stop failed. ${desktopError(failure)}`)
       }
     }
   }
 
   async function send() {
     const content = draft.trim()
-    if (!content || !model || !connected || pending || session.current || operationWorking.current) return
-    const conversation = [...messages, { role: "user" as const, content }]
-    if (conversation.length > 24 || new TextEncoder().encode(conversation.map(item => item.content).join("")).length > 65536) {
-      setError("Conversation limit reached. Start a new conversation to continue.")
-      return
-    }
+    if (!content || !model || !connected || !conversationId || session.current || operationWorking.current || conversationWorking.current) return
+    if (new TextEncoder().encode(content).length > 16384) { setError("Messages can contain up to 16 KiB of text."); return }
     const bridge = getDesktopBridge()
     if (!bridge) { setError("The desktop connection is unavailable."); return }
-    const frozenContext = freezeContext(selectedEvidence)
-    const turnId = crypto.randomUUID()
-    let study: ChatStudyScope | undefined
-    try { study = captureStudyScope(analysis, selectedEvidence, { conversation_id: conversationId, turn_id: turnId }) }
+    const context = freezeContext(selectedEvidence)
+    let study: ReturnType<typeof captureStudyConfiguration>
+    try { study = captureStudyConfiguration(analysis, selectedEvidence) }
     catch (failure) { setError(desktopError(failure)); return }
     if (study) setAnalysis(value => ({ ...value, enabled: false }))
-    const current: StreamSession = { id: crypto.randomUUID(), generation: ++streamGeneration.current, started: false, cancelRequested: false, cancelSent: false, bridge }
+    const current: StreamSession = { id: null, cancelRequested: false, cancelSent: false, bridge }
     session.current = current
-    let stream = createChatStreamState(current.id)
-    const isCurrent = () => mounted.current && session.current === current && streamGeneration.current === current.generation
-    const updateTurn = () => { if (isCurrent()) setTurn({ prompt: content, turnId, context: frozenContext, stream }) }
-    setDraft(""); setPending(true); setStopping(false); setError(""); updateTurn()
+    let turnId: string | null = null
+    let stream = createChatStreamState("")
+    const isCurrent = () => mounted.current && session.current === current
+    const updateTurn = () => { if (isCurrent()) setTurn({ admitted: current.id !== null, prompt: content, turnId, context, stream }) }
+    setDraft("")
+    setPending(true)
+    setStopping(false)
+    setError("")
+    updateTurn()
     try {
-      const requestContextPayload = requestContext(frozenContext)
-      await unwrapDesktop(bridge.start_chat_stream({ stream_id: current.id, request: { runtime, model, ...(study ? { study } : {}), messages: conversation.map(({ role, content }) => ({ role, content })), ...(requestContextPayload ? { context: requestContextPayload } : {}) } }))
-      current.started = true
-      if (!isCurrent()) { void bridge.cancel_chat_stream({ stream_id: current.id }).catch(() => {}); return }
+      const started = await unwrapDesktop(bridge.start_chat_stream({ conversation_id: conversationId, request: { runtime, model, prompt: content, context, ...(study ? { study } : {}) } }))
+      current.id = started.stream_id
+      turnId = started.turn_id
+      stream = createChatStreamState(started.stream_id)
+      if (!isCurrent()) { void bridge.cancel_chat_stream({ stream_id: started.stream_id }).catch(() => {}); return }
+      updateTurn()
       if (current.cancelRequested) await requestStop(current)
       while (isCurrent()) {
-        const response = await unwrapDesktop(bridge.read_chat_stream({ stream_id: current.id }))
+        const response = await unwrapDesktop(bridge.read_chat_stream({ stream_id: started.stream_id }))
         if (!isCurrent()) return
-        stream = applyChatStreamEvents({ ...stream, cancelRequested: current.cancelRequested }, current.id, response.events, response.operations)
+        stream = applyChatStreamEvents(stream, started.stream_id, response.events, response.operations)
         if (study) {
           for (const view of stream.operations) {
-            if (!operationMatchesScope(view, study)) throw new Error("Study receipt does not match this message. Check History for its authoritative status.")
-            operationScopes.current.set(view.operation.operation_id, study)
+            if (!operationMatchesScope(view, { ...study, origin: { conversation_id: conversationId, turn_id: started.turn_id } })) throw new Error("Study receipt does not match this message. Check History.")
             setOperations(current => retainChatOperation(current, view))
           }
         }
+        if (stream.status !== "active") break
         updateTurn()
-        if (stream.status !== "active") {
-          if (stream.status === "done") { setMessages(completeResearchTurn(messages, content, stream, { conversationId, turnId, context: frozenContext })); setTurn(null) }
-          else { setDraft(content); if (stream.status === "failed") setError(`Response failed: ${stream.error}`); else setError("") }
-          break
-        }
-        if (!response.active) throw new Error("The response ended without a completed result. Retry your message.")
+        if (!response.active) throw new Error("The response ended before providing a status.")
         await new Promise(resolve => setTimeout(resolve, 100))
       }
     } catch (failure) {
-      void bridge.cancel_chat_stream({ stream_id: current.id }).catch(() => {})
+      if (current.id) await bridge.cancel_chat_stream({ stream_id: current.id }).catch(() => {})
+      stream = { ...stream, status: "failed", error: desktopError(failure), result: null }
+    }
+
+    if (!isCurrent()) return
+    try {
+      const detail = await unwrapDesktop(bridge.get_chat_conversation({ conversation_id: conversationId }))
+      if (!isCurrent()) return
+      setConversation(previous => {
+        if (!previous) return detail
+        const first = detail.turns[0]?.position
+        const earlier = first === undefined ? [] : previous.turns.filter(item => item.position < first)
+        return earlier.length ? { ...detail, turns: [...earlier, ...detail.turns], before_turn: previous.before_turn } : detail
+      })
+      rememberConversation(detail)
+      const stored = detail.turns.find(item => item.turn_id === turnId)
+      if (stored?.status === "completed") {
+        const toolCalls = stream.result?.tool_calls
+        if (toolCalls?.length) setReceipts(current => ({ ...current, [stored.turn_id]: toolCalls }))
+        setTurn(null)
+        setError("")
+      } else {
+        setDraft(content)
+        if (stream.status === "failed") setError(stream.error)
+        if (stored) updateTurn()
+        else setTurn(null)
+      }
+    } catch (failure) {
       if (isCurrent()) {
-        stream = { ...stream, status: "failed", error: desktopError(failure), result: null }
-        updateTurn(); setDraft(content); setError(`Response failed: ${stream.error}`)
+        setTurn(null)
+        setError(`Could not reload the saved response. Reopen this conversation to check its status. ${desktopError(failure)}`)
       }
     } finally {
-      if (isCurrent()) { session.current = null; setPending(false); setStopping(false) }
+      if (isCurrent()) {
+        session.current = null
+        setPending(false)
+        setStopping(false)
+      }
     }
   }
 
   async function reconcileOperation(view: StudyOperationView, execute: boolean) {
-    if (operationWorking.current || session.current) return
+    if (operationWorking.current || session.current || conversationWorking.current) return
     const bridge = getDesktopBridge()
-    const scope = operationScopes.current.get(view.operation.operation_id)
-    if (!bridge || !scope) return
-    operationWorking.current = true; setOperationBusy(view.operation.operation_id); setError("")
+    if (!bridge) return
+    const operation = view.operation
+    operationWorking.current = true
+    setOperationBusy(operation.operation_id)
+    setOperationError("")
     try {
-      const next = await unwrapDesktop(execute ? bridge.execute_study_operation({ operation_id: view.operation.operation_id }) : bridge.get_study_operation({ operation_id: view.operation.operation_id }))
-      if (next.operation.operation_id !== view.operation.operation_id || next.operation.attempt_id !== view.operation.attempt_id || next.operation.submission_id !== view.operation.submission_id || !operationMatchesScope(next, scope)) throw new Error("Operation receipt changed identity. Preserve this operation and check History.")
+      const next = await unwrapDesktop(execute ? bridge.execute_study_operation({ operation_id: operation.operation_id }) : bridge.get_study_operation({ operation_id: operation.operation_id }))
+      acceptStudyOperation(operation, next)
       if (mounted.current) setOperations(current => retainChatOperation(current, next))
-    } catch (failure) { if (mounted.current) setError(`Study outcome is unknown. Check the same operation in History. ${desktopError(failure)}`) }
-    finally { operationWorking.current = false; if (mounted.current) setOperationBusy(null) }
+    } catch (failure) {
+      if (mounted.current) setOperationError(`Study outcome is unknown. Check the same operation in History. ${desktopError(failure)}`)
+    } finally {
+      operationWorking.current = false
+      if (mounted.current) setOperationBusy(null)
+    }
   }
 
   function startStudy(kind: StudyKind, evidence: SnapshotEvidence) {
-    if (!canOriginateStudy(evidence)) return
-    onStartStudy(createStudyHandoff(conversationId, turn?.turnId ?? latestTurnId(messages) ?? crypto.randomUUID(), kind, evidence.snapshot))
+    if (!conversationId) return
+    onStartStudy(createStudyHandoff(conversationId, turn?.turnId ?? conversation?.turns.at(-1)?.turn_id ?? crypto.randomUUID(), kind, evidence.snapshot))
   }
 
   async function startLocalModel() {
     if (session.current) return
     setConnecting(true)
-    setError("")
+    setModelError("")
     try {
       const bridge = getDesktopBridge()
       if (!bridge) throw new Error("Open the HARNS desktop app to start the local model.")
       await unwrapDesktop(bridge.start_local_model())
       await connect("mlx")
     } catch (failure) {
-      setError(desktopError(failure))
+      setModelError(desktopError(failure))
     } finally {
       setConnecting(false)
     }
   }
 
-  const currentResults = visibleStudyResults(studyResults, conversationId)
-  const currentOperations = operations.filter(view => view.operation.origin?.conversation_id === conversationId)
+  const currentResults = conversationId ? visibleStudyResults(studyResults, conversationId) : []
+  const currentOperations = operations.filter(view => view.operation.origin?.conversation_id === conversationId && !currentResults.some(result => result.report.view.run.run_id === view.run?.run_id))
+  const savedTurns = conversation?.turns ?? []
+  const standaloneTurn = turn && !savedTurns.some(item => item.turn_id === turn.turnId) ? turn : null
+  const disableNavigation = pending || conversationBusy || operationBusy !== null
 
   return <section className="chat-panel" aria-label="Local model conversation">
-    <div className="chat-toolbar">
-      <select aria-label="Local runtime" value={runtime} disabled={pending || connecting} onChange={event => setRuntime(event.target.value as Runtime)}>
-        <option value="mlx">MLX</option><option value="ollama">Ollama</option>
-      </select>
-      <select aria-label="Local model" value={model} disabled={pending || connecting || !models.length} onChange={event => setModel(event.target.value)}>
-        {!models.length && <option value="">No model available</option>}
-        {models.map(name => <option key={name} value={name}>{name.split("/").filter(Boolean).at(-1)?.replace(/-[a-f0-9]{40}$/, "") ?? name}</option>)}
-      </select>
-      <button type="button" disabled={connecting || pending} onClick={() => void connect(runtime)}>{connecting ? "Connecting…" : "Connect"}</button>
-      {runtime === "mlx" && !connected && <button type="button" disabled={connecting || pending} onClick={() => void startLocalModel()}>Start local model</button>}
-      <span className="chat-status" role="status">{connected ? "Local model" : "Offline"}</span>
-      <button type="button" disabled={pending || operationBusy !== null || (!messages.length && !turn && !currentResults.length && !currentOperations.length)} onClick={() => { ++streamGeneration.current; setMessages([]); setTurn(null); setError(""); setConversationId(crypto.randomUUID()); setAnalysis(value => ({ ...value, enabled: false })) }}>New chat</button>
+    <div className="chat-conversation-layout">
+      <ChatConversations current={conversation} conversations={conversations} disabled={disableNavigation || !conversation} hasMore={nextOffset !== null} onOpen={chooseConversation} onCreate={newConversation} onMore={listMoreConversations} />
+      <div className="chat-conversation-main">
+        <ChatConversationTitle key={conversationId} conversation={conversation} disabled={disableNavigation} onRename={renameConversation} />
+        <div className="chat-toolbar">
+          <select aria-label="Local runtime" value={runtime} disabled={pending || connecting || !conversationReady || conversationBusy} onChange={event => saveModelPreference({ runtime: event.target.value as ChatRuntime, model: null })}>
+            <option value="mlx">MLX</option><option value="ollama">Ollama</option>
+          </select>
+          <select aria-label="Local model" value={model} disabled={pending || connecting || !models.length || conversationBusy} onChange={event => saveModelPreference({ runtime, model: event.target.value })}>
+            {!models.length && <option value="">No model available</option>}
+            {models.map(name => <option key={name} value={name}>{name.split("/").filter(Boolean).at(-1)?.replace(/-[a-f0-9]{40}$/, "") ?? name}</option>)}
+          </select>
+          <button type="button" disabled={connecting || pending || !conversationReady} onClick={() => void connect(runtime)}>{connecting ? "Connecting…" : "Connect"}</button>
+          {runtime === "mlx" && !connected && <button type="button" disabled={connecting || pending || !conversationReady} onClick={() => void startLocalModel()}>Start local model</button>}
+          <span className="chat-status" role="status">{connected ? "Local model connected" : "Offline"}</span>
+          {!connected && <button type="button" className="text-button" onClick={onOpenModelSettings}>Model settings</button>}
+        </div>
+        <div className="chat-messages" aria-live="polite" aria-busy={pending}>
+          {!conversation && <div className="chat-empty"><h2>{conversationBusy ? "Opening conversations…" : "Local conversations"}</h2>
+            {!conversationBusy && <button type="button" className="text-button chat-model-settings" onClick={() => void loadConversations()}>Load conversations</button>}
+          </div>}
+          {conversation && !savedTurns.length && !turn && !currentResults.length && !currentOperations.length && <div className="chat-empty">
+            <h2>Talk to HARNS</h2><p>Ask about your workspace, inspect retained research, or explore a question.</p>
+          </div>}
+          {conversation?.before_turn != null && <button type="button" className="text-button chat-older-turns" disabled={disableNavigation} onClick={loadEarlierTurns}>Load earlier messages</button>}
+          {savedTurns.map(item => <ChatTurnMessages key={item.turn_id} prompt={item.prompt} answer={item.answer ?? (turn?.turnId === item.turn_id ? turn.stream.text : "")} status={item.status} context={item.context} runIds={item.cited_run_ids} receipts={receipts[item.turn_id]} onOpenRun={onOpenRun} />)}
+          {standaloneTurn && <ChatTurnMessages prompt={standaloneTurn.prompt} answer={standaloneTurn.stream.text} status={standaloneTurn.stream.status === "failed" ? "failed" : standaloneTurn.stream.status === "cancelled" ? "stopped" : "active"} context={standaloneTurn.context} tools={standaloneTurn.stream.tools} onOpenRun={onOpenRun} />}
+          <ChatStudyOperations operations={currentOperations} busyId={disableNavigation ? operationBusy ?? "chat-busy" : null} onCheck={view => void reconcileOperation(view, false)} onResume={view => void reconcileOperation(view, true)} onOpenRun={onOpenRun} onDiscussRun={discussRun} />
+          <ChatStudyResults results={currentResults} onOpenRun={onOpenRun} onDiscussResult={onDiscussResult} />
+          {pending && <div className="chat-status" role="status">{stopping ? "Stopping…" : "Responding…"}</div>}
+          <div ref={scrollEnd} />
+        </div>
+        {[conversationError, modelError, operationError, error].filter(Boolean).map((message, index) => <p key={index} className="chat-error" role="alert">{message}</p>)}
+        <ChatContextChips evidence={selectedEvidence} disabled={conversationBusy || startingTurn} onRemove={(kind, id) => void saveEvidence(selectedEvidence.filter(item => item.kind !== kind || item.id !== id))} onStartStudy={startStudy} />
+        <ChatAnalysisSettings value={analysis} onChange={setAnalysis} evidence={selectedEvidence} disabled={disableNavigation || !conversation} />
+        <form className="chat-composer" onSubmit={event => { event.preventDefault(); void send() }}>
+          <textarea aria-label="Message HARNS" placeholder="Ask HARNS a question…" value={draft} disabled={pending || !conversation} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send() }
+          }} />
+          <div className="chat-composer-actions"><small>Enter to send · Shift+Enter for a new line</small><span>{pending ? <button type="button" disabled={stopping} onClick={() => { const current = session.current; if (current) void requestStop(current) }}>{stopping ? "Stopping…" : "Stop"}</button> : <button type="submit" disabled={!conversation || !connected || !model || !draft.trim() || disableNavigation}>Send</button>}</span></div>
+        </form>
+      </div>
     </div>
-    <div className="chat-messages" aria-live="polite" aria-busy={pending}>
-      {!messages.length && !turn && !currentResults.length && !currentOperations.length && <div className="chat-empty"><h2>Talk to HARNS</h2><p>Ask about your workspace, inspect retained research, or explore a question.</p>
-        {!connected && <p>{runtime === "mlx" ? "Start your installed local model to begin." : "Start Ollama on 127.0.0.1:11434, then connect."}</p>}
-      </div>}
-      {messages.map((message, index) => {
-        const citations = message.role === "assistant" ? citedRunIds(message.runs) : []
-        const turnContext = message.role === "assistant" && hasTurnContext(message.context) ? message.context : null
-        const receipts: ToolReceipt[] = message.role === "assistant" && message.receipts?.length ? message.receipts : []
-        return <article key={index} className={`chat-message is-${message.role}`}>
-          <strong>{message.role === "user" ? "You" : "HARNS · Unverified"}</strong>
-          <div className="chat-message-content">{message.role === "assistant" ? <Markdown components={markdownComponents} skipHtml disallowedElements={["img"]} remarkPlugins={[remarkGfm]}>{message.content}</Markdown> : message.content}</div>
-          {turnContext && <small className="chat-status" title={[...turnContext.snapshot_ids, ...turnContext.run_ids].join(", ")}>Turn context: {contextSummary(turnContext)}</small>}
-          {!!citations.length && <div className="chat-citations">{citations.map(runId => <button key={runId} type="button" className="text-button" title={`Run ${runId}`} aria-label={`Open report for run ${runId}`} onClick={() => onOpenRun(runId)}>Open report · {shortId(runId)}</button>)}</div>}
-          {!!receipts.length && <details className="chat-receipts"><summary>{receipts.length} tool {receipts.length === 1 ? "receipt" : "receipts"}</summary><ol>{boundedReceipts(receipts).map((receipt, receiptIndex) => <li key={receiptIndex}><strong>{receipt.name}</strong><dl><dt>Arguments</dt><dd><code>{receipt.arguments}</code></dd><dt>Result</dt><dd><code>{receipt.result}</code></dd></dl></li>)}</ol></details>}
-        </article>
-      })}
-      {turn && <>
-        <article className="chat-message is-user"><strong>You</strong><div className="chat-message-content">{turn.prompt}</div></article>
-        <article className={`chat-message is-assistant${turn.stream.status === "failed" || turn.stream.status === "cancelled" ? " is-interrupted" : ""}`}>
-          <strong>HARNS · {turn.stream.status === "cancelled" ? "Stopped" : turn.stream.status === "failed" ? "Interrupted" : "Unverified"}</strong>
-          {turn.stream.text && <div className="chat-message-content"><Markdown components={markdownComponents} skipHtml disallowedElements={["img"]} remarkPlugins={[remarkGfm]}>{turn.stream.text}</Markdown></div>}
-          {!!turn.stream.tools.length && <small className="chat-status">Tools: {turn.stream.tools.join(", ")}</small>}
-          {hasTurnContext(turn.context) && <small className="chat-status" title={[...turn.context.snapshot_ids, ...turn.context.run_ids].join(", ")}>Turn context: {contextSummary(turn.context)}</small>}
-          {(turn.stream.status === "cancelled" || turn.stream.status === "failed") && <p className="chat-status">Partial response excluded from conversation history.</p>}
-        </article>
-      </>}
-      <ChatStudyOperations operations={currentOperations} busyId={pending ? "active-stream" : operationBusy} onCheck={view => void reconcileOperation(view, false)} onResume={view => void reconcileOperation(view, true)} onOpenRun={onOpenRun} />
-      <ChatStudyResults results={currentResults} onOpenRun={onOpenRun} onDiscussResult={onDiscussResult} />
-      {pending && <div className="chat-status" role="status">{stopping ? "Stopping…" : "Responding…"}</div>}
-      <div ref={scrollEnd} />
-    </div>
-    {error && <p className="chat-error" role="alert">{error}</p>}
-    <ChatContextChips evidence={selectedEvidence} onRemove={onRemoveEvidence} onStartStudy={startStudy} />
-    <ChatAnalysisSettings value={analysis} onChange={setAnalysis} evidence={selectedEvidence} disabled={pending || operationBusy !== null} />
-    <form className="chat-composer" onSubmit={event => { event.preventDefault(); void send() }}>
-      <textarea aria-label="Message HARNS" placeholder="Ask HARNS a question…" value={draft} disabled={pending} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
-        if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send() }
-      }} />
-      <div className="chat-composer-actions"><small>Enter to send · Shift+Enter for a new line</small><span>{pending ? <button type="button" disabled={stopping} onClick={() => { const current = session.current; if (current) void requestStop(current) }}>{stopping ? "Stopping…" : "Stop"}</button> : <button type="submit" disabled={!connected || !model || !draft.trim() || operationBusy !== null}>Send</button>}</span></div>
-    </form>
   </section>
 }

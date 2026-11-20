@@ -1,11 +1,13 @@
-"""One bounded in-memory local conversation generation for the native client."""
+"""One bounded local conversation generation for the native client."""
 
 import json
+from contextlib import suppress
 from copy import deepcopy
 from threading import Lock, Thread
 from typing import Any
 from uuid import UUID
 
+from harns.application.chat_conversations import ChatGeneration
 from harns.application.local_chat import ChatCancellation, LocalChat
 
 _LIMIT = 4 * 1024 * 1024
@@ -24,8 +26,11 @@ class ChatSessions:
         self._stop_requested = False
         self._cancellation: ChatCancellation | None = None
         self._worker: Thread | None = None
+        self._generation: ChatGeneration | None = None
 
-    def start(self, identity: UUID, payload: object) -> dict[str, object]:
+    def start(
+        self, identity: UUID, payload: object, *, generation: ChatGeneration | None = None
+    ) -> dict[str, object]:
         with self._lock:
             if self._active:
                 raise ValueError("A local model stream is already active.")
@@ -36,15 +41,22 @@ class ChatSessions:
             self._size = 0
             self._active = True
             self._stop_requested = False
+            self._generation = generation
             cancellation = ChatCancellation()
             self._cancellation = cancellation
             self._worker = Thread(
                 target=self._generate,
-                args=(submitted, cancellation),
+                args=(submitted, cancellation, generation),
                 daemon=True,
                 name="harns-chat",
             )
-            self._worker.start()
+            try:
+                self._worker.start()
+            except RuntimeError:
+                self._active = False
+                self._generation = None
+                self._worker = None
+                raise
         return {"stream_id": str(identity)}
 
     def _append(self, event: dict[str, Any]) -> None:
@@ -57,7 +69,9 @@ class ChatSessions:
             self._events.append(event)
         self._size += size
 
-    def _generate(self, payload: object, cancellation: ChatCancellation) -> None:
+    def _generate(
+        self, payload: object, cancellation: ChatCancellation, generation: ChatGeneration | None
+    ) -> None:
         def emit(event: dict[str, object]) -> None:
             with self._lock:
                 if event.get("type") == "operation":
@@ -88,9 +102,27 @@ class ChatSessions:
             try:
                 self._append(terminal)
             except ValueError:
+                if terminal["type"] != "cancelled":
+                    terminal = {"type": "error", "message": _FAILURE}
+                self._events = [terminal]
+                self._size = 0
+            try:
+                if generation is not None:
+                    if terminal["type"] == "done":
+                        generation.finish("completed", terminal["result"])
+                    else:
+                        generation.finish("stopped" if self._stop_requested else "failed")
+            except Exception:
                 self._events = [{"type": "error", "message": _FAILURE}]
                 self._size = 0
-            self._active = False
+                if generation is not None:
+                    with suppress(Exception):
+                        generation.finish("failed")
+            finally:
+                if generation is not None:
+                    generation.release()
+                self._generation = None
+                self._active = False
 
     def _require(self, identity: UUID) -> None:
         if self._identity != identity:
@@ -109,20 +141,22 @@ class ChatSessions:
     def cancel(self, identity: UUID) -> dict[str, object]:
         with self._lock:
             self._require(identity)
-            self._stop_requested = True
-            cancellation = self._cancellation
-            if not self._active:
-                self._events = [{"type": "cancelled"}]
-                self._size = 0
-        if cancellation is not None:
-            cancellation.cancel()
+            self._stop()
         return {"stream_id": str(identity)}
+
+    def _stop(self) -> None:
+        if not self._active:
+            return
+        self._stop_requested = True
+        if self._cancellation is not None:
+            self._cancellation.cancel()
+        if self._generation is not None:
+            self._generation.finish("stopped")
 
     def close(self) -> None:
         with self._lock:
-            self._stop_requested = True
-            cancellation, worker = self._cancellation, self._worker
-        if cancellation is not None:
-            cancellation.cancel()
+            with suppress(Exception):
+                self._stop()
+            worker = self._worker
         if worker is not None:
             worker.join(timeout=3)

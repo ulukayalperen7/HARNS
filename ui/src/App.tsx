@@ -4,7 +4,7 @@ import { BrandMark } from "@/components/brand-mark"
 import { LocalResearchPanel } from "@/components/local-research"
 import { ChatPanel } from "@/components/chat-panel"
 import { MarketsWorkspace } from "@/components/markets-workspace"
-import { addEvidence, retainStudyResult } from "@/lib/workspace-state"
+import { retainStudyResult } from "@/lib/workspace-state"
 import { snapshotEvidence } from "@/lib/research-handoff"
 import type { AssetRange, Snapshot, WorkspacePage } from "@/lib/desktop"
 import type { AssetAction, SelectedEvidence, StudyHandoff, StudyResult } from "@/lib/research-workspace"
@@ -23,8 +23,7 @@ function App() {
   const [page, setPage] = useState<Page>("markets")
   const [researchPage, setResearchPage] = useState<WorkspacePage>("sources")
   const [menuOpen, setMenuOpen] = useState(false)
-  const [selectedEvidence, setSelectedEvidence] = useState<SelectedEvidence[]>([])
-  const [contextError, setContextError] = useState("")
+  const [discussRequest, setDiscussRequest] = useState<{ evidence: SelectedEvidence } | null>(null)
   const [studyHandoff, setStudyHandoff] = useState<StudyHandoff | null>(null)
   const [studyResults, setStudyResults] = useState<StudyResult[]>([])
   const [requestedRunId, setRequestedRunId] = useState<string | null>(null)
@@ -56,9 +55,7 @@ function App() {
     requestAnimationFrame(() => content.current?.focus({ preventScroll: true }))
   }
   function discuss(evidence: SelectedEvidence) {
-    const result = addEvidence(selectedEvidence, evidence)
-    setSelectedEvidence(result.evidence)
-    setContextError(result.error)
+    setDiscussRequest({ evidence })
     navigate("chat")
   }
   function openRun(runId: string) {
@@ -101,8 +98,7 @@ function App() {
           <MarketsWorkspace active={page === "markets"} onCapture={captureAsset} onStudy={studyAsset} onDiscuss={snapshot => discuss(snapshotEvidence(snapshot))} onOpenRun={openRun} />
         </div>
         <div className="chat-view" hidden={page !== "chat"}>
-          {contextError && <p role="alert" className="notice is-error">{contextError}</p>}
-          <ChatPanel selectedEvidence={selectedEvidence} onRemoveEvidence={(kind, id) => { setSelectedEvidence(current => current.filter(item => item.kind !== kind || item.id !== id)); setContextError("") }} onOpenRun={openRun} onDiscussResult={result => discuss({ kind: "run", id: result.report.view.run.run_id, label: `${result.kind === "technical" ? "Technical" : "Weekday"} · ${result.report.view.run.run_id.slice(0, 8)}` })} onStartStudy={startStudy} studyResults={studyResults} />
+          <ChatPanel active={page === "chat"} discussRequest={discussRequest} onOpenModelSettings={() => navigate("workspace")} onOpenRun={openRun} onDiscussResult={result => discuss({ kind: "run", id: result.report.view.run.run_id, label: `${result.kind === "technical" ? "Technical" : "Weekday"} · ${result.report.view.run.run_id.slice(0, 8)}` })} onStartStudy={startStudy} studyResults={studyResults} />
         </div>
         <div hidden={page === "chat" || page === "markets"}><LocalResearchPanel page={researchPage} onNavigate={navigate} onDiscuss={discuss} studyHandoff={studyHandoff} onStudyResult={recordStudy} requestedRunId={requestedRunId} assetAction={assetAction} /></div>
       </main>

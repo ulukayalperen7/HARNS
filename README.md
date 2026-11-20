@@ -6,7 +6,7 @@ HARNS is a modular, evidence-driven financial research and decision-support syst
 
 HARNS is **not** a black-box BUY/SELL generator or an automated trading bot. It combines deterministic financial analysis, historical evaluation, traceable evidence, controlled AI interpretation, human review, and reproducible research history.
 
-**Current status:** HARNS is a local research application with SQLite workspaces, immutable source and report artifacts, deterministic studies and backtests, and bounded local conversation. Strict historical research remains blocked by unverified source timing and adjustment semantics. See [course implementation status](docs/IMPLEMENTATION_STATUS.md) and the [product checklist](docs/PRODUCT_TODO.md).
+**Current status:** HARNS is a local research application with SQLite workspaces, immutable source and report artifacts, deterministic studies and backtests, and saved local conversations. Strict historical research remains blocked by unverified source timing and adjustment semantics. See [course implementation status](docs/IMPLEMENTATION_STATUS.md) and the [product checklist](docs/PRODUCT_TODO.md).
 
 An [offline KAP evidence importer](docs/DISCLOSURE_EVIDENCE.md) archives local rendered
 financial-disclosure HTML, raw table cells, bounded source-reported monetary

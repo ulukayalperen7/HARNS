@@ -3,6 +3,8 @@
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from hashlib import sha256
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +41,7 @@ def test_wal_initialization_retries_transient_lock(
     migrate(path)
     with connect(path) as connection:
         assert connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
-        assert connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 2
+        assert connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 3
 
 
 @pytest.mark.parametrize(
@@ -113,7 +115,7 @@ def test_schema_reopens_with_foreign_keys_and_wal(tmp_path: Path) -> None:
     with connect(path) as connection:
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
-        assert len(connection.execute("SELECT * FROM schema_migrations").fetchall()) == 2
+        assert len(connection.execute("SELECT * FROM schema_migrations").fetchall()) == 3
         with pytest.raises(sqlite3.OperationalError):
             connection.execute("DELETE FROM schema_migrations")
 
@@ -123,6 +125,27 @@ def test_missing_database_read_does_not_create_file(tmp_path: Path) -> None:
     with pytest.raises(sqlite3.OperationalError), connect(path):
         pass
     assert not path.exists()
+
+
+def test_conversation_migration_appends_to_an_existing_workspace(tmp_path: Path) -> None:
+    path = tmp_path / "harns.sqlite"
+    prefix = []
+    with closing(sqlite3.connect(path, autocommit=True)) as connection:
+        connection.execute(
+            "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, digest TEXT NOT NULL)"
+        )
+        for version, filename in enumerate(("sqlite.sql", "sqlite_operations.sql"), start=1):
+            script = files("harns.storage").joinpath(filename).read_text()
+            connection.executescript(script)
+            prefix.append((version, sha256(script.encode()).hexdigest()))
+        connection.executemany("INSERT INTO schema_migrations VALUES (?, ?)", prefix)
+
+    migrate(path)
+    with connect(path) as connection:
+        versions = connection.execute("SELECT * FROM schema_migrations ORDER BY version")
+        assert [tuple(row) for row in versions][:-1] == prefix
+        assert connection.execute("SELECT COUNT(*) FROM chat_conversations").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM study_operations").fetchone()[0] == 0
 
 
 def test_migration_checksum_changes_reject_without_replacing_history(tmp_path: Path) -> None:
@@ -141,7 +164,7 @@ def test_concurrent_initialization_keeps_one_schema(tmp_path: Path) -> None:
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(lambda _: migrate(path), range(8)))
     with connect(path) as connection:
-        assert connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 2
+        assert connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 3
 
 
 @pytest.mark.parametrize("version", [(3, 44, 5), (3, 50, 6), (3, 51, 2)])

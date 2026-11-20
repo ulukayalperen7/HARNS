@@ -6,12 +6,12 @@ HARNS uses a React/TypeScript research client in [`ui/`](../ui/README.md) and a 
 
 - **Markets:** search the declared 30-stock cohort by symbol or sector and filter to instruments with saved prices. Markets opens a symbol with a retained capture when one is available. Choose a retained source and an inclusive display range or a quick range ending at the last available date in the selected capture interval. View daily OHLCV, Bollinger Bands and an optional compatible closing-price comparison. Open saved results tied to the selected snapshot, discuss that source or carry it and the visible range into a study form.
 
-- **Chat:** selected source/run context, local report citations, bounded tools and durable study cards. Accepted sources open weekday/technical forms or explicitly configured per-message model actions. Responses remain separate from verified research. See [local chat](LOCAL_CHAT.md).
+- **Chat:** saved local conversations with source/run context, local report links and study cards. Start a separate conversation, reopen or rename one, or pick up an earlier discussion. Accepted sources open weekday/technical forms or explicitly configured per-message model actions. See [local chat](LOCAL_CHAT.md).
 
 - **Sources:** acquire actual BIST equity prices, inspect retained snapshots and diagnostics, and explicitly derive missing-OHLC exclusions from eligible rejected captures. The original stays retained. No prices are imputed and historical source eligibility is not approved.
 - **New study:** originate a controlled weekday or full-catalogue technical request from a usable retained snapshot, or run a registered review of an existing catch-up, weekday, technical-events, disclosure-reaction or FX-stock calculation. A retained review verifies the original calculation; it does not originate a new one.
 - **Research history:** discover and reconcile durable study operations after restart, search saved runs and inspect their verified lifecycle events, quality/risk outcomes and source-linked report. The Measurements table reads digest-bound summary pages for weekday and technical studies. Full reports display in a sandboxed iframe.
-- **Workspace:** inspect local runtime capability information. Local model and [MCP client configuration](MCP_CLIENTS.md) are available; authenticated human-review closure remains unavailable.
+- **Settings:** see managed model installation and connection status, start the model, or consent to its pinned download on supported Apple Silicon Macs. [MCP client configuration](MCP_CLIENTS.md) is also available.
 
 One mounted controller preserves request identity and state through navigation. Forms validate dates, source bounds and costs before submission; Python validates again. Unknown write outcomes retain their attempt identity for retry. A failed list refresh cannot turn an already successful publication into a failed write.
 
@@ -41,7 +41,12 @@ Keep the database and artifacts together; follow the consistent backup guidance 
 
 ## Bounded bridge
 
-The native chat adapter additionally exposes local runtime status, conversation, UUID-scoped streaming start/read/cancel, managed model startup and host-supplied MCP configuration. Model conversation can read workspace/run/capability records and invoke one explicitly configured weekday/technical study per message. These methods are not external MCP tools.
+The native chat bridge exposes bounded conversation pages, saved draft evidence and
+model preference, with server-assigned turn/stream IDs. It also exposes model readiness,
+consent-gated installation, managed startup and host-supplied MCP configuration.
+Local model tools can read workspace/run/capability records and invoke one explicitly
+configured weekday/technical study per message. The external MCP interface has its
+own tool catalog.
 
 | Action | Contract |
 |---|---|

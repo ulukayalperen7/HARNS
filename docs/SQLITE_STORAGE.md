@@ -47,6 +47,13 @@ Migration1 bytes and checksum remain pinned. Existing databases upgrade atomical
 unknown, missing or changed migration prefixes are rejected. See
 [operation recovery](STUDY_OPERATIONS.md) for the operation contract.
 
+Migration 3 adds saved conversation, selection, turn and model preference records.
+Conversation metadata and completed answer text live in `harns.sqlite`. Chat links to existing source, study
+operation and report identities. The separate local `harns.chat.lock` database coordinates
+active inference and contains no transcript records. Workspace backups use the main
+SQLite database and its artifacts. See [local chat](LOCAL_CHAT.md) for turn and retention
+behavior.
+
 ## Desktop presentation
 
 The React/TypeScript interface and native launcher live under `ui/`. Python owns the

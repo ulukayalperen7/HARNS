@@ -13,20 +13,37 @@ Financial checks and mandatory stage ordering remain in the application recipes,
 with the native research forms. Prompt restrictions do not certify generated numerical
 claims or financial-advice compliance.
 
-Requests accept only user/assistant history, at most24 messages and64KiB of text.
+The provider request accepts at most 24 user/assistant messages and 64 KiB of text.
 Generation is bounded to512 output tokens, three model turns and four tool calls.
 Provider responses are bounded2MiB. Invalid calls, unsupported roles, redirects,
 unadvertised models and malformed responses fail explicitly. Source inspection includes
 the original parameters, caveats and a bounded preview of retained summaries; omitted
-rows are not inferred. Chat history stays in the running client and is not an immutable
-approved research record.
+rows are not inferred.
+
+## Saved conversations
+
+The desktop saves conversations in the local workspace SQLite database. Chat restores
+the selected conversation and its draft source selection. You can start a separate
+conversation, reopen a saved one and rename it. Chat remembers the chosen runtime and
+model for the workspace and selects it when the server advertises it. Saved turns contain the submitted
+prompt, selected evidence IDs, local model identity, status and verified run references.
+Only successful generations save answer text and enter subsequent model history. The
+store supplies up to 11 completed pairs from that conversation within a 44 KiB
+prompt/history budget. The current prompt and each answer are limited to 16 KiB.
+
+Stopped, failed and interrupted prompts retain their status and linked study operations.
+Partial answers and temporary runtime/tool messages stay in memory. The transcript
+contains user-entered text in plaintext on the local device. The bridge accepts no
+authentication fields and the store does not copy provider credentials or runtime logs.
+Conversation pages show at most 20 turns, with older pages accessible in Chat. They
+reference canonical study operations and immutable reports in their own stores.
 
 ## Selected evidence and study handoff
 
 Sources and History provide Discuss actions. The conversation accepts at most four
-selected snapshot/run references through optional `context.snapshot_ids` and
-`context.run_ids`. Each submission copies the IDs and history before background work.
-Changing or clearing chips affects the next submission, not the active/completed turn.
+selected snapshot/run references through `context.snapshot_ids` and `context.run_ids`.
+Each submission freezes the IDs and reads its conversation history before background
+work. Changing or clearing chips updates the draft for the next turn.
 
 Python resolves exact repository identities, independently of catalog preview limits.
 Pinned source artifacts are size-bounded and integrity-checked. Missing or corrupt
@@ -54,8 +71,8 @@ submitted source/configuration and assessment; Discuss result selects that saved
 for a follow-up. Blocked calculations stay visibly blocked. Unchanged-request retries
 use the same registered server attempt. Restart recovery and
 explicit saved-operation reconciliation are available in History through
-[durable study operations](STUDY_OPERATIONS.md). Conversation persistence remains separate
-work under the [product checklist](PRODUCT_TODO.md).
+[durable study operations](STUDY_OPERATIONS.md). A reopened conversation resolves its
+saved operation IDs through the same service.
 
 ## Configured conversational analysis
 
@@ -68,8 +85,9 @@ minimum sample20 and persistence3. The expanded configuration is pinned in the o
 Settings are copied per submitted turn and permission resets off after submission.
 Missing settings fail visibly; the model cannot fill them with unacknowledged assumptions.
 
-The optional `study` request contains kind/source/start/split/as_of/descriptive plus
-weekday cost or technical preset, and conversation/turn correlation UUIDs. Python checks
+The optional native `study` request contains kind/source/start/split/as_of/descriptive
+plus weekday cost or technical preset. Python assigns the conversation/turn correlation
+UUIDs and checks
 that its source is the single selected snapshot. `analyze_weekday` or `analyze_technical`
 accepts only an empty object and executes that pinned scope. `get_capabilities` describes
 actual callable tools, read/calculate scope and missing study prerequisites. A single
@@ -94,16 +112,17 @@ A terminal finish reason and SSE completion marker are required. Malformed, over
 truncated or disconnected responses are errors, not completed replies. Thinking fields
 are not displayed. The synchronous Python chat method remains available.
 
-The native client uses `start_chat_stream`, `read_chat_stream` and `cancel_chat_stream`
-with a nonzero generation UUID. It drains events through the existing native bridge at
+The native client calls `start_chat_stream` with a saved conversation ID and submitted
+prompt/settings. Python assigns the turn and stream IDs. `read_chat_stream` and
+`cancel_chat_stream` use that stream ID. The client drains events through the native bridge at
 100 ms intervals; the browser is not given an additional HTTP chat endpoint. There is
 one active stream, with a128-event/4MiB in-memory queue and coalesced text chunks. A stale
 ID cannot read or stop another stream. Stop interrupts the active upstream socket;
 cancellation wins over late completion. A100ms raw-read cancellation check keeps Stop responsive when the operating system does not wake a blocked reader on socket shutdown, while preserving the3/90s idle limits. Closing the native window cancels its stream.
 
-Only completed prompt/reply pairs enter subsequent model history. Failed/cancelled
-partial replies stay visibly interrupted and are excluded. Stream events are transient,
-not a resumable conversation log. Operation receipts are separate: a bounded latest-operation
+A generation lock prevents a second host on the same workspace from claiming a live
+turn. If the owning host exits before a terminal write, the workspace records the turn
+as interrupted when it is reopened. Stream text does not resume. A bounded latest-operation
 map survives text Stop, failure and event-queue overflow and is returned by stream reads.
 Stop and the short durable dispatch signal share an atomic admission guard. Stop before
 dispatch cancels prepared work; Stop after dispatch allows that financial handler to finish
@@ -112,14 +131,17 @@ cancellation lock. External MCP tools do not expose these chat-session operation
 
 ## Managed Apple Silicon runtime
 
-The optional MLX environment is separate from the HARNS runtime under
-`~/Library/Application Support/HARNS/runtime/.venv`. Weights reside under the sibling
-`models/` directory, with a trusted `runtime/model.json` describing the installed model.
-The desktop Start local model action launches only that installed interpreter and
-model directory, on loopback port18080, with offline model resolution. It does not
-download weights, execute model repository code or accept a command from a conversation.
-No system launch service is installed. A process started by this app is stopped when
-the application exits; an independently running server is left alone.
+On Apple Silicon macOS 14 or later, Settings shows the installed model, revision,
+size, loopback connection, startup state and whether its files are ready for offline
+startup. Download and install requires explicit consent for the displayed transfer.
+The installer checks fixed runtime and model artifact sizes and digests, stages the
+files privately and publishes the verified profile under the HARNS support directory
+at `runtime/mlx/`. Interrupted setup can be retried in Settings. The installed local
+`runtime/.venv` with a matching `runtime/model.json` and pinned weights also works.
+
+Start local model launches the fixed interpreter and model directory on loopback
+port 18080 with offline model resolution. An app-owned model process stops when the
+application exits. An independently running MLX or Ollama server remains independent.
 
 The selected local base-model setup uses `mlx-community/Qwen3.5-4B-4bit`, revision
 `0e7ffd5c629ef7719d4cbc04069232580bfa9d9c`, with MLX-LM0.32.2. Upstream

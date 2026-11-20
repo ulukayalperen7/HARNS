@@ -54,10 +54,19 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
         "get_chat_status",
         "get_client_config",
         "chat",
+        "list_chat_conversations",
+        "create_chat_conversation",
+        "get_chat_conversation",
+        "rename_chat_conversation",
+        "set_chat_conversation_context",
+        "get_chat_model_preference",
+        "set_chat_model_preference",
         "start_chat_stream",
         "read_chat_stream",
         "cancel_chat_stream",
         "start_local_model",
+        "get_local_model_settings",
+        "install_local_model",
         "prepare_study_operation",
         "execute_study_operation",
         "get_study_operation",
@@ -667,17 +676,21 @@ def test_native_chat_stream_drains_completed_result_without_research_writes(
 
     api = DesktopAPI(tmp_path)
     before = api.get_workspace()
-    identity = str(uuid4())
+    conversation_id = api.create_chat_conversation({})["data"]["conversation_id"]
 
     def generate(payload: object, **kwargs: Any) -> dict[str, object]:
         kwargs["emit"]({"type": "delta", "text": "hello"})
         return {"message": "hello", "unverified": True}
 
     monkeypatch.setattr(api._chat, "chat", generate)
-    assert api.start_chat_stream({"stream_id": identity, "request": {}}) == {
-        "ok": True,
-        "data": {"stream_id": identity},
-    }
+    started = api.start_chat_stream(
+        {
+            "conversation_id": conversation_id,
+            "request": {"runtime": "mlx", "model": "local", "prompt": "Question"},
+        }
+    )
+    assert started["ok"], started
+    identity = started["data"]["stream_id"]
     events = []
     deadline = monotonic() + 2
     while monotonic() < deadline:
