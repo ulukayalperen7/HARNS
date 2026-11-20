@@ -56,6 +56,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser(
         "reference-demo", help="Exercise instrument and universe rules with synthetic data"
     )
+    readiness = commands.add_parser(
+        "context-readiness", help="Inspect retained source coverage without granting approval"
+    )
+    readiness.add_argument("--selection-ref", type=Path, required=True)
+    readiness.add_argument("--artifacts", type=Path, required=True)
     admission = commands.add_parser(
         "audit-context", help="Reproduce retained context and check evidence admission gates"
     )
@@ -530,6 +535,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         from harns.interfaces.policy import run_import as run_policy_import
 
         return run_policy_import(arguments)
+    if arguments.command == "context-readiness":
+        from harns.interfaces.context_readiness import run_readiness
+
+        return run_readiness(arguments)
     if arguments.command == "audit-context":
         from harns.interfaces.context_admission import run_admission
 
