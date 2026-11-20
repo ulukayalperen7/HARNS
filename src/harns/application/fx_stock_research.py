@@ -13,9 +13,14 @@ from harns.application.macro_context import load_macro_context
 from harns.application.price_research import PriceResearchInput, load_price_research
 from harns.application.research import CompletedRun, ResearchRepository
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
+from harns.application.study_errors import StudyModeMismatchError
 from harns.application.verification import retain_verified
 from harns.domain.calendar import CalendarCoverageError, MarketCalendar
 from harns.domain.reference import calendar_date, instant
+
+FX_STOCK_CLOCK_MODE_MESSAGE = (
+    "Set both assumed close times for descriptive mode or clear them for strict mode."
+)
 
 
 @dataclass(frozen=True)
@@ -84,11 +89,17 @@ def prepare_fx_stock_relationship(
     if (descriptive and any(clock is None for clock in clocks)) or (
         not descriptive and any(clock is not None for clock in clocks)
     ):
-        raise ValueError("mode requires both descriptive close clocks or neither strict clock")
+        raise StudyModeMismatchError(FX_STOCK_CLOCK_MODE_MESSAGE)
     macro = load_macro_context(macro_context_ref, artifacts)
     expected_mode = "descriptive_assumed_latest_vintage" if descriptive else "strict"
     if macro["mode"] != expected_mode:
-        raise ValueError("macro context mode does not match research mode")
+        raise StudyModeMismatchError(
+            "The selected FX context uses strict mode. "
+            "Select a descriptive FX context or switch to strict mode."
+            if descriptive
+            else "The selected FX context uses descriptive mode. "
+            "Select a strict FX context or allow descriptive analysis."
+        )
     if datetime.fromisoformat(macro["parameters"]["as_of"]) != config.as_of:
         raise ValueError("macro context cutoff must equal research cutoff")
     if date.fromisoformat(macro["parameters"]["start"]) > config.start:

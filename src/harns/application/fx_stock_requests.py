@@ -9,6 +9,7 @@ from uuid import UUID
 
 from harns.application.context_selection import load_context_selection
 from harns.application.fx_stock_research import (
+    FX_STOCK_CLOCK_MODE_MESSAGE,
     FxStockResearchConfig,
     FxStockResearchInput,
     prepare_fx_stock_relationship,
@@ -17,6 +18,7 @@ from harns.application.lifecycle import MAX_ARTIFACT_BYTES
 from harns.application.macro_bundle import load_macro_bundle
 from harns.application.research import ResearchRepository
 from harns.application.snapshots import ArtifactRef, ArtifactStore, SnapshotManifest
+from harns.application.study_errors import StudyModeMismatchError
 from harns.application.verification import (
     artifact_ref,
     read_json,
@@ -100,7 +102,7 @@ class FxStockRequest:
         )
         clocks = full_close, half_close
         if any((clock is not None) != self.descriptive for clock in clocks):
-            raise ValueError("mode requires both descriptive close clocks or neither strict clock")
+            raise StudyModeMismatchError(FX_STOCK_CLOCK_MODE_MESSAGE)
         if half_close is not None and full_close is not None and half_close >= full_close:
             raise ValueError("half-day close must precede full-day close")
 
@@ -234,7 +236,13 @@ def prepare_fx_stock_analysis(
         report = load_context_selection(request.context_selection, bounded)
         expected = "descriptive_observed" if request.descriptive else "strict"
         if report["mode"] != expected:
-            raise ValueError("context selection mode must match the FX stock request")
+            raise StudyModeMismatchError(
+                "The selected observed context uses strict mode. "
+                "Select a descriptive observed context or switch to strict mode."
+                if request.descriptive
+                else "The selected observed context uses descriptive mode. "
+                "Select a strict observed context or allow descriptive analysis."
+            )
         if _instant(report["parameters"]["as_of"]) != request.config.as_of:
             raise ValueError("context selection cutoff must match the FX stock request")
         selection = {

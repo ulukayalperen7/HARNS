@@ -117,7 +117,10 @@ own tool catalog.
 | `list_study_operations(payload)` | Exact offset/limit, at most50 records per metadata page, with next_offset. |
 | `cancel_study_operation(payload)` | Exact operation_id; cancels only before dispatch, never cancels dispatched financial work. |
 
-Metadata requests are bounded to 64 KiB of JSON with strict keys/types and nonzero UUIDs. Local file imports have individual file size limits. Responses use `ok/data` or sanitized `ok:false/error` envelopes. Service attributes stay private. No arbitrary SQL, shell, paths, roles, policy changes or general method dispatch are exposed. Bounded local inference is available through chat and the separate study interpretation action. Matching attempts preserve retry semantics; changed inputs conflict. Inspection retains unsupported-state and integrity failures rather than manufacturing a successful result.
+Metadata requests are bounded to 64 KiB of JSON with strict keys/types and nonzero UUIDs. Local file imports have individual file size limits. Responses use `ok/data` or sanitized `ok:false/error` envelopes. Service attributes stay private. No arbitrary SQL, shell, paths, roles, policy changes or general method dispatch are exposed. Bounded local inference is available through chat and the separate study interpretation action. Matching attempts preserve retry semantics; changed inputs conflict. A study whose
+strict or descriptive mode disagrees with its disclosure clocks, FX close times or
+retained FX/observed context returns `study_mode_mismatch` with the input to change;
+other malformed study requests return `invalid_request`. Inspection retains unsupported-state and integrity failures rather than manufacturing a successful result.
 
 See [weekday requests](../research/events/weekday-analysis.md), [technical requests](../research/events/technical-analysis.md), [scenario recipes](../harness/scenario-recipes.md), [workflow control](../harness/workflow-control.md) and [accepted desktop boundary](../../decisions/ADR-0008-local-first-monorepo.md) for the authoritative financial and lifecycle contracts.
 

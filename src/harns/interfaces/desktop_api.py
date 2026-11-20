@@ -76,6 +76,7 @@ from harns.application.scenario_recipes import (
 )
 from harns.application.scenario_sources import read_scenario_source
 from harns.application.snapshots import ArtifactRef, canonical_json, publish_acquisition
+from harns.application.study_errors import StudyModeMismatchError
 from harns.application.study_evidence import ClaimVerificationError, StudyEvidence
 from harns.application.study_interpretation import StudyInterpretation
 from harns.application.study_operations import StudyOperations
@@ -182,6 +183,8 @@ def _error(error: Exception) -> dict[str, Any]:
         code, message = "review_authentication_required", str(error)
     elif isinstance(error, ReviewHistoryConflict):
         code, message = "review_history_conflict", str(error)
+    elif isinstance(error, StudyModeMismatchError):
+        code, message = "study_mode_mismatch", str(error)
     elif isinstance(error, PublicationConflict) or (
         isinstance(error, ValueError) and "conflict" in str(error)
     ):

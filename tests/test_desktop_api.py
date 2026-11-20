@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from harns.application.acquisition import acquire
+from harns.application.context_selection import build_context_selection
 from harns.application.fx_stock_requests import FxStockRequest
 from harns.application.lifecycle import HarnessPolicy, HarnessRun
 from harns.application.snapshots import canonical_json
@@ -26,6 +27,8 @@ from harns.storage.sqlite_connection import connect
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_research import SQLiteResearchStore
 from tests.test_acquisition import Simulator, setup
+from tests.test_context_selection import config as selection_config
+from tests.test_context_selection import source_index as selection_index
 from tests.test_disclosure_research import inputs as disclosure_inputs
 from tests.test_fx_stock_research import inputs as fx_stock_inputs
 from tests.test_kap import document as kap_document
@@ -40,6 +43,105 @@ def forbid_network_acquisition(monkeypatch: pytest.MonkeyPatch) -> None:
         raise AssertionError("unexpected market data acquisition")
 
     monkeypatch.setattr(desktop_api, "acquire_selected_price", forbidden)
+
+
+@pytest.mark.parametrize(
+    "descriptive, message",
+    [
+        (
+            False,
+            "Strict disclosure studies cannot use assumed clocks. "
+            "Clear the assumptions or allow descriptive analysis.",
+        ),
+        (
+            True,
+            "Descriptive disclosure studies require clock assumptions. "
+            "Set the timezone and both close times or switch to strict mode.",
+        ),
+    ],
+)
+def test_prepare_disclosure_study_reports_clock_mode_mismatch(
+    tmp_path: Path, descriptive: bool, message: str
+) -> None:
+    _, _, ids, refs, config, assumptions = disclosure_inputs(tmp_path / "artifacts")
+    payload = {
+        "submission_id": str(uuid4()),
+        "kind": "disclosure-reaction",
+        "request": {
+            "snapshot_ids": list(map(str, ids)),
+            "disclosure_refs": [asdict(ref) for ref in refs],
+            "issuer_evidence": [],
+            "parameters": {
+                "as_of": config.as_of.isoformat(),
+                "assumptions": None if descriptive else assumptions.to_dict(),
+                "compare_issuer_periods": False,
+            },
+            "descriptive": descriptive,
+        },
+        "origin": None,
+    }
+    assert DesktopAPI(tmp_path).prepare_study_operation(payload) == {
+        "ok": False,
+        "error": {"code": "study_mode_mismatch", "message": message},
+    }
+
+
+@pytest.mark.parametrize(
+    "mismatch, message",
+    [
+        (
+            "strict clocks",
+            "Set both assumed close times for descriptive mode or clear them for strict mode.",
+        ),
+        (
+            "descriptive clocks",
+            "Set both assumed close times for descriptive mode or clear them for strict mode.",
+        ),
+        (
+            "macro context",
+            "The selected FX context uses descriptive mode. "
+            "Select a strict FX context or allow descriptive analysis.",
+        ),
+        (
+            "observed context",
+            "The selected observed context uses strict mode. "
+            "Select a descriptive observed context or switch to strict mode.",
+        ),
+    ],
+)
+def test_prepare_fx_stock_study_reports_mode_mismatch(
+    tmp_path: Path, mismatch: str, message: str
+) -> None:
+    artifacts, _, snapshot, fx_ref, config = fx_stock_inputs(tmp_path / "artifacts")
+    api = DesktopAPI(tmp_path)
+    SQLiteResearchStore(tmp_path / "harns.sqlite").publish(snapshot)
+    request = FxStockRequest(snapshot.snapshot_id, fx_ref, None, None, config, True).to_dict()
+    if mismatch in {"strict clocks", "macro context"}:
+        request["descriptive"] = False
+    if mismatch in {"descriptive clocks", "macro context"}:
+        request["parameters"]["assumed_full_close_time"] = None
+    if mismatch == "macro context":
+        request["parameters"]["assumed_half_close_time"] = None
+    if mismatch == "observed context":
+        selection = build_context_selection(
+            selection_index(artifacts), replace(selection_config(), as_of=config.as_of), artifacts
+        )
+        request["context_selection"] = asdict(selection.report)
+    result = api.prepare_study_operation(
+        {"submission_id": str(uuid4()), "kind": "fx-stock", "request": request, "origin": None}
+    )
+    assert result == {"ok": False, "error": {"code": "study_mode_mismatch", "message": message}}
+
+
+def test_prepare_study_operation_keeps_generic_error_for_an_invalid_payload(tmp_path: Path) -> None:
+    assert DesktopAPI(tmp_path).prepare_study_operation({}) == {
+        "ok": False,
+        "error": {
+            "code": "invalid_request",
+            "message": "The request or retained record is invalid. "
+            "Check the selected source and parameters.",
+        },
+    }
 
 
 def test_disclosure_catalog_admits_retained_inputs_and_reopens_verified_report(
