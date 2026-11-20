@@ -1,0 +1,14 @@
+.portfolio-workspace { max-width: 1160px; margin: 0 auto; padding: 32px; }
+.portfolio-workspace h1 { font-size: 23px; font-weight: 600; margin: 0 0 8px; }
+.portfolio-workspace header p, .portfolio-note { color: var(--muted-foreground); font-size: 13px; }
+.portfolio-form { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; margin-top: 28px; }
+.portfolio-form .field { flex: 1 1 150px; }
+.portfolio-form input, .portfolio-form select { width: 100%; }
+.portfolio-note { margin: 20px 0; line-height: 1.6; }
+.portfolio-empty { padding: 44px 20px; border: 1px solid var(--border); border-radius: 8px; text-align: center; color: var(--muted-foreground); }
+.portfolio-table { position: relative; overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+.portfolio-table table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; white-space: nowrap; }
+.portfolio-table th, .portfolio-table td { padding: 15px 18px; border-bottom: 1px solid var(--border); }
+.portfolio-table th { font-weight: 500; color: var(--muted-foreground); }
+.portfolio-table tbody tr:last-child td { border-bottom: 0; }
+@media (max-width: 600px) { .portfolio-workspace { padding: 20px 14px; } .portfolio-form .field { flex-basis: 100%; } }

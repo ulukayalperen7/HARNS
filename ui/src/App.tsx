@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { ChartNoAxesCombined, Database, FlaskConical, History, Menu, MessageSquare, Settings, X } from "lucide-react"
+import { PortfolioWorkspace } from "@/components/portfolio-workspace"
 import { BrandMark } from "@/components/brand-mark"
 import { LocalResearchPanel } from "@/components/local-research"
 import { ChatPanel } from "@/components/chat-panel"
@@ -9,9 +10,10 @@ import { snapshotEvidence } from "@/lib/research-handoff"
 import type { AssetRange, Snapshot, WorkspacePage } from "@/lib/desktop"
 import type { AssetAction, SelectedEvidence, StudyHandoff, StudyResult } from "@/lib/research-workspace"
 
-type Page = "markets" | "chat" | WorkspacePage
+type Page = "portfolio" | "markets" | "chat" | WorkspacePage
 const navigation = [
   { id: "markets", label: "Markets", icon: ChartNoAxesCombined },
+  { id: "portfolio", label: "Portfolio", icon: ChartNoAxesCombined },
   { id: "chat", label: "Chat", icon: MessageSquare },
   { id: "sources", label: "Sources", icon: Database },
   { id: "study", label: "New study", icon: FlaskConical },
@@ -50,7 +52,7 @@ function App() {
     setAssetAction(action)
     setPage(destination)
     if (destination !== "history") setRequestedRunId(null)
-    if (destination !== "chat" && destination !== "markets") setResearchPage(destination)
+    if (destination !== "chat" && destination !== "markets" && destination !== "portfolio") setResearchPage(destination)
     setMenuOpen(false)
     requestAnimationFrame(() => content.current?.focus({ preventScroll: true }))
   }
@@ -100,7 +102,8 @@ function App() {
         <div className="chat-view" hidden={page !== "chat"}>
           <ChatPanel active={page === "chat"} discussRequest={discussRequest} onOpenModelSettings={() => navigate("workspace")} onOpenRun={openRun} onDiscussResult={result => discuss({ kind: "run", id: result.report.view.run.run_id, label: `${result.kind === "technical" ? "Technical" : "Weekday"} · ${result.report.view.run.run_id.slice(0, 8)}` })} onStartStudy={startStudy} studyResults={studyResults} />
         </div>
-        <div hidden={page === "chat" || page === "markets"}><LocalResearchPanel page={researchPage} onNavigate={navigate} onDiscuss={discuss} studyHandoff={studyHandoff} onStudyResult={recordStudy} requestedRunId={requestedRunId} assetAction={assetAction} /></div>
+        <div hidden={page !== "portfolio"}><PortfolioWorkspace active={page === "portfolio"} /></div>
+        <div hidden={page === "chat" || page === "markets" || page === "portfolio"}><LocalResearchPanel page={researchPage} onNavigate={navigate} onDiscuss={discuss} studyHandoff={studyHandoff} onStudyResult={recordStudy} requestedRunId={requestedRunId} assetAction={assetAction} /></div>
       </main>
     </div>
   </div>

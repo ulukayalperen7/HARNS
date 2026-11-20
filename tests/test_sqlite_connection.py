@@ -41,7 +41,7 @@ def test_wal_initialization_retries_transient_lock(
     migrate(path)
     with connect(path) as connection:
         assert connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
-        assert connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 11
+        assert connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 12
 
 
 @pytest.mark.parametrize(
@@ -115,7 +115,7 @@ def test_schema_reopens_with_foreign_keys_and_wal(tmp_path: Path) -> None:
     with connect(path) as connection:
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
-        assert len(connection.execute("SELECT * FROM schema_migrations").fetchall()) == 11
+        assert len(connection.execute("SELECT * FROM schema_migrations").fetchall()) == 12
         with pytest.raises(sqlite3.OperationalError):
             connection.execute("DELETE FROM schema_migrations")
 
@@ -172,7 +172,7 @@ def test_concurrent_initialization_keeps_one_schema(tmp_path: Path) -> None:
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(lambda _: migrate(path), range(8)))
     with connect(path) as connection:
-        assert connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 11
+        assert connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 12
 
 
 @pytest.mark.parametrize("version", [(3, 44, 5), (3, 50, 6), (3, 51, 2)])

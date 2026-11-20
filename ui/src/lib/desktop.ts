@@ -1,3 +1,4 @@
+export type ResearchHolding = { holding_id: string; symbol: string; quantity: string; acquired_on: string; unit_cost_try: string | null }
 import type { LocalModelSettings } from "./local-model-settings"
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
@@ -308,6 +309,9 @@ export type StudyOperationView = {
   report: ResearchReport | null
 }
 export interface DesktopBridge {
+  get_research_portfolio(): Promise<DesktopEnvelope<{ holdings: ResearchHolding[] }>>
+  add_research_holding(payload: ResearchHolding): Promise<DesktopEnvelope<ResearchHolding>>
+  remove_research_holding(payload: { holding_id: string }): Promise<DesktopEnvelope<{ holding_id: string }>>
   prepare_study_operation(payload: { submission_id: string; kind: StudyOperationKind; request: StudyOperationRequest; origin: StudyOperationOrigin | null }): Promise<DesktopEnvelope<StudyOperationView>>
   execute_study_operation(payload: { operation_id: string }): Promise<DesktopEnvelope<StudyOperationView>>
   get_study_operation(payload: { operation_id: string }): Promise<DesktopEnvelope<StudyOperationView>>
