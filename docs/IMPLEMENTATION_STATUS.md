@@ -65,7 +65,7 @@ recipes, evidence/review, the local-model loop and external coding-agent clients
 training remains separate. Deterministic source coverage and acceptance gates persist.
 External source approval, historical vintages and comparability cannot be inferred to make
 reports pass. [Native desktop weekday delivery](DESKTOP_APP.md) has an executed frozen
-macOS arm64 UI proof; model integration and broader scenario UI coverage remain open.
+macOS arm64 UI proof; verified model/workflow integration and broader scenario UI coverage remain open.
 
 [Local SQLite storage](SQLITE_STORAGE.md) supports immutable snapshot/result publication,
 transactional lifecycle history and the same research/inspection commands without a
@@ -86,13 +86,13 @@ The frozen macOS arm64 weekday UI workflow is verified; signed/notarized distrib
 | 4 | Scenario completion | Stored indicators, exact frozen course peers and complete22-family causal technical catalogue implemented; historical identity bindings, integrated fundamentals/macro and four complete reports pending |
 | 5 | Statistical evaluation | Wilson/Holm primitives, technical IS/OOS censoring/nominal bounds/nonoverlap sensitivity, catch-up chronology, reproduced strategy Newey–West diagnostics and prior index trend/volatility groups implemented; other scenario inference and full market-regime validation pending |
 | 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer B, temporal C, macro D, buy-and-hold, A/index, reproduced-ledger diagnostics and fixed-capital sleeve aggregation implemented; actual C/D evidence remains blocked, E, shared portfolio risk rules and full market-regime validation pending |
-| 7 | Harness and MCP | In-process pinned tools, context admission audit and transactional versioned lifecycle journal and five registered retained-scenario recipes with semantic read-only inspection implemented; controlled weekday origination/reporting implemented; multi-source and disclosure request execution, authenticated permissions, committed evidence, own model runtime and MCP remain pending |
+| 7 | Harness and MCP | In-process pinned tools, context admission audit and transactional versioned lifecycle journal and five registered retained-scenario recipes with semantic read-only inspection implemented; controlled weekday/technical origination, bounded local read-only conversation and stdio MCP implemented; multi-source/disclosure origination, authenticated permissions, committed evidence and verified AI explanations remain pending |
 | 8 | Review and memory | Pending: append-only human review/events and temporal/episodic/procedural evidence with replay |
 | 9 | Local LLM data/evaluation | Pending: document/time-aware splits, held-out permutations, numerical/tool/rule metrics, unchanged base-model baseline |
 | 10 | Local fine-tuning | Pending: isolated MLX-LM environment, pinned permitted weights, measured LoRA pilot and base-versus-tuned results |
 | 11 | End-to-end experiments | Pending: separate strategy/model/harness comparisons, offline integration and unseen-question checks |
 | 12 | Delivery | Source-pinned four-scenario/performance stored views, coverage diagnostics and packaged data dictionary implemented; full source coverage/complete scenario claims, technical report, live demo and submission remain pending |
-| 13 | Desktop application | Bounded native bridge and frozen macOS arm64 weekday UI workflow verified; DMG integrity and mounted empty-workspace startup verified; signing/notarization, other-platform builds, broader scenario UI and model integration remain open |
+| 13 | Desktop application | Bounded native bridge and frozen macOS arm64 weekday UI workflow verified; DMG integrity and mounted empty-workspace startup verified; signing/notarization, other-platform builds, multi-source/disclosure origination and verified model/workflow integration remain open |
 
 ## Source and completion gates
 
