@@ -236,14 +236,15 @@ def test_populated_sqlite_migration_one_upgrades_without_rewriting_records(tmp_p
         (1, digest),
         (2, "9df92ef264926f9dfde119f00d6873d4024a6e782b857119c3a38fc4c0d92c5c"),
     ]
-    assert [row["version"] for row in rows] == [1, 2, 3, 4]
+    assert [row["version"] for row in rows] == [1, 2, 3, 4, 5]
     assert [row["snapshot_id"] for row in inputs_for_run] == [str(snapshot.snapshot_id)]
     operation = candidate()
     assert SQLiteOperationStore(path).register(operation) == operation
 
 
-def test_catchup_migration_preserves_operation_signals_and_conversation_links(
-    tmp_path: Path,
+@pytest.mark.parametrize("workspace_version", [3, 4])
+def test_migration_preserves_operation_signals_and_conversation_links(
+    tmp_path: Path, workspace_version: int
 ) -> None:
     path = tmp_path / "upgrade.sqlite"
     prefix = (
@@ -256,13 +257,17 @@ def test_catchup_migration_preserves_operation_signals_and_conversation_links(
             "sqlite_conversations.sql",
             "5f77f19608a0e254e72dd05d3fedf737b901e3af189ec8f4a1c31880f19042d9",
         ),
+        (
+            "sqlite_catchup_operations.sql",
+            "d844abd057bb42aaf7c378c0d289d01cd5e8effc32e89172254f8a77f276fa68",
+        ),
     )
     with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute("PRAGMA foreign_keys=ON")
         connection.execute(
             "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, digest TEXT NOT NULL)"
         )
-        for version, (filename, digest) in enumerate(prefix, start=1):
+        for version, (filename, digest) in enumerate(prefix[:workspace_version], start=1):
             script = files("harns.storage").joinpath(filename).read_text()
             assert sha256(script.encode()).hexdigest() == digest
             for statement in _statements(script):
@@ -282,13 +287,36 @@ def test_catchup_migration_preserves_operation_signals_and_conversation_links(
         }
     ).decode()
     prior = operations.register(replace(candidate(), origin_json=origin))
-    receipt = operations.signal(prior.operation_id, "dispatch", prior.created_at)
+    receipts = [operations.signal(prior.operation_id, "dispatch", prior.created_at)]
+    if workspace_version == 4:
+        catchup = operations.register(
+            replace(
+                candidate(),
+                kind="catch-up",
+                request_json=canonical_json(
+                    {
+                        "snapshot_ids": [str(uuid4()), str(uuid4())],
+                        "parameters": {
+                            "start": "2026-01-02",
+                            "split": None,
+                            "as_of": "2026-01-23",
+                            "lag_threshold": "0.05",
+                            "reference": "selected_group",
+                        },
+                        "descriptive": True,
+                    }
+                ).decode(),
+                origin_json=origin,
+                created_at=prior.created_at + timedelta(seconds=1),
+            )
+        )
+        receipts.insert(0, operations.signal(catchup.operation_id, "cancel", catchup.created_at))
     before = chat.open(conversation_id, 2)
-    assert before["turns"][0]["operation_ids"] == [str(prior.operation_id)]
+    assert before["turns"][0]["operation_ids"] == [str(r.operation.operation_id) for r in receipts]
 
     migrate(path)
 
-    assert operations.get(prior.operation_id) == receipt
+    assert [operations.get(r.operation.operation_id) for r in receipts] == receipts
     assert chat.open(conversation_id, 2) == before
     with connect(path) as connection:
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []

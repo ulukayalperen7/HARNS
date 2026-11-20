@@ -166,13 +166,16 @@ reports preserve missing windows and leave cause and candidate status unclassifi
 
 ### T10 — Quarterly fundamentals and disclosure reaction
 
-- [ ] Build controlled origination over retained disclosure/issuer/index/peer inputs; expose supported imports/catalog selection in the desktop.
-- [ ] Resolve standalone-quarter EBITDA margin, net debt/TTM EBITDA, units, inflation basis and accounting compatibility with source definitions.
-- [ ] Use actual publication/availability clocks and1/5/20-session stock/index/sector differences; exclude actual incomplete windows.
+- [x] Build controlled origination over retained disclosure/issuer/index/peer inputs with local KAP import, catalog selection and explicit issuer manifest attachment.
+- [x] Reproduce available standalone-quarter EBITDA margins and gate net debt/TTM EBITDA and period comparisons on source definitions, units, scope and inflation basis.
+- [x] Reproduce 1/5/20-session stock/index/sector differences under explicit descriptive clocks. Exclude incomplete windows.
+- [ ] Acquire verified historical publication/availability clocks, original filing vintages and compatible independent leverage inputs. This is an external evidence gate for strict analysis.
 
 **Reuse:** disclosure/issuer importers and `run_disclosure_reaction`; existing retained review is not origination.
 **Closes when:** the requested TUPRS disclosures are enumerated with coverage/exclusions, traceable definitions and reproduced outcomes. Missing/comparability-unsafe evidence blocks the relevant claims. No invented quarterly facts or causal earnings-price conclusion.
 **Dependencies:** T04,T06; authoritative source access and compatibility are explicit external gates.
+
+The controlled TUPRS run covers 11 filings from 2023 year-end to 2026 half-year and 33 complete windows. Independent arithmetic over retained closes matches stock returns and both reference differences. Ten current standalone-quarter margins and ten current issuer-reported leverage multiples are available under explicit descriptive assumptions. All 22 independent leverage calculations and all numeric period changes remain unavailable. The strict run has no measurements. See [issuer source coverage](ISSUER_METRICS.md#eleven-disclosure-tuprs-source-execution).
 
 ### T11 — FX, macro, news and approved speech context
 

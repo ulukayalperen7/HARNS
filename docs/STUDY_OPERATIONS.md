@@ -1,6 +1,6 @@
 # Durable study operations
 
-Catch-up, weekday and technical desktop forms register a durable operation before execution.
+Disclosure reaction, catch-up, weekday and technical desktop forms register a durable operation before execution.
 The server assigns an operation UUID and a separate lifecycle creation-attempt UUID.
 A caller submission UUID deduplicates registration; changed kind, canonical request
 or origin conflicts. Origin is null or exactly conversation/turn/handoff UUIDs.
@@ -38,7 +38,7 @@ inspectable. Reproduction still requires the retained inputs and report artifact
 - `list_study_operations`: exact offset/limit, at most50 rows; metadata and next_offset, without report HTML.
 - `cancel_study_operation`: exact operation_id; cancels only before the dispatch signal.
 
-The external MCP entry point for catch-up uses the same durable operation.
+The external MCP entry points for catch-up and disclosure reaction use the same durable operation service.
 Local chat uses a validated
 per-message scope over this service; model arguments cannot supply operation identities
 or alter the pinned request. Status inspection never dispatches a calculation.
@@ -54,6 +54,7 @@ independently of text completion. See [local chat](LOCAL_CHAT.md) for the transc
 SQLite migration 2 adds operation tables while preserving migration 1 bytes and checksum.
 Migration 4 admits catch-up operations and preserves existing records, signals,
 foreign keys, immutable guards and chat-origin discovery.
+Migration 5 admits disclosure reaction operations and preserves those invariants.
 The migration runner validates the ordered checksum prefix and rejects missing, changed or
 unknown migrations. Calculations
 run outside metadata transactions. Keep database and immutable artifacts together using

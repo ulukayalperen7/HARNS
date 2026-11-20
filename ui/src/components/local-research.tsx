@@ -1,9 +1,11 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react"
 import { ArrowRight, Check, Database, FileText, RefreshCw, ShieldCheck } from "lucide-react"
 import { CatchUpStudy } from "@/components/catch-up-study"
+import { DisclosureStudy } from "@/components/disclosure-study"
 import { LocalModelSettingsPanel } from "@/components/local-model-settings"
 import { RetainedMeasurements } from "@/components/retained-measurements"
 import { catchUpRequest, initialCatchUpDraft, type CatchUpDraft } from "@/lib/catch-up-study"
+import { disclosureStudyRequest, initialDisclosureDraft, type DisclosureDraft } from "@/lib/disclosure-study"
 import { desktopError, getDesktopBridge, onDesktopReady, technicalIndicatorDefaults, technicalTrendDefaults, unwrapDesktop, type AssetRange, type ClientConfig, type JsonObject, type JsonValue, type ResearchReport, type ScenarioKind, type Snapshot, type StoredStudy, type StudyOperationKind, type StudyOperationView, type StudyOperationRequest, type Workspace } from "@/lib/desktop"
 
 import type { ResearchPanelProps, StudyHandoff, StudyKind } from "@/lib/research-workspace"
@@ -52,6 +54,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   const [descriptive, setDescriptive] = useState(false)
   const [studyMode, setStudyMode] = useState<StudyFormMode>("new")
   const [catchUp, setCatchUp] = useState(initialCatchUpDraft)
+  const [disclosure, setDisclosure] = useState(initialDisclosureDraft)
   const [technical, setTechnical] = useState({ horizons: "1, 3, 5, 10", high_volume_ratio: "1.5", min_sample: "20", persistence: "3" })
   const [reviewKind, setReviewKind] = useState<ScenarioKind>("catch-up")
   const [studyId, setStudyId] = useState("")
@@ -71,6 +74,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   const runAttempt = useRef<string | null>(null)
   const technicalAttempt = useRef<string | null>(null)
   const catchUpAttempt = useRef<string | null>(null)
+  const disclosureAttempt = useRef<string | null>(null)
   const reviewAttempt = useRef<string | null>(null)
   const quarantineAttempt = useRef<string | null>(null)
   const quarantineParent = useRef<string | null>(null)
@@ -176,7 +180,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     if (!savedReport) return
     setReport(savedReport)
     const submission = studySubmissions.current.get(view.operation.submission_id) ?? null
-    if (submission && submission.kind !== "catch-up" && "snapshot_id" in submission.request && sameMountOrigin(submission, view)) {
+    if (submission && (submission.kind === "weekday" || submission.kind === "technical") && "snapshot_id" in submission.request && sameMountOrigin(submission, view)) {
       const submittedParameters = { ...submission.request.parameters, descriptive: submission.request.descriptive } as JsonObject
       retainConversationResult(submission.submission_id, submission.kind, submission.request.snapshot_id, submittedParameters, savedReport)
     }
@@ -194,12 +198,17 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
           setPendingRegistrations(current => current.filter(item => item.submission_id !== known.submission_id))
         }
         showOperation(result)
-        if (operationReport(result) && catchUpAttempt.current === result.operation.submission_id) catchUpAttempt.current = null
+        if (operationReport(result)) clearStudyAttempts(result.operation.submission_id)
         if (execute) await reloadAfterWrite()
       } catch (failure) {
         setError(`Operation outcome is unknown. Its identity is preserved. Check status in History. ${desktopError(failure)}`)
       }
     })
+  }
+  function clearStudyAttempts(submissionId: string) {
+    for (const attempt of [runAttempt, technicalAttempt, catchUpAttempt, disclosureAttempt]) {
+      if (attempt.current === submissionId) attempt.current = null
+    }
   }
   async function originateStudy(kind: StudyOperationKind, request: StudyOperationRequest, attempt: { current: string | null }) {
     const api = getDesktopBridge()
@@ -210,7 +219,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
       const submissionId = attempt.current
       let submission = studySubmissions.current.get(submissionId)
       if (!submission) {
-        const binding = kind !== "catch-up" && handoffBinding.current ? structuredClone(handoffBinding.current) : null
+        const binding = (kind === "weekday" || kind === "technical") && handoffBinding.current ? structuredClone(handoffBinding.current) : null
         submission = createStudySubmission(submissionId, kind, request, binding ? { conversation_id: binding.conversation_id, turn_id: binding.turn_id, handoff_id: binding.id } : null)
         studySubmissions.current.set(submissionId, submission)
         submittedBindings.current.set(submissionId, binding)
@@ -229,9 +238,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
         rememberOperation(result, true); showOperation(result)
         if (operationReport(result)) {
           attempt.current = null
-          if (runAttempt.current === submissionId) runAttempt.current = null
-          if (technicalAttempt.current === submissionId) technicalAttempt.current = null
-          if (catchUpAttempt.current === submissionId) catchUpAttempt.current = null
+          clearStudyAttempts(submissionId)
         }
         onNavigate("history")
         await reloadAfterWrite()
@@ -273,6 +280,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   function updateParameter(key: keyof typeof parameters, value: string) { runAttempt.current = null; technicalAttempt.current = null; setFormError(""); setParameters(current => ({ ...current, [key]: value })) }
   function updateTechnical(key: keyof typeof technical, value: string) { technicalAttempt.current = null; setFormError(""); setTechnical(current => ({ ...current, [key]: value })) }
   function updateCatchUp(draft: CatchUpDraft) { catchUpAttempt.current = null; setFormError(""); setCatchUp(draft) }
+  function updateDisclosure(update: (draft: DisclosureDraft) => DisclosureDraft) { disclosureAttempt.current = null; setFormError(""); setDisclosure(update) }
   function chooseStudyMode(mode: StudyFormMode) {
     handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-mode" })
     setStudyMode(mode)
@@ -359,6 +367,14 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     setFormError("")
     await originateStudy("catch-up", request, catchUpAttempt)
   }
+  async function startDisclosure(event: FormEvent) {
+    event.preventDefault()
+    let request: ReturnType<typeof disclosureStudyRequest>
+    try { request = disclosureStudyRequest(disclosure, formSnapshots) }
+    catch (failure) { setFormError(desktopError(failure)); return }
+    setFormError("")
+    await originateStudy("disclosure-reaction", request, disclosureAttempt)
+  }
   async function reviewScenario(event: FormEvent) {
     event.preventDefault()
     const study = workspace?.studies.find(item => item.run_id === studyId && item.kind === reviewKind)
@@ -438,7 +454,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     {page === "sources" && <>
 
       <section className="surface"><div className="section-heading"><div><h2>Capture price history</h2></div><Database size={22} aria-hidden="true" /></div>
-        <form onSubmit={capturePrices}><fieldset disabled={disabled}><div className="form-grid"><Field label="BIST symbol" hint="Yahoo market alias"><input required maxLength={15} pattern="[A-Z0-9]{2,12}\.IS" placeholder="THYAO.IS" value={capture.symbol} onChange={event => updateCapture("symbol", event.target.value.toUpperCase())} /></Field><Field label="Start date"><input required type="date" value={capture.start} onChange={event => updateCapture("start", event.target.value)} /></Field><Field label="End date · exclusive"><input required type="date" value={capture.end} onChange={event => updateCapture("end", event.target.value)} /></Field></div>{formError && <p className="inline-error" role="alert">{formError}</p>}<div className="form-actions"><button className="action-button" type="submit">{pending === "capture" ? "Capturing…" : "Capture prices"}<ArrowRight size={16} aria-hidden="true" /></button></div></fieldset></form>
+        <form onSubmit={capturePrices}><fieldset disabled={disabled}><div className="form-grid"><Field label="BIST symbol" hint="Yahoo market alias. Use XU100.IS for the BIST 100 index."><input required maxLength={15} pattern="[A-Z0-9]{2,12}\.IS" placeholder="THYAO.IS" value={capture.symbol} onChange={event => updateCapture("symbol", event.target.value.toUpperCase())} /></Field><Field label="Start date"><input required type="date" value={capture.start} onChange={event => updateCapture("start", event.target.value)} /></Field><Field label="End date · exclusive"><input required type="date" value={capture.end} onChange={event => updateCapture("end", event.target.value)} /></Field></div>{formError && <p className="inline-error" role="alert">{formError}</p>}<div className="form-actions"><button className="action-button" type="submit">{pending === "capture" ? "Capturing…" : "Capture prices"}<ArrowRight size={16} aria-hidden="true" /></button></div></fieldset></form>
       </section>
       <section className="surface"><div className="section-heading"><div><h2>Retained price snapshots</h2></div><span className="status-badge">{workspace?.snapshots.length ?? 0} loaded</span></div>
         {!workspace?.snapshots.length ? <Empty title="No price snapshots yet">Capture a symbol and date interval above.</Empty> : <div className="table-wrap"><table className="data-table"><thead><tr><th>Instrument / source</th><th>Retained interval</th><th>Rows</th><th>Capture status</th><th><span className="screen-reader-only">Actions</span></th></tr></thead><tbody>{workspace.snapshots.map(snapshot => <tr key={snapshot.snapshot_id}><td><strong>{snapshot.symbol}</strong><small className="source-id" title={snapshot.snapshot_id}>{shortId(snapshot.snapshot_id)} · {snapshot.provider ?? "source unspecified"}</small><details><summary>Source details</summary><dl><dt>Snapshot</dt><dd className="source-id">{snapshot.snapshot_id}</dd><dt>Captured</dt><dd>{snapshot.fetched_at ?? "Not recorded"}</dd><dt>Source</dt><dd>{snapshot.source ?? "Not recorded"}</dd>{snapshot.parent_snapshot_id && <><dt>Parent</dt><dd className="source-id">{snapshot.parent_snapshot_id}</dd></>}</dl><ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{item.code} · {item.severity}{item.session_date ? ` · ${item.session_date}` : ""}</li>)}</ul></details></td><td>{snapshot.start}<small>to {snapshot.end_exclusive} · exclusive</small></td><td>{snapshot.row_count}</td><td><span className={`status-badge ${snapshot.rejected ? "is-error" : "is-connected"}`}>{snapshot.rejected ? "Rejected" : snapshot.parent_snapshot_id ? "Derivative retained" : "Retained"}</span></td><td><button className="text-button" onClick={() => onDiscuss(snapshotEvidence(snapshot))}>Discuss</button>{snapshot.quarantine_available ? <button className="text-button" disabled={disabled} onClick={() => { setQuarantineId(snapshot.snapshot_id); setQuarantineConsent(false); if (quarantineParent.current !== snapshot.snapshot_id) { quarantineAttempt.current = null; quarantineParent.current = snapshot.snapshot_id } }}>Exclude missing OHLC rows</button> : <button className="text-button" disabled={disabled || snapshot.rejected} onClick={() => prepareStudy(snapshot)}>Use in study <ArrowRight size={14} aria-hidden="true" /></button>}</td></tr>)}</tbody></table></div>}
@@ -448,7 +464,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
 
     {page === "study" && <>
 
-      <div className="mode-choice" role="group" aria-label="Study operation"><button className={studyMode === "new" ? "is-active" : ""} aria-pressed={studyMode === "new"} onClick={() => chooseStudyMode("new")}>New weekday calculation</button><button className={studyMode === "technical" ? "is-active" : ""} aria-pressed={studyMode === "technical"} onClick={() => chooseStudyMode("technical")}>New technical calculation</button><button className={studyMode === "catch-up" ? "is-active" : ""} aria-pressed={studyMode === "catch-up"} onClick={() => chooseStudyMode("catch-up")}>New catch-up calculation</button><button className={studyMode === "review" ? "is-active" : ""} aria-pressed={studyMode === "review"} onClick={() => chooseStudyMode("review")}>Review retained calculation</button></div>
+      <div className="mode-choice" role="group" aria-label="Study operation"><button className={studyMode === "new" ? "is-active" : ""} aria-pressed={studyMode === "new"} onClick={() => chooseStudyMode("new")}>New weekday calculation</button><button className={studyMode === "technical" ? "is-active" : ""} aria-pressed={studyMode === "technical"} onClick={() => chooseStudyMode("technical")}>New technical calculation</button><button className={studyMode === "catch-up" ? "is-active" : ""} aria-pressed={studyMode === "catch-up"} onClick={() => chooseStudyMode("catch-up")}>New catch-up calculation</button><button className={studyMode === "disclosure-reaction" ? "is-active" : ""} aria-pressed={studyMode === "disclosure-reaction"} onClick={() => chooseStudyMode("disclosure-reaction")}>New disclosure reaction</button><button className={studyMode === "review" ? "is-active" : ""} aria-pressed={studyMode === "review"} onClick={() => chooseStudyMode("review")}>Review retained calculation</button></div>
       {studyMode === "new" ? <section className="surface"><div className="section-heading"><div><h2>Weekday pattern study</h2><p>Monday–Wednesday declines → Thursday–Friday outcomes</p></div><FileText size={22} aria-hidden="true" /></div>
         <form onSubmit={startWeekday}><fieldset disabled={disabled}><Field label="Price snapshot"><select required value={snapshotId} onChange={event => { handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-source" }); selectSnapshot(event.target.value) }}><option value="">Select a retained source</option>{formSnapshots.map(snapshot => <option key={snapshot.snapshot_id} value={snapshot.snapshot_id} disabled={snapshot.rejected}>{snapshot.symbol} · {snapshot.start} — {snapshot.end_exclusive} · {shortId(snapshot.snapshot_id)}{snapshot.rejected ? " · rejected" : ""}</option>)}</select></Field>
           {!formSnapshots.some(item => !item.rejected) && <p className="notice">No accepted snapshot. <button className="text-button" type="button" onClick={() => onNavigate("sources")}>Capture a source first</button></p>}
@@ -466,7 +482,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
           <label className="consent-field"><input type="checkbox" checked={descriptive} onChange={event => { runAttempt.current = null; technicalAttempt.current = null; setDescriptive(event.target.checked) }} /><span>Allow descriptive analysis<small>Use the retained data vintage without certifying it was available at the historical cutoff. Strict quality checks still apply.</small></span></label>
           {formError && <p className="inline-error" role="alert">{formError}</p>}<div className="form-actions"><button className="action-button" type="submit" disabled={!selected || selected.rejected}>{pending === "technical" ? "Running…" : "Run technical study"}<ArrowRight size={16} aria-hidden="true" /></button></div>
         </fieldset></form>
-      </section> : studyMode === "catch-up" ? <CatchUpStudy snapshots={formSnapshots} draft={catchUp} disabled={disabled} pending={pending === "study-operation"} error={formError} onChange={updateCatchUp} onSubmit={startCatchUp} onOpenSources={() => onNavigate("sources")} /> : <section className="surface"><div className="section-heading"><div><h2>Registered scenario review</h2></div><ShieldCheck size={22} aria-hidden="true" /></div>
+      </section> : studyMode === "catch-up" ? <CatchUpStudy snapshots={formSnapshots} draft={catchUp} disabled={disabled} pending={pending === "study-operation"} error={formError} onChange={updateCatchUp} onSubmit={startCatchUp} onOpenSources={() => onNavigate("sources")} /> : studyMode === "disclosure-reaction" ? <DisclosureStudy snapshots={formSnapshots} draft={disclosure} connected={connected} disabled={disabled} pending={pending === "study-operation"} error={formError} onChange={updateDisclosure} onSubmit={startDisclosure} onOpenSources={() => onNavigate("sources")} /> : <section className="surface"><div className="section-heading"><div><h2>Registered scenario review</h2></div><ShieldCheck size={22} aria-hidden="true" /></div>
         <form onSubmit={reviewScenario}><fieldset disabled={disabled}><Field label="Research scenario"><select value={reviewKind} onChange={event => { setReviewKind(event.target.value as ScenarioKind); chooseStudy(undefined) }}>{scenarios.map(item => <option key={item.kind} value={item.kind}>{item.title}</option>)}</select></Field><p className="field-hint">{scenarios.find(item => item.kind === reviewKind)?.detail}</p>
           <Field label="Saved calculation"><select required value={studyId} onChange={event => chooseStudy(workspace?.studies.find(item => item.run_id === event.target.value))}><option value="">Select a retained calculation</option>{studies.map(study => <option key={study.run_id} value={study.run_id}>{study.symbol} · {study.as_of} · {shortId(study.run_id)}</option>)}</select></Field>
           {!studies.length && <div className="notice">No retained {titleFor(reviewKind).toLowerCase()} calculation.</div>}
@@ -484,12 +500,13 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
           const operation = view.operation
           const runId = !operationReceiptMismatch(view) ? view.run?.run_id ?? null : null
           const { parameters: inputs } = operation.request
-          return <tr key={operation.operation_id}><td><strong>{studyOperationTitles[operation.kind]}</strong><small className="source-id" title={operation.operation_id}>{shortId(operation.operation_id)}</small>{operationSnapshotIds(operation.request).map(id => {
+          return <tr key={operation.operation_id}><td><strong>{studyOperationTitles[operation.kind]}</strong><small className="source-id" title={operation.operation_id}>{shortId(operation.operation_id)}</small>{operationSnapshotIds(operation.request).map((id, index) => {
             const snapshot = loadedSnapshots.find(item => item.snapshot_id === id)
-            return <div key={id}><small className="source-id" title={id}>{snapshot?.symbol ?? "Source"} · {shortId(id)}</small><button className="text-button" aria-label={operation.kind === "catch-up" ? `Discuss source ${snapshot?.symbol ?? shortId(id)}` : undefined} onClick={() => {
+            const role = operation.kind === "disclosure-reaction" ? `${index === 0 ? "Stock" : index === 1 ? "Index" : "Peer"} · ` : ""
+            return <div key={id}><small className="source-id" title={id}>{role}{snapshot?.symbol ?? "Source"} · {shortId(id)}</small><button className="text-button" aria-label={"snapshot_ids" in operation.request ? `Discuss source ${snapshot?.symbol ?? shortId(id)}` : undefined} onClick={() => {
               if (snapshot) onDiscuss(snapshotEvidence(snapshot)); else setError("The source is not in the loaded snapshot list. Refresh Sources to locate it.")
             }}>Discuss source</button></div>
-          })}</td><td>{inputs.start} — {inputs.as_of}<small>Split: {inputs.split ?? "None"}</small><small>{operation.request.descriptive ? "Descriptive" : "Strict"}</small>{"reference" in inputs && <small>{inputs.reference === "selected_group" ? "Selected group median" : "Other peers median"} · Lag ≥ {inputs.lag_threshold}</small>}<details><summary>Exact submitted request</summary><pre>{JSON.stringify(operation.request, null, 2)}</pre><small>Submission: {operation.submission_id}</small><small>Workflow attempt: {operation.attempt_id}</small></details></td><td>{operationLabel(view)}{view.financial_receipt && <small className="source-id" title={view.financial_receipt.run_id}>Financial receipt: {shortId(view.financial_receipt.run_id)}</small>}{view.error && <small>{view.error.message}</small>}</td><td><button className="text-button" disabled={disabled} onClick={() => void reconcileOperation(view, false)}>Check status</button>{canResumeOperation(view) && <button className="text-button" disabled={disabled} onClick={() => void reconcileOperation(view, true)}>Resume study</button>}{runId && <button className="text-button" disabled={disabled} onClick={() => void inspect(runId)}>Open report</button>}</td></tr>
+          })}</td><td>{"start" in inputs ? <>{inputs.start} — {inputs.as_of}<small>Split: {inputs.split ?? "None"}</small></> : <>Cutoff {inputs.as_of}</>}<small>{operation.request.descriptive ? "Descriptive" : "Strict"}</small>{"reference" in inputs && <small>{inputs.reference === "selected_group" ? "Selected group median" : "Other peers median"} · Lag ≥ {inputs.lag_threshold}</small>}{"disclosure_refs" in operation.request && <small>{operation.request.disclosure_refs.length} disclosure(s) · {operation.request.issuer_evidence.length} issuer attachment(s)</small>}<details><summary>Exact submitted request</summary><pre>{JSON.stringify(operation.request, null, 2)}</pre><small>Submission: {operation.submission_id}</small><small>Workflow attempt: {operation.attempt_id}</small></details></td><td>{operationLabel(view)}{view.financial_receipt && <small className="source-id" title={view.financial_receipt.run_id}>Financial receipt: {shortId(view.financial_receipt.run_id)}</small>}{view.error && <small>{view.error.message}</small>}</td><td><button className="text-button" disabled={disabled} onClick={() => void reconcileOperation(view, false)}>Check status</button>{canResumeOperation(view) && <button className="text-button" disabled={disabled} onClick={() => void reconcileOperation(view, true)}>Resume study</button>}{runId && <button className="text-button" disabled={disabled} onClick={() => void inspect(runId)}>Open report</button>}</td></tr>
         })}</tbody></table></div>}
         <div className="form-actions"><button className="secondary-button" disabled={disabled || operationOffset === 0} onClick={() => void perform("workspace", async () => { await loadOperations(Math.max(0, operationOffset - 20)) })}>Previous</button><button className="secondary-button" disabled={disabled || nextOperationOffset === null} onClick={() => void perform("workspace", async () => { if (nextOperationOffset !== null) await loadOperations(nextOperationOffset) })}>Next</button></div>
       </section>

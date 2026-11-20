@@ -180,6 +180,16 @@ summary { cursor: pointer; }
 .catch-up-sources strong { font-size: 12px; }
 .catch-up-sources .field-hint { display: inline-block; margin: 0 0 0 8px; }
 .catch-up-dates { margin-top: 12px; }
+.disclosure-study-section { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; margin-top: 20px; padding-top: 9px; border-top: 1px solid var(--border); }
+.disclosure-study-section legend { padding: 0 8px 0 0; font-size: 12px; font-weight: 600; }
+.disclosure-study-section > p, .disclosure-study-section > details, .disclosure-study-section > .form-grid, .disclosure-study-section > .consent-field { margin: 0; }
+.disclosure-study-section .form-actions { margin: 8px 0; }
+.disclosure-study-section details > fieldset { display: grid; min-width: 0; gap: 10px; padding-top: 9px; }
+.disclosure-sources { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.disclosure-sources > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
+.disclosure-sources > li > div { min-width: 0; }
+.disclosure-sources strong { font-size: 12px; }
+.disclosure-sources small { display: block; color: var(--muted-foreground); font-size: 10px; overflow-wrap: anywhere; }
 .operation-status { margin: 0 0 12px; color: var(--primary); font-size: 11px; }
 .run-layout { display: grid; grid-template-columns: minmax(0,1fr); }
 .chat-view { display: flex; flex-direction: column; height: 100%; min-height: 0; }
@@ -247,7 +257,7 @@ summary { cursor: pointer; }
   .stat-strip { gap: 8px; }
   .stat-strip strong { font-size: 13px; }
   .mode-choice[role="group"] { width: 100%; }
-  .mode-choice[role="group"] > button { flex: 1; min-width: 0; }
+  .mode-choice[role="group"] > button { flex: 1 1 94px; min-width: 0; }
   .chat-composer { width: calc(100% - 24px); margin-bottom: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {

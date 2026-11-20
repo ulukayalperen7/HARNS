@@ -5,7 +5,7 @@ export type JsonObject = { [key: string]: JsonValue }
 export type DesktopEnvelope<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string } }
 export type WorkspacePage = "sources" | "study" | "history" | "workspace"
 export type ScenarioKind = "catch-up" | "weekday" | "technical-events" | "disclosure-reaction" | "fx-stock"
-export type Snapshot = { snapshot_id: string; symbol: string; start: string; end_exclusive: string; row_count: number; rejected: boolean; diagnostics: { code: string; severity: string; session_date: string | null }[]; quarantine_available: boolean; parent_snapshot_id: string | null; provider: string | null; source: string | null; fetched_at: string | null }
+export type Snapshot = { snapshot_id: string; symbol: string; start: string; end_exclusive: string; row_count: number; rejected: boolean; diagnostics: { code: string; severity: string; session_date: string | null }[]; quarantine_available: boolean; parent_snapshot_id: string | null; provider: string | null; source: string | null; fetched_at: string | null; price_unit?: string | null }
 export type Asset = { symbol: string; sector_label: string }
 export type AssetCatalog = { assets: Asset[]; selection_semantics: string; symbols_with_prices: string[] }
 export type AssetStudy = { run_id: string; snapshot_id: string; kind: ScenarioKind; assessment: string | null; as_of: string }
@@ -57,6 +57,18 @@ export type CatchUpRequest = {
   parameters: { start: string; split: string | null; as_of: string; lag_threshold: string; reference: "selected_group" | "other_peers" }
   descriptive: boolean
 }
+export type ArtifactReference = { key: string; digest: string; size: number }
+export type DisclosureAssumptions = { publication_timezone: string; full_close: string; half_close: string }
+export type IssuerEvidenceBinding = { disclosure_id: number; issuer_ref: string; assumed_available_at: string; manifest: ArtifactReference }
+export type DisclosureReactionRequest = {
+  snapshot_ids: string[]
+  disclosure_refs: ArtifactReference[]
+  issuer_evidence: IssuerEvidenceBinding[]
+  parameters: { as_of: string; assumptions: DisclosureAssumptions | null; compare_issuer_periods: boolean }
+  descriptive: boolean
+}
+export type RetainedDisclosure = { ref: ArtifactReference; disclosure_id: number; issuer_ref: string; title: string; published_at: string | null; reported_local_time?: string | null }
+export type DisclosureCatalog = { bundles: { run_id: string; label: string; request: DisclosureReactionRequest }[]; records: RetainedDisclosure[]; truncated: boolean }
 export const technicalIndicatorDefaults: TechnicalParameters["indicators"] = { bb_period: 20, bb_multiplier: "2", rsi_period: 14, atr_period: 10, supertrend_multiplier: "3", volume_period: 20, conversion_period: 9, base_period: 26, span_period: 52, cloud_shift: 26 }
 export const technicalTrendDefaults: TechnicalParameters["trend"] = { sma_periods: [20, 50, 200], ema_periods: [12, 26], kama_period: 10, kama_fast: 2, kama_slow: 30, macd_fast: 12, macd_slow: 26, macd_signal: 9, pivot_left: 3, pivot_right: 3 }
 export type HarnessRun = JsonObject & { run_id: string; state: string }
@@ -162,9 +174,9 @@ export function completeChatTurn(history: ChatMessage[], prompt: string, state: 
   return [...history, { role: "user", content: prompt }, { role: "assistant", content: state.result.message, tools: state.result.tool_calls.map(call => call.name), runs: state.result.cited_run_ids }]
 }
 export type ClientConfig = {transport: "stdio"; command: string; args: string[]; tools: string[]}
-export type StudyOperationKind = "weekday" | "technical" | "catch-up"
+export type StudyOperationKind = "weekday" | "technical" | "catch-up" | "disclosure-reaction"
 export type StudyOperationOrigin = { conversation_id: string; turn_id: string; handoff_id: string }
-export type StudyOperationRequest = WeekdayRequest | TechnicalRequest | CatchUpRequest
+export type StudyOperationRequest = WeekdayRequest | TechnicalRequest | CatchUpRequest | DisclosureReactionRequest
 export type StudyOperationView = {
   operation: { operation_id: string; submission_id: string; attempt_id: string; kind: StudyOperationKind; request: StudyOperationRequest; origin: StudyOperationOrigin | null; configuration: { key: string; digest: string; size: number }; created_at: string }
   signal: { operation_id: string; action: "dispatch" | "cancel"; at: string } | null
@@ -180,6 +192,10 @@ export interface DesktopBridge {
   get_study_operation(payload: { operation_id: string }): Promise<DesktopEnvelope<StudyOperationView>>
   list_study_operations(payload: { offset: number; limit: number }): Promise<DesktopEnvelope<{ operations: StudyOperationView[]; next_offset: number | null }>>
   cancel_study_operation(payload: { operation_id: string }): Promise<DesktopEnvelope<StudyOperationView>>
+  get_disclosure_catalog?(): Promise<DesktopEnvelope<DisclosureCatalog>>
+  verify_disclosure_input?(payload: { ref: ArtifactReference }): Promise<DesktopEnvelope<RetainedDisclosure>>
+  import_disclosure_input?(payload: { disclosure_id: number; content_base64: string }): Promise<DesktopEnvelope<RetainedDisclosure>>
+  retain_issuer_manifest?(payload: { manifest: JsonObject }): Promise<DesktopEnvelope<{ ref: ArtifactReference }>>
   get_client_config(): Promise<DesktopEnvelope<ClientConfig>>
   get_chat_status(payload: {runtime: ChatRuntime}): Promise<DesktopEnvelope<ChatStatus>>
   get_chat_model_preference(): Promise<DesktopEnvelope<ChatModelPreference | null>>

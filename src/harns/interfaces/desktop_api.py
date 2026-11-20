@@ -2,9 +2,10 @@
 
 import json
 import re
-from contextlib import ExitStack
+from base64 import b64decode
+from contextlib import ExitStack, suppress
 from dataclasses import asdict
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from threading import Lock
 from typing import Any
@@ -27,6 +28,14 @@ from harns.application.chat_conversations import (
 )
 from harns.application.chat_sessions import ChatSessions
 from harns.application.chat_studies import ChatStudies
+from harns.application.disclosure_analysis import inspect_disclosure_reaction_analysis
+from harns.application.disclosure_requests import (
+    BoundedDisclosureArtifacts,
+    DisclosureReactionRequest,
+)
+from harns.application.disclosure_research import read_disclosure_evidence
+from harns.application.disclosures import import_disclosure
+from harns.application.issuer_transcription import load_issuer_transcription
 from harns.application.lifecycle import LifecycleEvent, LifecycleService
 from harns.application.local_chat import LocalChat
 from harns.application.local_model_install import LocalModelError
@@ -51,17 +60,18 @@ from harns.application.scenario_recipes import (
     review_scenario as run_scenario_review,
 )
 from harns.application.scenario_sources import read_scenario_source
-from harns.application.snapshots import publish_acquisition
+from harns.application.snapshots import ArtifactRef, canonical_json, publish_acquisition
 from harns.application.study_operations import StudyOperations
 from harns.application.technical_analysis import (
     inspect_technical_analysis,
     start_technical_analysis,
 )
 from harns.application.technical_requests import TechnicalRequest
-from harns.application.verification import read_json, require_fields, require_string
+from harns.application.verification import artifact_ref, read_json, require_fields, require_string
 from harns.application.weekday_analysis import inspect_weekday_analysis, start_weekday_analysis
 from harns.application.weekday_requests import WeekdayRequest
 from harns.data.bist_calendar import bist_calendar
+from harns.data.kap import MAX_BYTES as KAP_MAX_BYTES
 from harns.data.providers import ProviderError
 from harns.domain.course_cohort import CourseCohort, declared_course_members
 from harns.domain.reference import identifier
@@ -70,6 +80,7 @@ from harns.interfaces.weekday_report import render_weekday_report
 from harns.storage.artifacts import LocalArtifacts
 from harns.storage.errors import PublicationConflict
 from harns.storage.sqlite_conversations import SQLiteConversationStore
+from harns.storage.sqlite_disclosures import SQLiteDisclosureCatalog
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_operations import SQLiteOperationStore
 from harns.storage.sqlite_research import SQLiteResearchStore
@@ -169,6 +180,7 @@ class DesktopAPI:
         self._research.migrate()
         self._lifecycle = SQLiteLifecycleStore(database)
         self._catalog = SQLiteWorkspaceCatalog(database)
+        self._disclosure_catalog = SQLiteDisclosureCatalog(database)
         self._calendar = bist_calendar()
         self._study_operations = StudyOperations(
             SQLiteOperationStore(database),
@@ -243,6 +255,13 @@ class DesktopAPI:
                 elif run.policy.name == "catchup_analysis":
                     catchup = CatchUpRequest.from_dict(config["request"])
                     snapshots, kind, as_of = catchup.snapshot_ids, "catch-up", catchup.config.as_of
+                elif run.policy.name == "disclosure_reaction_analysis":
+                    disclosure = DisclosureReactionRequest.from_dict(config["request"])
+                    snapshots, kind, as_of = (
+                        disclosure.snapshot_ids,
+                        "disclosure-reaction",
+                        disclosure.as_of,
+                    )
                 else:
                     continue
                 for snapshot_id in snapshots:
@@ -324,18 +343,17 @@ class DesktopAPI:
                 "fx_stock_descriptive_relationship": "fx-stock",
             }
             for source in self._catalog.studies():
-                report = self._report(source)
-                kind = kinds.get(report.get("workflow", ""))
-                if kind is None:
-                    continue
-                parameters = report["parameters"]
-                raw_cutoff = parameters["as_of"]
-                cutoff = (
-                    date.fromisoformat(raw_cutoff)
-                    if kind in {"catch-up", "weekday", "technical-events"}
-                    else datetime.fromisoformat(raw_cutoff)
-                )
                 try:
+                    report = self._report(source)
+                    kind = kinds.get(report.get("workflow", ""))
+                    if kind is None:
+                        continue
+                    raw_cutoff = report["parameters"]["as_of"]
+                    cutoff = (
+                        date.fromisoformat(raw_cutoff)
+                        if kind in {"catch-up", "weekday", "technical-events"}
+                        else datetime.fromisoformat(raw_cutoff)
+                    )
                     read_scenario_source(
                         kind,
                         source.run_id,
@@ -345,16 +363,17 @@ class DesktopAPI:
                         self._research,
                         calendar=self._calendar,
                     )
-                except ValueError:
+                    symbols = ", ".join(
+                        self._research.get_snapshot(identity).symbol
+                        for identity in source.snapshot_ids
+                    )
+                except (ValueError, KeyError, TypeError):
                     continue
                 studies.append(
                     {
                         "run_id": str(source.run_id),
                         "kind": kind,
-                        "symbol": ", ".join(
-                            self._research.get_snapshot(identity).symbol
-                            for identity in source.snapshot_ids
-                        ),
+                        "symbol": symbols,
                         "as_of": cutoff.isoformat(),
                         "mode": report["mode"],
                     }
@@ -381,6 +400,175 @@ class DesktopAPI:
         except Exception as error:
             return _error(error)
 
+    def _disclosure_input(self, ref: ArtifactRef) -> dict[str, Any]:
+        if ref.size > 16 * 1024 * 1024:
+            raise ValueError("disclosure evidence size limit")
+        source, _ = read_disclosure_evidence(ref, BoundedDisclosureArtifacts(self._artifacts))
+        issuer = ", ".join(source.issuer_labels)
+        return {
+            "ref": asdict(ref),
+            "disclosure_id": source.disclosure_id,
+            "issuer_ref": source.issuer_path,
+            "title": f"{issuer} · {source.fiscal_year} {source.period_label}",
+            "published_at": source.published_at,
+            "reported_local_time": source.reported_local_time,
+        }
+
+    def verify_disclosure_input(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            ref = artifact_ref(require_fields(payload, {"ref"})["ref"])
+            record = self._disclosure_input(ref)
+            self._disclosure_catalog.add(ref)
+            return {"ok": True, "data": record}
+        except Exception as error:
+            return _error(error)
+
+    def import_disclosure_input(self, payload: object) -> dict[str, Any]:
+        try:
+            document = require_fields(payload, {"disclosure_id", "content_base64"})
+            identity = document["disclosure_id"]
+            content = require_string(document["content_base64"])
+            if (
+                type(identity) is not int
+                or not 0 < identity <= 2147483647
+                or len(content) > 4 * ((KAP_MAX_BYTES + 2) // 3)
+            ):
+                raise ValueError("invalid disclosure ID or file size")
+            imported = import_disclosure(
+                b64decode(content, validate=True), identity, datetime.now(UTC), self._artifacts
+            )
+            record = self._disclosure_input(imported.evidence)
+            self._disclosure_catalog.add(imported.evidence)
+            return {"ok": True, "data": record}
+        except Exception as error:
+            return _error(error)
+
+    def retain_issuer_manifest(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            manifest = canonical_json(require_fields(payload, {"manifest"})["manifest"])
+            load_issuer_transcription(manifest, BoundedDisclosureArtifacts(self._artifacts))
+            ref = self._artifacts.put(manifest)
+            return {"ok": True, "data": {"ref": asdict(ref)}}
+        except Exception as error:
+            return _error(error)
+
+    def get_disclosure_catalog(self) -> dict[str, Any]:
+        try:
+            records: dict[str, dict[str, Any]] = {}
+            bundles: list[dict[str, Any]] = []
+            seen: set[str] = set()
+            saved_requests: set[bytes] = set()
+            limit = 64
+            report_budget = 32 * 1024 * 1024
+            truncated = False
+
+            def add_input(ref: ArtifactRef) -> None:
+                nonlocal truncated
+                if ref.digest in seen:
+                    return
+                if len(seen) >= limit:
+                    truncated = True
+                    return
+                seen.add(ref.digest)
+                with suppress(ValueError, KeyError, TypeError):
+                    records[ref.digest] = self._disclosure_input(ref)
+
+            def add_bundle(identity: str, request: DisclosureReactionRequest, symbol: str) -> None:
+                nonlocal truncated
+                for ref in request.disclosure_refs:
+                    add_input(ref)
+                value = request.to_dict()
+                key = canonical_json(value)
+                if key in saved_requests or any(
+                    ref.digest not in records for ref in request.disclosure_refs
+                ):
+                    return
+                if len(bundles) == 8:
+                    truncated = True
+                    return
+                saved_requests.add(key)
+                summary = f"{len(request.disclosure_refs)} disclosures"
+                if request.issuer_evidence:
+                    summary += f" · {len(request.issuer_evidence)} issuer attachments"
+                bundles.append(
+                    {
+                        "run_id": identity,
+                        "label": f"{symbol} · {request.as_of.date()} · {summary}",
+                        "request": value,
+                    }
+                )
+
+            for ref in self._disclosure_catalog.recent(limit + 1):
+                add_input(ref)
+            for row in self._catalog.runs():
+                if row["kind"] != "disclosure-reaction" or row["state"] != "HUMAN_REVIEW_PENDING":
+                    continue
+                with suppress(ValueError, KeyError, TypeError):
+                    run = self._lifecycle.get(_uuid(row["run_id"]))
+                    if run.configuration.size > 65536:
+                        continue
+                    config = read_json(self._artifacts.read(run.configuration))
+                    if not isinstance(config, dict) or config.get("workflow") != run.policy.name:
+                        continue
+                    request = DisclosureReactionRequest.from_dict(config["request"])
+                    symbol = self._research.get_snapshot(request.snapshot_ids[0]).symbol
+                    add_bundle(str(run.run_id), request, symbol)
+            studies = self._catalog.studies()
+            truncated |= len(studies) == 100
+            for source in studies:
+                if source.report.size > report_budget:
+                    truncated = True
+                    continue
+                report_budget -= source.report.size
+                try:
+                    report = self._report(source)
+                    if report.get("workflow") != "disclosure_price_reaction_event_study":
+                        continue
+                    raw_cutoff = report["parameters"]["as_of"]
+                    cutoff = datetime.fromisoformat(raw_cutoff)
+                    descriptive = report["mode"] != "strict"
+                    read_scenario_source(
+                        "disclosure-reaction",
+                        source.run_id,
+                        cutoff,
+                        descriptive,
+                        self._artifacts,
+                        self._research,
+                        calendar=self._calendar,
+                    )
+                    refs = tuple(artifact_ref(row["evidence"]) for row in report["disclosures"])
+                    for ref in refs:
+                        add_input(ref)
+                    request = DisclosureReactionRequest.from_dict(
+                        {
+                            "snapshot_ids": list(map(str, source.snapshot_ids)),
+                            "disclosure_refs": [asdict(ref) for ref in refs],
+                            "issuer_evidence": [],
+                            "parameters": {
+                                "as_of": cutoff.isoformat(),
+                                "assumptions": report["assumptions"],
+                                "compare_issuer_periods": False,
+                            },
+                            "descriptive": descriptive,
+                        }
+                    )
+                    add_bundle(str(source.run_id), request, report["parameters"]["symbol"])
+                except (ValueError, KeyError, TypeError):
+                    # Retained inputs remain selectable when a historical run is ineligible.
+                    continue
+            return {
+                "ok": True,
+                "data": {
+                    "bundles": bundles,
+                    "records": list(records.values()),
+                    "truncated": truncated,
+                },
+            }
+        except Exception as error:
+            return _error(error)
+
     def _report(self, source: CompletedRun) -> dict[str, Any]:
         if source.report.size > 16 * 1024 * 1024:
             raise ValueError("source report size limit")
@@ -395,6 +583,7 @@ class DesktopAPI:
             "weekday_analysis": inspect_weekday_analysis,
             "technical_analysis": inspect_technical_analysis,
             "catchup_analysis": inspect_catchup_analysis,
+            "disclosure_reaction_analysis": inspect_disclosure_reaction_analysis,
         }
         if run.policy.name in originated:
             inspect = originated[run.policy.name]
@@ -443,6 +632,8 @@ class DesktopAPI:
                 html = render_scenario_report(view, study_kind="technical-events")
             elif policy == "catchup_analysis":
                 html = render_scenario_report(view, study_kind="catch-up")
+            elif policy == "disclosure_reaction_analysis":
+                html = render_scenario_report(view, study_kind="disclosure-reaction")
             else:
                 html = render_scenario_report(view)
             return {
@@ -617,7 +808,7 @@ class DesktopAPI:
             attempt = _uuid(document["attempt_id"])
             symbol = require_string(document["symbol"])
             if re.fullmatch(r"[A-Z0-9]{2,12}\.IS", symbol) is None:
-                raise ValueError("BIST equity alias required")
+                raise ValueError("BIST price alias required")
             start, end = _date(document["start"]), _date(document["end"])
             self._calendar.sessions(start, end)
             with self._capture_lock:
@@ -628,10 +819,12 @@ class DesktopAPI:
                         symbol,
                         start.isoformat(),
                         end.isoformat(),
-                    ):
+                    ) or (symbol == "XU100.IS" and projection["price_unit"] != "index-points"):
                         raise PublicationConflict("capture attempt conflict")
                 else:
-                    _, result = acquire_selected_price(symbol, start, end, calendar=self._calendar)
+                    _, result = acquire_selected_price(
+                        symbol, start, end, index=symbol == "XU100.IS", calendar=self._calendar
+                    )
                     if result.capture is None and not any(a.capture for a in result.attempts):
                         raise ProviderError("no source capture", retryable=True)
                     saved = publish_acquisition(attempt, result, self._artifacts, self._research)
@@ -673,11 +866,17 @@ class DesktopAPI:
             return _error(error)
 
     def start_catchup(self, payload: object) -> dict[str, Any]:
+        return self._start_durable_study(payload, "catch-up")
+
+    def start_disclosure_reaction(self, payload: object) -> dict[str, Any]:
+        return self._start_durable_study(payload, "disclosure-reaction")
+
+    def _start_durable_study(self, payload: object, kind: str) -> dict[str, Any]:
         try:
             _bounded_json(payload)
             document = require_fields(payload, {"attempt_id", "request"})
             operation = self._study_operations.register(
-                _uuid(document["attempt_id"]), "catch-up", document["request"], None
+                _uuid(document["attempt_id"]), kind, document["request"], None
             )
             run = self._study_operations.execute(operation.operation_id)
             response = self.inspect_run(str(run.run_id))
@@ -774,6 +973,10 @@ class DesktopAPI:
                         ]
             if result.get("workflow") == "sector_catchup_price_event_study":
                 context["result"]["reference_definition"] = result.get("reference_definition")
+                context["adjudication"] = view.get("adjudication")
+            if result.get("workflow") == "disclosure_price_reaction_event_study":
+                context["result"]["horizon_summaries"] = result.get("horizon_summaries")
+                context["result"]["disclosure_count"] = len(result["disclosures"])
                 context["adjudication"] = view.get("adjudication")
         return context
 

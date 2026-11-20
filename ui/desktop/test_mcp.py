@@ -27,7 +27,7 @@ from harns.storage.sqlite_research import SQLiteResearchStore
 
 
 MEASUREMENT_TOOLS = {"get_measurement_catalog", "get_measurement_summaries"}
-TOOLS = {"get_workspace", "capture_prices", "quarantine_prices", "start_weekday", "start_technical", "start_catchup", "review_scenario", "inspect_run", *MEASUREMENT_TOOLS}
+TOOLS = {"get_workspace", "get_disclosure_catalog", "capture_prices", "quarantine_prices", "start_weekday", "start_technical", "start_catchup", "start_disclosure_reaction", "review_scenario", "inspect_run", *MEASUREMENT_TOOLS}
 
 
 def weekday_request(workspace: Path, symbol: str = "SYN.IS") -> WeekdayRequest:
@@ -79,7 +79,7 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual({tool.name for tool in result.tools}, TOOLS)
             for tool in result.tools:
                 self.assertFalse(tool.input_schema["additionalProperties"])
-                if tool.name in MEASUREMENT_TOOLS:
+                if tool.name in MEASUREMENT_TOOLS | {"get_disclosure_catalog"}:
                     self.assertTrue(tool.annotations.read_only_hint)
                     self.assertTrue(tool.annotations.idempotent_hint)
 
@@ -93,6 +93,9 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(data["studies"], [])
             self.assertEqual(data["runs"], [])
             self.assertTrue(data["runtime"]["local"])
+            disclosures = await client.call_tool("get_disclosure_catalog", {})
+            self.assertFalse(disclosures.is_error)
+            self.assertEqual(disclosures.structured_content["data"], {"bundles": [], "records": [], "truncated": False})
 
     async def test_unknown_capabilities_and_extra_arguments_are_rejected(self):
         async with self.connection() as client:

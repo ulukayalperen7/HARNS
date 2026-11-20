@@ -59,6 +59,11 @@ transaction preserves existing operation and signal rows, chat origins, ordering
 indexes, foreign keys and immutability triggers. Schema files for migrations 1–3
 keep their pinned bytes and checksums.
 
+Migration 5 admits disclosure reaction operations and indexes explicitly added KAP
+evidence references in `desktop_disclosure_inputs`. The artifact store retains the
+original HTML and parsed evidence. The transaction preserves existing operations,
+signals, chat origins and migration 1–4 checksums.
+
 ## Desktop presentation
 
 The React/TypeScript interface and native launcher live under `ui/`. Python owns the
