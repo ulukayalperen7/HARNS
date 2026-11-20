@@ -99,4 +99,4 @@ def test_large_measurements_require_inspection_instead_of_overflowing_selected_c
     assert record["summary_preview_limit"] == 0
     assert record["summary_preview"] == []
     inspected = api._chat_tool("inspect_run", {"run_id": identity})
-    assert inspected["summary_preview"] == summaries[:12]  # type: ignore[index]
+    assert inspected["summary_preview"] == summaries[:12]

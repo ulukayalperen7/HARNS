@@ -241,3 +241,186 @@ def test_ollama_omits_mlx_chat_template_setting(
     LocalChat().chat(request(runtime="ollama"))
     body: Any = server[1][1]
     assert "chat_template_kwargs" not in body
+
+
+class StudyScope:
+    tools: list[dict[str, Any]] = [
+        {
+            "type": "function",
+            "function": {
+                "name": "analyze_weekday",
+                "description": "Run the pinned weekday study.",
+                "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+            },
+        }
+    ]
+    context: dict[str, object] = {
+        "available": True,
+        "kind": "weekday",
+        "snapshot_id": "pinned-source",
+    }
+
+    def __init__(self) -> None:
+        self.calls: list[object] = []
+        self.output: dict[str, Any] = {"status": "RETAINED", "run": {"run_id": "actual-run"}}
+
+    def dispatch(self, name: str, arguments: dict[str, object]) -> dict[str, Any]:
+        self.calls.append((name, arguments))
+        return self.output
+
+
+def test_pinned_scope_enables_only_its_action_and_capability_catalog(
+    server: tuple[list[object], list[object]],
+) -> None:
+    scope, created = StudyScope(), []
+
+    def factory(*args: Any) -> StudyScope:
+        created.append(args)
+        return scope
+
+    calls = [tool("get_capabilities"), {**tool("analyze_weekday"), "id": "call_2"}]
+    server[0].extend([response(None, calls), response()])
+    answer = LocalChat(lambda *_: {}, study_factory=factory).chat(request(study={"pinned": True}))
+    assert len(created) == 1 and created[0][0] == {"pinned": True}
+    assert scope.calls == [("analyze_weekday", {})]
+    assert answer["cited_run_ids"] == ["actual-run"]
+    activity: Any = answer["tool_calls"]
+    catalog = activity[0]["result"]
+    assert {entry["name"] for entry in catalog["tools"]} == {
+        "get_workspace",
+        "inspect_run",
+        "get_capabilities",
+        "analyze_weekday",
+    }
+    assert catalog["study"] == scope.context
+    body: Any = server[1][1]
+    assert [message["role"] for message in body["messages"]].count("system") == 1
+    assert body["messages"][0]["role"] == "system"
+    assert "pinned-source" in body["messages"][0]["content"]
+    assert "Do not provide investment advice" in body["messages"][0]["content"]
+
+
+@pytest.mark.parametrize(
+    "name,args",
+    [
+        ("analyze_technical", "{}"),
+        ("analyze_weekday", '{"attempt_id":"forged"}'),
+        ("analyze_weekday", '{"descriptive":true}'),
+    ],
+)
+def test_invalid_sibling_rejects_whole_action_batch(
+    server: tuple[list[object], list[object]],
+    name: str,
+    args: str,
+) -> None:
+    scope = StudyScope()
+    server[0].append(
+        response(None, [tool("analyze_weekday"), {**tool(name, args), "id": "call_2"}])
+    )
+    with pytest.raises(ValueError):
+        LocalChat(lambda *_: {}, study_factory=lambda *_: scope).chat(request())
+    assert scope.calls == []
+
+
+def test_scope_free_catalog_has_no_calculation_and_lists_prerequisites(
+    server: tuple[list[object], list[object]],
+) -> None:
+    server[0].extend([response(None, [tool("get_capabilities")]), response()])
+    answer = LocalChat(lambda *_: {}).chat(request())
+    activity: Any = answer["tool_calls"]
+    assert {entry["scope"] for entry in activity[0]["result"]["tools"]} == {"read"}
+    assert activity[0]["result"]["study"]["available"] is False
+    assert activity[0]["result"]["study"]["prerequisites"]
+
+
+def test_study_payload_without_factory_is_rejected_before_network() -> None:
+    with pytest.raises(ValueError, match="study"):
+        LocalChat().chat(request(study={"kind": "weekday"}))
+
+
+@pytest.mark.parametrize("status", ["UNVERIFIED", "NEEDS_RECONCILIATION", "PREPARED"])
+def test_uncertain_study_receipt_does_not_create_a_citation(
+    server: tuple[list[object], list[object]],
+    status: str,
+) -> None:
+    scope = StudyScope()
+    scope.output["status"] = status
+    scope.output["error"] = {"code": "uncertain", "message": "Check same operation."}
+    server[0].extend([response(None, [tool("analyze_weekday")]), response()])
+    answer = LocalChat(lambda *_: {}, study_factory=lambda *_: scope).chat(request())
+    assert answer["cited_run_ids"] == []
+    activity: Any = answer["tool_calls"]
+    assert activity[0]["result"] == scope.output
+
+
+def test_stop_during_action_prevents_following_tools(
+    server: tuple[list[object], list[object]],
+) -> None:
+    from harns.application.local_chat import ChatCancellation
+
+    token, scope = ChatCancellation(), StudyScope()
+
+    def dispatch(name: str, arguments: dict[str, object]) -> dict[str, Any]:
+        scope.calls.append((name, arguments))
+        token.cancel()
+        return scope.output
+
+    scope.dispatch = dispatch  # type: ignore[method-assign]
+    server[0].append(
+        response(None, [tool("analyze_weekday"), {**tool("get_workspace"), "id": "call_2"}])
+    )
+
+    def read(*_: Any) -> object:
+        pytest.fail("Read after Stop must not dispatch")
+
+    with pytest.raises(ValueError, match="cancelled"):
+        LocalChat(read, study_factory=lambda *_: scope).chat(request(), cancellation=token)
+    assert scope.calls == [("analyze_weekday", {})]
+
+
+def test_cancellation_dispatch_linearizes_short_admission() -> None:
+    from harns.application.local_chat import ChatCancellation
+
+    token = ChatCancellation()
+    assert token.dispatch(lambda: "admitted") == "admitted"
+    token.cancel()
+    called: list[bool] = []
+    with pytest.raises(ValueError, match="cancelled"):
+        token.dispatch(lambda: called.append(True))
+    assert called == []
+
+
+def test_cancel_waits_only_for_admitted_short_signal() -> None:
+    from harns.application.local_chat import ChatCancellation
+
+    token = ChatCancellation()
+    entered, release, cancelled = threading.Event(), threading.Event(), threading.Event()
+    outputs: list[str] = []
+
+    def signal() -> str:
+        entered.set()
+        assert release.wait(2)
+        return "durably-dispatched"
+
+    dispatch = threading.Thread(target=lambda: outputs.append(token.dispatch(signal)))
+
+    def stop() -> None:
+        token.cancel()
+        cancelled.set()
+
+    cancel = threading.Thread(target=stop)
+    try:
+        dispatch.start()
+        assert entered.wait(1)
+        cancel.start()
+        assert not cancelled.wait(0.02)
+        release.set()
+        dispatch.join(1)
+        cancel.join(1)
+        assert outputs == ["durably-dispatched"]
+        assert cancelled.is_set() and token.cancelled
+    finally:
+        release.set()
+        dispatch.join(1)
+        if cancel.ident is not None:
+            cancel.join(1)

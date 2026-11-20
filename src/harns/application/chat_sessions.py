@@ -18,6 +18,7 @@ class ChatSessions:
         self._lock = Lock()
         self._identity: UUID | None = None
         self._events: list[dict[str, Any]] = []
+        self._operations: dict[str, dict[str, Any]] = {}
         self._size = 0
         self._active = False
         self._stop_requested = False
@@ -31,6 +32,7 @@ class ChatSessions:
             submitted = deepcopy(payload)
             self._identity = identity
             self._events = []
+            self._operations = {}
             self._size = 0
             self._active = True
             self._stop_requested = False
@@ -58,8 +60,22 @@ class ChatSessions:
     def _generate(self, payload: object, cancellation: ChatCancellation) -> None:
         def emit(event: dict[str, object]) -> None:
             with self._lock:
+                if event.get("type") == "operation":
+                    operation = deepcopy(event.get("operation"))
+                    if (
+                        not isinstance(operation, dict)
+                        or len(json.dumps(operation, allow_nan=False).encode()) > 131072
+                    ):
+                        raise ValueError("Invalid bounded study operation receipt.")
+                    record = operation.get("operation")
+                    identity = record.get("operation_id") if isinstance(record, dict) else None
+                    if not isinstance(identity, str) or not 1 <= len(identity) <= 128:
+                        raise ValueError("Invalid study operation identity.")
+                    if self._operations and identity not in self._operations:
+                        raise ValueError("Only one study operation is allowed per message.")
+                    self._operations[identity] = operation
                 if not self._stop_requested:
-                    self._append(event)
+                    self._append(deepcopy(event))
 
         try:
             result = self._chat.chat(payload, emit=emit, cancellation=cancellation)
@@ -85,7 +101,10 @@ class ChatSessions:
             self._require(identity)
             events, self._events = self._events, []
             self._size = 0
-            return {"events": events, "active": self._active}
+            result: dict[str, Any] = {"events": events, "active": self._active}
+            if self._operations:
+                result["operations"] = deepcopy(list(self._operations.values()))
+            return result
 
     def cancel(self, identity: UUID) -> dict[str, object]:
         with self._lock:
