@@ -1,6 +1,7 @@
 """Real loopback SSE boundaries, tool assembly, failure, and cancellation."""
 
 import json
+import socket
 import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -193,10 +194,15 @@ def test_invalid_or_truncated_stream_never_succeeds(
 
 
 @pytest.mark.parametrize("before_headers", [False, True])
+@pytest.mark.parametrize("shutdown_wakes_reader", [False, True])
 def test_cancellation_interrupts_socket_promptly(
     stream_server: dict[str, Any],
     before_headers: bool,
+    shutdown_wakes_reader: bool,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    if not shutdown_wakes_reader:
+        monkeypatch.setattr(socket.socket, "shutdown", lambda self, how: None)
     state = stream_server
     state["hold_headers"] = before_headers
     state["streams"] = [[chunk({"content": "partial"}), state["release"]]]
@@ -254,3 +260,53 @@ def test_unapproved_stream_tool_never_emits_activity_or_dispatches(
     with pytest.raises(ValueError):
         LocalChat(dispatch).chat(REQUEST, emit=events.append)
     assert events == [{"type": "reset"}]
+
+
+def test_partial_sse_survives_multiple_read_poll_timeouts(stream_server: dict[str, Any]) -> None:
+    raw = chunk({"content": "Still complete"}, "stop")
+    stream_server["streams"] = [[raw[:15], stream_server["release"], raw[15:], b"data: [DONE]\n\n"]]
+    results: list[dict[str, object]] = []
+    failures: list[Exception] = []
+
+    def run() -> None:
+        try:
+            results.append(LocalChat().chat(REQUEST, emit=lambda event: None))
+        except Exception as error:
+            failures.append(error)
+
+    worker = threading.Thread(target=run)
+    worker.start()
+    assert stream_server["entered"].wait(1)
+    assert not stream_server["release"].wait(0.35)
+    assert worker.is_alive()
+    stream_server["release"].set()
+    worker.join(1)
+    assert not worker.is_alive()
+    assert not failures
+    assert results[0]["message"] == "Still complete"
+
+
+def test_cancellable_reader_preserves_socket_ownership_and_io_contract() -> None:
+    receiving, sending = socket.socketpair()
+    retained = receiving.makefile("rb")
+    receiving.settimeout(0.02)
+    reader = local_chat._CancellableReader(receiving, retained, ChatCancellation(), 0.08)
+    try:
+        assert reader.readinto(bytearray()) == 0
+        with pytest.raises(TimeoutError):
+            reader.readinto(bytearray(1))
+        receiving.close()
+        sending.sendall(b"x")
+        target = bytearray(1)
+        assert reader.readinto(target) == 1
+        assert target == b"x"
+        sending.close()
+        assert reader.readinto(target) == 0
+        reader.close()
+        assert retained.closed
+        with pytest.raises(ValueError, match="closed"):
+            reader.readinto(target)
+    finally:
+        reader.close()
+        receiving.close()
+        sending.close()

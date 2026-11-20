@@ -34,7 +34,7 @@ with a nonzero generation UUID. It drains events through the existing native bri
 100 ms intervals; the browser is not given an additional HTTP chat endpoint. There is
 one active stream, with a128-event/4MiB in-memory queue and coalesced text chunks. A stale
 ID cannot read or stop another stream. Stop interrupts the active upstream socket;
-cancellation wins over late completion. Closing the native window cancels its stream.
+cancellation wins over late completion. A100ms raw-read cancellation check keeps Stop responsive when the operating system does not wake a blocked reader on socket shutdown, while preserving the3/90s idle limits. Closing the native window cancels its stream.
 
 Only completed prompt/reply pairs enter subsequent model history. Failed/cancelled
 partial replies stay visibly interrupted and are excluded. Stream events are transient,

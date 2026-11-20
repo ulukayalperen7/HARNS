@@ -27,7 +27,7 @@ Bounded single-session/wider-window requeries retain the April9 gaps for two sam
 affected stocks, with a complete control; provider-versus-SDK cause remains unresolved.
 The inspected2026 partition is chronological OOS, not a certified untouched holdout.
 
-Latest local verification: 1994 tests, mypy over 281 source files and Ruff checks.
+Latest local verification: 1998 tests, mypy over 281 source files and Ruff checks.
 Linux/Windows/PG CI is required on each proposed merge.
 This is implementation evidence, not certification of provider data or course completion.
 

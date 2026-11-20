@@ -1,13 +1,15 @@
 """Bounded, local-only conversation; responses are never approved research."""
 
 import http.client
+import io
 import json
 import re
 import socket
 import threading
+import time
 from collections.abc import Callable
 from contextlib import suppress
-from typing import Any
+from typing import Any, BinaryIO
 
 _PORTS = {"mlx": 18080, "ollama": 11434}
 _LIMIT = 2 * 1024 * 1024
@@ -64,11 +66,9 @@ class ChatCancellation:
         with self._lock:
             self._cancelled = True
             connection = self._connection
-            if connection is not None:
-                if self._socket is not None:
-                    with suppress(OSError):
-                        self._socket.shutdown(socket.SHUT_RDWR)
-                connection.close()
+            if connection is not None and self._socket is not None:
+                with suppress(OSError):
+                    self._socket.shutdown(socket.SHUT_RDWR)
 
     def _attach(self, connection: http.client.HTTPConnection | None) -> None:
         with self._lock:
@@ -87,6 +87,24 @@ class _LocalConnection(http.client.HTTPConnection):
     def __init__(self, port: int, timeout: int, cancellation: ChatCancellation | None) -> None:
         super().__init__("127.0.0.1", port, timeout=timeout)
         self._cancellation = cancellation
+        if cancellation is not None:
+            token = cancellation
+
+            class Response(http.client.HTTPResponse):
+                def __init__(
+                    self,
+                    sock: socket.socket,
+                    debuglevel: int = 0,
+                    method: str | None = None,
+                    url: str | None = None,
+                ) -> None:
+                    super().__init__(sock, debuglevel, method, url)
+                    retained = self.fp
+                    assert retained is not None
+                    sock.settimeout(0.1)
+                    self.fp = io.BufferedReader(_CancellableReader(sock, retained, token, timeout))
+
+            self.response_class = Response
 
     def connect(self) -> None:
         if self._cancellation is not None:
@@ -94,6 +112,48 @@ class _LocalConnection(http.client.HTTPConnection):
         super().connect()
         if self._cancellation is not None:
             self._cancellation._attach(self)
+
+
+class _CancellableReader(io.RawIOBase):
+    """Poll cancellation below buffering, preserving partial HTTP/SSE reads."""
+
+    def __init__(
+        self,
+        sock: socket.socket,
+        retained: BinaryIO,
+        cancellation: ChatCancellation,
+        timeout: float,
+    ) -> None:
+        super().__init__()
+        self._socket = sock
+        # The standard makefile keeps the socket alive after HTTP/1.0 detaches it.
+        self._retained = retained
+        self._cancellation = cancellation
+        self._timeout = timeout
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer: Any) -> int:
+        if self.closed:
+            raise ValueError("Read from closed local model connection.")
+        if not len(buffer):
+            return 0
+        deadline = time.monotonic() + self._timeout
+        while True:
+            self._cancellation._check()
+            try:
+                return self._socket.recv_into(buffer)
+            except TimeoutError:
+                self._cancellation._check()
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("The local model response timed out.") from None
+
+    def close(self) -> None:
+        try:
+            self._retained.close()
+        finally:
+            super().close()
 
 
 def _object(value: object, keys: set[str]) -> dict[str, Any]:
@@ -138,6 +198,7 @@ class LocalChat:
         cancellation: ChatCancellation | None = None,
     ) -> dict[str, Any]:
         connection = _LocalConnection(_PORTS[runtime], 3 if body is None else 90, cancellation)
+        response: http.client.HTTPResponse | None = None
         try:
             if cancellation is not None:
                 cancellation._check()
@@ -169,6 +230,8 @@ class LocalChat:
         except (UnicodeError, json.JSONDecodeError) as exc:
             raise ValueError("The local model server returned invalid JSON.") from exc
         finally:
+            if response is not None:
+                response.close()
             if cancellation is not None:
                 cancellation._attach(None)
             connection.close()
@@ -313,6 +376,7 @@ class LocalChat:
         cancellation: ChatCancellation,
     ) -> dict[str, Any]:
         connection = _LocalConnection(_PORTS[runtime], 90, cancellation)
+        response: http.client.HTTPResponse | None = None
         content: list[str] = []
         calls: dict[int, dict[str, Any]] = {}
         finished: str | None = None
@@ -454,6 +518,8 @@ class LocalChat:
         except (UnicodeError, json.JSONDecodeError) as exc:
             raise ValueError("The local model stream returned invalid data.") from exc
         finally:
+            if response is not None:
+                response.close()
             cancellation._attach(None)
             connection.close()
 
