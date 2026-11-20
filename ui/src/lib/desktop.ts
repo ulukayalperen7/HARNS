@@ -4,6 +4,41 @@ export type DesktopEnvelope<T> = { ok: true; data: T } | { ok: false; error: { c
 export type WorkspacePage = "sources" | "study" | "history" | "workspace"
 export type ScenarioKind = "catch-up" | "weekday" | "technical-events" | "disclosure-reaction" | "fx-stock"
 export type Snapshot = { snapshot_id: string; symbol: string; start: string; end_exclusive: string; row_count: number; rejected: boolean; diagnostics: { code: string; severity: string; session_date: string | null }[]; quarantine_available: boolean; parent_snapshot_id: string | null; provider: string | null; source: string | null; fetched_at: string | null }
+export type Asset = { symbol: string; sector_label: string }
+export type AssetCatalog = { assets: Asset[]; selection_semantics: string }
+export type AssetStudy = { run_id: string; snapshot_id: string; kind: ScenarioKind; assessment: string | null; as_of: string }
+export type AssetSources = { snapshots: Snapshot[]; studies: AssetStudy[]; snapshot_limit: number; study_scan_limit: number }
+export type AssetRange = { start: string; as_of: string }
+export type AssetHistoryRequest = AssetRange & { snapshot_id: string; compare_snapshot_id: string | null }
+export type AssetHistoryRow = {
+  date: string
+  open: string | null
+  high: string | null
+  low: string | null
+  close: string | null
+  volume: string | null
+  bb_lower: string | null
+  bb_middle: string | null
+  bb_upper: string | null
+  comparison_close: string | null
+}
+export type AssetHistory = AssetRange & {
+  snapshot: Snapshot
+  comparison: Snapshot | null
+  currency: string
+  price_unit: string
+  volume_unit: string | null
+  basis: string
+  calendar_id: string
+  calendar_digest: string
+  calendar_origin: "retained" | "installed"
+  comparison_calendar_origin: "retained" | "installed" | null
+  study_calendar_matches: boolean
+  point_in_time_eligible: boolean
+  rows: AssetHistoryRow[]
+  missing_sessions: number
+  comparison_missing_sessions: number | null
+}
 export type StoredStudy = { run_id: string; kind: ScenarioKind; symbol: string; as_of: string; mode: string }
 export type StoredRun = { run_id: string; created_at: string; state: string; assessment: string | null; policy: string; kind: ScenarioKind | null }
 export type Workspace = { snapshots: Snapshot[]; studies: StoredStudy[]; runs: StoredRun[]; runtime: { local: true; model_connected: boolean } }
@@ -108,6 +143,9 @@ export interface DesktopBridge {
   cancel_chat_stream(payload: { stream_id: string }): Promise<DesktopEnvelope<{ stream_id: string }>>
   start_local_model(): Promise<DesktopEnvelope<ChatStatus>>
   get_workspace(): Promise<DesktopEnvelope<Workspace>>
+  get_asset_catalog(): Promise<DesktopEnvelope<AssetCatalog>>
+  get_asset_sources(payload: { symbol: string }): Promise<DesktopEnvelope<AssetSources>>
+  get_asset_history(payload: AssetHistoryRequest): Promise<DesktopEnvelope<AssetHistory>>
   start_weekday(payload: { attempt_id: string; request: WeekdayRequest }): Promise<DesktopEnvelope<ResearchReport>>
   start_technical(payload: { attempt_id: string; request: TechnicalRequest }): Promise<DesktopEnvelope<ResearchReport>>
   inspect_run(run_id: string): Promise<DesktopEnvelope<ResearchReport>>

@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from "react"
-import { Database, FlaskConical, History, Menu, MessageSquare, Settings, X } from "lucide-react"
+import { ChartNoAxesCombined, Database, FlaskConical, History, Menu, MessageSquare, Settings, X } from "lucide-react"
 import { BrandMark } from "@/components/brand-mark"
 import { LocalResearchPanel } from "@/components/local-research"
 import { ChatPanel } from "@/components/chat-panel"
+import { MarketsWorkspace } from "@/components/markets-workspace"
 import { addEvidence, retainStudyResult } from "@/lib/workspace-state"
-import type { SelectedEvidence, StudyHandoff, StudyResult } from "@/lib/research-workspace"
+import { snapshotEvidence } from "@/lib/research-handoff"
+import type { AssetRange, Snapshot, WorkspacePage } from "@/lib/desktop"
+import type { AssetAction, SelectedEvidence, StudyHandoff, StudyResult } from "@/lib/research-workspace"
 
-type Page = "chat" | "sources" | "study" | "history" | "workspace"
+type Page = "markets" | "chat" | WorkspacePage
 const navigation = [
+  { id: "markets", label: "Markets", icon: ChartNoAxesCombined },
   { id: "chat", label: "Chat", icon: MessageSquare },
   { id: "sources", label: "Sources", icon: Database },
   { id: "study", label: "New study", icon: FlaskConical },
@@ -16,26 +20,23 @@ const navigation = [
 ] as const
 
 function App() {
-  const [page, setPage] = useState<Page>("chat")
-  const [researchPage, setResearchPage] = useState<Exclude<Page, "chat">>("sources")
+  const [page, setPage] = useState<Page>("markets")
+  const [researchPage, setResearchPage] = useState<WorkspacePage>("sources")
   const [menuOpen, setMenuOpen] = useState(false)
   const [selectedEvidence, setSelectedEvidence] = useState<SelectedEvidence[]>([])
   const [contextError, setContextError] = useState("")
   const [studyHandoff, setStudyHandoff] = useState<StudyHandoff | null>(null)
   const [studyResults, setStudyResults] = useState<StudyResult[]>([])
   const [requestedRunId, setRequestedRunId] = useState<string | null>(null)
+  const [assetAction, setAssetAction] = useState<AssetAction | null>(null)
   const content = useRef<HTMLElement>(null)
   const menuToggle = useRef<HTMLButtonElement>(null)
   const active = navigation.find(item => item.id === page)!
-  useEffect(() => {
-    document.documentElement.dataset.theme = "light"
-    document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", "light")
-  }, [])
   useEffect(() => { content.current?.scrollTo({ top: 0 }) }, [page])
   useEffect(() => {
     const closeMenu = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && !event.altKey) {
-        const target: Page | undefined = ({"1": "chat", "2": "sources", "3": "study", "4": "history", ",": "workspace"} as Record<string, Page>)[event.key]
+        const target: Page | undefined = ({"0": "markets", "1": "chat", "2": "sources", "3": "study", "4": "history", ",": "workspace"} as Record<string, Page>)[event.key]
         if (target) { event.preventDefault(); navigate(target); return }
       }
       if (event.key === "Escape" && menuOpen) {
@@ -46,10 +47,11 @@ function App() {
     window.addEventListener("keydown", closeMenu)
     return () => window.removeEventListener("keydown", closeMenu)
   }, [menuOpen])
-  function navigate(destination: Page) {
+  function navigate(destination: Page, action: AssetAction | null = null) {
+    setAssetAction(action)
     setPage(destination)
     if (destination !== "history") setRequestedRunId(null)
-    if (destination !== "chat") setResearchPage(destination)
+    if (destination !== "chat" && destination !== "markets") setResearchPage(destination)
     setMenuOpen(false)
     requestAnimationFrame(() => content.current?.focus({ preventScroll: true }))
   }
@@ -66,6 +68,13 @@ function App() {
   function startStudy(handoff: StudyHandoff) {
     setStudyHandoff(structuredClone(handoff))
     navigate("study")
+  }
+  function captureAsset(symbol: string) {
+    navigate("sources", { id: crypto.randomUUID(), kind: "capture", symbol })
+  }
+  function studyAsset(snapshot: Snapshot, range: AssetRange) {
+    setStudyHandoff(null)
+    navigate("study", { id: crypto.randomUUID(), kind: "study", snapshot, range })
   }
   function recordStudy(result: StudyResult) {
     setStudyResults(current => retainStudyResult(current, result))
@@ -88,11 +97,14 @@ function App() {
 
       </header>
       <main id="research-content" ref={content} tabIndex={-1} className="research-content">
+        <div hidden={page !== "markets"}>
+          <MarketsWorkspace active={page === "markets"} onCapture={captureAsset} onStudy={studyAsset} onDiscuss={snapshot => discuss(snapshotEvidence(snapshot))} onOpenRun={openRun} />
+        </div>
         <div className="chat-view" hidden={page !== "chat"}>
           {contextError && <p role="alert" className="notice is-error">{contextError}</p>}
           <ChatPanel selectedEvidence={selectedEvidence} onRemoveEvidence={(kind, id) => { setSelectedEvidence(current => current.filter(item => item.kind !== kind || item.id !== id)); setContextError("") }} onOpenRun={openRun} onDiscussResult={result => discuss({ kind: "run", id: result.report.view.run.run_id, label: `${result.kind === "technical" ? "Technical" : "Weekday"} · ${result.report.view.run.run_id.slice(0, 8)}` })} onStartStudy={startStudy} studyResults={studyResults} />
         </div>
-        <div hidden={page === "chat"}><LocalResearchPanel page={researchPage} onNavigate={navigate} onDiscuss={discuss} studyHandoff={studyHandoff} onStudyResult={recordStudy} requestedRunId={requestedRunId} /></div>
+        <div hidden={page === "chat" || page === "markets"}><LocalResearchPanel page={researchPage} onNavigate={navigate} onDiscuss={discuss} studyHandoff={studyHandoff} onStudyResult={recordStudy} requestedRunId={requestedRunId} assetAction={assetAction} /></div>
       </main>
     </div>
   </div>

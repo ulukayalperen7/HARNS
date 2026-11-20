@@ -46,6 +46,9 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
     assert (tmp_path / "new-workspace" / "artifacts").is_dir()
     assert {name for name in dir(api) if not name.startswith("_")} == {
         "get_workspace",
+        "get_asset_catalog",
+        "get_asset_sources",
+        "get_asset_history",
         "start_weekday",
         "start_technical",
         "get_chat_status",

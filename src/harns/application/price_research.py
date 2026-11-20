@@ -38,7 +38,13 @@ def read_retained_calendar(artifacts: ArtifactStore, reference: object) -> Marke
     if ref.size > 65536:
         raise ValueError("retained calendar size limit")
     payload = artifacts.read(ref)
-    value = read_json(payload)
+    calendar = parse_retained_calendar(read_json(payload), ref.digest)
+    if len(payload) != ref.size or canonical_json(calendar.to_dict()) != payload:
+        raise ValueError("retained calendar differs from pinned artifact")
+    return calendar
+
+
+def parse_retained_calendar(value: object, digest: str) -> MarketCalendar:
     if not isinstance(value, dict):
         raise ValueError("retained calendar object required")
 
@@ -72,13 +78,24 @@ def read_retained_calendar(artifacts: ArtifactStore, reference: object) -> Marke
         dates("half_days"),
         tuple(sources),
     )
-    if (
-        len(payload) != ref.size
-        or calendar.digest != ref.digest
-        or canonical_json(calendar.to_dict()) != payload
-    ):
-        raise ValueError("retained calendar differs from pinned artifact")
+    if calendar.digest != digest or canonical_json(calendar.to_dict()) != canonical_json(value):
+        raise ValueError("retained calendar differs from its pinned digest")
     return calendar
+
+
+def read_snapshot_bars(
+    snapshot: SnapshotManifest, artifacts: ArtifactStore
+) -> tuple[PriceBar, ...]:
+    if snapshot.prices is None:
+        return ()
+    bars = decode_prices(artifacts.read(snapshot.prices))
+    if len(bars) != snapshot.row_count or any(
+        bar.instrument_id != snapshot.instrument_id for bar in bars
+    ):
+        raise ValueError("snapshot price identity/count mismatch")
+    if len({bar.session_date for bar in bars}) != len(bars):
+        raise ValueError("duplicate snapshot sessions")
+    return bars
 
 
 def load_price_research(
@@ -121,14 +138,9 @@ def load_price_research(
     observed: tuple[PriceBar, ...] = ()
     diagnostics: tuple[Diagnostic, ...] = ()
     if snapshot.prices is not None:
-        bars = decode_prices(artifacts.read(snapshot.prices))
-        if len(bars) != snapshot.row_count or any(
-            bar.instrument_id != snapshot.instrument_id for bar in bars
-        ):
-            raise ValueError("snapshot price identity/count mismatch")
-        if len({bar.session_date for bar in bars}) != len(bars):
-            raise ValueError("duplicate snapshot sessions")
-        observed = tuple(bar for bar in bars if bar.session_date <= as_of)
+        observed = tuple(
+            bar for bar in read_snapshot_bars(snapshot, artifacts) if bar.session_date <= as_of
+        )
         if any(
             (bar.timezone, bar.currency, bar.basis, bar.price_unit)
             != (details["timezone"], details["currency"], details["basis"], details["price_unit"])

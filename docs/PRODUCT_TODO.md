@@ -2,7 +2,7 @@
 
 > **For agentic workers:** Implement approved work packets using superpowers:executing-plans or superpowers:subagent-driven-development. Keep this checklist current; do not start multiple independent product milestones at once.
 
-**Status:** T01–T06 complete. T07 is next. Later packets retain their source and evaluation gates.
+**Status:** T01–T07 complete. T08 is next. Later packets retain their source and evaluation gates.
 **Goal:** A local research assistant that turns a question into controlled, reproducible financial research with an inspectable result.
 **Architecture:** Reuse the deterministic application services and native bridge. Connect the existing evidence/forms/results journey first, then add durable controlled conversational actions. External MCP shares the same financial authority.
 **Tech stack:** Python, SQLite, React/TypeScript, pywebview, MLX/Ollama, official MCP SDK.
@@ -95,7 +95,7 @@
 
 **Acceptance evidence (2026-11-20):**2143 core tests with real SQLite/PostgreSQL,60 frontend tests and10 desktop tests passed; Ruff/strict mypy/build/lint passed (three existing UI component-export warnings). Scripted loopback model calls publish/reopen actual SQLite studies; malformed sibling calls prevent all dispatch, repeated calls reuse one backend binding and Stop/queue/model failures preserve receipts. Independent review found a leading-zero cost mismatch, fixed with a Decimal-preserving regression. Native Qwen3.5-4B-4bit testing exposed its single-system-message requirement; the adapter combines validated scope with the initial system instruction, covered by regression tests. Native descriptive weekday operation `7c1651c2-ac33-4aed-a46d-6b2b757a8888` retained harness `cc33c747-a4b6-4ed9-916e-628565beaa9d`; descriptive technical operation `d2930ba1-5401-491e-b9b4-d7847b92b621` retained harness `ea10e531-8235-4ba5-a165-f1ae1cab1277` and completed a short model reply/citation-to-report journey. Strict technical operation `e6f4957c-84e9-44fd-923d-7b1cfe9057ee` retained harness `d3e8a432-af9e-495c-89b7-317606423c45` with BLOCKED_BY_DATA_QUALITY; text Stop preserved its card and excluded the partial reply. Reopening discovered all three operations in History. Packaged empty-workspace startup, official-SDK seven-tool MCP checks and DMG integrity passed. UI commit `623ecba`; generated proof/packages stay outside Git.
 
-**Limits:** This is one user-configured action per message; missing financial settings are not inferred from prose. Local model text remains unverified: native testing observed issuer-name hallucination and a long reply could fail its token budget after the study was safely retained. T06 exact measurement retrieval, verified explanations, conversation persistence, fine-tuning and signed/notarized delivery remain open.
+**Limits:** This is one user-configured action per message; missing financial settings are not inferred from prose. Local model text remains unverified: native testing observed issuer-name hallucination and a long reply could fail its token budget after the study was safely retained. Verified explanations, conversation persistence, fine-tuning and signed/notarized delivery remain open.
 
 ### T06 — Retrieve the exact evidence needed for an answer
 
@@ -116,13 +116,18 @@ opened the measurement table through the real desktop API.
 
 ### T07 — Real asset page, history, charts and comparisons
 
-- [ ] Add instrument search/selection for the declared cohort and a compact asset view with source-backed OHLCV/volume, date range, research cutoff and quality markers.
-- [ ] Overlay implemented indicators from deterministic results; show aligned comparison tables/charts and saved scenario-result cards.
-- [ ] Apply the Gated H consistently and support readable system light/dark appearance with semantic status colors; avoid explanatory page banners and fabricated dashboard data.
+- [x] Add instrument search/selection for the declared cohort and a compact asset view with source-backed OHLCV/volume, date range, research cutoff and quality markers.
+- [x] Overlay implemented indicators from deterministic results; show aligned comparison tables/charts and saved scenario-result cards.
+- [x] Apply the Gated H consistently and support readable system light/dark appearance with semantic status colors; avoid explanatory page banners and fabricated dashboard data.
 
 **Reuse:** canonical instrument/universe services, retained snapshots and analytics. Any new chart library needs compatibility/license checks; timestamps, units and adjusted-price semantics come from the source contract.
 **Closes when:** the user opens THYAO/ASELS, selects a retained date range, inspects a real chart and starts/discusses a study on that same pinned source. Empty/stale/rejected/gapped data is visible; graphs do not bridge unavailable research windows or use later bars.
 **Dependencies:** T03,T06. Use screenshots as interaction references, not copied financial content.
+
+**Verification:** Retained THYAO and ASELS captures matched recorded closes and
+preserved a missing scheduled session. The chart applies the selected range to
+both sources and the study form receives the pinned snapshot and exact dates.
+The Markets catalog covers the declared BIST course cohort and daily captures.
 
 ### T08 — Persist conversation and local model settings
 
@@ -202,7 +207,7 @@ opened the measurement table through the real desktop API.
 **Closes when:** a real supported client session executes the bounded research journey and cannot bypass HARNS policy. Official SDK tests alone do not close an individual client profile. Cloud-backed external clients remain separate from the offline course profile.
 **Dependencies:** T04/T05 and the existing MCP adapter; deeper scenarios follow their originators.
 
-**Partial evidence:** [Actual pi1.5.2 validation](MCP_CLIENT_VALIDATION.md) exercises GLM5.2 read/originate/retry/strict/invalid-cutoff behavior and GLM/Luna exact technical-row retrieval through code mode. Client reconnect/uncertain outcome and the other three client profiles remain open. Large direct-report truncation is a client context limitation; T06 selectors remain required.
+**Partial evidence:** [Actual pi1.5.2 validation](MCP_CLIENT_VALIDATION.md) exercises GLM5.2 read/originate/retry/strict/invalid-cutoff behavior and GLM/Luna exact technical-row retrieval through code mode. Client reconnect/uncertain outcome and the other three client profiles remain open. For large reports, use the bounded T06 selectors.
 
 ### T16 — Five-question acceptance and installable course release
 
@@ -225,5 +230,5 @@ opened the measurement table through the real desktop API.
 
 ## Next closure
 
-Implement **T07** next. Saved reports, local chat and MCP can retrieve exact weekday
-and technical summary rows through the T06 selectors.
+Implement **T08** next. Conversations need durable links to the captured sources
+and saved study results available from Markets and History.

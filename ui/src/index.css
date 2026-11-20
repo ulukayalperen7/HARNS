@@ -30,7 +30,7 @@
   --radius-xl: 8px;
 }
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
   --background: #f7f7f8;
   --foreground: #222d2b;
   --card: #ffffff;
@@ -243,3 +243,36 @@ summary { cursor: pointer; }
 .chat-analysis-settings .form-grid { margin-top: 10px; }
 .chat-analysis-settings .consent-field:first-child { margin-top: 0; }
 @media (max-width: 640px) { .chat-analysis-settings { width: calc(100% - 24px); } }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #131b18;
+    --foreground: #e6efe8;
+    --card: #1a2520;
+    --primary: #a3dbc2;
+    --muted: #29382f;
+    --muted-foreground: #afbeb5;
+    --destructive: #ffab9c;
+    --border: #384b40;
+    --positive: #a3dbc2;
+    --negative: #ffab9c;
+    --warning: #e7c08a;
+  }
+  .research-sidebar, .research-toolbar { background: #18231d; }
+  .research-nav-item { color: var(--muted-foreground); }
+  .research-nav-item:hover { background: #26382e; }
+  .research-nav-item[aria-current="page"] { border-color: #435c4e; background: #2c4639; color: var(--primary); }
+  .field input:not([type="checkbox"]), .field select, .field textarea { border-color: var(--border); background: #202f27; }
+  .field input:disabled, .field select:disabled { background: var(--muted); color: var(--muted-foreground); }
+  .action-button, .skip-link { color: #152d22; }
+  .action-button:hover { background: #b4e7d0; }
+  .secondary-button, .chat-composer { border-color: var(--border); }
+  .secondary-button:hover, .data-table tbody tr:hover { background: #273a2f; }
+  .data-table td, .mode-choice[role="group"] > button.is-active { border-color: var(--border); }
+  .data-table tr[aria-selected="true"], .chat-message.is-user, .review-summary { background: #22372b; }
+  .mode-choice[role="group"], .inspector pre, .surface pre, .chat-message-content pre { background: #233229; }
+  .notice, .status-badge { border-color: #54624c; background: #303a29; color: #d1ddbe; }
+  .notice.is-warning, .status-badge.is-warning { border-color: #695839; background: #352b1f; color: var(--warning); }
+  .notice.is-success, .status-badge.is-connected { border-color: #456657; background: #1e372b; color: var(--positive); }
+  .notice.is-error, .status-badge.is-error { border-color: #754b46; background: #422923; color: var(--destructive); }
+}

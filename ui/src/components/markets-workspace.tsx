@@ -1,0 +1,272 @@
+import { useEffect, useState, type FormEvent } from "react"
+import { ArrowRight, ChevronRight, Database, FlaskConical, MessageSquare, Search } from "lucide-react"
+import { AssetHistoryView } from "@/components/asset-history"
+import {
+  desktopError, getDesktopBridge, onDesktopReady, unwrapDesktop,
+  type Asset, type AssetCatalog, type AssetHistory, type AssetHistoryRequest, type AssetRange,
+  type AssetSources, type AssetStudy, type Snapshot,
+} from "@/lib/desktop"
+import "./markets-workspace.css"
+
+type MarketActions = {
+  onCapture: (symbol: string) => void
+  onStudy: (snapshot: Snapshot, range: AssetRange) => void
+  onDiscuss: (snapshot: Snapshot) => void
+  onOpenRun: (runId: string) => void
+}
+type Loaded<T> = { data: T } | { error: string }
+
+function searchText(value: string): string {
+  return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replaceAll("ı", "i")
+}
+
+function inclusiveEnd(snapshot: Snapshot): string {
+  const exclusive = new Date(`${snapshot.end_exclusive}T00:00:00Z`)
+  exclusive.setUTCDate(exclusive.getUTCDate() - 1)
+  return exclusive.toISOString().slice(0, 10)
+}
+
+function snapshotLabel(snapshot: Snapshot): string {
+  return `${snapshot.start} – ${inclusiveEnd(snapshot)} · ${snapshot.snapshot_id.slice(0, 8)}${snapshot.rejected ? " · Rejected" : ""}`
+}
+
+function useSources(symbol: string, active: boolean, refresh: number): Loaded<AssetSources> | null {
+  const [reply, setReply] = useState<{ symbol: string; refresh: number; result: Loaded<AssetSources> } | null>(null)
+  useEffect(() => {
+    if (!active || !symbol) return
+    let live = true
+    async function load() {
+      try {
+        const api = getDesktopBridge()
+        if (typeof api?.get_asset_sources !== "function") throw new Error("Connect the HARNS desktop app to read retained sources.")
+        const data = await unwrapDesktop(api.get_asset_sources({ symbol }))
+        if (live) setReply({ symbol, refresh, result: { data } })
+      } catch (error) {
+        if (live) setReply({ symbol, refresh, result: { error: desktopError(error) } })
+      }
+    }
+    void load()
+    return () => { live = false }
+  }, [symbol, active, refresh])
+  return reply?.symbol === symbol && reply.refresh === refresh ? reply.result : null
+}
+
+export function MarketsWorkspace({ active, ...actions }: { active: boolean } & MarketActions) {
+  const [catalog, setCatalog] = useState<Loaded<AssetCatalog> | null>(null)
+  const [query, setQuery] = useState("")
+  const [symbol, setSymbol] = useState("")
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    let live = true
+    async function load() {
+      try {
+        const api = getDesktopBridge()
+        if (typeof api?.get_asset_catalog !== "function") throw new Error("Open HARNS in the desktop app to browse the BIST cohort.")
+        const data = await unwrapDesktop(api.get_asset_catalog())
+        if (live) {
+          setCatalog({ data })
+          setSymbol(current => data.assets.some(asset => asset.symbol === current) ? current : data.assets[0]?.symbol ?? "")
+        }
+      } catch (error) {
+        if (live) setCatalog({ error: desktopError(error) })
+      }
+    }
+    const unsubscribe = onDesktopReady(() => { void load() })
+    void load()
+    return () => { live = false; unsubscribe() }
+  }, [retry])
+  const assets = catalog && "data" in catalog ? catalog.data.assets : []
+  const filtered = assets.filter(asset => searchText(`${asset.symbol} ${asset.sector_label}`).includes(searchText(query.trim())))
+  const asset = assets.find(item => item.symbol === symbol)
+  return <div className="markets-workspace">
+    <aside className="market-directory" aria-label="BIST instrument directory">
+      <div className="market-directory-header">
+        <h2>BIST instruments</h2>
+        {assets.length > 0 && <span>{assets.length} cohort instruments</span>}
+      </div>
+      {assets.length > 0 && <label className="market-search">
+        <Search size={15} aria-hidden="true" />
+        <span className="screen-reader-only">Search ticker or sector</span>
+        <input type="search" placeholder="Search ticker or sector" value={query} onChange={event => setQuery(event.target.value)} />
+      </label>}
+      {filtered.length > 0 && <ul className="market-instruments">{filtered.map(item => <li key={item.symbol}>
+        <button type="button" aria-pressed={symbol === item.symbol} onClick={() => setSymbol(item.symbol)}>
+          <strong>{item.symbol}</strong><span>{item.sector_label}</span><ChevronRight size={14} aria-hidden="true" />
+        </button>
+      </li>)}</ul>}
+      {assets.length > 0 && !filtered.length && <p className="market-muted" role="status">No matching instruments.</p>}
+    </aside>
+    <section className="market-detail" aria-label="Selected BIST instrument">
+      {!catalog && <p role="status">Loading the BIST cohort…</p>}
+      {catalog && "error" in catalog && <div className="market-empty">
+        <p role="alert">{catalog.error}</p>
+        <button type="button" className="secondary-button" onClick={() => setRetry(value => value + 1)}>Retry cohort</button>
+      </div>}
+      {catalog && "data" in catalog && !asset && <p role="status">The BIST cohort has no instruments.</p>}
+      {asset && <MarketAsset key={asset.symbol} asset={asset} assets={assets} active={active} {...actions} />}
+    </section>
+  </div>
+}
+
+function MarketAsset({ asset, assets, active, onCapture, onOpenRun, ...actions }: {
+  asset: Asset
+  assets: Asset[]
+  active: boolean
+} & MarketActions) {
+  const [refresh, setRefresh] = useState(0)
+  const [selectedId, setSelectedId] = useState("")
+  const response = useSources(asset.symbol, active, refresh)
+  const sources = response && "data" in response ? response.data : null
+  const snapshots = sources?.snapshots ?? []
+  const selected = snapshots.find(item => item.snapshot_id === selectedId)
+    ?? snapshots.find(item => !item.rejected)
+    ?? snapshots[0]
+  return <>
+    <header className="market-instrument-header">
+      <div><h1>{asset.symbol}</h1><p>{asset.sector_label}</p></div>
+      <button type="button" className="secondary-button" onClick={() => onCapture(asset.symbol)}><Database size={14} aria-hidden="true" />Capture prices</button>
+    </header>
+    {!response && <p role="status">Loading retained sources…</p>}
+    {response && "error" in response && <div className="market-empty">
+      <p role="alert">{response.error}</p>
+      <button type="button" className="secondary-button" onClick={() => setRefresh(value => value + 1)}>Retry sources</button>
+    </div>}
+    {sources && !selected && <div className="market-empty">
+      <Database size={24} aria-hidden="true" />
+      <h2>No retained prices for {asset.symbol}</h2>
+      <p>Capture a date range to view prices and start research.</p>
+    </div>}
+    {selected && <>
+      <div className="market-source-bar">
+        <label className="field"><span>Price snapshot</span><select value={selected.snapshot_id} onChange={event => setSelectedId(event.target.value)}>
+          {snapshots.map(snapshot => <option key={snapshot.snapshot_id} value={snapshot.snapshot_id}>{snapshotLabel(snapshot)}</option>)}
+        </select></label>
+        <div className="market-capture-date">
+          <span>{selected.provider ?? "Source unspecified"}</span>
+          {selected.fetched_at && <span>Captured <time dateTime={selected.fetched_at}>{selected.fetched_at}</time></span>}
+        </div>
+      </div>
+      {selected.rejected ? <div className="market-empty">
+        <h2>Snapshot rejected</h2>
+        {selected.diagnostics.length > 0 && <ul>{selected.diagnostics.map((item, index) => <li key={index}>
+          {item.code.replaceAll("_", " ")}{item.session_date && ` · ${item.session_date}`}
+        </li>)}</ul>}
+      </div> : <AssetSeries key={selected.snapshot_id} snapshot={selected} assets={assets} active={active} onCapture={onCapture} {...actions} />}
+      <SavedAssetStudies studies={sources?.studies.filter(study => study.snapshot_id === selected.snapshot_id) ?? []} scanLimit={sources?.study_scan_limit} onOpenRun={onOpenRun} />
+    </>}
+  </>
+}
+
+function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }: {
+  snapshot: Snapshot
+  assets: Asset[]
+  active: boolean
+} & Omit<MarketActions, "onOpenRun">) {
+  const initialRange = { start: snapshot.start, as_of: inclusiveEnd(snapshot) }
+  const [range, setRange] = useState<AssetRange>(initialRange)
+  const [comparisonTicker, setComparisonTicker] = useState("")
+  const [comparisonId, setComparisonId] = useState("")
+  const [bands, setBands] = useState(false)
+  const [request, setRequest] = useState<AssetHistoryRequest>({ ...initialRange, snapshot_id: snapshot.snapshot_id, compare_snapshot_id: null })
+  const [reply, setReply] = useState<{ request: AssetHistoryRequest; result: Loaded<AssetHistory> } | null>(null)
+  const [formError, setFormError] = useState("")
+  const comparisonSources = useSources(comparisonTicker, active, 0)
+  const comparisons = comparisonSources && "data" in comparisonSources ? comparisonSources.data.snapshots.filter(item => !item.rejected) : []
+  const comparison = comparisons.find(item => item.snapshot_id === comparisonId) ?? comparisons[0]
+  const compareId = comparison?.snapshot_id ?? null
+  const result = reply?.request === request ? reply.result : null
+  const history = result && "data" in result ? result.data : null
+  const dirty = request.start !== range.start || request.as_of !== range.as_of
+    || request.compare_snapshot_id !== compareId || Boolean(comparisonTicker && !compareId)
+  const canStudy = !!history && !dirty && history.start < history.as_of && history.study_calendar_matches && history.rows.some(row => row.close !== null)
+  useEffect(() => {
+    if (!active) return
+    let live = true
+    async function load() {
+      try {
+        const api = getDesktopBridge()
+        if (typeof api?.get_asset_history !== "function") throw new Error("The desktop price reader is unavailable.")
+        const data = await unwrapDesktop(api.get_asset_history(request))
+        if (data.snapshot.snapshot_id !== request.snapshot_id || data.start !== request.start || data.as_of !== request.as_of
+          || (data.comparison?.snapshot_id ?? null) !== request.compare_snapshot_id) {
+          throw new Error("The returned history does not match the selected snapshots and dates.")
+        }
+        if (live) setReply({ request, result: { data } })
+      } catch (error) {
+        if (live) setReply({ request, result: { error: desktopError(error) } })
+      }
+    }
+    void load()
+    return () => { live = false }
+  }, [active, request])
+  function selectRange(event: FormEvent) {
+    event.preventDefault()
+    setFormError("")
+    if (range.start > range.as_of) {
+      setFormError("Choose a start on or before the cutoff.")
+      return
+    }
+    if (comparison && (range.start < comparison.start || range.as_of >= comparison.end_exclusive)) {
+      setFormError("Keep both dates inside the comparison snapshot’s retained interval.")
+      return
+    }
+    setRequest({ ...range, snapshot_id: snapshot.snapshot_id, compare_snapshot_id: compareId })
+  }
+  return <section className="market-plot-panel" aria-label="Price history">
+    <form className="market-range" onSubmit={selectRange}>
+      <label className="field"><span>From</span><input required type="date" min={snapshot.start} max={inclusiveEnd(snapshot)} value={range.start} onChange={event => setRange(current => ({ ...current, start: event.target.value }))} /></label>
+      <label className="field"><span>Cutoff (inclusive)</span><input required type="date" min={snapshot.start} max={inclusiveEnd(snapshot)} value={range.as_of} onChange={event => setRange(current => ({ ...current, as_of: event.target.value }))} /></label>
+      <label className="field"><span>Compare ticker</span><select value={comparisonTicker} onChange={event => {
+        setComparisonTicker(event.target.value); setComparisonId(""); setFormError("")
+      }}>
+        <option value="">None</option>
+        {assets.filter(item => `${item.symbol}.IS` !== snapshot.symbol && item.symbol !== snapshot.symbol).map(item => <option value={item.symbol} key={item.symbol}>{item.symbol}</option>)}
+      </select></label>
+      {comparison && <label className="field"><span>Comparison snapshot</span><select value={compareId ?? ""} onChange={event => setComparisonId(event.target.value)}>
+        {comparisons.map(item => <option key={item.snapshot_id} value={item.snapshot_id}>{snapshotLabel(item)}</option>)}
+      </select></label>}
+      <button type="submit" className="secondary-button" disabled={Boolean(comparisonTicker && !compareId)}>Apply range</button>
+    </form>
+    {comparisonTicker && !comparisonSources && <p role="status" className="market-muted">Loading comparison sources…</p>}
+    {comparisonSources && "error" in comparisonSources && <p role="alert" className="market-error">{comparisonSources.error}</p>}
+    {comparisonTicker && comparisonSources && "data" in comparisonSources && !comparison && <div className="market-comparison-empty">
+      <span>No accepted prices for {comparisonTicker}.</span>
+      <button type="button" className="text-button" onClick={() => onCapture(comparisonTicker)}>Capture prices</button>
+    </div>}
+    {formError && <p role="alert" className="market-error">{formError}</p>}
+    {!result && <p role="status" className="market-loading">Reading retained price history…</p>}
+    {result && "error" in result && <div className="market-empty"><p role="alert">{result.error}</p></div>}
+    {history && <>
+      <div className="market-plot-heading">
+        <h2>Daily prices</h2>
+        <label className="market-overlay"><input type="checkbox" checked={bands} onChange={event => setBands(event.target.checked)} />Bollinger bands</label>
+      </div>
+      {dirty && <p role="status" className="market-muted">Apply the selected range and sources to update the chart.</p>}
+      <AssetHistoryView key={`${history.snapshot.snapshot_id}:${history.comparison?.snapshot_id ?? ""}:${history.start}:${history.as_of}`} history={history} bands={bands} />
+      {!history.study_calendar_matches && <p className="market-quality">The chart and study calendars differ.</p>}
+      {history.start === history.as_of && <p className="market-muted">Choose a longer range to set an in-sample and out-of-sample split.</p>}
+      <div className="market-research-actions">
+        <button type="button" className="secondary-button" onClick={() => onDiscuss(history.snapshot)} disabled={dirty}><MessageSquare size={14} aria-hidden="true" />Discuss source</button>
+        <button type="button" className="action-button" onClick={() => onStudy(history.snapshot, { start: history.start, as_of: history.as_of })} disabled={!canStudy}><FlaskConical size={14} aria-hidden="true" />New study</button>
+      </div>
+    </>}
+  </section>
+}
+
+function SavedAssetStudies({ studies, scanLimit, onOpenRun }: {
+  studies: AssetStudy[]
+  scanLimit: number | undefined
+  onOpenRun: (runId: string) => void
+}) {
+  return <section className="market-studies" aria-label="Saved studies for this snapshot">
+    <h2>Saved studies</h2>
+    {!studies.length && <p className="market-muted">No studies for this snapshot in the recent history{scanLimit && ` (${scanLimit} runs)`}.</p>}
+    {studies.length > 0 && <ul>{studies.map(study => <li key={study.run_id}>
+      <button type="button" onClick={() => onOpenRun(study.run_id)}>
+        <strong>{study.kind === "technical-events" ? "Technical study" : study.kind === "weekday" ? "Weekday study" : study.kind.replaceAll("_", " ")}</strong>
+        <span>Through {study.as_of}{study.assessment && ` · ${study.assessment.replaceAll("_", " ").toLowerCase()}`}</span>
+        <ArrowRight size={14} aria-hidden="true" />
+      </button>
+    </li>)}</ul>}
+  </section>
+}

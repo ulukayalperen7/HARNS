@@ -1,4 +1,4 @@
-import type { ChatContext, JsonObject, ResearchReport, Snapshot, WorkspacePage } from "./desktop"
+import type { AssetRange, ChatContext, JsonObject, ResearchReport, Snapshot, WorkspacePage } from "./desktop"
 
 export type SelectedEvidence =
   | { kind: "snapshot"; id: string; label: string; snapshot: Snapshot }
@@ -28,6 +28,10 @@ export type ResearchChatProps = {
   onStartStudy: (handoff: StudyHandoff) => void
   studyResults: StudyResult[]
 }
+export type AssetAction = { id: string } & (
+  | { kind: "capture"; symbol: string }
+  | { kind: "study"; snapshot: Snapshot; range: AssetRange }
+)
 export type ResearchPanelProps = {
   page: WorkspacePage
   onNavigate: (page: WorkspacePage) => void
@@ -35,5 +39,6 @@ export type ResearchPanelProps = {
   studyHandoff: StudyHandoff | null
   onStudyResult: (result: StudyResult) => void
   requestedRunId: string | null
+  assetAction: AssetAction | null
 }
 export type SubmittedChatContext = ChatContext

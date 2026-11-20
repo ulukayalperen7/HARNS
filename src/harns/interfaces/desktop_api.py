@@ -2,12 +2,18 @@
 
 import json
 import re
+from dataclasses import asdict
 from datetime import date, datetime
 from pathlib import Path
 from threading import Lock
 from typing import Any
 from uuid import UUID
 
+from harns.application.asset_history import (
+    AssetHistoryError,
+    course_provider_alias,
+    inspect_asset_history,
+)
 from harns.application.chat_context import ChatSelection, ResolvedChatContext
 from harns.application.chat_sessions import ChatSessions
 from harns.application.chat_studies import ChatStudies
@@ -46,6 +52,7 @@ from harns.application.weekday_analysis import inspect_weekday_analysis, start_w
 from harns.application.weekday_requests import WeekdayRequest
 from harns.data.bist_calendar import bist_calendar
 from harns.data.providers import ProviderError
+from harns.domain.course_cohort import CourseCohort, declared_course_members
 from harns.domain.reference import identifier
 from harns.interfaces.desktop_reports import render_scenario_report
 from harns.interfaces.weekday_report import render_weekday_report
@@ -54,7 +61,12 @@ from harns.storage.errors import PublicationConflict
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_operations import SQLiteOperationStore
 from harns.storage.sqlite_research import SQLiteResearchStore
-from harns.storage.sqlite_workspace import SQLiteWorkspaceCatalog, snapshot_projection
+from harns.storage.sqlite_workspace import (
+    ASSET_SNAPSHOT_LIMIT,
+    WORKSPACE_RUN_LIMIT,
+    SQLiteWorkspaceCatalog,
+    snapshot_projection,
+)
 
 
 def _bounded_json(value: object) -> None:
@@ -90,7 +102,9 @@ def _date(value: object) -> date:
 
 
 def _error(error: Exception) -> dict[str, Any]:
-    if isinstance(error, MeasurementQueryError):
+    if isinstance(error, AssetHistoryError):
+        code, message = "invalid_asset_history", str(error)
+    elif isinstance(error, MeasurementQueryError):
         code, message = "invalid_measurement_query", str(error)
     elif isinstance(error, PublicationConflict) or (
         isinstance(error, ValueError) and "conflict" in str(error)
@@ -165,6 +179,115 @@ class DesktopAPI:
         )
         self._chat_sessions = ChatSessions(self._chat)
         self._local_model = ManagedLocalModel(lambda: self._chat.runtime_status({"runtime": "mlx"}))
+
+    def get_asset_catalog(self) -> dict[str, Any]:
+        return {
+            "ok": True,
+            "data": {
+                "assets": [asdict(member) for member in declared_course_members()],
+                "selection_semantics": CourseCohort.selection_semantics,
+            },
+        }
+
+    def _asset_study_links(self, identities: set[UUID]) -> list[dict[str, object]]:
+        links: list[dict[str, object]] = []
+        if not identities:
+            return links
+        for row in self._catalog.runs():
+            if row["state"] != "HUMAN_REVIEW_PENDING":
+                continue
+            try:
+                run = self._lifecycle.get(_uuid(row["run_id"]))
+                if run.state != "HUMAN_REVIEW_PENDING" or run.configuration.size > 65536:
+                    continue
+                config = read_json(self._artifacts.read(run.configuration))
+                if not isinstance(config, dict) or config.get("workflow") != run.policy.name:
+                    continue
+                if run.policy.name == "retained_scenario_review":
+                    scenario = ScenarioRequest.from_dict(config["request"])
+                    source = self._research.get_run(scenario.source_run_id)
+                    if source.to_dict() != config["source_run"]:
+                        continue
+                    snapshots, kind, as_of = source.snapshot_ids, scenario.kind, scenario.as_of
+                elif run.policy.name == "weekday_analysis":
+                    weekday = WeekdayRequest.from_dict(config["request"])
+                    snapshots, kind, as_of = (weekday.snapshot_id,), "weekday", weekday.config.as_of
+                elif run.policy.name == "technical_analysis":
+                    technical = TechnicalRequest.from_dict(config["request"])
+                    snapshots, kind, as_of = (
+                        (technical.snapshot_id,),
+                        "technical-events",
+                        technical.config.as_of,
+                    )
+                else:
+                    continue
+                for snapshot_id in snapshots:
+                    if snapshot_id in identities:
+                        links.append(
+                            {
+                                "run_id": str(run.run_id),
+                                "snapshot_id": str(snapshot_id),
+                                "kind": kind,
+                                "assessment": run.assessment,
+                                "as_of": as_of.isoformat(),
+                            }
+                        )
+            except (ValueError, TypeError, KeyError):
+                # Missing or inconsistent configurations cannot supply a source link.
+                continue
+        return links
+
+    def get_asset_sources(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            symbol = require_string(require_fields(payload, {"symbol"})["symbol"])
+            snapshots = self._catalog.snapshots(provider_symbol=course_provider_alias(symbol))
+            studies = self._asset_study_links({_uuid(item["snapshot_id"]) for item in snapshots})
+            return {
+                "ok": True,
+                "data": {
+                    "snapshots": snapshots,
+                    "studies": studies,
+                    "snapshot_limit": ASSET_SNAPSHOT_LIMIT,
+                    "study_scan_limit": WORKSPACE_RUN_LIMIT,
+                },
+            }
+        except Exception as error:
+            return _error(error)
+
+    def get_asset_history(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            args = require_fields(payload, {"snapshot_id", "start", "as_of", "compare_snapshot_id"})
+            snapshot_id = _uuid(args["snapshot_id"])
+            snapshot = self._research.get_snapshot(snapshot_id)
+            if snapshot.snapshot_id != snapshot_id:
+                raise ValueError("chart snapshot identity mismatch")
+            compare = args["compare_snapshot_id"]
+            comparison = None
+            if compare is not None:
+                comparison_id = _uuid(compare)
+                comparison = self._research.get_snapshot(comparison_id)
+                if comparison.snapshot_id != comparison_id:
+                    raise ValueError("chart comparison snapshot identity mismatch")
+            history = inspect_asset_history(
+                snapshot,
+                _date(args["start"]),
+                _date(args["as_of"]),
+                comparison,
+                self._artifacts,
+                calendar=self._calendar,
+            )
+            return {
+                "ok": True,
+                "data": history
+                | {
+                    "snapshot": snapshot_projection(snapshot),
+                    "comparison": snapshot_projection(comparison) if comparison else None,
+                },
+            }
+        except Exception as error:
+            return _error(error)
 
     def get_workspace(self) -> dict[str, Any]:
         try:

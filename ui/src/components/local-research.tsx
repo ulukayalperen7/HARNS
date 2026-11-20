@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react"
 import { ArrowRight, Check, Database, FileText, RefreshCw, ShieldCheck } from "lucide-react"
 import { RetainedMeasurements } from "@/components/retained-measurements"
-import { desktopError, getDesktopBridge, onDesktopReady, technicalIndicatorDefaults, technicalTrendDefaults, unwrapDesktop, type ClientConfig, type JsonObject, type JsonValue, type ResearchReport, type ScenarioKind, type Snapshot, type StoredStudy, type StudyOperationView, type StudyOperationRequest, type Workspace } from "@/lib/desktop"
+import { desktopError, getDesktopBridge, onDesktopReady, technicalIndicatorDefaults, technicalTrendDefaults, unwrapDesktop, type AssetRange, type ClientConfig, type JsonObject, type JsonValue, type ResearchReport, type ScenarioKind, type Snapshot, type StoredStudy, type StudyOperationView, type StudyOperationRequest, type Workspace } from "@/lib/desktop"
 
 import type { ResearchPanelProps, StudyHandoff, StudyKind } from "@/lib/research-workspace"
 import { buildStudyResult, dequeueInspection, enqueueInspection, freezeWeekdayParameters, handoffAfterResult, nextHandoffBinding, retainStudyResult, runEvidence, snapshotEvidence, shouldApplyStudyHandoff, studyFormModeForHandoff } from "@/lib/research-handoff"
@@ -33,7 +33,7 @@ function Empty({ title, children }: { title: string; children: ReactNode }) {
   return <div className="empty-state"><Database size={24} aria-hidden="true" /><h3>{title}</h3><p>{children}</p></div>
 }
 
-export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, onStudyResult, requestedRunId }: ResearchPanelProps) {
+export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, onStudyResult, requestedRunId, assetAction }: ResearchPanelProps) {
   const [connected, setConnected] = useState(() => Boolean(getDesktopBridge()))
   const [workspace, setWorkspace] = useState<Workspace | null>(null)
   const [clientConfig, setClientConfig] = useState<ClientConfig | null>(null)
@@ -43,7 +43,8 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   const [notice, setNotice] = useState("")
   const [refreshWarning, setRefreshWarning] = useState("")
   const [capture, setCapture] = useState({ symbol: "", start: "", end: "" })
-  const [snapshotId, setSnapshotId] = useState("")
+  const [selected, setSelected] = useState<Snapshot | null>(null)
+  const snapshotId = selected?.snapshot_id ?? ""
   const [parameters, setParameters] = useState({ start: "", split: "", as_of: "", per_side_cost_bps: "0" })
   const [descriptive, setDescriptive] = useState(false)
   const [studyMode, setStudyMode] = useState<"new" | "technical" | "review">("new")
@@ -73,6 +74,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   const inspector = useRef<HTMLElement>(null)
   const handoffBinding = useRef<StudyHandoff | null>(null)
   const appliedHandoff = useRef<string | null>(null)
+  const appliedAssetAction = useRef<string | null>(null)
   const emittedResults = useRef<ReadonlySet<string>>(new Set())
   const studySubmissions = useRef(new Map<string, StudySubmission>())
   const localOperationIds = useRef(new Set<string>())
@@ -237,15 +239,29 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   }
   function selectSnapshot(id: string, snapshot?: Snapshot) {
     if (id === snapshotId) return
-    runAttempt.current = null; technicalAttempt.current = null; setFormError(""); setSnapshotId(id)
+    runAttempt.current = null; technicalAttempt.current = null; setFormError("")
     const selected = snapshot ?? workspace?.snapshots.find(item => item.snapshot_id === id)
+    setSelected(selected ?? null)
     if (!selected) { setParameters(current => ({ ...current, start: "", split: "", as_of: "" })); return }
     const end = new Date(`${selected.end_exclusive}T00:00:00Z`)
     end.setUTCDate(end.getUTCDate() - 1)
     setParameters(current => ({ ...current, start: selected.start, split: "", as_of: end.toISOString().slice(0, 10) }))
   }
-  function prepareStudy(snapshot: Snapshot) { handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-source" }); selectSnapshot(snapshot.snapshot_id, snapshot); setStudyMode("new"); onNavigate("study") }
-  function updateCapture(key: keyof typeof capture, value: string) { captureAttempt.current = null; setFormError(""); setCapture(current => ({ ...current, [key]: value })) }
+  function prepareStudy(snapshot: Snapshot, range?: AssetRange) {
+    handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-source" })
+    selectSnapshot(snapshot.snapshot_id, snapshot)
+    if (range) {
+      runAttempt.current = null; technicalAttempt.current = null
+      setParameters(current => ({ ...current, ...range, split: "" }))
+      setDescriptive(false); setFormError("")
+    }
+    setStudyMode("new")
+    if (!range) onNavigate("study")
+  }
+  function updateCapture(key: keyof typeof capture, value: string) {
+    if (capture[key] === value) return
+    captureAttempt.current = null; setFormError(""); setCapture(current => ({ ...current, [key]: value }))
+  }
   function updateParameter(key: keyof typeof parameters, value: string) { runAttempt.current = null; technicalAttempt.current = null; setFormError(""); setParameters(current => ({ ...current, [key]: value })) }
   function updateTechnical(key: keyof typeof technical, value: string) { technicalAttempt.current = null; setFormError(""); setTechnical(current => ({ ...current, [key]: value })) }
   function chooseStudy(study: StoredStudy | undefined) { reviewAttempt.current = null; setStudyId(study?.run_id ?? ""); setReviewConsent(false); setFormError("") }
@@ -291,7 +307,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   }
   async function startWeekday(event: FormEvent) {
     event.preventDefault()
-    const source = workspace?.snapshots.find(item => item.snapshot_id === snapshotId)
+    const source = selected
     const { start, split, as_of, per_side_cost_bps: cost } = parameters
     if (!source || source.rejected) { setFormError("Select an accepted price snapshot."); return }
     if (![start, split, as_of].every(validDate) || !(start < split && split <= as_of)) { setFormError("Dates must follow: study start < sample split ≤ analysis cutoff."); return }
@@ -304,7 +320,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   }
   async function startTechnical(event: FormEvent) {
     event.preventDefault()
-    const source = workspace?.snapshots.find(item => item.snapshot_id === snapshotId)
+    const source = selected
     const { start, split, as_of } = parameters
     if (!source || source.rejected) { setFormError("Select an accepted price snapshot."); return }
     if (![start, split, as_of].every(validDate) || !(start < split && split <= as_of)) { setFormError("Dates must follow: study start < sample split ≤ analysis cutoff."); return }
@@ -356,6 +372,17 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     setFormError(studyHandoff.snapshot.rejected ? "This snapshot can be discussed, but a rejected source cannot originate a study." : "")
   })
   useEffect(() => { applyPendingHandoff() }, [studyHandoff, pending])
+  const applyAssetAction = useEffectEvent(() => {
+    if (!assetAction || appliedAssetAction.current === assetAction.id || busy.current) return
+    if (page !== (assetAction.kind === "capture" ? "sources" : "study")) return
+    appliedAssetAction.current = assetAction.id
+    if (assetAction.kind === "capture") updateCapture("symbol", `${assetAction.symbol}.IS`)
+    else prepareStudy(assetAction.snapshot, assetAction.range)
+  })
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => applyAssetAction())
+    return () => cancelAnimationFrame(frame)
+  }, [assetAction, page, pending])
   const inspectRequestedRun = useEffectEvent(() => {
     if (!requestedRunId) requestedInspection.current = null
     if (requestedRunId && requestedInspection.current !== requestedRunId) {
@@ -370,7 +397,10 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   useEffect(() => { inspectRequestedRun() }, [requestedRunId, pending, connected])
 
   const disabled = !connected || pending !== null
-  const selected = workspace?.snapshots.find(item => item.snapshot_id === snapshotId)
+  const loadedSnapshots = workspace?.snapshots ?? []
+  const formSnapshots = selected && !loadedSnapshots.some(snapshot => snapshot.snapshot_id === snapshotId)
+    ? [selected, ...loadedSnapshots]
+    : loadedSnapshots
   const selectedStudy = workspace?.studies.find(item => item.run_id === studyId && item.kind === reviewKind)
   const quarantineSource = workspace?.snapshots.find(item => item.snapshot_id === quarantineId)
   const studies = workspace?.studies.filter(item => item.kind === reviewKind) ?? []
@@ -398,15 +428,15 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
 
       <div className="mode-choice" role="group" aria-label="Study operation"><button className={studyMode === "new" ? "is-active" : ""} aria-pressed={studyMode === "new"} onClick={() => { handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-mode" }); setStudyMode("new"); setFormError("") }}>New weekday calculation</button><button className={studyMode === "technical" ? "is-active" : ""} aria-pressed={studyMode === "technical"} onClick={() => { handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-mode" }); setStudyMode("technical"); setFormError("") }}>New technical calculation</button><button className={studyMode === "review" ? "is-active" : ""} aria-pressed={studyMode === "review"} onClick={() => { handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-mode" }); setStudyMode("review"); setFormError("") }}>Review retained calculation</button></div>
       {studyMode === "new" ? <section className="surface"><div className="section-heading"><div><h2>Weekday pattern study</h2><p>Monday–Wednesday declines → Thursday–Friday outcomes</p></div><FileText size={22} aria-hidden="true" /></div>
-        <form onSubmit={startWeekday}><fieldset disabled={disabled}><Field label="Price snapshot"><select required value={snapshotId} onChange={event => { handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-source" }); selectSnapshot(event.target.value) }}><option value="">Select a retained source</option>{workspace?.snapshots.map(snapshot => <option key={snapshot.snapshot_id} value={snapshot.snapshot_id} disabled={snapshot.rejected}>{snapshot.symbol} · {snapshot.start} — {snapshot.end_exclusive} · {shortId(snapshot.snapshot_id)}{snapshot.rejected ? " · rejected" : ""}</option>)}</select></Field>
-          {!workspace?.snapshots.some(item => !item.rejected) && <p className="notice">No accepted snapshot. <button className="text-button" type="button" onClick={() => onNavigate("sources")}>Capture a source first</button></p>}
+        <form onSubmit={startWeekday}><fieldset disabled={disabled}><Field label="Price snapshot"><select required value={snapshotId} onChange={event => { handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-source" }); selectSnapshot(event.target.value) }}><option value="">Select a retained source</option>{formSnapshots.map(snapshot => <option key={snapshot.snapshot_id} value={snapshot.snapshot_id} disabled={snapshot.rejected}>{snapshot.symbol} · {snapshot.start} — {snapshot.end_exclusive} · {shortId(snapshot.snapshot_id)}{snapshot.rejected ? " · rejected" : ""}</option>)}</select></Field>
+          {!formSnapshots.some(item => !item.rejected) && <p className="notice">No accepted snapshot. <button className="text-button" type="button" onClick={() => onNavigate("sources")}>Capture a source first</button></p>}
           <div className="form-grid"><Field label="Study start"><input required type="date" value={parameters.start} onChange={event => updateParameter("start", event.target.value)} /></Field><Field label="Out-of-sample start" hint="The sample split is explicit"><input required type="date" value={parameters.split} onChange={event => updateParameter("split", event.target.value)} /></Field><Field label="Analysis cutoff"><input required type="date" value={parameters.as_of} onChange={event => updateParameter("as_of", event.target.value)} /></Field><Field label="Cost per side · bps" hint="Hypothetical close-cost sensitivity"><input required type="text" inputMode="decimal" maxLength={64} value={parameters.per_side_cost_bps} onChange={event => updateParameter("per_side_cost_bps", event.target.value)} /></Field></div>
           <label className="consent-field"><input type="checkbox" checked={descriptive} onChange={event => { runAttempt.current = null; technicalAttempt.current = null; setDescriptive(event.target.checked) }} /><span>Allow descriptive analysis<small>Use the retained data vintage without certifying it was available at the historical cutoff. Strict quality checks still apply.</small></span></label>
           {formError && <p className="inline-error" role="alert">{formError}</p>}<div className="form-actions"><button className="action-button" type="submit" disabled={!selected || selected.rejected}>{pending === "start" ? "Running…" : "Run weekday study"}<ArrowRight size={16} aria-hidden="true" /></button></div>
         </fieldset></form>
       </section> : studyMode === "technical" ? <section className="surface"><div className="section-heading"><div><h2>Technical event study</h2><p>22 event families · Bollinger, RSI, KAMA, Supertrend, cloud, support/resistance</p></div><FileText size={22} aria-hidden="true" /></div>
-        <form onSubmit={startTechnical}><fieldset disabled={disabled}><Field label="Price snapshot"><select required value={snapshotId} onChange={event => { handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-source" }); selectSnapshot(event.target.value) }}><option value="">Select a retained source</option>{workspace?.snapshots.map(snapshot => <option key={snapshot.snapshot_id} value={snapshot.snapshot_id} disabled={snapshot.rejected}>{snapshot.symbol} · {snapshot.start} — {snapshot.end_exclusive} · {shortId(snapshot.snapshot_id)}{snapshot.rejected ? " · rejected" : ""}</option>)}</select></Field>
-          {!workspace?.snapshots.some(item => !item.rejected) && <p className="notice">No accepted snapshot. <button className="text-button" type="button" onClick={() => onNavigate("sources")}>Capture a source first</button></p>}
+        <form onSubmit={startTechnical}><fieldset disabled={disabled}><Field label="Price snapshot"><select required value={snapshotId} onChange={event => { handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-source" }); selectSnapshot(event.target.value) }}><option value="">Select a retained source</option>{formSnapshots.map(snapshot => <option key={snapshot.snapshot_id} value={snapshot.snapshot_id} disabled={snapshot.rejected}>{snapshot.symbol} · {snapshot.start} — {snapshot.end_exclusive} · {shortId(snapshot.snapshot_id)}{snapshot.rejected ? " · rejected" : ""}</option>)}</select></Field>
+          {!formSnapshots.some(item => !item.rejected) && <p className="notice">No accepted snapshot. <button className="text-button" type="button" onClick={() => onNavigate("sources")}>Capture a source first</button></p>}
           {selected && <p className="field-hint">Retained interval: {selected.start} through {selected.end_exclusive} exclusive. Earlier retained rows provide indicator warm-up; missing sessions and unavailable features remain visible in the result.</p>}
           <div className="form-grid"><Field label="Study start"><input required type="date" min={selected?.start} value={parameters.start} onChange={event => updateParameter("start", event.target.value)} /></Field><Field label="Out-of-sample start" hint="In-sample outcomes are censored at the split"><input required type="date" min={parameters.start || selected?.start} max={parameters.as_of || undefined} value={parameters.split} onChange={event => updateParameter("split", event.target.value)} /></Field><Field label="Analysis cutoff"><input required type="date" min={parameters.split || selected?.start} value={parameters.as_of} onChange={event => updateParameter("as_of", event.target.value)} /></Field></div>
           <div className="form-grid"><Field label="Forward horizons · sessions" hint="1–16 increasing unique values, each 1–252"><input required type="text" maxLength={100} value={technical.horizons} onChange={event => updateTechnical("horizons", event.target.value)} /></Field><Field label="High-volume ratio" hint="Relative to prior volume-period average"><input required type="text" inputMode="decimal" maxLength={64} value={technical.high_volume_ratio} onChange={event => updateTechnical("high_volume_ratio", event.target.value)} /></Field><Field label="Minimum sample" hint="Flag smaller completed-outcome samples"><input required type="text" inputMode="numeric" maxLength={15} value={technical.min_sample} onChange={event => updateTechnical("min_sample", event.target.value)} /></Field><Field label="KAMA persistence · sessions" hint="Consecutive slopes, from 2 to 252"><input required type="text" inputMode="numeric" maxLength={3} value={technical.persistence} onChange={event => updateTechnical("persistence", event.target.value)} /></Field></div>

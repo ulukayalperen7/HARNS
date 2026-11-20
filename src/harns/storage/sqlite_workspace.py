@@ -10,6 +10,9 @@ from harns.application.snapshots import SnapshotManifest
 from harns.domain.reference import identifier
 from harns.storage.sqlite_connection import connect, database_path
 
+ASSET_SNAPSHOT_LIMIT = 20
+WORKSPACE_RUN_LIMIT = 100
+
 
 def snapshot_projection(manifest: SnapshotManifest) -> dict[str, object]:
     details = json.loads(manifest.details_json)
@@ -53,14 +56,21 @@ class SQLiteWorkspaceCatalog:
     def __init__(self, path: Path) -> None:
         self._path = database_path(path)
 
-    def snapshots(self) -> list[dict[str, object]]:
+    def snapshots(self, *, provider_symbol: str | None = None) -> list[dict[str, object]]:
+        query = (
+            "SELECT manifest FROM snapshots "
+            "WHERE json_extract(json_extract(manifest, '$.details_json'), '$.dataset_type') "
+            "= 'daily_prices' "
+        )
+        parameters: tuple[str | int, ...] = (100,)
+        if provider_symbol is not None:
+            query += "AND json_extract(manifest, '$.symbol') = ? "
+            parameters = (provider_symbol, ASSET_SNAPSHOT_LIMIT)
         with connect(self._path) as connection:
             rows = connection.execute(
-                "SELECT manifest FROM snapshots "
-                "WHERE json_extract(json_extract(manifest, '$.details_json'), "
-                "'$.dataset_type') = 'daily_prices' "
-                "ORDER BY json_extract(json_extract(manifest, '$.details_json'), "
-                "'$.fetched_at') DESC, rowid DESC LIMIT 100"
+                query + "ORDER BY json_extract(json_extract(manifest, '$.details_json'), "
+                "'$.fetched_at') DESC, rowid DESC LIMIT ?",
+                parameters,
             ).fetchall()
         return [
             snapshot_projection(SnapshotManifest.from_dict(json.loads(row["manifest"])))
@@ -73,7 +83,8 @@ class SQLiteWorkspaceCatalog:
                 "SELECT record FROM harness_sessions "
                 "WHERE json_extract(record, '$.policy.name') IN "
                 "('weekday_analysis', 'technical_analysis', 'retained_scenario_review') "
-                "ORDER BY json_extract(record, '$.created_at') DESC, rowid DESC LIMIT 100"
+                "ORDER BY json_extract(record, '$.created_at') DESC, rowid DESC LIMIT ?",
+                (WORKSPACE_RUN_LIMIT,),
             ).fetchall()
         return [
             {
