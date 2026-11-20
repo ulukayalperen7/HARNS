@@ -6,6 +6,7 @@ from contextlib import closing, contextmanager
 from hashlib import sha256
 from importlib.resources import files
 from pathlib import Path
+from time import monotonic, sleep
 
 
 def database_path(path: Path) -> Path:
@@ -65,6 +66,30 @@ def _statements(script: str) -> Iterator[str]:
         raise ValueError("incomplete SQLite schema statement")
 
 
+def _enable_wal(connection: sqlite3.Connection) -> None:
+    deadline = monotonic() + 5.0
+    # WAL selection can report BUSY immediately; own its wait without multiplying timeouts.
+    connection.execute("PRAGMA busy_timeout=0")
+    try:
+        while True:
+            try:
+                if connection.execute("PRAGMA journal_mode=WAL").fetchone()[0] != "wal":
+                    raise ValueError("local SQLite WAL mode required")
+                return
+            except sqlite3.OperationalError as error:
+                code = getattr(error, "sqlite_errorcode", None)
+                remaining = deadline - monotonic()
+                if (
+                    code is None
+                    or code & 0xFF not in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}
+                    or remaining <= 0
+                ):
+                    raise
+                sleep(min(0.05, remaining))
+    finally:
+        connection.execute("PRAGMA busy_timeout=5000")
+
+
 def migrate(path: Path) -> None:
     _runtime()
     selected = database_path(path)
@@ -80,8 +105,7 @@ def migrate(path: Path) -> None:
     ) as connection:
         connection.execute("PRAGMA foreign_keys=ON")
         connection.execute("PRAGMA synchronous=FULL")
-        if connection.execute("PRAGMA journal_mode=WAL").fetchone()[0] != "wal":
-            raise ValueError("local SQLite WAL mode required")
+        _enable_wal(connection)
         connection.execute("BEGIN IMMEDIATE")
         try:
             connection.execute(
