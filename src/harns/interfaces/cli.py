@@ -265,6 +265,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     inspect_fx.add_argument("--run-id", type=UUID, required=True)
     inspect_fx.add_argument("--output", type=Path)
     _workspace_artifacts(inspect_fx)
+    for command in ("select-scenario-evidence", "inspect-scenario-evidence", "verify-scenario-claims"):
+        evidence = commands.add_parser(command, help="Retain or verify complete descriptive scenario evidence")
+        evidence.add_argument("--run-id", type=UUID, required=True)
+        evidence.add_argument("--kind", choices=("technical-events", "catch-up", "disclosure-reaction"), required=True)
+        if command == "verify-scenario-claims":
+            evidence.add_argument("--proposal", type=Path, required=True)
+        _workspace_artifacts(evidence)
     for command in ("select-weekday-evidence", "inspect-weekday-evidence", "verify-weekday-claims"):
         evidence = commands.add_parser(command, help="Select or verify retained weekday evidence")
         evidence.add_argument("--run-id", type=UUID, required=True)
@@ -652,6 +659,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "inspect-disclosure-reaction",
         "analyze-fx-stock",
         "inspect-fx-stock",
+        "select-scenario-evidence",
+        "inspect-scenario-evidence",
+        "verify-scenario-claims",
         "select-weekday-evidence",
         "inspect-weekday-evidence",
         "verify-weekday-claims",
