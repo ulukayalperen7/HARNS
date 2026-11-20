@@ -6,7 +6,7 @@ Application and domain modules stay independent of presentation.
 
 ## Implemented foundations
 
-- Installable Python package, locked environment, structured logging, tests and CI.
+- Installable Python package, locked environment, structured logging and local checks.
 - In-memory instruments/universe revisions; captured price normalization/quality checks.
 - SQLite immutable snapshot/run metadata, local content-addressed artifacts and replay.
 - Bounded BIST schedule, explicit missing-OHLC quarantine and provenance.
@@ -26,8 +26,8 @@ Bounded single-session/wider-window requeries retain the April9 gaps for two sam
 affected stocks, with a complete control; provider-versus-SDK cause remains unresolved.
 The inspected2026 partition is chronological OOS, not a certified untouched holdout.
 
-The [product checklist](PRODUCT_TODO.md) records dated verification evidence. The current
-CI suite exercises the SQLite core on Linux/Windows and builds and tests the desktop on macOS.
+The [product checklist](PRODUCT_TODO.md) records dated verification evidence.
+The release verification path exercises the SQLite core and desktop on macOS.
 
 The [deterministic acceptance boundary](DETERMINISTIC_ACCEPTANCE.md) records the executed
 five-question rehearsal, strategy/portfolio checks and remaining source/integration gates.

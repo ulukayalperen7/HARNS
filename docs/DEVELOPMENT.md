@@ -203,28 +203,31 @@ tests/
   test_instruments.py
   test_universes.py
   reference_fixtures.py
-.github/workflows/ci.yml
 pyproject.toml
 uv.lock
 .python-version
 .env.example
 ```
 
-Run the same checks used by CI:
+Run the local macOS checks before sending changes:
 
 ```shell
 uv run --locked pytest -q
 uv run --locked ruff check src tests
 uv run --locked ruff format --check src tests
 uv run --locked mypy
+npm --prefix ui run lint
+npm --prefix ui test
+npm --prefix ui run build
+ui/desktop/.venv/bin/python -m unittest discover -s ui/desktop -p 'test_*.py'
 uv build
 ```
 
-`uv run --locked ruff format src tests` applies formatting. Tests use pytest's importlib mode and exercise the installed package, including subprocess checks from a temporary directory. mypy uses strict checking for source and tests. CI runs the core checks and isolated wheel smoke tests on Windows and Linux. The macOS job builds the frontend and exercises the desktop host and MCP transport. See the [desktop development setup](../ui/desktop/README.md).
+`uv run --locked ruff format src tests` applies formatting. Tests use pytest's importlib mode and exercise the installed package, including subprocess checks from a temporary directory. mypy uses strict checking for source and tests. Build the frontend and verify the desktop host and MCP transport on the development Mac. See the [desktop development setup](../ui/desktop/README.md) for the pinned native environment.
 
 `uv build` creates an sdist and a wheel under ignored `dist/`, building the wheel from the sdist. The package includes only the application; the sdist additionally includes tests, the lockfile and Python declaration. Local references, credentials, datasets and generated artifacts are not distribution inputs. Install a wheel into a separate environment with `uv pip install --python <environment-python> <wheel-path>`, then run its `harns smoke` entry point. For a runtime-only checkout installation, use `uv sync --locked --no-dev`.
 
-When changing dependencies intentionally, use `uv add <package>` (or `uv add --dev <tool>`), review both `pyproject.toml` and `uv.lock`, and rerun checks. Use `uv lock --upgrade-package <name>` for a targeted update. Update `.python-version` deliberately for Python patches; keep the pinned uv version aligned in `pyproject.toml`, CI and these instructions. Ordinary setup must use `--locked` so stale manifests fail instead of silently changing the resolved environment.
+When changing dependencies intentionally, use `uv add <package>` (or `uv add --dev <tool>`), review both `pyproject.toml` and `uv.lock`, and rerun checks. Use `uv lock --upgrade-package <name>` for a targeted update. Update `.python-version` deliberately for Python patches and keep the pinned uv version aligned across local setup instructions. Ordinary setup must use `--locked` so stale manifests fail instead of silently changing the resolved environment.
 
 ### Foundation Configuration and Failure Behavior
 
@@ -238,7 +241,7 @@ Logs contain a UTC timestamp, level, logger and message. Configuration owns only
 
 ### Phase 1 Verification Record — 2026-11-16
 
-On Windows with CPython 3.13.18: 28 tests passed; Ruff lint/format and strict mypy checks passed. A fresh environment created from the source distribution passed the same tests and checks. The built wheel ran both entry points from outside the repository in a separate environment containing only HARNS, with no runtime dependencies. Distribution contents and Git ignore rules were checked for local references, secrets and generated artifacts. Linux execution is covered by the configured CI job, not by this local verification record.
+The recorded foundation verification used Windows with CPython 3.13.18. All 28 tests, Ruff lint/format and strict mypy passed. A fresh environment created from the source distribution passed the same checks. The built wheel ran both entry points outside the repository in a separate environment containing only HARNS. Distribution contents and Git ignore rules were checked for local references, secrets and generated artifacts.
 
 Development assistance: OpenAI Codex prepared the Phase 1 implementation, tests and setup documentation under the user's explicit Phase 1 request, and executed the verification above. This records the material assistance; course disclosure requirements and contributor review remain as described in sections 26–27.
 
@@ -246,7 +249,7 @@ Development assistance: OpenAI Codex prepared the Phase 1 implementation, tests 
 
 The completed registry/universe implementation and Phase 1 regressions pass 89 tests on Windows with CPython 3.13.18. Ruff lint/format and strict mypy pass. Tests cover duplicate/conflicting registration, issuer separation, dated provider aliases, renames/reuse, system protection, custom lists, effective boundaries, public/possession visibility, corrections, stale edits, idempotency, malformed inputs and immutable research selections. The built source distribution passed the same checks in a fresh environment; the wheel ran the startup smoke check and reference demo from outside the repository in an environment containing only HARNS. Package contents and Git exclusions were checked. OpenAI Codex provided implementation and test assistance under the user's Phase 2 request.
 
-Run `uv run --locked harns reference-demo` for the executable synthetic example. Expected output reports identity reuse, two historical/frozen members, one current member and a blocked direct system edit. No real constituents or provider capabilities are asserted. CI executes both the foundation smoke check and this demo against the checkout and isolated wheel on Windows/Linux.
+Run `uv run --locked harns reference-demo` for the executable synthetic example. Expected output reports identity reuse, two historical/frozen members, one current member and a blocked direct system edit. The example uses synthetic constituents. Verify the foundation smoke check and demo against the checkout and the installed wheel when packaging.
 
 Future adapters should use `InstrumentRegistry.register`/`replace_aliases` and `UniverseCatalog.set_custom_members`/`synchronize` rather than manipulating stored records. See [identity operations](DATA_AND_PROVENANCE.md#implemented-identity-operations) and [universe operations](DATA_AND_PROVENANCE.md#implemented-universe-operations) for required keys, revision expectations and time semantics. There is no persistent CLI database: each demo invocation starts fresh. Authentication, real synchronization and durable snapshots are intentionally absent.
 
@@ -725,7 +728,7 @@ Do not make every test depend on live internet access.
 
 Provider integration tests may use controlled snapshots. Model adapters should use mock outputs for routine tests; training runs and live endpoint tests belong in separately marked experiments.
 
-Use isolated SQLite workspaces and pinned fixtures in CI. Keep live-provider and model checks explicit.
+Use isolated SQLite workspaces and pinned fixtures for local checks. Keep live-provider and model checks explicit.
 
 This reduces flaky tests and improves reproducibility.
 
@@ -755,7 +758,7 @@ The configured Phase 1 Python baseline is:
 - `ruff` for linting and formatting;
 - strict type checking with `mypy` for current source and tests;
 - `uv` with a committed `uv.lock` and a pinned Python/tool version;
-- a CI job running fast, offline tests and static checks without requiring production credentials.
+- offline local tests and static checks without production credentials.
 
 See [local commands](#local-development-commands) for exact usage. These checks do not establish financial correctness or integration coverage for modules that have not been implemented.
 
@@ -763,7 +766,7 @@ See [local commands](#local-development-commands) for exact usage. These checks 
 
 ## 21. Python Environment
 
-Use a reproducible Python environment on both contributors' machines and CI. Prefer a committed Python-version declaration, dependency manifest and lockfile; each contributor uses a local virtual environment rather than sharing environment directories.
+Use a reproducible Python environment on contributors' machines. Keep the Python-version declaration, dependency manifest and lockfile in Git. Each contributor uses a local virtual environment.
 
 Keep application, notebook/research, and model-training dependencies organized so GPU tooling does not become a mandatory installation for the HARNS web/CLI runtime. If training requires a remote GPU runtime, record Python/CUDA/library versions and package constraints with the experiment.
 
@@ -1040,21 +1043,12 @@ were executed separately, including one retried timeout. This does not claim Lin
 CI success, tick precision, official historical membership or validated corporate actions.
 The built sdist also passed all 120 tests in an isolated environment. Distribution contents were inspected: private references, coverage-audit outputs and secrets paths were absent. No dependency changes or Phase 4 storage implementation were needed.
 
-The initial hardening PR CI passed lint, types, tests and builds on Windows/Linux,
-but isolated wheel installation failed because the offline resolver lacked cached
-registry metadata for tzdata. CI now exports exact runtime versions from uv.lock
-and permits dependency resolution during isolated wheel installation. Both revised
-wheel smoke commands passed locally; their remote status is reported separately.
-
 ### Local deterministic research verification — 2026-11-18
 
 On Apple M5 / 16 GB with CPython 3.13.18, the snapshot/catch-up/replay slice passes
 158 tests including real isolated PostgreSQL 17 checks. Ruff lint/format and strict
 uncached mypy pass. Integration tests cover concurrent/idempotent snapshot publication,
 immutable rows, completed-run replay across connections and foreign-key rollback.
-The CI configuration includes an Ubuntu PostgreSQL service job; remote results must be
-checked for the actual branch commit rather than inferred from this local record.
-
 Source and wheel builds include both SQL migrations. A local live demonstration archives
 BIMAS/MAVI price captures and the rejected MGROS capture for the supplied historical
 period. Both strict and descriptive three-stock requests produce stored ANALYSIS_UNSAFE
