@@ -168,6 +168,47 @@ def test_catchup_desktop_and_cli_share_the_same_durable_operation(
     )
 
 
+def test_holding_valuation_requires_matching_source_session_and_basis(tmp_path: Path) -> None:
+    api = DesktopAPI(tmp_path)
+    holding_id = str(uuid4())
+    assert api.add_research_holding(
+        {
+            "holding_id": holding_id,
+            "symbol": "ASELS",
+            "quantity": "3.25",
+            "acquired_on": START.isoformat(),
+            "unit_cost_try": None,
+        }
+    )["ok"]
+    gap = date(2026, 1, 12)
+    snapshot = _publish(api, "ASELS.IS", missing=gap)
+    payload = {
+        "holding_id": holding_id,
+        "snapshot_id": str(snapshot.snapshot_id),
+        "session": START.isoformat(),
+        "assume_share_basis": True,
+    }
+    result = api.value_research_holding(payload)
+    assert result["ok"], result
+    valuation = result["data"]
+    assert valuation["snapshot_id"] == str(snapshot.snapshot_id)
+    assert valuation["session"] == START.isoformat()
+    assert Decimal(valuation["value_try"]) == Decimal("33.3125")
+    assert valuation["point_in_time_eligible"] is False
+
+    for override in (
+        {"assume_share_basis": False},
+        {"assume_share_basis": 1},
+        {"session": "2026-01-04"},
+        {"session": gap.isoformat()},
+        {"snapshot_id": str(_publish(api, "THYAO.IS").snapshot_id)},
+        {"snapshot_id": str(_publish(api, "ASELS.IS", currency="USD").snapshot_id)},
+    ):
+        assert not api.value_research_holding(payload | override)["ok"]
+    assert api.remove_research_holding({"holding_id": holding_id})["ok"]
+    assert not api.value_research_holding(payload)["ok"]
+
+
 def test_watchlist_persists_by_workspace_and_can_be_updated_idempotently(tmp_path: Path) -> None:
     workspace = tmp_path / "workspace"
     api = DesktopAPI(workspace)

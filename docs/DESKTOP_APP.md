@@ -5,7 +5,7 @@ HARNS uses a React/TypeScript research client in [`ui/`](../ui/README.md) and a 
 ## Working application surface
 
 - **Markets:** search the declared 30-stock cohort by symbol or sector, filter to instruments with saved prices, or star instruments in the workspace watchlist. Watchlist entries can be followed before capturing prices. Markets opens a symbol with a retained capture when one is available. Choose a retained source and an inclusive display range or a quick range ending at the last available date in the selected capture interval. View daily OHLCV, Bollinger Bands and an optional compatible closing-price comparison. Open saved results tied to the selected snapshot, discuss that source or carry it and the visible range into a study form.
-- **Portfolio:** save or remove dated holdings from the BIST study catalog. Quantity and optional user-entered TRY cost per share are retained exactly in the local workspace.
+- **Portfolio:** save or remove dated holdings from the BIST study catalog. Quantity and optional user-entered TRY cost per share are retained exactly in the local workspace. Select a price snapshot and exact trading session to calculate a descriptive holding value after confirming the quantity uses the source's adjusted share basis. A missing close or session before acquisition blocks valuation.
 
 - **Chat:** saved local conversations with source/run context, local report links and study cards. Start a separate conversation, reopen or rename one, or pick up an earlier discussion. Accepted sources open weekday/technical forms or explicitly configured per-message model actions. See [local chat](LOCAL_CHAT.md).
 

@@ -7,6 +7,7 @@ from collections.abc import Callable
 from contextlib import ExitStack, suppress
 from dataclasses import asdict
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
 from threading import Lock
 from typing import Any
@@ -16,6 +17,7 @@ from harns.application.asset_history import (
     AssetHistoryError,
     course_provider_alias,
     inspect_asset_history,
+    value_retained_holding,
 )
 from harns.application.catchup_analysis import inspect_catchup_analysis
 from harns.application.catchup_requests import CatchUpRequest
@@ -321,6 +323,51 @@ class DesktopAPI:
                 raise ValueError("A canonical holding UUID is required.")
             self._portfolio.remove(holding_id)
             return {"ok": True, "data": {"holding_id": holding_id}}
+        except Exception as error:
+            return _error(error)
+
+    def value_research_holding(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            data = require_fields(
+                payload, {"holding_id", "snapshot_id", "session", "assume_share_basis"}
+            )
+            if data["assume_share_basis"] is not True:
+                raise AssetHistoryError("Confirm the holding uses the source's adjusted share basis.")
+            holding_id = str(_uuid(data["holding_id"]))
+            holding = next(
+                (item for item in self._portfolio.holdings() if item.holding_id == holding_id), None
+            )
+            if holding is None:
+                raise KeyError("holding unavailable")
+            session = _date(data["session"])
+            if session < _date(holding.acquired_on):
+                raise AssetHistoryError("Choose a session on or after the holding's acquisition date.")
+            snapshot_id = _uuid(data["snapshot_id"])
+            snapshot = self._research.get_snapshot(snapshot_id)
+            if snapshot.snapshot_id != snapshot_id:
+                raise ValueError("portfolio snapshot identity mismatch")
+            bar, value = value_retained_holding(
+                snapshot,
+                holding.symbol,
+                Decimal(holding.quantity),
+                session,
+                self._artifacts,
+                calendar=self._calendar,
+            )
+            return {
+                "ok": True,
+                "data": {
+                    "holding_id": holding_id,
+                    "quantity": holding.quantity,
+                    "snapshot_id": str(snapshot_id),
+                    "session": session.isoformat(),
+                    "close_try": str(bar.close),
+                    "value_try": str(value),
+                    "basis": bar.basis,
+                    "point_in_time_eligible": False,
+                },
+            }
         except Exception as error:
             return _error(error)
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { ChartNoAxesCombined, Database, FlaskConical, History, Menu, MessageSquare, Settings, X } from "lucide-react"
+import { BriefcaseBusiness, ChartNoAxesCombined, Database, FlaskConical, History, Menu, MessageSquare, Settings, X } from "lucide-react"
 import { PortfolioWorkspace } from "@/components/portfolio-workspace"
 import { BrandMark } from "@/components/brand-mark"
 import { LocalResearchPanel } from "@/components/local-research"
@@ -13,7 +13,7 @@ import type { AssetAction, SelectedEvidence, StudyHandoff, StudyResult } from "@
 type Page = "portfolio" | "markets" | "chat" | WorkspacePage
 const navigation = [
   { id: "markets", label: "Markets", icon: ChartNoAxesCombined },
-  { id: "portfolio", label: "Portfolio", icon: ChartNoAxesCombined },
+  { id: "portfolio", label: "Portfolio", icon: BriefcaseBusiness },
   { id: "chat", label: "Chat", icon: MessageSquare },
   { id: "sources", label: "Sources", icon: Database },
   { id: "study", label: "New study", icon: FlaskConical },

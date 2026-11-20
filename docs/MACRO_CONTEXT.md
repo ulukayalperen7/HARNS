@@ -51,6 +51,18 @@ URL identifies intended origin, not authentication of a supplied local file.
 Controlled tool exposure and complete historical source evidence remain in the implementation queue. Real source values/files
 stay private; source access/provenance is not equivalent to verified historical vintage.
 
+The TCMB decision indexes for [2024](https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB%2BTR/Main%2BMenu/Temel%2BFaaliyetler/Para%2BPolitikasi/PPK/2024),
+[2025](https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB%2BTR/Main%2BMenu/Temel%2BFaaliyetler/Para%2BPolitikasi/PPK/2025)
+and [2026](https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB%2BTR/Main%2BMenu/Temel%2BFaaliyetler/Para%2BPolitikasi/PPK/2026)
+separate rate decisions from their later meeting summaries. Retain the individual
+decision and its documented release time when a cutoff requires intraday visibility.
+For the September 2026 study cutoff, the [August CPI bulletin](https://veriportali.tuik.gov.tr/Bulten/Index?dil=1&p=Tuketici-Fiyat-Endeksi-Agustos-2026-58290)
+shows September 3, 2026 at 10:00 as its publication time. Use the dated bulletin and
+its unit/base metadata for that observation. The [FOMC calendar](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm)
+links the original announcements. The [September 18, 2024 release](https://www.federalreserve.gov/newsevents/pressreleases/monetary20240918a.htm)
+identifies 2:00 p.m. EDT as its release time. These references establish specific source
+routes and clocks. Retained bytes, amendment status and approval remain separate checks.
+
 ## Retained as-of FX context
 
 `load_cbrt_fx(manifest_bytes, artifacts)` reproduces retained source reports through the

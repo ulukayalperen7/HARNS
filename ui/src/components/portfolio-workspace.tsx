@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Trash2 } from "lucide-react"
+import { HoldingValuationForm } from "@/components/holding-valuation"
 import { desktopError, getDesktopBridge, onDesktopReady, unwrapDesktop, type Asset, type ResearchHolding } from "@/lib/desktop"
 import "./portfolio-workspace.css"
 
@@ -14,7 +15,9 @@ export function PortfolioWorkspace({ active }: { active: boolean }) {
   const [quantity, setQuantity] = useState("")
   const [date, setDate] = useState("")
   const [cost, setCost] = useState("")
+  const [valuationId, setValuationId] = useState("")
   const request = useRef<{ key: string; payload: ResearchHolding } | null>(null)
+  const valuationHolding = holdings.find(holding => holding.holding_id === valuationId)
 
   async function refresh() {
     const api = getDesktopBridge()
@@ -62,6 +65,7 @@ export function PortfolioWorkspace({ active }: { active: boolean }) {
       const result = await unwrapDesktop(api.remove_research_holding({ holding_id: holding.holding_id }))
       if (result.holding_id !== holding.holding_id) throw new Error("The removal could not be confirmed.")
       setHoldings(current => current.filter(item => item.holding_id !== holding.holding_id))
+      if (valuationId === holding.holding_id) setValuationId("")
       setNotice("Holding removed.")
       await refresh()
     } catch (failure) { setError(desktopError(failure)) }
@@ -79,8 +83,25 @@ export function PortfolioWorkspace({ active }: { active: boolean }) {
         <label className="field">Unit cost (TRY, optional)<input pattern="[0-9]{1,18}([.][0-9]{1,12})?" inputMode="decimal" disabled={busy} maxLength={31} value={cost} onChange={event => setCost(event.target.value)} placeholder="Not supplied" /></label>
         <button type="submit" className="secondary-button" disabled={busy}>Add holding</button>
       </form>
-      <p className="portfolio-note">User-entered lots. Cost is per share; omitted cost remains unknown. No market valuation or performance is calculated.</p>
-      {!holdings.length ? <div className="portfolio-empty">No holdings yet. Add a dated lot to begin your research portfolio.</div> : <div className="portfolio-table"><table><caption className="screen-reader-only">Manual research holdings</caption><thead><tr><th>Instrument</th><th>Acquired on</th><th>Quantity</th><th>Unit cost · TRY</th><th><span className="screen-reader-only">Actions</span></th></tr></thead><tbody>{holdings.map(holding => <tr key={holding.holding_id}><td><strong>{holding.symbol}</strong></td><td>{holding.acquired_on}</td><td>{holding.quantity}</td><td>{holding.unit_cost_try ?? "Not supplied"}</td><td><button type="button" className="text-button" disabled={busy} aria-label={`Remove ${holding.symbol} holding acquired ${holding.acquired_on}`} onClick={() => void remove(holding)}><Trash2 size={15} aria-hidden="true" />Remove</button></td></tr>)}</tbody></table></div>}
+      {!holdings.length ? <div className="portfolio-empty">No holdings yet. Add a dated lot to begin your research portfolio.</div> : <div className="portfolio-table">
+        <table>
+          <caption className="screen-reader-only">Manual research holdings</caption>
+          <thead><tr><th>Instrument</th><th>Acquired on</th><th>Quantity</th><th>Unit cost · TRY</th><th><span className="screen-reader-only">Actions</span></th></tr></thead>
+          <tbody>{holdings.map(holding => <tr key={holding.holding_id}>
+            <td><strong>{holding.symbol}</strong></td><td>{holding.acquired_on}</td><td>{holding.quantity}</td>
+            <td>{holding.unit_cost_try ?? "Not supplied"}</td>
+            <td className="portfolio-actions">
+              {getDesktopBridge()?.value_research_holding && <button type="button" className="text-button" disabled={busy}
+                aria-pressed={valuationId === holding.holding_id} onClick={() => setValuationId(holding.holding_id)}>Value holding</button>}
+              <button type="button" className="text-button" disabled={busy}
+                aria-label={`Remove ${holding.symbol} holding acquired ${holding.acquired_on}`}
+                onClick={() => void remove(holding)}><Trash2 size={15} aria-hidden="true" />Remove</button>
+            </td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
+      {valuationHolding && <HoldingValuationForm key={valuationHolding.holding_id}
+        holding={valuationHolding} onClose={() => setValuationId("")} />}
     </>}
     {!ready && !error && <p role="status">Loading local portfolio…</p>}
   </section>

@@ -2,7 +2,9 @@
 
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 
+from harns.analytics.arithmetic import financial_arithmetic
 from harns.analytics.indicators import calculate_indicators
 from harns.application.price_research import parse_retained_calendar, read_snapshot_bars
 from harns.application.snapshots import ArtifactStore, SnapshotManifest
@@ -198,3 +200,24 @@ def inspect_asset_history(
         "missing_sessions": missing,
         "comparison_missing_sessions": comparison_missing if secondary is not None else None,
     }
+
+
+def value_retained_holding(
+    snapshot: SnapshotManifest,
+    symbol: str,
+    quantity: Decimal,
+    session: date,
+    artifacts: ArtifactStore,
+    *,
+    calendar: MarketCalendar,
+) -> tuple[PriceBar, Decimal]:
+    if snapshot.symbol != course_provider_alias(symbol):
+        raise AssetHistoryError("Select a retained price source for this holding's instrument.")
+    series = _retained_series(snapshot, session, session, artifacts, calendar)
+    if series.currency != "TRY":
+        raise AssetHistoryError("This holding requires a price quoted in TRY per share.")
+    bar = series.bars.get(session)
+    if bar is None:
+        raise AssetHistoryError("No retained closing price is available for that session.")
+    with financial_arithmetic():
+        return bar, quantity * bar.close

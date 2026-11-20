@@ -435,6 +435,7 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
         "get_asset_catalog",
         "get_research_portfolio",
         "add_research_holding",
+        "value_research_holding",
         "remove_research_holding",
         "set_asset_watched",
         "save_market_filter",
