@@ -149,6 +149,8 @@ fieldset:disabled { opacity: .65; }
 .data-table details summary { color: var(--primary); cursor: pointer; }
 .data-table details dt { margin-top: 8px; color: var(--muted-foreground); }
 .data-table details dd, .data-table details li { overflow-wrap: anywhere; }
+.data-table th[scope="rowgroup"] { padding-top: 12px; color: var(--foreground); font-weight: 600; }
+.data-table .evidence-value { overflow-wrap: anywhere; }
 .retained-study-evidence > ul { margin: 8px 0 12px; padding-left: 18px; list-style: disc; font-size: 11px; }
 .retained-study-interpretation { margin: 12px 0; padding: 12px 0; border-block: 1px solid var(--border); }
 .retained-study-interpretation .section-heading { align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 5px; }

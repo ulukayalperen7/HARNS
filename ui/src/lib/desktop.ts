@@ -152,18 +152,12 @@ export type StudyEvidenceRow = {
   claim_id: string
   value: string | number
   unit: string
-  period: { start: string; end: string }
+  period: { start: string; end: string } | string
   sample_count: number
-  source_refs: {
-    report: ArtifactReference
-    financial_run_id: string
-    stock_snapshot_id: string
-    macro_context: ArtifactReference
-    calendar: { calendar_id: string; digest: string; artifact: ArtifactReference }
-  }
+  source_refs: JsonObject & { report: ArtifactReference; financial_run_id: string }
   artifact_locator: string
   role: "supporting" | "contradicting" | "context"
-  label: string
+  label?: string
 }
 export type StoredStudyEvidence = {
   binding: {
@@ -181,7 +175,8 @@ export type StoredStudyEvidence = {
     hypothesis_id: string
     as_of: string
     evidence: StudyEvidenceRow[]
-    caveats: { caveat_id: string; label: string; artifact_locator: string | null }[]
+    caveats?: { caveat_id: string; label: string; artifact_locator: string | null }[]
+    required_context?: JsonObject & { warnings?: string[]; measurement_warnings?: string[] }
     proposal: JsonObject
   }
 }
@@ -197,7 +192,8 @@ export type StoredStudyInterpretation = {
   state: "verified"
   interpretation: {
     summary: string
-    verification: { bundle_id: string; claims: StudyEvidenceRow[]; caveat_ids: string[] }
+    verification: { bundle_id: string; claims?: StudyEvidenceRow[]; caveat_ids?: string[] }
+    [conclusion: string]: unknown
   }
 } | {
   state: "unresolved" | "rejected" | "runtime_failed"

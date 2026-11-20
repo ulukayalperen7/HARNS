@@ -8,6 +8,7 @@ import { ResearchContextSources } from "@/components/research-context-sources"
 import { LocalModelSettingsPanel } from "@/components/local-model-settings"
 import { RetainedMeasurements } from "@/components/retained-measurements"
 import { RetainedStudyEvidence } from "@/components/retained-study-evidence"
+import { studyEvidencePolicy } from "@/lib/study-evidence"
 import { catchUpRequest, initialCatchUpDraft, type CatchUpDraft } from "@/lib/catch-up-study"
 import { disclosureStudyRequest, initialDisclosureDraft, type DisclosureDraft } from "@/lib/disclosure-study"
 import { emptyResearchContextCatalog, fxStockRequest, initialFxStockDraft, retainResearchContext, type FxStockDraft } from "@/lib/fx-stock-study"
@@ -651,31 +652,27 @@ function RunInspector({ report, reference, onDiscuss, onClosed, onFollowup, foll
   const source = object(view.source_run)
   const financialRunId = text(source?.run_id)
   const reportDigest = text(object(source?.report)?.digest)
-  const runPolicy = object(view.run.policy)
-  const policy = text(runPolicy?.name)
+  const policy = text(object(view.run.policy)?.name)
   const scenario = text(object(view.request)?.kind)
   const supportsMeasurements = policy === "weekday_analysis" || policy === "technical_analysis"
     || scenario === "weekday" || scenario === "technical-events"
-  const pairs = object(result?.measurements)?.pair_count
-  const supportsStudyEvidence = policy === "fx_stock_analysis" && runPolicy?.version === "1"
-    && (view.run.state === "HUMAN_REVIEW_PENDING" || view.run.state === "CLOSED")
-    && result?.mode === "descriptive_assumed_latest_vintage" && assessment === "INCONCLUSIVE"
-    && view.point_in_time_eligible === false && typeof pairs === "number" && pairs > 0
+  const evidencePolicy = studyEvidencePolicy(view)
   const transcript = object(view.transcript)
   const receipts = Array.isArray(transcript?.receipts) ? transcript.receipts.map(object).filter(item => item !== null) : []
   return <section className="inspector" ref={reference} tabIndex={-1} aria-labelledby="inspector-title">
     <div className="section-heading"><div><h2 id="inspector-title">Run details</h2><button className="text-button" onClick={onDiscuss}>Discuss result</button><p className="source-id">{view.run.run_id}</p></div><span className="status-badge">{label(view.run.state)}</span></div>
-    <div className="stat-strip"><div><span>Financial assessment</span><strong>{assessment ? label(assessment) : "Not assessed"}</strong></div><div><span>Analytical state</span><strong>{analyticalState ?? "Not available"}</strong></div>{!supportsStudyEvidence && <div><span>Committed evidence</span><strong>{evidence}</strong></div>}</div>
+    <div className="stat-strip"><div><span>Financial assessment</span><strong>{assessment ? label(assessment) : "Not assessed"}</strong></div><div><span>Analytical state</span><strong>{analyticalState ?? "Not available"}</strong></div>{!evidencePolicy && <div><span>Committed evidence</span><strong>{evidence}</strong></div>}</div>
     <div className="notice">{view.run.state === "HUMAN_REVIEW_PENDING" && "Human review pending. "}Historical source eligibility: {view.point_in_time_eligible === true ? "confirmed" : "not established"}.</div>
-    {supportsStudyEvidence && financialRunId && reportDigest && <RetainedStudyEvidence
+    {evidencePolicy && financialRunId && reportDigest && <RetainedStudyEvidence
       key={`${view.run.run_id}:${financialRunId}:${reportDigest}`}
       runId={view.run.run_id}
+      policyId={evidencePolicy.evidencePolicyId}
       financialRunId={financialRunId}
       reportDigest={reportDigest}
       closingReviewId={report.events.find(event => event.command.target === "CLOSED")?.command.attempt_id}
       onClosed={onClosed}
     />}
-    {supportsStudyEvidence && view.run.state === "CLOSED" && <StudyFollowupLink key={view.run.run_id} report={report} disabled={followupDisabled} onFollowup={onFollowup} />}
+    {evidencePolicy?.followup && view.run.state === "CLOSED" && <StudyFollowupLink key={view.run.run_id} report={report} disabled={followupDisabled} onFollowup={onFollowup} />}
     {supportsMeasurements && <RetainedMeasurements
       key={`${view.run.run_id}:${view.run.state}:${reportDigest}`}
       runId={view.run.run_id}
