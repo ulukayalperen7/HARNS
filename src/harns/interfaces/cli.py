@@ -377,6 +377,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     portfolio.add_argument("--descriptive", action="store_true")
     portfolio.add_argument("--attempt-id", type=UUID)
     portfolio.add_argument("--include-holdings", action="store_true")
+    portfolio.add_argument("--max-closing-positions", type=int)
+    portfolio.add_argument("--max-invested-fraction", type=_finite_decimal)
+    portfolio.add_argument("--max-position-fraction", type=_finite_decimal)
+    portfolio.add_argument("--max-drawdown-fraction", type=_finite_decimal)
     _workspace_artifacts(portfolio)
     stability = commands.add_parser(
         "strategy-stability", help="Diagnose reproduced daily returns under explicit lag/lookback"

@@ -65,7 +65,7 @@ sleeve makes the corresponding diagnostics null and retains the unavailable sour
 These are ex-post closing marks in source-defined normalized-price units, not certified
 historical share inventories or intraday peak exposures. Diagnostics do not alter sizing,
 fills, stops, cash allocation, costs or assessment. Shared cash/order allocation,
-position limits, sector caps and portfolio drawdown gates remain unimplemented; this
+execution position limits and sector caps remain unimplemented; this
 option does not complete shared portfolio-risk simulation or establish financial validity.
 No model, provider acquisition or saved-report rewrite is involved. Source integrity and
 exact reproduction remain mandatory; the existing report size bound still applies.
@@ -87,3 +87,32 @@ Synthetic holdings tests independently check unequal price/quantity units, flat 
 simultaneous positions, invested and largest-position fractions, mark consistency,
 ambient Decimal context, missing sleeves, strict blocks, CLI opt-in and reversed source
 retries. They establish implementation behavior, not actual-market investment validity.
+
+## Opt-in closing risk gate
+
+`strategy-portfolio` accepts `--max-closing-positions` (integer 0–30),
+`--max-invested-fraction`, `--max-position-fraction` and `--max-drawdown-fraction`
+(finite fractions 0–1). At least one supplied limit enables policy version 1 and
+retains closing holdings automatically. Unspecified limits are not assessed.
+Without limits, the report and retry meaning remain unchanged.
+
+Each partition is assessed independently. Exposure and largest-position fractions
+use positive total net portfolio equity including cash. Drawdown is a nonnegative
+fraction below the running equity peak, initialized with that partition's aggregate
+initial cash. Limits are inclusive: only observations strictly greater than a limit
+produce a dated breach containing metric, observed value and limit. All strategy
+partitions must be within limits; any breach gates the report to `ANALYSIS_UNSAFE`
+and `BLOCKED_BY_RISK_POLICY` unless data quality already blocks it. Missing sleeve
+evidence produces `UNKNOWN`, retains unavailable source IDs and remains unsafe;
+unknown takes precedence in the aggregate risk status while dated known breaches
+remain visible. Buy-and-hold is assessed separately for information and cannot
+clear or trigger the strategy gate. A within-limits policy does not upgrade source
+eligibility or remove data-quality blocks.
+
+The immutable report pins the supplied limits, calculation version and denominator
+rules. Changing limits requires a new attempt ID. This is an ex-post assessment of
+reproduced closing marks, without entry rejection, resizing, shared order execution,
+sector limits or intraday controls. It does not establish a shared execution risk
+manager. Regression coverage is added for limit boundaries, dated breaches,
+initial-capital drawdown, Decimal context, strict unknown evidence and retry policy
+conflicts; it has not been executed in this task.

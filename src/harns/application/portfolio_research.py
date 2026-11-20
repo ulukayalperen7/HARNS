@@ -11,6 +11,8 @@ from harns.analytics.performance import PerformanceConfig, measure_performance
 from harns.analytics.portfolio import (
     MarkedPortfolioSleeve,
     PortfolioSleeve,
+    PortfolioRiskPolicy,
+    assess_portfolio_risk,
     combine_sleeves,
     measure_holdings,
 )
@@ -54,7 +56,10 @@ def run_portfolio(
     calendar: MarketCalendar,
     descriptive: bool = False,
     include_holdings: bool = False,
+    risk_policy: PortfolioRiskPolicy | None = None,
 ) -> CompletedRun:
+    if risk_policy is not None and not isinstance(risk_policy, PortfolioRiskPolicy):
+        raise ValueError("portfolio risk policy required")
     identifier(attempt_id)
     if type(include_holdings) is not bool:
         raise ValueError("include_holdings must be a boolean")
@@ -142,7 +147,7 @@ def run_portfolio(
                     raise ValueError("portfolio ledger scheduled sessions mismatch")
                 sleeve = PortfolioSleeve(identity, currency, days, data)
                 sleeves.append(sleeve)
-                if include_holdings:
+                if include_holdings or risk_policy is not None:
                     marked.append(
                         MarkedPortfolioSleeve(
                             sleeve,
@@ -156,9 +161,15 @@ def run_portfolio(
             )
             fields[kind + "_equity"] = combined.equity if combined is not None else None
             fields[kind + "_unavailable_sources"] = unavailable
-            if include_holdings:
+            if include_holdings or risk_policy is not None:
                 fields[kind + "_holdings"] = (
                     asdict(measure_holdings(tuple(marked))) if not unavailable else None
+                )
+            if risk_policy is not None:
+                fields[kind + "_risk"] = (
+                    asdict(assess_portfolio_risk(tuple(marked), risk_policy))
+                    if not unavailable
+                    else {"status": "UNKNOWN", "breaches": (), "unavailable_sources": unavailable}
                 )
         with financial_arithmetic():
             difference = (
@@ -234,7 +245,7 @@ def run_portfolio(
             "chronological_oos_not_certified_untouched_holdout",
         ],
     }
-    if include_holdings:
+    if include_holdings or risk_policy is not None:
         document["holdings_policy"] = "closing_long_only_marks_not_shared_risk_enforcement"
         document["holdings_calculation_version"] = "1"
         document["warnings"].extend(
@@ -245,6 +256,31 @@ def run_portfolio(
                 "no_position_limits_sector_caps_drawdown_gates_or_shared_order_allocation",
             ]
         )
+    if risk_policy is not None:
+        document["warnings"].remove(
+            "no_position_limits_sector_caps_drawdown_gates_or_shared_order_allocation"
+        )
+        document["warnings"].append("no_sector_caps_or_shared_order_allocation")
+        document["risk_policy"] = asdict(risk_policy)
+        document["risk_calculation_version"] = "1"
+        document["risk_scope"] = "all_partitions_strategy_closing_marks_benchmark_informational"
+        document["risk_denominators"] = {
+            "exposure": "positive_total_net_equity_including_cash",
+            "drawdown": "running_peak_including_partition_initial_cash",
+        }
+        statuses = {part["strategy_risk"]["status"] for part in periods.values()}
+        document["risk_status"] = (
+            "UNKNOWN"
+            if "UNKNOWN" in statuses
+            else "BREACHED"
+            if "BREACHED" in statuses
+            else "WITHIN_LIMITS"
+        )
+        if document["risk_status"] != "WITHIN_LIMITS":
+            document["analytical_state"] = "ANALYSIS_UNSAFE"
+            if not blocked and not incomplete:
+                document["assessment"] = "BLOCKED_BY_RISK_POLICY"
+        document["warnings"].append("risk_gate_does_not_enforce_entries_sizing_or_intraday_limits")
     payload = canonical_json(document)
     if len(payload) > MAX_REPORT_BYTES:
         raise ValueError("portfolio report size limit")
