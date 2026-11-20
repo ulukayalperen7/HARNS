@@ -1,102 +1,45 @@
-# Native desktop application
+# Native research workspace
 
-HARNS uses the React/TypeScript interface in the separate HARNS-UI project and a
-Python pywebview host. The bundled interface calls the installed HARNS application
-through `harns.interfaces.desktop_api.DesktopAPI`. Financial calculations, quality
-checks, lifecycle transitions and report rendering stay in Python.
+HARNS uses a React/TypeScript research client in HARNS-UI and a Python pywebview native host. Financial calculations, source validation, quality and risk gates, lifecycle transitions and report rendering remain in the HARNS application. The interface contains no simulated market panels or disconnected workflow controls.
 
-The implemented desktop research panel captures BIST equity prices, selects retained
-snapshots, starts controlled weekday studies and opens their saved history/report.
-Other application pages contain illustrative presentation data and do not establish
-implemented financial workflows. Browser preview clearly marks the native bridge as
-unavailable; it cannot perform research through a substitute service or fake result.
-No LLM is connected or packaged. The runtime reports `model_connected: false`.
+## Working application surface
 
-## Workspace and persistence
+- **Sources:** acquire actual BIST equity prices, inspect retained snapshots and diagnostics, and explicitly derive missing-OHLC exclusions from eligible rejected captures. The original stays retained. No prices are imputed and historical source eligibility is not approved.
+- **New study:** originate the controlled weekday request from a usable retained snapshot, or run a registered review of an existing catch-up, weekday, technical-events, disclosure-reaction or FX-stock calculation. A retained review verifies the original calculation; it does not originate a new one.
+- **Research history:** search actual saved runs, inspect their verified lifecycle events, quality/risk outcomes and source-linked report. Reports display in a sandboxed iframe.
+- **Workspace:** inspect local runtime capability information. No local model or authenticated human-review closure adapter is connected.
 
-The launcher creates a local application-data workspace. On macOS the default is
-`~/Library/Application Support/HARNS`. Its contents are:
+One mounted controller preserves request identity and state through navigation. Forms validate dates, source bounds and costs before submission; Python validates again. Unknown write outcomes retain their attempt identity for retry. A failed list refresh cannot turn an already successful publication into a failed write.
 
-- `harns.sqlite`: immutable snapshot/result metadata and transactional lifecycle history;
-- `artifacts/`: content-addressed captures, Parquet prices, configurations and reports;
-- `browser/`: native webview preferences and browser state.
+## Local persistence
 
-A trusted launcher `--workspace /absolute/local/path` override supports local tests.
-The browser cannot select arbitrary filesystem paths. The desktop initializes SQLite
-through `SQLiteResearchStore.migrate` and ignores `HARNS_DATABASE_URL`; a database
-server is not required. Empty workspaces show empty lists. Existing PostgreSQL
-workspaces are not automatically copied or synchronized.
+On macOS the default workspace is `~/Library/Application Support/HARNS`. It contains `harns.sqlite`, content-addressed `artifacts/` and native `browser/` preferences. A trusted launcher `--workspace /absolute/local/path` override supports testing. The browser cannot choose arbitrary filesystem paths. The desktop initializes SQLite and does not require PostgreSQL. Existing PostgreSQL workspaces are not automatically synchronized.
 
-Keep the database and artifacts together. Use the consistent backup guidance in
-[local SQLite storage](SQLITE_STORAGE.md); copying a live SQLite file alone is not a
-complete backup. The [accepted desktop boundary](adr/0007-local-desktop-workspaces.md)
-also governs this adapter.
+Keep the database and artifacts together; follow the consistent backup guidance in [SQLite storage](SQLITE_STORAGE.md). Empty workspaces display empty catalogs. Generated workspaces, captures, model weights and bundles stay outside Git.
 
-## Four bounded bridge actions
+## Bounded bridge
 
-Only these public Python methods are exposed to the native interface:
-
-| Method | Input and behavior |
+| Action | Contract |
 |---|---|
-| `get_workspace()` | Reads actual price snapshots and `weekday_analysis` lifecycle runs, newest first, at most 100 of each; includes local/model runtime flags. |
-| `capture_prices(payload)` | Accepts exactly string fields `attempt_id`, `symbol`, `start`, `end`. Acquires through the existing provider adapter and publishes the actual capture. Dates form an exclusive-end interval within calendar coverage; symbols match `[A-Z0-9]{2,12}\.IS`. |
-| `start_weekday(payload)` | Accepts exactly `attempt_id` and a strict `WeekdayRequest` document. The application owns origination, quality gates, publication and retry semantics. Returns the verified inspection view and rendered HTML. |
-| `inspect_weekday(run_id)` | Reads a retained weekday lifecycle by UUID and returns its verified view and HTML without publishing a new result. |
+| `get_workspace()` | At most100 actual price snapshots, supported retained studies and registered lifecycle runs, plus local/model runtime flags. |
+| `capture_prices(payload)` | Exactly `attempt_id`, BIST Yahoo `symbol`, ISO `start` and exclusive `end`; delegates provider acquisition and immutable publication. |
+| `quarantine_prices(payload)` | Exactly `attempt_id`, `snapshot_id`; delegates the existing explicit missing-OHLC derivative handler. Never automatic. |
+| `start_weekday(payload)` | Exactly `attempt_id`, strict `request`; delegates controlled origination and returns verified view, report HTML and lifecycle events. |
+| `review_scenario(payload)` | Exactly `attempt_id`, `source_run_id`, `kind`, exact `as_of`, boolean `descriptive`; delegates registered retained-scenario control. |
+| `inspect_run(run_id)` | UUID of a supported retained-review or weekday lifecycle; verifies the result and actual lifecycle events without publication. |
 
-Each response is a JSON envelope: `{"ok": true, "data": ...}` or
-`{"ok": false, "error": {"code": ..., "message": ...}}`. Inputs are limited to
-64 KiB of JSON; unknown fields, invalid/zero UUIDs, nonboolean descriptive modes and
-nonfinite/nonstring cost values are rejected. Service/path attributes are private.
-The bridge exposes no arbitrary SQL, shell commands, policy changes, model invocation
-or general method dispatch. Error envelopes omit raw exceptions, SQL and paths.
+Requests are bounded64KiB JSON with strict keys/types and nonzero UUIDs. Responses use `ok/data` or sanitized `ok:false/error` envelopes. Service attributes stay private. No arbitrary SQL, shell, paths, roles, policy changes, model invocation or general method dispatch are exposed. Matching attempts preserve retry semantics; changed inputs conflict. Inspection retains unsupported-state and integrity failures rather than manufacturing a successful result.
 
-A weekday request contains `snapshot_id`, `parameters` and an explicit boolean
-`descriptive`. Its parameters are string values `start`, `split`, `as_of` and
-`per_side_cost_bps`. See [controlled weekday analysis](WEEKDAY_ANALYSIS.md) for the
-financial contract and source-quality limits. The interface displays the Python-rendered
-report in a sandboxed iframe and performs no financial computation itself.
+See [weekday requests](WEEKDAY_ANALYSIS.md), [scenario recipes](SCENARIO_RECIPES.md), [workflow control](WORKFLOW_CONTROL.md) and [accepted desktop boundary](adr/0007-local-desktop-workspaces.md) for the authoritative financial and lifecycle contracts.
 
-Matching saved capture attempts return before another provider fetch; changing the
-symbol or date range under the same attempt conflicts. Capture operations serialize
-within one API instance. A rejected capture remains visibly rejected, with no fabricated
-usable bars. Provider failure returns an explicit error. Matching weekday retries retain
-their attempt and published result. Navigation preserves the active research panel's
-request/result state within the running application.
+## Build and delivery
 
-## Executed verification and remaining delivery limits
+The matching HARNS core wheel and native dependencies are installed in the desktop Python environment. HARNS-UI `desktop/README.md` owns development and build instructions. Build the UI, then run `python desktop/build.py`. On macOS this bundles the local UI/core/resources and produces a verified `HARNS-macos-arm64.dmg` on Apple Silicon. The image contains the app and Applications shortcut, without a user workspace.
 
-The frozen macOS arm64 application opened its bundled native interface and completed a
-weekday study over a retained THYAO snapshot with 672 rows. The executed request used
-start `2024-01-01`, split `2026-01-01`, as-of `2026-09-10`, per-side cost `12.5` bps and
-`descriptive: true`. Its verified output reached `HUMAN_REVIEW_PENDING`, assessment
-`INCONCLUSIVE` and analytical state `INVESTIGATE`. Navigating away and returning
-preserved the active research state. This is an executed desktop workflow, not evidence
-that the underlying source is historically eligible or that human review is complete.
+`--check` validates bundled assets and initializes an actual workspace without opening a GUI. A startup check alone does not prove native research execution. Developer ID signing/notarization and other-platform desktop packages require separate verification. Live acquisition requires network access; retained research does not call a cloud AI service.
 
-Core validation passed 1884 tests, mypy over 268 source files and Ruff over 402 files.
-Bridge tests cover real SQLite origination/retry/inspection, catalog limits/order,
-invalid payloads, capture conflict/rejection/provider errors, sanitized envelopes and
-prohibition of PostgreSQL connections. Provider tests use controlled fixtures; live
-provider capture through the native application remains unverified.
+HARNS-UI is a separate locally committed Git repository without a configured remote. Core commits contain the bridge and documentation, while UI/launcher source belongs to that repository.
 
-The 95.27 MiB macOS arm64 DMG passed `hdiutil verify`; its mounted application
-passed startup against a distinct empty workspace with `PYTHONPATH` and `VIRTUAL_ENV`
-unset. The native UI report digest matches the PostgreSQL/SQLite reference execution.
-The installed core and wheel match all 151 package source/data files. Developer ID signing, notarization and
-Windows/other-platform builds have not been verified. No public download or remote
-repository is established by these checks. HARNS-UI is a separate local Git repository
-without a configured remote; core commits do not include its UI/launcher source.
+## Scope limits
 
-## Build and startup reference
-
-The authoritative development, dependency, PyInstaller and startup-check instructions
-are in `desktop/README.md` inside HARNS-UI (the sibling project at
-`../HARNS-UI/desktop/README.md` relative to the HARNS checkout). Build the UI, install
-the matching HARNS core and desktop requirements, then use the host/build commands
-there. Bundle output is `desktop/dist/HARNS.app` on macOS. Startup `--check` validates
-assets and initializes the workspace; a check alone does not exercise the native UI,
-provider acquisition or model inference.
-
-Generated bundles, workspaces, private captures and model weights stay outside core
-Git. This document records the implemented boundary and executed evidence; it does not
-claim broader scenario UI coverage, LLM integration or full course completion.
+New controlled calculation origination is implemented for weekday research. Other desktop scenario actions review existing calculations. Semantic evidence commitment, historical source eligibility, authenticated human approval, the model loop and MCP remain separate work. A successful local calculation or reproducible report does not establish full course completion.

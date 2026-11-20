@@ -1,9 +1,11 @@
 """Bounded stored-record catalog for the local desktop workspace."""
 
 import json
+from dataclasses import asdict
 from pathlib import Path
 from uuid import UUID
 
+from harns.application.research import CompletedRun
 from harns.application.snapshots import SnapshotManifest
 from harns.domain.reference import identifier
 from harns.storage.sqlite_connection import connect, database_path
@@ -11,6 +13,15 @@ from harns.storage.sqlite_connection import connect, database_path
 
 def snapshot_projection(manifest: SnapshotManifest) -> dict[str, object]:
     details = json.loads(manifest.details_json)
+    captured = [
+        item
+        for item in details.get("attempts", [])
+        if item.get("capture") == asdict(manifest.capture)
+    ]
+    derivation = details.get("derivation") or {}
+    diagnostics = details.get("warnings", [])
+    if not diagnostics and captured:
+        diagnostics = captured[-1].get("diagnostics", [])
     return {
         "snapshot_id": str(manifest.snapshot_id),
         "symbol": manifest.symbol,
@@ -18,6 +29,23 @@ def snapshot_projection(manifest: SnapshotManifest) -> dict[str, object]:
         "end_exclusive": details["end_exclusive"],
         "row_count": manifest.row_count,
         "rejected": manifest.prices is None,
+        "diagnostics": [
+            {
+                "code": item["code"],
+                "severity": item["severity"],
+                "session_date": None
+                if item.get("session_date") in (None, "None")
+                else item["session_date"],
+            }
+            for item in diagnostics
+        ],
+        "quarantine_available": manifest.prices is None
+        and bool(captured)
+        and captured[-1]["outcome"] == "invalid_response:missing_ohlc",
+        "parent_snapshot_id": derivation.get("parent_snapshot_id"),
+        "provider": details.get("provider"),
+        "source": details.get("source"),
+        "fetched_at": details.get("fetched_at"),
     }
 
 
@@ -43,14 +71,26 @@ class SQLiteWorkspaceCatalog:
         with connect(self._path) as connection:
             rows = connection.execute(
                 "SELECT record FROM harness_sessions "
-                "WHERE json_extract(record, '$.policy.name') = 'weekday_analysis' "
+                "WHERE json_extract(record, '$.policy.name') IN "
+                "('weekday_analysis', 'retained_scenario_review') "
                 "ORDER BY json_extract(record, '$.created_at') DESC, rowid DESC LIMIT 100"
             ).fetchall()
         return [
-            {key: record[key] for key in ("run_id", "created_at", "state", "assessment")}
+            {
+                **{key: record[key] for key in ("run_id", "created_at", "state", "assessment")},
+                "policy": record["policy"]["name"],
+                "kind": "weekday" if record["policy"]["name"] == "weekday_analysis" else None,
+            }
             for row in rows
             for record in [json.loads(row["record"])]
         ]
+
+    def studies(self) -> list[CompletedRun]:
+        with connect(self._path) as connection:
+            rows = connection.execute(
+                "SELECT record FROM completed_runs ORDER BY rowid DESC LIMIT 100"
+            ).fetchall()
+        return [CompletedRun.from_dict(json.loads(row["record"])) for row in rows]
 
     def capture_attempt(self, attempt_id: UUID) -> SnapshotManifest | None:
         identifier(attempt_id)

@@ -27,7 +27,7 @@ Bounded single-session/wider-window requeries retain the April9 gaps for two sam
 affected stocks, with a complete control; provider-versus-SDK cause remains unresolved.
 The inspected2026 partition is chronological OOS, not a certified untouched holdout.
 
-Latest local verification: 1884 tests, mypy over 268 source files and Ruff over 402 files.
+Latest local verification: 1912 tests, mypy over 269 source files and Ruff over 406 files.
 Linux/Windows/PG CI is required on each proposed merge.
 This is implementation evidence, not certification of provider data or course completion.
 
@@ -70,10 +70,11 @@ macOS arm64 UI proof; model integration and broader scenario UI coverage remain 
 [Local SQLite storage](SQLITE_STORAGE.md) supports immutable snapshot/result publication,
 transactional lifecycle history and the same research/inspection commands without a
 database service. The desktop direction preserves the existing React interface, with a
-Python webview shell and bounded bridge to these services. Workspace listing, price
-capture, controlled weekday origination and stored inspection/reporting are implemented.
-The frozen macOS arm64 weekday UI workflow is verified; live native provider capture,
-signed/notarized distribution and other-platform builds remain unverified.
+Python webview shell and bounded bridge to these services. Workspace catalogs, price capture, explicit missing-OHLC derivatives, controlled weekday
+origination, five registered retained-scenario reviews and verified lifecycle/report
+inspection are implemented. The interface follows Sources, New study, Research history
+and Workspace; it contains no illustrative financial dashboards.
+The frozen macOS arm64 weekday UI workflow is verified; signed/notarized distribution and other-platform builds remain unverified.
 
 ## Execution queue
 
@@ -91,7 +92,7 @@ signed/notarized distribution and other-platform builds remain unverified.
 | 10 | Local fine-tuning | Pending: isolated MLX-LM environment, pinned permitted weights, measured LoRA pilot and base-versus-tuned results |
 | 11 | End-to-end experiments | Pending: separate strategy/model/harness comparisons, offline integration and unseen-question checks |
 | 12 | Delivery | Source-pinned four-scenario/performance stored views, coverage diagnostics and packaged data dictionary implemented; full source coverage/complete scenario claims, technical report, live demo and submission remain pending |
-| 13 | Desktop application | Bounded native bridge and frozen macOS arm64 weekday UI workflow verified; DMG integrity and mounted empty-workspace startup verified; live native provider capture, signing/notarization, other-platform builds, broader scenario UI and model integration remain open |
+| 13 | Desktop application | Bounded native bridge and frozen macOS arm64 weekday UI workflow verified; DMG integrity and mounted empty-workspace startup verified; signing/notarization, other-platform builds, broader scenario UI and model integration remain open |
 
 ## Source and completion gates
 

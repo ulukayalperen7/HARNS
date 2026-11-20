@@ -38,6 +38,7 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
         "ok": True,
         "data": {
             "snapshots": [],
+            "studies": [],
             "runs": [],
             "runtime": {"local": True, "model_connected": False},
         },
@@ -47,8 +48,10 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
     assert {name for name in dir(api) if not name.startswith("_")} == {
         "get_workspace",
         "start_weekday",
-        "inspect_weekday",
         "capture_prices",
+        "inspect_run",
+        "review_scenario",
+        "quarantine_prices",
     }
     assert all(name.startswith("_") for name in vars(api))
 
@@ -73,16 +76,18 @@ def test_real_start_retry_inspection_and_catalog(tmp_path: Path) -> None:
     view = first["data"]["view"]
     run_id = view["run"]["run_id"]
     assert view["result"]["measurements"]["summaries"][0]["mean_return"] == "0.0625"
+    assert first["data"]["events"][-1]["after"]["state"] == "HUMAN_REVIEW_PENDING"
+    assert api.inspect_run(run_id) == first
     assert "<!doctype html>" in first["data"]["report_html"].lower()
     before = sorted((tmp_path / "artifacts").iterdir())
     assert api.start_weekday(payload) == first
-    assert DesktopAPI(tmp_path).inspect_weekday(run_id) == first
+    assert DesktopAPI(tmp_path).inspect_run(run_id) == first
     assert sorted((tmp_path / "artifacts").iterdir()) == before
     workspace = api.get_workspace()["data"]
     assert len(workspace["snapshots"]) == len(workspace["runs"]) == 1
     assert workspace["runs"][0]["run_id"] == run_id
     assert workspace["runs"][0]["state"] == "HUMAN_REVIEW_PENDING"
-    assert api.inspect_weekday(str(uuid4()))["error"]["code"] == "not_found"
+    assert api.inspect_run(str(uuid4()))["error"]["code"] == "not_found"
     payload["request"]["descriptive"] = False
     assert api.start_weekday(payload)["error"]["code"] == "conflict"
 
@@ -139,7 +144,7 @@ def test_nonfinite_or_nonstring_costs(tmp_path: Path, cost: object) -> None:
     "value", [None, 1, {}, "bad", "0" * 65537, "00000000-0000-0000-0000-000000000000"]
 )
 def test_invalid_inspection_identifier(tmp_path: Path, value: object) -> None:
-    assert DesktopAPI(tmp_path).inspect_weekday(value)["error"]["code"] == "invalid_request"
+    assert DesktopAPI(tmp_path).inspect_run(value)["error"]["code"] == "invalid_request"
 
 
 def capture_payload() -> dict[str, str]:
@@ -294,3 +299,225 @@ def test_catalog_is_bounded_newest_first_and_filters_other_workflows(tmp_path: P
     workspace = api.get_workspace()["data"]
     assert [item["snapshot_id"] for item in workspace["snapshots"]] == expected_snapshots[:100]
     assert [item["run_id"] for item in workspace["runs"]] == expected_runs[:100]
+
+
+@pytest.mark.parametrize(
+    "kind", ["catch-up", "weekday", "technical-events", "disclosure-reaction", "fx-stock"]
+)
+@pytest.mark.parametrize("descriptive", [False, True])
+def test_saved_scenario_reviews_and_verified_history(
+    tmp_path: Path, kind: str, descriptive: bool
+) -> None:
+    from tests.test_scenario_sources import source as make_source
+
+    _, memory, source, cutoff = make_source(tmp_path / "artifacts", kind, descriptive)
+    api = DesktopAPI(tmp_path)
+    repository = SQLiteResearchStore(tmp_path / "harns.sqlite")
+    for snapshot in memory.records.values():
+        repository.publish(snapshot)
+    for record in memory.runs.values():
+        repository.save_run(record)
+    studies = api.get_workspace()["data"]["studies"]
+    assert len(studies) == 1
+    assert studies[0]["run_id"] == str(source.run_id)
+    assert studies[0]["kind"] == kind
+    assert studies[0]["as_of"] == cutoff.isoformat()
+    payload = {
+        "attempt_id": str(uuid4()),
+        "source_run_id": str(source.run_id),
+        "kind": kind,
+        "as_of": cutoff.isoformat(),
+        "descriptive": descriptive,
+    }
+    response = api.review_scenario(payload)
+    assert response["ok"], response
+    data = response["data"]
+    assert data["view"]["request"] == {k: v for k, v in payload.items() if k != "attempt_id"}
+    assert data["view"]["result"]["workflow"]
+    assert data["events"][-1]["after"]["state"] == "HUMAN_REVIEW_PENDING"
+    run_id = data["view"]["run"]["run_id"]
+    assert "<!doctype html>" in data["report_html"].lower()
+    files = sorted((tmp_path / "artifacts").iterdir())
+    assert api.review_scenario(payload) == response
+    assert DesktopAPI(tmp_path).inspect_run(run_id) == response
+    assert sorted((tmp_path / "artifacts").iterdir()) == files
+    assert repository.get_run(source.run_id) == source
+    assert api.get_workspace()["data"]["runs"][0]["kind"] == kind
+    wrong = payload | {"descriptive": not descriptive}
+    assert not api.review_scenario(wrong)["ok"]
+
+
+@pytest.mark.parametrize(
+    "value", [None, {}, [], {"kind": "shell"}, {"padding": "x" * 65536}, {"bad": object()}]
+)
+def test_review_and_quarantine_reject_unbounded_or_malformed_payloads(
+    tmp_path: Path, value: object
+) -> None:
+    api = DesktopAPI(tmp_path)
+    assert api.review_scenario(value)["error"]["code"] == "invalid_request"
+    assert api.quarantine_prices(value)["error"]["code"] == "invalid_request"
+
+
+def test_explicit_quarantine_preserves_parent_and_idempotency(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    patch_capture(monkeypatch, rejected=True)
+    api = DesktopAPI(tmp_path)
+    parent = api.capture_prices(capture_payload())["data"]["snapshot"]
+    assert parent["quarantine_available"] and parent["rejected"]
+    assert any(d["code"] == "missing_ohlc" for d in parent["diagnostics"])
+    assert len(api.get_workspace()["data"]["snapshots"]) == 1
+    payload = {"attempt_id": str(uuid4()), "snapshot_id": parent["snapshot_id"]}
+    response = api.quarantine_prices(payload)
+    # The all-missing fixture cannot be promoted into an invented usable series.
+    assert not response["ok"]
+    assert api.get_workspace()["data"]["snapshots"] == [parent]
+
+    from tests.test_quarantine import parent_snapshot
+
+    _, memory, rejected = parent_snapshot(tmp_path / "artifacts")
+    repository = SQLiteResearchStore(tmp_path / "harns.sqlite")
+    for snapshot in memory.records.values():
+        repository.publish(snapshot)
+    payload = {"attempt_id": str(uuid4()), "snapshot_id": str(rejected.snapshot_id)}
+    response = api.quarantine_prices(payload)
+    assert response["ok"], response
+    child = response["data"]["snapshot"]
+    assert child["parent_snapshot_id"] == str(rejected.snapshot_id)
+    assert not child["rejected"] and not child["quarantine_available"]
+    assert any(item["code"] == "missing_ohlc_quarantined" for item in child["diagnostics"])
+    assert DesktopAPI(tmp_path).quarantine_prices(payload) == response
+    assert repository.get_snapshot(rejected.snapshot_id) == rejected
+    assert not api.quarantine_prices(payload | {"snapshot_id": child["snapshot_id"]})["ok"]
+
+
+def test_report_escapes_source_text_and_unsupported_runs_are_not_dispatched(tmp_path: Path) -> None:
+    from harns.interfaces.desktop_reports import render_scenario_report
+
+    html = render_scenario_report(
+        {
+            "request": {"kind": "<script>x</script>", "source_run_id": "source", "as_of": "date"},
+            "run": {"run_id": "id", "state": "FAILED", "assessment": None},
+            "verification_scope": "diagnostics",
+            "result": None,
+            "transcript": {"error": "<script>private</script>"},
+        }
+    )
+    assert "<script>" not in html and "&lt;script&gt;" in html
+    api = DesktopAPI(tmp_path)
+    lifecycle = SQLiteLifecycleStore(tmp_path / "harns.sqlite")
+    _, _, source, _ = inputs(tmp_path / "artifacts")
+    run = HarnessRun(
+        uuid4(),
+        uuid4(),
+        source.capture,
+        HarnessPolicy("shell", "1", True, False),
+        datetime.now(UTC),
+    )
+    lifecycle.create(run)
+    assert api.inspect_run(str(run.run_id))["error"]["code"] == "invalid_request"
+    assert api.inspect_run(str(uuid4()))["error"]["code"] == "not_found"
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("descriptive", "false"),
+        ("descriptive", 1),
+        ("kind", "shell"),
+        ("source_run_id", "00000000-0000-0000-0000-000000000000"),
+        ("attempt_id", "bad"),
+        ("as_of", "not-a-date"),
+        ("role", "human"),
+    ],
+)
+def test_invalid_review_fields_do_not_create_a_run(
+    tmp_path: Path, field: str, value: object
+) -> None:
+    api = DesktopAPI(tmp_path)
+    payload = {
+        "attempt_id": str(uuid4()),
+        "source_run_id": str(uuid4()),
+        "kind": "weekday",
+        "as_of": "2026-09-10",
+        "descriptive": True,
+    }
+    assert api.review_scenario(payload | {field: value})["error"]["code"] == "invalid_request"
+    assert api.get_workspace()["data"]["runs"] == []
+
+
+def test_failed_reproduction_does_not_present_unverified_source_measurements(
+    tmp_path: Path,
+) -> None:
+    from harns.application.snapshots import canonical_json
+    from tests.test_scenario_sources import source as make_source
+
+    store, memory, source, cutoff = make_source(tmp_path / "artifacts", "weekday", True)
+    api = DesktopAPI(tmp_path)
+    repository = SQLiteResearchStore(tmp_path / "harns.sqlite")
+    for snapshot in memory.records.values():
+        repository.publish(snapshot)
+    report = json.loads(store.read(source.report))
+    report["warnings"].append("UNVERIFIED_SOURCE_TEXT")
+    forged = replace(source, report=store.put(canonical_json(report)))
+    repository.save_run(forged)
+    payload = {
+        "attempt_id": str(uuid4()),
+        "source_run_id": str(source.run_id),
+        "kind": "weekday",
+        "as_of": cutoff.isoformat(),
+        "descriptive": True,
+    }
+    response = api.review_scenario(payload)
+    assert response["ok"], response
+    assert response["data"]["view"]["run"]["state"] == "FAILED"
+    assert response["data"]["view"]["result"] is None
+    assert "UNVERIFIED_SOURCE_TEXT" not in json.dumps(response)
+    assert response["data"]["events"][-1]["command"]["target"] == "FAILED"
+    assert api.inspect_run(response["data"]["view"]["run"]["run_id"]) == response
+
+
+def test_study_catalog_bounds_and_unsupported_contracts(tmp_path: Path) -> None:
+    from harns.application.snapshots import canonical_json
+    from tests.test_scenario_sources import source as make_source
+
+    store, memory, source, _ = make_source(tmp_path / "artifacts", "weekday", True)
+    api = DesktopAPI(tmp_path)
+    repository = SQLiteResearchStore(tmp_path / "harns.sqlite")
+    for snapshot in memory.records.values():
+        repository.publish(snapshot)
+    report = json.loads(store.read(source.report))
+    report["workflow_version"] = "unsupported"
+    repository.save_run(replace(source, report=store.put(canonical_json(report))))
+    assert api.get_workspace()["data"]["studies"] == []
+    expected: list[str] = []
+    for _ in range(102):
+        record = replace(source, run_id=uuid4(), attempt_id=uuid4())
+        repository.save_run(record)
+        expected.insert(0, str(record.run_id))
+    assert [item["run_id"] for item in api.get_workspace()["data"]["studies"]] == expected[:100]
+
+
+def test_scenario_report_bounds_preview_and_retains_full_source_values() -> None:
+    from harns.interfaces.desktop_reports import render_scenario_report
+
+    view = {
+        "request": {"kind": "weekday", "source_run_id": "source", "as_of": "2026-09-10"},
+        "run": {"run_id": "run", "state": "HUMAN_REVIEW_PENDING", "assessment": "INCONCLUSIVE"},
+        "verification_scope": "retained reproduction",
+        "transcript": None,
+        "result": {
+            "parameters": {"start": "2024-01-01"},
+            "measurements": {
+                "events": [{"event": number, "value": "<script>"} for number in range(1000)]
+            },
+        },
+    }
+    html = render_scenario_report(view)
+    assert "<dl>" in html and "<table>" in html and "<details>" in html
+    assert html.count("<tr>") <= 41
+    assert "999" in html and "Table preview is bounded" in html
+    assert "<script>" not in html and "&lt;script&gt;" in html
+    view["result"] = {"oversized": "x" * (16 * 1024 * 1024 + 1)}
+    with pytest.raises(ValueError, match="size limit"):
+        render_scenario_report(view)
