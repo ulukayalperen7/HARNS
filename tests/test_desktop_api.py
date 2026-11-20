@@ -3,6 +3,7 @@
 import json
 import sqlite3
 from base64 import b64encode
+from collections.abc import Callable
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -19,6 +20,7 @@ from harns.application.technical_requests import TechnicalRequest
 from harns.application.weekday_requests import WeekdayRequest
 from harns.data.providers import ProviderError
 from harns.interfaces import desktop_api
+from harns.interfaces.cli import main
 from harns.interfaces.desktop_api import DesktopAPI
 from harns.storage.sqlite_connection import connect
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
@@ -261,14 +263,18 @@ def test_native_interpretation_reads_the_latest_attempt_without_running_the_mode
 
 
 def test_review_requires_native_auth_and_preserves_the_measured_result(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     reasons: list[str] = []
     authorized = False
+    account = "reviewer (macOS UID 501)"
+    during_auth: Callable[[], None] | None = None
 
     def authenticate(reason: str) -> str | None:
         reasons.append(reason)
-        return "reviewer (macOS UID 501)" if authorized else None
+        if during_auth is not None:
+            during_auth()
+        return account if authorized else None
 
     monkeypatch.setattr(
         desktop_api, "run_interpretation_model", lambda raw: _response(_valid_reply(raw))
@@ -345,6 +351,71 @@ def test_review_requires_native_auth_and_preserves_the_measured_result(
         ):
             transaction.execute(mutation)
 
+    closing = run_scope | {"review_id": second["review_id"]}
+    assert reopened.close_study_run(closing)["error"]["code"] == "review_authentication_required"
+    assert (
+        api.close_study_run(closing | {"actor_role": "human"})["error"]["code"] == "invalid_request"
+    )
+    assert (
+        api.close_study_run(run_scope | {"review_id": review["review_id"]})["error"]["code"]
+        == "review_history_conflict"
+    )
+    authorized = False
+    assert api.close_study_run(closing)["error"]["code"] == "review_authentication_required"
+    authorized = True
+    account = "different (macOS UID 502)"
+    assert api.close_study_run(closing)["error"]["code"] == "review_authentication_required"
+    account = "reviewer (macOS UID 501)"
+
+    third = second | {
+        "review_id": str(uuid4()),
+        "previous_review_id": second["review_id"],
+        "note": "Revised note.",
+    }
+
+    def replace_review() -> None:
+        writer = DesktopAPI(tmp_path, authenticate_review=lambda _reason: account)
+        assert writer.record_study_review(third)["ok"]
+
+    during_auth = replace_review
+    assert api.close_study_run(closing)["error"]["code"] == "review_history_conflict"
+    assert reopened.inspect_run(run_scope["run_id"]) == original
+    during_auth = None
+    closing = run_scope | {"review_id": third["review_id"]}
+    closed = api.close_study_run(closing)
+    assert closed["ok"], closed
+    checked = closed["data"]
+    assert checked["view"]["run"]["state"] == "CLOSED"
+    assert checked["events"][:-1] == original["data"]["events"]
+    event = checked["events"][-1]["command"]
+    assert event["attempt_id"] == third["review_id"]
+    assert event["actor_role"] == "human"
+    assert checked["view"]["run"]["assessment"] == original["data"]["view"]["run"]["assessment"]
+    assert checked["view"]["result"] == original["data"]["view"]["result"]
+    assert checked["view"]["source_run"] == original["data"]["view"]["source_run"]
+    assert reopened.get_study_interpretation(run_scope) == interpretation
+    assert reopened.inspect_run(run_scope["run_id"]) == closed
+    assert (
+        main(["--database", str(database), "inspect-fx-stock", "--run-id", run_scope["run_id"]])
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["view"] == checked["view"]
+    before_retry = len(reasons)
+    assert api.close_study_run(closing) == closed
+    assert len(reasons) == before_retry
+    assert (
+        api.close_study_run(run_scope | {"review_id": second["review_id"]})["error"]["code"]
+        == "review_history_conflict"
+    )
+    assert len(reopened.get_study_reviews(run_scope)["data"]["reviews"]) == 3
+    assert api.record_study_review(
+        third | {"review_id": str(uuid4()), "previous_review_id": third["review_id"]}
+    )["ok"]
+    assert reopened.inspect_run(run_scope["run_id"]) == closed
+    proof = tmp_path / "artifacts" / event["artifact"]["key"]
+    proof.unlink()
+    assert reopened.inspect_run(run_scope["run_id"])["ok"] is False
+
 
 def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
     api = DesktopAPI(tmp_path / "new-workspace")
@@ -384,6 +455,7 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
         "start_study_interpretation",
         "get_study_reviews",
         "record_study_review",
+        "close_study_run",
         "get_chat_status",
         "get_client_config",
         "chat",

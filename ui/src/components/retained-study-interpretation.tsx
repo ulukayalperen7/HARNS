@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { StudyReviewPanel } from "@/components/study-review-panel"
-import { desktopError, getDesktopBridge, unwrapDesktop, type StoredStudyInterpretation } from "@/lib/desktop"
+import { desktopError, getDesktopBridge, unwrapDesktop, type ResearchReport, type StoredStudyInterpretation } from "@/lib/desktop"
 
 type State = {
   phase: "loading" | "running" | "ready" | "error"
@@ -15,7 +15,9 @@ const outcomeLabels = {
   unresolved: "This attempt has no saved outcome. Refresh to check whether it has finished.",
 }
 
-export function RetainedStudyInterpretation({ runId, bundleId }: { runId: string; bundleId: string }) {
+export function RetainedStudyInterpretation({ runId, bundleId, closingReviewId, onClosed }: {
+  runId: string; bundleId: string; closingReviewId?: string; onClosed: (report: ResearchReport) => void
+}) {
   const [state, setState] = useState<State>({ phase: "loading", entry: null })
   const [pendingAttempt, setPendingAttempt] = useState<string | null>(null)
   const active = useRef(false)
@@ -95,6 +97,7 @@ export function RetainedStudyInterpretation({ runId, bundleId }: { runId: string
     </details>}
     {entry && getDesktopBridge()?.get_study_reviews && <StudyReviewPanel
       key={entry.attempt_id} runId={runId} attemptId={entry.state === "verified" ? entry.attempt_id : null}
+      closingReviewId={closingReviewId} onClosed={onClosed}
     />}
   </section>
 }

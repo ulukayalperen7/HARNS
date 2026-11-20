@@ -54,6 +54,6 @@ def run_analysis(
             output.write(render_scenario_report(view, study_kind=kind))
     print(dumps({"operation_id": operation_id, "view": view}))
     run = view["run"]
-    if run["state"] == "HUMAN_REVIEW_PENDING":
+    if run["state"] in {"HUMAN_REVIEW_PENDING", "CLOSED"}:
         return 0 if run["assessment"] == "INCONCLUSIVE" else 1
     return 1 if run["state"] == "CANCELLED" else 2

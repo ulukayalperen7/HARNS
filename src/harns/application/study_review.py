@@ -6,8 +6,24 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 from uuid import UUID
 
+from harns.application.lifecycle import (
+    REVIEW_CLOSURE_ACTOR,
+    HarnessRun,
+    LifecycleCommand,
+    LifecycleEvent,
+    LifecycleRepository,
+    LifecycleService,
+    closure_receipt,
+    next_run,
+)
+from harns.application.snapshots import ArtifactStore
 from harns.application.study_interpretation import StudyInterpretation
-from harns.application.verification import artifact_ref, require_fields, require_string
+from harns.application.verification import (
+    artifact_ref,
+    require_fields,
+    require_string,
+    retain_verified,
+)
 from harns.domain.reference import identifier
 from harns.storage.errors import PublicationConflict
 
@@ -92,16 +108,24 @@ class StudyReviewRepository(Protocol):
     def append(self, request: ReviewRequest, record: dict[str, Any]) -> dict[str, Any]: ...
 
 
+class StudyClosureRepository(LifecycleRepository, Protocol):
+    def append_review_closure(self, event: LifecycleEvent) -> LifecycleEvent: ...
+
+
 class StudyReview:
     def __init__(
         self,
         interpretation: StudyInterpretation,
         repository: StudyReviewRepository,
         authenticate: Callable[[str], str | None] | None,
+        artifacts: ArtifactStore,
+        lifecycle: StudyClosureRepository,
     ) -> None:
         self.interpretation = interpretation
         self.repository = repository
         self.authenticate = authenticate
+        self.artifacts = artifacts
+        self.lifecycle = lifecycle
 
     def recent(self, run_id: UUID) -> dict[str, Any]:
         identifier(run_id)
@@ -140,3 +164,52 @@ class StudyReview:
             "interpretation_result_digest": result.digest,
         }
         return self.repository.append(request, record)
+
+    def close(self, run_id: UUID, review_id: UUID) -> HarnessRun:
+        identifier(run_id)
+        identifier(review_id)
+        if self.authenticate is None:
+            raise ReviewAuthenticationError("Closing a run requires macOS desktop authentication.")
+        run, events = LifecycleService(self.artifacts, self.lifecycle).inspect(run_id)
+        if run.state == "CLOSED":
+            if events[-1].command.attempt_id != review_id:
+                raise ReviewHistoryConflict("This run was closed with a different review.")
+            return run
+        if run.state != "HUMAN_REVIEW_PENDING" or run.assessment != "INCONCLUSIVE":
+            raise ValueError("Closing requires a pending descriptive FX-stock study.")
+        reviews = self.repository.recent(run_id)
+        if not reviews or reviews[0]["review_id"] != str(review_id):
+            raise ReviewHistoryConflict("Select the latest retained review before closing.")
+        review = reviews[0]
+        interpretation = self.interpretation.get(run_id, UUID(review["attempt_id"]))
+        if (
+            interpretation is None
+            or interpretation["state"] != "verified"
+            or artifact_ref(interpretation["result"]).digest
+            != review["interpretation_result_digest"]
+        ):
+            raise ValueError("Closing requires the verified interpretation pinned by the review.")
+        reviewer = self.authenticate(f"Close study {str(run_id)[:8]} using its latest review.")
+        if not reviewer:
+            raise ReviewAuthenticationError("Device authentication did not complete.")
+        if reviewer != review["reviewer"]:
+            raise ReviewAuthenticationError("Authenticate with the account that saved the review.")
+        proof = retain_verified(closure_receipt(review), self.artifacts)
+        command = LifecycleCommand(
+            review_id,
+            run.revision,
+            "CLOSED",
+            "human",
+            REVIEW_CLOSURE_ACTOR,
+            datetime.now(UTC),
+            proof,
+        )
+        try:
+            return self.lifecycle.append_review_closure(
+                LifecycleEvent(command, run, next_run(run, command))
+            ).after
+        except PublicationConflict:
+            current, retained = LifecycleService(self.artifacts, self.lifecycle).inspect(run_id)
+            if current.state == "CLOSED" and retained[-1].command.attempt_id == review_id:
+                return current
+            raise

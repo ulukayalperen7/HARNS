@@ -258,7 +258,11 @@ class DesktopAPI:
         )
         self._interpretation_lock = Lock()
         self._study_review = StudyReview(
-            self._study_interpretation, SQLiteStudyReviews(database), authenticate_review
+            self._study_interpretation,
+            SQLiteStudyReviews(database),
+            authenticate_review,
+            self._artifacts,
+            self._lifecycle,
         )
         self._review_lock = Lock()
         self._capture_lock = Lock()
@@ -971,6 +975,24 @@ class DesktopAPI:
                 return {"ok": True, "data": self._study_review.record(request)}
             finally:
                 self._review_lock.release()
+        except Exception as error:
+            return _error(error)
+
+    def close_study_run(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            request = require_fields(payload, {"run_id", "review_id"})
+            run_id = _uuid(request["run_id"])
+            review_id = _uuid(request["review_id"])
+            if not self._review_lock.acquire(blocking=False):
+                raise ReviewAuthenticationError(
+                    "A review authentication request is already active."
+                )
+            try:
+                self._study_review.close(run_id, review_id)
+            finally:
+                self._review_lock.release()
+            return self.inspect_run(str(run_id))
         except Exception as error:
             return _error(error)
 

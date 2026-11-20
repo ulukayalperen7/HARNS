@@ -79,8 +79,8 @@ The [structured claim verifier](AI_AND_HARNESS.md) checks exact values, provenan
 required caveats against that saved evidence. The CLI and History generate bounded descriptive
 FX-stock interpretations through an isolated MLX worker and replay their recorded
 outcomes without inference. macOS History records device-authenticated reviews
-against the verified FX-stock result. Free-form publication, other evidence
-policies and lifecycle closure remain open.
+against the verified FX-stock result and can explicitly close the lifecycle using
+the latest review. Free-form publication and other evidence policies remain open.
 
 ## Capability status
 
@@ -97,7 +97,7 @@ remaining source/model gates; it is not a second task-completion checklist.
 | 5 | Statistical evaluation | Wilson/Holm primitives, technical IS/OOS censoring/nominal bounds/nonoverlap sensitivity, catch-up chronology, reproduced strategy Newey–West diagnostics and prior index trend/volatility groups implemented; other scenario inference and full market-regime validation pending |
 | 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer B, temporal C, macro D, buy-and-hold, A/index, reproduced-ledger diagnostics and fixed-capital sleeve aggregation implemented; actual C/D evidence remains blocked, E, shared portfolio risk rules and full market-regime validation pending |
 | 7 | Harness and MCP | In-process pinned tools, context admission audit, transactional lifecycle journal, five retained-scenario reviews and controlled FX-stock, disclosure reaction, catch-up, weekday and technical origination implemented. Scoped local conversational analysis and stdio MCP are available. The CLI and desktop History record and replay verified structured FX-stock interpretations. Authenticated permissions and free-form AI publication remain open. |
-| 8 | Review and memory | macOS History appends device-authenticated reviews for verified FX-stock interpretations. Lifecycle closure and temporal/episodic/procedural evidence with replay remain open. |
+| 8 | Review and memory | macOS History appends device-authenticated reviews for verified FX-stock interpretations and explicitly closes eligible runs. Linked follow-ups and temporal/episodic/procedural evidence with replay remain open. |
 | 9 | Local LLM data/evaluation | Pending: document/time-aware splits, held-out permutations, numerical/tool/rule metrics, unchanged base-model baseline |
 | 10 | Local fine-tuning | Isolated local MLX inference runtime and pinned base weights installed; training data, measured LoRA pilot and base-versus-tuned results pending |
 | 11 | End-to-end experiments | Pending: separate strategy/model/harness comparisons, offline integration and unseen-question checks |
