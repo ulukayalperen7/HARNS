@@ -37,10 +37,18 @@ def _finite_decimal(value: str) -> Decimal:
     return result
 
 
+def _workspace_artifacts(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--artifacts", type=Path, help="Artifact directory beside the database by default"
+    )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="harns", description="HARNS research platform")
     parser.add_argument("--version", action="version", version=f"%(prog)s {version('harns')}")
-    parser.add_argument("--database", type=Path, help="Use a local SQLite database file")
+    parser.add_argument(
+        "--database", type=Path, help="Select a SQLite file (defaults to the HARNS workspace)"
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser(
         "smoke", help="Validate local application startup without external services"
@@ -67,7 +75,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     fx_stock.add_argument("--assumed-full-close-time", type=time.fromisoformat)
     fx_stock.add_argument("--assumed-half-close-time", type=time.fromisoformat)
     fx_stock.add_argument("--attempt-id", type=UUID)
-    fx_stock.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(fx_stock)
     indicators = commands.add_parser(
         "indicators", help="Store a pinned daily technical indicator study"
     )
@@ -76,7 +84,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     indicators.add_argument("--as-of", type=date.fromisoformat, required=True)
     indicators.add_argument("--descriptive", action="store_true")
     indicators.add_argument("--attempt-id", type=UUID)
-    indicators.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(indicators)
     backtest = commands.add_parser(
         "backtest-sma", help="Store a declared next-open SMA strategy evaluation"
     )
@@ -92,7 +100,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     backtest.add_argument("--stop-loss-fraction", type=_finite_decimal)
     backtest.add_argument("--descriptive", action="store_true")
     backtest.add_argument("--attempt-id", type=UUID)
-    backtest.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(backtest)
     cohort = commands.add_parser(
         "course-cohort", help="Freeze the exact declared course study selection"
     )
@@ -108,7 +116,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     comparison.add_argument("--index-snapshot", type=UUID, required=True)
     comparison.add_argument("--descriptive", action="store_true")
     comparison.add_argument("--attempt-id", type=UUID)
-    comparison.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(comparison)
     macro_strategy = commands.add_parser(
         "backtest-macro", help="Derive decision-bound macro Strategy D from a retained C run"
     )
@@ -120,7 +128,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     macro_strategy.add_argument("--max-cpi-yoy-percent", type=_finite_decimal, required=True)
     macro_strategy.add_argument("--descriptive", action="store_true")
     macro_strategy.add_argument("--attempt-id", type=UUID)
-    macro_strategy.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(macro_strategy)
     fundamental = commands.add_parser(
         "backtest-fundamental", help="Derive temporal fundamental Strategy C from a retained B run"
     )
@@ -147,7 +155,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     fundamental.add_argument("--assumed-half-close-time", type=time.fromisoformat)
     fundamental.add_argument("--descriptive", action="store_true")
     fundamental.add_argument("--attempt-id", type=UUID)
-    fundamental.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(fundamental)
     sector = commands.add_parser(
         "backtest-sector", help="Derive course-peer Strategy B from a retained SMA run"
     )
@@ -159,7 +167,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     sector.add_argument("--minimum-lag", type=_finite_decimal, required=True)
     sector.add_argument("--descriptive", action="store_true")
     sector.add_argument("--attempt-id", type=UUID)
-    sector.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(sector)
     prices = commands.add_parser("prices", help="Acquire and validate daily Yahoo history")
     prices.add_argument("symbol")
     prices.add_argument("--start", type=date.fromisoformat, required=True)
@@ -174,13 +182,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     capture.add_argument("--start", type=date.fromisoformat, required=True)
     capture.add_argument("--end", type=date.fromisoformat, required=True)
     capture.add_argument("--index", action="store_true")
-    capture.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(capture)
     quarantine = commands.add_parser(
         "quarantine", help="Explicitly exclude archived null-OHLC rows"
     )
     quarantine.add_argument("snapshot_id", type=UUID)
     quarantine.add_argument("--attempt-id", type=UUID)
-    quarantine.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(quarantine)
     catchup = commands.add_parser("catch-up", help="Run a pinned price-only catch-up event study")
     catchup.add_argument("--snapshot", type=UUID, action="append", required=True)
     catchup.add_argument("--start", type=date.fromisoformat, required=True)
@@ -197,7 +205,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     catchup.add_argument("--descriptive", action="store_true")
     catchup.add_argument("--attempt-id", type=UUID)
-    catchup.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(catchup)
     weekday = commands.add_parser("weekday", help="Run a pinned weekday pattern event study")
     weekday.add_argument("--snapshot", type=UUID, required=True)
     weekday.add_argument("--start", type=date.fromisoformat, required=True)
@@ -206,7 +214,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     weekday.add_argument("--per-side-cost-bps", type=Decimal, required=True)
     weekday.add_argument("--descriptive", action="store_true")
     weekday.add_argument("--attempt-id", type=UUID)
-    weekday.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(weekday)
     technical = commands.add_parser(
         "technical-events", help="Run a causal multi-family technical study with separate samples"
     )
@@ -220,12 +228,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     technical.add_argument("--persistence", type=int, default=3)
     technical.add_argument("--descriptive", action="store_true")
     technical.add_argument("--attempt-id", type=UUID)
-    technical.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(technical)
     history = commands.add_parser(
         "harness-history", help="Inspect a verified durable lifecycle journal"
     )
     history.add_argument("--run-id", type=UUID, required=True)
-    history.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(history)
     scenario = commands.add_parser(
         "review-scenario", help="Verify a retained financial study through a registered recipe"
     )
@@ -238,12 +246,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     scenario.add_argument("--as-of", required=True)
     scenario.add_argument("--descriptive", action="store_true")
     scenario.add_argument("--attempt-id", type=UUID)
-    scenario.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(scenario)
     inspect = commands.add_parser(
         "inspect-scenario", help="Verify a retained scenario review without lifecycle writes"
     )
     inspect.add_argument("--run-id", type=UUID, required=True)
-    inspect.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(inspect)
     analysis = commands.add_parser(
         "analyze-weekday", help="Start a controlled weekday analysis and export a local report"
     )
@@ -254,13 +262,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     analysis.add_argument("--per-side-cost-bps", type=_finite_decimal, required=True)
     analysis.add_argument("--descriptive", action="store_true")
     analysis.add_argument("--attempt-id", type=UUID, required=True)
-    analysis.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(analysis)
     analysis.add_argument("--output", type=Path, help="Create a standalone HTML report")
     inspection = commands.add_parser(
         "inspect-weekday", help="Verify a controlled weekday analysis and export its report"
     )
     inspection.add_argument("--run-id", type=UUID, required=True)
-    inspection.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(inspection)
     inspection.add_argument("--output", type=Path)
     metrics = commands.add_parser(
         "strategy-metrics", help="Measure reproduced A-D ledgers under explicit risk conventions"
@@ -270,14 +278,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     metrics.add_argument("--risk-free-per-session", type=_finite_decimal)
     metrics.add_argument("--descriptive", action="store_true")
     metrics.add_argument("--attempt-id", type=UUID)
-    metrics.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(metrics)
     portfolio = commands.add_parser(
         "strategy-portfolio", help="Sum verified equal-capital single-stock sleeves"
     )
     portfolio.add_argument("--source-run", type=UUID, action="append", required=True)
     portfolio.add_argument("--descriptive", action="store_true")
     portfolio.add_argument("--attempt-id", type=UUID)
-    portfolio.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(portfolio)
     stability = commands.add_parser(
         "strategy-stability", help="Diagnose reproduced daily returns under explicit lag/lookback"
     )
@@ -286,7 +294,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     stability.add_argument("--lookback", type=int, required=True)
     stability.add_argument("--descriptive", action="store_true")
     stability.add_argument("--attempt-id", type=UUID)
-    stability.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(stability)
     regimes = commands.add_parser(
         "strategy-market-regimes", help="Compare reproduced returns under prior index conditions"
     )
@@ -298,12 +306,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     regimes.add_argument("--sessions-per-year", type=int, required=True)
     regimes.add_argument("--descriptive", action="store_true")
     regimes.add_argument("--attempt-id", type=UUID)
-    regimes.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(regimes)
     package = commands.add_parser(
         "report-package", help="Preserve/export source-pinned scenario views and coverage"
     )
     package.add_argument("--index", type=Path, required=True)
-    package.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(package)
     package.add_argument("--attempt-id", type=UUID)
     package.add_argument("--output-dir", type=Path)
     reversal = commands.add_parser("reversal", help="Run a pinned lower-band technical event study")
@@ -315,7 +323,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     reversal.add_argument("--min-sample", type=int, default=20)
     reversal.add_argument("--descriptive", action="store_true")
     reversal.add_argument("--attempt-id", type=UUID)
-    reversal.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(reversal)
     kap = commands.add_parser(
         "import-kap", help="Archive evidence from a local KAP financial HTML file"
     )
@@ -432,10 +440,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         metavar=("DISCLOSURE_ID", "ISSUER_REF", "ASSUMED_AVAILABLE_AT", "MANIFEST"),
         help="Attach explicitly bound unverified issuer metrics with an aware assumed source time",
     )
-    reaction.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(reaction)
     replay = commands.add_parser("replay", help="Read a stored report without fetching source data")
     replay.add_argument("run_id", type=UUID)
-    replay.add_argument("--artifacts", type=Path, required=True)
+    _workspace_artifacts(replay)
     arguments = parser.parse_args(argv)
 
     try:

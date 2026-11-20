@@ -15,12 +15,11 @@ def test_history_cli_reads_verified_events_without_advancing(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    import harns.interfaces.lifecycle as composition
+    import harns.interfaces.research as composition
 
     service, repo, store, run = setup(tmp_path)
     event = service.advance(run.run_id, command(run, store, "QUESTION_VALIDATED"))
-    monkeypatch.setenv("HARNS_DATABASE_URL", "never-print-this-credential")
-    monkeypatch.setattr(composition, "PostgresLifecycleStore", lambda _: repo)
+    monkeypatch.setattr(composition, "SQLiteLifecycleStore", lambda _: repo)
     before = (dict(repo.runs), dict(repo.events))
     assert main(["harness-history", "--run-id", str(run.run_id), "--artifacts", str(tmp_path)]) == 0
     output = capsys.readouterr().out
@@ -39,11 +38,10 @@ def test_history_failure_is_sanitized(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    import harns.interfaces.lifecycle as composition
+    import harns.interfaces.research as composition
 
     _, repo, _, _ = setup(tmp_path)
-    monkeypatch.setenv("HARNS_DATABASE_URL", "never-print-this-credential")
-    monkeypatch.setattr(composition, "PostgresLifecycleStore", lambda _: repo)
+    monkeypatch.setattr(composition, "SQLiteLifecycleStore", lambda _: repo)
     assert main(["harness-history", "--run-id", str(uuid4()), "--artifacts", str(tmp_path)]) == 2
     output = capsys.readouterr().out
     assert json.loads(output)["error"] == "storage_operation_failed"
@@ -52,10 +50,8 @@ def test_history_failure_is_sanitized(
 
 def test_read_only_history_does_not_create_a_missing_artifact_directory(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.setenv("HARNS_DATABASE_URL", "never-print-this-credential")
     absent = tmp_path / "missing-artifacts"
     assert main(["harness-history", "--run-id", str(uuid4()), "--artifacts", str(absent)]) == 2
     assert not absent.exists()

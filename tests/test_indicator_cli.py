@@ -8,32 +8,8 @@ from uuid import uuid4
 
 import pytest
 
-from harns.interfaces.cli import main
 from harns.interfaces.indicators import run_indicators
 from tests.test_weekday_research import inputs
-
-
-def test_indicator_cli_requires_configured_database(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.delenv("HARNS_DATABASE_URL", raising=False)
-    assert (
-        main(
-            [
-                "indicators",
-                "--snapshot",
-                str(uuid4()),
-                "--start",
-                "2024-01-01",
-                "--as-of",
-                "2026-09-10",
-                "--artifacts",
-                str(tmp_path),
-            ]
-        )
-        == 2
-    )
-    assert json.loads(capsys.readouterr().out) == {"error": "missing HARNS_DATABASE_URL"}
 
 
 @pytest.mark.parametrize("descriptive", [False, True])

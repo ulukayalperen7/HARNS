@@ -139,7 +139,7 @@ HARNS is therefore optimized first for:
 
 Multi-user SaaS concerns are not an initial priority. The collaborators should be able to use the same versioned research data, recorded runs and selected group-developed LLM through appropriately controlled interfaces.
 
-The initial shared-infrastructure direction is PostgreSQL for relational metadata and run records, private object storage for immutable raw/Parquet/model artifacts, and a replaceable LLM inference adapter. Local development/testing must remain possible; neither a particular cloud vendor nor continuously available free GPU hosting is assumed. Storage and service boundaries are owned by [ARCHITECTURE](ARCHITECTURE.md) and [DATA_AND_PROVENANCE](DATA_AND_PROVENANCE.md).
+The course application uses local SQLite for research metadata, private workspace files for immutable source/Parquet/report artifacts, and a replaceable local model inference adapter. Model training runs separately. Storage and service boundaries are owned by [ARCHITECTURE](ARCHITECTURE.md) and [DATA_AND_PROVENANCE](DATA_AND_PROVENANCE.md).
 
 The architecture should nevertheless avoid design choices that unnecessarily prevent future API or UI development.
 

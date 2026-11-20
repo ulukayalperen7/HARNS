@@ -1,6 +1,6 @@
 # ADR 0003 — Shared Storage and Immutable Dataset Publication
 
-**Status:** Accepted (architecture direction; implementation not yet verified)
+**Status:** Superseded by [ADR 0008](0008-local-first-monorepo.md)
 
 **Decision date:** 2026-11-13
 

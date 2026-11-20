@@ -17,9 +17,7 @@ run_cli = test_cli.run_cli
 def test_import_command_retains_local_evidence_without_database(
     run_cli: RunCli,
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("HARNS_DATABASE_URL", "private-unusable-connection")
     source = tmp_path / "private-source.pdf"
     source.write_bytes(SOURCE)
     data = tmp_path / "private-transcription.json"

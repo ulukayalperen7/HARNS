@@ -207,7 +207,7 @@ Updates require `expected_head` (the value of `catalog.head(id)`, initially `Non
 
 The instructor's 30-stock configuration above remains a distinct **fixed research cohort**, never the definition of BIST 30. Create a separately keyed custom universe (for example, `Fixed Research Cohort`) and retain course context as metadata, then bind the documented list to verified instrument IDs and freeze it for an explicitly chosen experiment period. No real instruments, current index memberships, ticker-history dates or course experiment dates are seeded by Phase 2. The executable demo and tests use labeled synthetic fixtures; the full documented cohort is unchanged.
 
-Adapters will supply canonical values, defensible source references and receipt keys. In-memory state is lost on process exit and is not thread-safe or a durable audit store; Phase 4 persistence must retain the same invariants and receipts transactionally. No PostgreSQL schema or JSON interchange contract is implied by these Python values.
+Adapters will supply canonical values, defensible source references and receipt keys. In-memory state is lost on process exit and is not thread-safe or a durable audit store; Phase 4 persistence must retain the same invariants and receipts transactionally. No database schema or JSON interchange contract is implied by these Python values.
 
 ---
 
@@ -424,7 +424,7 @@ Preserve received JSON, CSV, HTML, PDF, transcript or provider/library payloads 
 
 Capture kind distinguishes original source bytes from a third-party library response that may already have transformed data. Normalized exports are derived artifacts, never original raw evidence. When source bytes are unavailable or retention is prohibited, preserve permitted source metadata and references, explicitly note the limitation, and do not promise byte-identical replay.
 
-The planned shared artifact store uses **private, immutable object keys**. Artifacts are written as new versioned objects rather than overwritten in place. An object reference is not an access grant; authorization belongs to the application and storage adapter. Protect credentials, avoid persisting authentication headers, and do not expose private URLs in public reports. Source retention must respect provider/data terms; instructor-supplied course references remain read-only and outside committed runtime datasets.
+The local artifact store uses **private, content-addressed keys**. Artifacts are written as new versioned objects rather than overwritten in place. An object reference is not an access grant; authorization belongs to the application and storage adapter. Protect credentials, avoid persisting authentication headers, and do not expose private URLs in public reports. Source retention must respect provider/data terms; instructor-supplied course references remain read-only and outside committed runtime datasets.
 
 Training corpora, split manifests and model checkpoints are separate controlled artifact families. Their licensing, provenance and train/test boundaries are not automatically satisfied merely because the research data pipeline accepts a source.
 
@@ -477,41 +477,15 @@ An AI explanation is a separate versioned result linked to approved inputs and i
 
 ## 20. Storage Strategy
 
-**Accepted collaborative direction:** shared PostgreSQL metadata plus **private object storage** for raw captures and immutable analytical artifacts, with Parquet for analytical datasets, as recorded in [ADR 0003](adr/0003-local-storage-and-immutable-dataset-publication.md). The core/application use repository and artifact-store ports, not managed-vendor APIs or direct SQL sprinkled through analytics.
+[ADR 0008](adr/0008-local-first-monorepo.md) selects SQLite for workspace metadata
+and private local files for immutable artifacts. The application uses repository
+and artifact-store interfaces. Use isolated SQLite files and artifact directories
+for tests.
 
-### PostgreSQL — Shared Metadata and Relational State
-
-Use PostgreSQL for:
-
-- instruments, provider aliases, universes and sector-map versions,
-- dataset identifiers, manifests, availability/quality records and artifact references,
-- research runs, lifecycle transitions and evidence references,
-- human reviews, decision logs and audit records,
-- model/prompt and training/evaluation **metadata** (not large checkpoint weights),
-- access controls and shared contributor-visible application state.
-
-The preferred low-cost deployment candidate is **Supabase PostgreSQL**, subject to actual free-tier quotas, access rules and backup feasibility. Supabase is *not* a domain dependency; another PostgreSQL instance must be usable through the same adapter. The team can also run isolated local PostgreSQL for development/tests. Neither contributor needs a separate canonical research database.
-
-### Private Object Storage — Source and Analytical Artifacts
-
-Store immutable, content-identified artifacts outside normal metadata rows:
-
-- captured source payloads where legally permitted,
-- Parquet OHLCV, fundamentals, macro history, indicators, event and backtest tables,
-- reports and permitted transcript/content artifacts,
-- restricted training-data files and model checkpoints where appropriate.
-
-Supabase private storage is the initial managed **candidate**, not the only compatible artifact store. Keep bucket/key and integrity metadata in PostgreSQL. Use unique immutable object keys and scoped access; do not expose privileged storage credentials or bulk research data in the browser. Retention and backup rules must preserve manifest-to-object referential integrity.
-
-### Parquet — Data Format, Not a Database Service
-
-Parquet is the columnar file **format** used for analytical/time-series data. It can be stored in a private object store and read with Python tooling after authorized acquisition. It is not an alternative to PostgreSQL for relational run/review metadata and is not itself an authentication layer.
-
-### Local Development
-
-Use isolated PostgreSQL and local/private-compatible artifact storage for offline tests when required; do not make SQLite the authoritative shared store. SQLite may still be used for throwaway prototypes if explicitly isolated from shared research history. Do not silently create separate 'authoritative' snapshots on each contributor's laptop.
-
-This design is **shared data infrastructure**, not a demand for microservices or a continuously running paid application server.
+Store raw source captures, Parquet, reports and other large artifacts by content
+hash. Metadata records reference these files and retain their size and digest.
+Source retention and backup must protect the references and files together. Model
+checkpoints and training artifacts stay outside the research workspace and Git.
 
 ---
 
@@ -523,48 +497,26 @@ The first course slice can use Pandas/PyArrow to read pinned Parquet artifacts. 
 
 ---
 
-## 22. PostgreSQL
+## 22. SQLite
 
-PostgreSQL is the selected **shared metadata database** for the two-contributor implementation, not a speculative post-course migration. The deployment may be a managed instance or another compatible PostgreSQL service; the application contracts must stay independent of the vendor.
-
-Collaborative correctness requires:
-
-- migrations under version control, not manual schema drift between contributors;
-- explicit database transactions for run state, append-only events, manifests and reviews;
-- uniqueness/idempotency keys so parallel ingestion and retries do not publish duplicate logical attempts;
-- concurrency control on mutable *draft* records and append-only/final-state rules for completed research artifacts;
-- least-privilege access and authenticated connections with encrypted transport;
-- backup/restore tests and a documented fallback when the managed service is paused or its free quota is exhausted.
-
-Remote inference is a **separate dependency**. PostgreSQL stores references to the selected model/version and approved inputs/outputs, not the LLM runtime itself. Local applications may connect through controlled repository adapters; a browser or AI agent must not receive unrestricted database credentials. If direct client access is adopted for a future UI, explicit row-level authorization is required.
+The CLI and desktop use local SQLite metadata. Checksum-pinned migrations,
+short transactions, uniqueness constraints and immutable record guards preserve
+publication and lifecycle guarantees. See [SQLite storage](SQLITE_STORAGE.md).
 
 ---
 
 ## 23. Storage Scope
 
-For the initial collaborative course system, the authoritative data arrangement is:
-
-```text
-Contributor A / Contributor B (HARNS application)
-            |
-            +--> Shared PostgreSQL: metadata, manifests, runs, reviews
-            |
-            +--> Private artifact storage: captures, Parquet, reports
-            |
-            +--> Authenticated LLM endpoint: inference (separate)
-```
-
-A remote **metadata database does not automatically centralize files**. Every published `snapshot_id` must resolve to finalized, authorized objects that both contributors can obtain through the artifact-store adapter. Do not publish local absolute file paths or rely on either contributor's machine remaining online.
-
-The repository should contain code, migrations, documentation and small public fixtures as they are implemented; it must **not** contain data-provider secrets, private datasets, large Parquet captures, transcripts with restricted retention or model weights. Keep local course-reference files outside tracked source control.
-
-**Architecture decision tracking:** [ADR 0003](adr/0003-local-storage-and-immutable-dataset-publication.md) records the accepted shared-storage decision and its pre-implementation revision from SQLite. The existing filename remains valid; no new ADR is needed for this reconciliation.
+The repository contains source, migrations, documentation and small permitted
+test fixtures. A device-local workspace contains the SQLite file and artifact
+directory. Training data, model weights, private captures and workspace backups
+stay outside Git.
 
 ---
 
 ## 24. Dataset Snapshot and Manifest
 
-A logical dataset may have many snapshots. `snapshot_id` identifies exactly one immutable published snapshot; `dataset_id` identifies the logical series/collection. A ResearchRun pins concrete `snapshot_id` values, never a floating `latest` reference. Two contributors must observe the same committed version for a given snapshot ID.
+A logical dataset may have many snapshots. `snapshot_id` identifies exactly one immutable published snapshot; `dataset_id` identifies the logical series/collection. A ResearchRun pins concrete `snapshot_id` values, never a floating `latest` reference. A retained snapshot ID resolves to the same committed version.
 
 Each manifest contains:
 
@@ -579,21 +531,19 @@ Each manifest contains:
 
 A deliberate refetch creates a new snapshot identity even if its bytes match; immutable content may be deduplicated under an explicit policy. Existing completed runs retain their pinned references. Corrections publish new snapshots with lineage to the superseded snapshot; no silent changes to published files or manifests.
 
-### Publication Protocol — Shared PostgreSQL and Object Storage
+### Publication Protocol
 
 1. Reserve or identify a unique acquisition/publication attempt and record source/provider configuration.
 2. Acquire the source and preserve a permitted immutable raw capture or a precisely labeled source reference.
 3. Normalize into canonical contracts, then validate schema, instrument identity, time, corporate-action basis, coverage and quality.
-4. Write analytical Parquet/other artifacts to **new private object keys**; finish uploads and confirm size/hash and successful authorized read where feasible.
+4. Write analytical Parquet/other artifacts to **content-addressed local keys**; finish uploads and confirm size/hash and successful authorized read where feasible.
 5. Prepare the complete manifest with object references, content integrity, input/version metadata and any quality warnings.
-6. **Commit the published manifest atomically in PostgreSQL** after all required objects exist, enforcing attempt uniqueness and accepted validation policy. Readers access only successfully published snapshots.
+6. **Commit the published manifest atomically in SQLite** after all required objects exist, enforcing attempt uniqueness and accepted validation policy. Readers access only successfully published snapshots.
 7. Resolve the exact pinned object references for research. Reject missing, inaccessible or hash-mismatched objects rather than silently refetching/replacing the input of an old run.
 
-PostgreSQL and object storage do **not** participate in a single distributed transaction. A crash after upload but before database publication can leave an **orphan artifact**; a failed upload must leave no published manifest. Reconcile abandoned/unreferenced staging objects with a deliberate cleanup policy that never deletes artifacts referenced by published snapshots or completed runs. Retries for the *same* attempt are idempotent; a deliberate new acquisition is a new attempt and snapshot.
+Artifact finalization precedes the SQLite transaction. An interruption before the commit can leave an unreferenced file. Retrying the same attempt is idempotent. A deliberate refetch receives a new attempt and snapshot.
 
-Concurrent contributors must not overwrite published object keys or race a shared mutable `latest` file. Use immutable object names and transaction/uniqueness constraints. Retention, database backups and object-store backups or export must protect **both halves** of a research run; a content hash checks byte integrity, not financial correctness.
-
-This protocol retains the invariants of the original local-storage ADR while changing its concrete storage adapters. It does not require an event broker or a distributed transaction coordinator.
+Backup and export must protect both the SQLite records and referenced files. A content digest verifies byte integrity. Financial validation is governed by the research contract.
 
 ---
 
@@ -779,7 +729,7 @@ Backtest code must not:
 Never commit these to the repository or embed them in public research artifacts:
 
 - provider/API credentials and rate-limit tokens,
-- PostgreSQL passwords, privileged DB connection strings and managed-service keys,
+- privileged service credentials,
 - artifact-store service credentials or long-lived signed download URLs,
 - remote model endpoint secrets and private model credentials,
 - broker credentials or personal account data.
@@ -824,9 +774,8 @@ An instrument's declared asset class, venue, currency/quote asset, capability an
 
 The bounded snapshot path archives source captures, writes accepted canonical prices
 as Parquet, read-verifies artifact hashes/sizes, and transactionally publishes immutable
-PostgreSQL metadata. Rejected attempts retain available captures and dated diagnostics.
-Publication acceptance never grants point-in-time eligibility. The filesystem artifact
-adapter is local/test infrastructure, not a provisioned shared object store. Reference
+SQLite metadata. Rejected attempts retain available captures and dated diagnostics.
+Publication acceptance never grants point-in-time eligibility. The filesystem artifact adapter stores private workspace files. Reference
 registry persistence and verified sessions/adjustments/publication remain pending.
 See [research commands and tested protocol](DETERMINISTIC_RESEARCH.md).
 
@@ -834,8 +783,8 @@ The data architecture is successful if:
 
 - a financial research result can be traced through committed evidence to exact source captures or legally permitted source references;
 - historical decisions use only information eligible under their recorded point-in-time policy;
-- both contributors can access the **same immutable published snapshots** and shared run history without overwriting one another;
-- published PostgreSQL manifests resolve to authorized, hash-checked private artifacts, including after retries or failures;
+- a workspace backup preserves the **same immutable snapshots** and run history;
+- published SQLite manifests resolve to authorized, hash-checked private artifacts, including after retries or failures;
 - a provider can be changed without rewriting analytics or silently changing data semantics;
 - new BIST instruments use the same generic analysis code and future asset classes extend through declared capabilities and market policies;
 - KAP, macro, news and transcript context remain source- and time-aware, including in RAG;
@@ -860,7 +809,7 @@ Fallback selects one whole compatible response; it never stitches providers toge
 `Capture` retains immutable JSON bytes of the **library response**, provider metadata,
 source/library/adapter versions, request parameters, fetched time and SHA-256. These are
 not original Yahoo HTTP bytes. The local publication path persists captures and
-diagnostics before committing PostgreSQL snapshot metadata; see the operational guide.
+diagnostics before committing SQLite snapshot metadata; see the operational guide.
 
 Yahoo `auto_adjust=False`, `back_adjust=False`, `repair=False`, `actions=True` and
 `keepna=True` are explicit. Adj Close stays in capture and is never substituted for

@@ -960,7 +960,7 @@ Each experiment should record:
 - result artifact,
 - warnings.
 
-The research run pins immutable dataset snapshots and result artifacts, regardless of whether its metadata is held in shared PostgreSQL and large artifacts in private object storage. Both contributors must resolve each pinned reference to the same bytes/versions; a live provider refetch cannot silently replace the original input. Shared storage does not make a test valid by itself. Publication integrity and access are governed by [data policy](DATA_AND_PROVENANCE.md#24-dataset-snapshot-and-manifest).
+The research run pins immutable dataset snapshots and result artifacts, in its local workspace. Every reference must resolve to the same pinned bytes through export and replay. A provider refetch is a new input. Publication integrity and access are governed by [data policy](DATA_AND_PROVENANCE.md#24-dataset-snapshot-and-manifest).
 
 When an LLM explains the findings, its actual model/checkpoint, prompt/input/output and verification records are tracked separately by the harness. Different inference endpoints or model versions must not rewrite the deterministic research result.
 

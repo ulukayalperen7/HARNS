@@ -29,18 +29,9 @@ def arguments(path: Path) -> list[str]:
     ]
 
 
-def test_fx_stock_cli_requires_database_configuration(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.delenv("HARNS_DATABASE_URL", raising=False)
-    assert main(arguments(tmp_path / "ref.json")) == 2
-    assert json.loads(capsys.readouterr().out) == {"error": "missing HARNS_DATABASE_URL"}
-
-
 def test_fx_stock_cli_rejects_malformed_ref_before_database_access(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("HARNS_DATABASE_URL", "private-secret-invalid-connection")
     path = tmp_path / "private-source-ref.json"
     path.write_text('{"key":"a","key":"b","digest":"a","size":1}')
     assert main(arguments(path)) == 2

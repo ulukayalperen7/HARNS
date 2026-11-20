@@ -1,0 +1,111 @@
+export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
+export type JsonObject = { [key: string]: JsonValue }
+export type DesktopEnvelope<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string } }
+export type WorkspacePage = "sources" | "study" | "history" | "workspace"
+export type ScenarioKind = "catch-up" | "weekday" | "technical-events" | "disclosure-reaction" | "fx-stock"
+export type Snapshot = { snapshot_id: string; symbol: string; start: string; end_exclusive: string; row_count: number; rejected: boolean; diagnostics: { code: string; severity: string; session_date: string | null }[]; quarantine_available: boolean; parent_snapshot_id: string | null; provider: string | null; source: string | null; fetched_at: string | null }
+export type StoredStudy = { run_id: string; kind: ScenarioKind; symbol: string; as_of: string; mode: string }
+export type StoredRun = { run_id: string; created_at: string; state: string; assessment: string | null; policy: string; kind: ScenarioKind | null }
+export type Workspace = { snapshots: Snapshot[]; studies: StoredStudy[]; runs: StoredRun[]; runtime: { local: true; model_connected: boolean } }
+export type WeekdayRequest = { snapshot_id: string; parameters: { start: string; split: string; as_of: string; per_side_cost_bps: string }; descriptive: boolean }
+export type TechnicalParameters = {
+  start: string; split: string; as_of: string
+  indicators: { bb_period: number; bb_multiplier: string; rsi_period: number; atr_period: number; supertrend_multiplier: string; volume_period: number; conversion_period: number; base_period: number; span_period: number; cloud_shift: number }
+  trend: { sma_periods: number[]; ema_periods: number[]; kama_period: number; kama_fast: number; kama_slow: number; macd_fast: number; macd_slow: number; macd_signal: number; pivot_left: number; pivot_right: number }
+  horizons: number[]; high_volume_ratio: string; min_sample: number; persistence: number
+}
+export type TechnicalRequest = { snapshot_id: string; parameters: TechnicalParameters; descriptive: boolean }
+export const technicalIndicatorDefaults: TechnicalParameters["indicators"] = { bb_period: 20, bb_multiplier: "2", rsi_period: 14, atr_period: 10, supertrend_multiplier: "3", volume_period: 20, conversion_period: 9, base_period: 26, span_period: 52, cloud_shift: 26 }
+export const technicalTrendDefaults: TechnicalParameters["trend"] = { sma_periods: [20, 50, 200], ema_periods: [12, 26], kama_period: 10, kama_fast: 2, kama_slow: 30, macd_fast: 12, macd_slow: 26, macd_signal: 9, pivot_left: 3, pivot_right: 3 }
+export type HarnessRun = JsonObject & { run_id: string; state: string }
+export type ResearchView = JsonObject & { run: HarnessRun; result: JsonObject | null; analytical_state: string | null }
+export type LifecycleEvent = { command: { target: string; at: string; actor_role: string; actor_id: string; skip_reason: string | null }; before: HarnessRun; after: HarnessRun }
+export type ResearchReport = { view: ResearchView; report_html: string; events: LifecycleEvent[] }
+export type CapturePayload = { attempt_id: string; symbol: string; start: string; end: string }
+export type ChatRuntime = "mlx" | "ollama"
+export type ChatStatus = { runtime: ChatRuntime; connected: boolean; models: string[]; error?: string }
+export type ChatReply = { context?: ChatContext; message: string; model: string; tool_calls: { name: string; arguments: JsonObject; result: JsonValue }[]; cited_run_ids: string[]; unverified: true }
+export type ChatMessage = { role: "user" | "assistant"; content: string; tools?: string[]; runs?: string[] }
+export type ChatContext = { snapshot_ids: string[]; run_ids: string[] }
+export type ChatStudyOrigin = { conversation_id: string; turn_id: string }
+export type ChatStudyScope = { snapshot_id: string; start: string; split: string; as_of: string; descriptive: boolean; origin: ChatStudyOrigin } & ({ kind: "weekday"; per_side_cost_bps: string } | { kind: "technical"; preset: "technical-catalog:1" })
+export type ChatRequest = { study?: ChatStudyScope; context?: ChatContext; runtime: ChatRuntime; model: string; messages: { role: "user" | "assistant"; content: string }[] }
+export type StreamEvent = { type: "operation"; operation: StudyOperationView } | { type: "reset" } | { type: "delta"; text: string } | { type: "tool"; name: string } | { type: "done"; result: ChatReply } | { type: "error"; message: string } | { type: "cancelled" }
+export type ChatStreamState = { operations: StudyOperationView[]; streamId: string; text: string; tools: string[]; status: "active" | "done" | "failed" | "cancelled"; result: ChatReply | null; error: string; cancelRequested: boolean }
+export function createChatStreamState(streamId: string): ChatStreamState {
+  return { operations: [], streamId, text: "", tools: [], status: "active", result: null, error: "", cancelRequested: false }
+}
+export function applyChatStreamEvents(state: ChatStreamState, streamId: string, events: StreamEvent[], operations: StudyOperationView[] = []): ChatStreamState {
+  if (state.streamId !== streamId) return state
+  let next = state
+  const remember = (operation: StudyOperationView) => { next = { ...next, operations: [...next.operations.filter(view => view.operation.operation_id !== operation.operation.operation_id), operation].slice(-4) } }
+  for (const event of events) {
+    if (event.type === "operation") { remember(event.operation); continue }
+    if (next.status !== "active") continue
+    if (event.type === "reset") next = { ...next, text: "" }
+    else if (event.type === "delta") next = { ...next, text: next.text + event.text }
+    else if (event.type === "tool") next = { ...next, tools: [...next.tools, event.name] }
+    else if (event.type === "done") next = next.cancelRequested ? { ...next, status: "cancelled" } : { ...next, status: "done", result: event.result }
+    else if (event.type === "error") next = { ...next, status: "failed", error: event.message }
+    else next = { ...next, status: "cancelled" }
+  }
+  for (const operation of operations) remember(operation)
+  return next
+}
+export function completeChatTurn(history: ChatMessage[], prompt: string, state: ChatStreamState): ChatMessage[] {
+  if (state.status !== "done" || !state.result) return history
+  return [...history, { role: "user", content: prompt }, { role: "assistant", content: state.result.message, tools: state.result.tool_calls.map(call => call.name), runs: state.result.cited_run_ids }]
+}
+export type ClientConfig = {transport: "stdio"; command: string; args: string[]; tools: string[]}
+export type StudyOperationKind = "weekday" | "technical"
+export type StudyOperationOrigin = { conversation_id: string; turn_id: string; handoff_id: string }
+export type StudyOperationRequest = WeekdayRequest | TechnicalRequest
+export type StudyOperationView = {
+  operation: { operation_id: string; submission_id: string; attempt_id: string; kind: StudyOperationKind; request: StudyOperationRequest; origin: StudyOperationOrigin | null; configuration: { key: string; digest: string; size: number }; created_at: string }
+  signal: { operation_id: string; action: "dispatch" | "cancel"; at: string } | null
+  status: "PREPARED" | "CANCELLED_BEFORE_DISPATCH" | "NEEDS_RECONCILIATION" | "RETAINED" | "UNVERIFIED"
+  run: HarnessRun | null
+  financial_receipt: { run_id: string; attempt_id: string; snapshot_ids: string[]; report: { key: string; digest: string; size: number } } | null
+  error: { code: string; message: string } | null
+  report: ResearchReport | null
+}
+export interface DesktopBridge {
+  prepare_study_operation(payload: { submission_id: string; kind: StudyOperationKind; request: StudyOperationRequest; origin: StudyOperationOrigin | null }): Promise<DesktopEnvelope<StudyOperationView>>
+  execute_study_operation(payload: { operation_id: string }): Promise<DesktopEnvelope<StudyOperationView>>
+  get_study_operation(payload: { operation_id: string }): Promise<DesktopEnvelope<StudyOperationView>>
+  list_study_operations(payload: { offset: number; limit: number }): Promise<DesktopEnvelope<{ operations: StudyOperationView[]; next_offset: number | null }>>
+  cancel_study_operation(payload: { operation_id: string }): Promise<DesktopEnvelope<StudyOperationView>>
+  get_client_config(): Promise<DesktopEnvelope<ClientConfig>>
+  get_chat_status(payload: {runtime: ChatRuntime}): Promise<DesktopEnvelope<ChatStatus>>
+  chat(payload: ChatRequest): Promise<DesktopEnvelope<ChatReply>>
+  start_chat_stream(payload: { stream_id: string; request: ChatRequest }): Promise<DesktopEnvelope<{ stream_id: string }>>
+  read_chat_stream(payload: { stream_id: string }): Promise<DesktopEnvelope<{ events: StreamEvent[]; active: boolean; operations?: StudyOperationView[] }>>
+  cancel_chat_stream(payload: { stream_id: string }): Promise<DesktopEnvelope<{ stream_id: string }>>
+  start_local_model(): Promise<DesktopEnvelope<ChatStatus>>
+  get_workspace(): Promise<DesktopEnvelope<Workspace>>
+  start_weekday(payload: { attempt_id: string; request: WeekdayRequest }): Promise<DesktopEnvelope<ResearchReport>>
+  start_technical(payload: { attempt_id: string; request: TechnicalRequest }): Promise<DesktopEnvelope<ResearchReport>>
+  inspect_run(run_id: string): Promise<DesktopEnvelope<ResearchReport>>
+  review_scenario(payload: { attempt_id: string; source_run_id: string; kind: ScenarioKind; as_of: string; descriptive: boolean }): Promise<DesktopEnvelope<ResearchReport>>
+  capture_prices(payload: CapturePayload): Promise<DesktopEnvelope<{ snapshot: Snapshot }>>
+  quarantine_prices(payload: { attempt_id: string; snapshot_id: string }): Promise<DesktopEnvelope<{ snapshot: Snapshot }>>
+}
+
+declare global { interface Window { pywebview?: { api?: DesktopBridge } } }
+
+export function getDesktopBridge(): DesktopBridge | null {
+  const api = window.pywebview?.api
+  return api && typeof api.prepare_study_operation === "function" && typeof api.execute_study_operation === "function" && typeof api.get_study_operation === "function" && typeof api.list_study_operations === "function" && typeof api.cancel_study_operation === "function" && typeof api.get_client_config === "function" && typeof api.get_chat_status === "function" && typeof api.chat === "function" && typeof api.start_chat_stream === "function" && typeof api.read_chat_stream === "function" && typeof api.cancel_chat_stream === "function" && typeof api.start_local_model === "function" && typeof api.get_workspace === "function" && typeof api.start_weekday === "function" && typeof api.start_technical === "function" && typeof api.inspect_run === "function" && typeof api.review_scenario === "function" && typeof api.capture_prices === "function" && typeof api.quarantine_prices === "function" ? api : null
+}
+export function onDesktopReady(listener: () => void): () => void {
+  window.addEventListener("pywebviewready", listener)
+  return () => window.removeEventListener("pywebviewready", listener)
+}
+export async function unwrapDesktop<T>(operation: Promise<DesktopEnvelope<T>>): Promise<T> {
+  const response = await operation
+  if (!response.ok) throw new Error(response.error.message)
+  return response.data
+}
+export function desktopError(error: unknown): string {
+  return error instanceof Error ? error.message : "The local operation could not finish. Retry the unchanged request."
+}

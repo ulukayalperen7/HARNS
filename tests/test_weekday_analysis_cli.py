@@ -15,11 +15,13 @@ import pytest
 
 from harns.analytics.weekday import WeekdayConfig
 from harns.application.research import ResearchRepository
+from harns.application.scenario_recipes import ScenarioLifecycleRepository
 from harns.application.snapshots import ArtifactStore
 from harns.interfaces.weekday_analysis import run_analysis
 
 _FAKE_ARTIFACTS = cast("ArtifactStore", object())
 _FAKE_RESEARCH = cast("ResearchRepository", object())
+_FAKE_LIFECYCLE = cast("ScenarioLifecycleRepository", object())
 
 
 @pytest.mark.parametrize("command", ["analyze-weekday", "inspect-weekday"])
@@ -64,12 +66,10 @@ def _install_fakes(
     *,
     state: str = "HUMAN_REVIEW_PENDING",
     assessment: str | None = "INCONCLUSIVE",
-) -> tuple[list[tuple[Any, ...]], UUID, object, object, dict[str, str]]:
+) -> tuple[list[tuple[Any, ...]], UUID, object]:
     calls: list[tuple[Any, ...]] = []
     run_id = uuid4()
-    sentinel_lifecycle = object()
     sentinel_calendar = object()
-    created: dict[str, str] = {}
 
     class FakeRequest:
         def __init__(
@@ -124,14 +124,9 @@ def _install_fakes(
 
     import harns.interfaces.weekday_analysis as composition
 
-    def fake_store(dsn: str) -> object:
-        created["dsn"] = dsn
-        return sentinel_lifecycle
-
-    monkeypatch.setattr(composition, "PostgresLifecycleStore", fake_store)
     monkeypatch.setattr(composition, "bist_calendar", lambda: sentinel_calendar)
 
-    return calls, run_id, sentinel_lifecycle, sentinel_calendar, created
+    return calls, run_id, sentinel_calendar
 
 
 def _analyze_args(**overrides: object) -> argparse.Namespace:
@@ -153,20 +148,21 @@ def _analyze_args(**overrides: object) -> argparse.Namespace:
 def test_analyze_weekday_starts_then_inspects_and_prints_one_view(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    calls, run_id, lifecycle, calendar, created = _install_fakes(monkeypatch)
+    calls, run_id, calendar = _install_fakes(monkeypatch)
 
     args = _analyze_args()
     assert (
-        run_analysis(args, artifacts=_FAKE_ARTIFACTS, research=_FAKE_RESEARCH, dsn="dsn-secret")
+        run_analysis(
+            args, artifacts=_FAKE_ARTIFACTS, research=_FAKE_RESEARCH, lifecycle=_FAKE_LIFECYCLE
+        )
         == 0
     )
 
-    assert created["dsn"] == "dsn-secret"
     assert [call[0] for call in calls] == ["request", "start", "inspect"]
     request_call = calls[0]
     assert request_call[1] is not None
     start_call = calls[1]
-    assert start_call[5] is lifecycle
+    assert start_call[5] is _FAKE_LIFECYCLE
     assert start_call[6] is calendar
     assert calls[2][1] == run_id
 
@@ -180,7 +176,9 @@ def test_weekday_config_is_built_from_arguments(monkeypatch: pytest.MonkeyPatch)
     calls, *_ = _install_fakes(monkeypatch)
     args = _analyze_args()
 
-    run_analysis(args, artifacts=_FAKE_ARTIFACTS, research=_FAKE_RESEARCH, dsn="dsn")
+    run_analysis(
+        args, artifacts=_FAKE_ARTIFACTS, research=_FAKE_RESEARCH, lifecycle=_FAKE_LIFECYCLE
+    )
 
     config = calls[0][2]
     assert isinstance(config, WeekdayConfig)
@@ -195,7 +193,9 @@ def test_descriptive_and_attempt_id_are_forwarded(monkeypatch: pytest.MonkeyPatc
     attempt = uuid4()
     args = _analyze_args(descriptive=True, attempt_id=attempt)
 
-    run_analysis(args, artifacts=_FAKE_ARTIFACTS, research=_FAKE_RESEARCH, dsn="dsn")
+    run_analysis(
+        args, artifacts=_FAKE_ARTIFACTS, research=_FAKE_RESEARCH, lifecycle=_FAKE_LIFECYCLE
+    )
 
     assert calls[0][3] is True
     assert calls[1][1] == attempt
@@ -203,7 +203,12 @@ def test_descriptive_and_attempt_id_are_forwarded(monkeypatch: pytest.MonkeyPatc
 
 def test_attempt_id_generated_when_omitted(monkeypatch: pytest.MonkeyPatch) -> None:
     calls, *_ = _install_fakes(monkeypatch)
-    run_analysis(_analyze_args(), artifacts=_FAKE_ARTIFACTS, research=_FAKE_RESEARCH, dsn="dsn")
+    run_analysis(
+        _analyze_args(),
+        artifacts=_FAKE_ARTIFACTS,
+        research=_FAKE_RESEARCH,
+        lifecycle=_FAKE_LIFECYCLE,
+    )
     assert isinstance(calls[1][1], UUID)
 
 
@@ -215,7 +220,7 @@ def test_output_path_is_not_part_of_request_identity(
         _analyze_args(output=tmp_path / "report.html"),
         artifacts=_FAKE_ARTIFACTS,
         research=_FAKE_RESEARCH,
-        dsn="dsn",
+        lifecycle=_FAKE_LIFECYCLE,
     )
     request_call = calls[0]
     assert len(request_call) == 4
@@ -240,22 +245,22 @@ def test_analyze_outcome_codes(
     code: int,
 ) -> None:
     _install_fakes(monkeypatch, state=state, assessment=assessment)
-    assert run_analysis(_analyze_args(), _FAKE_ARTIFACTS, _FAKE_RESEARCH, "dsn") == code
+    assert run_analysis(_analyze_args(), _FAKE_ARTIFACTS, _FAKE_RESEARCH, _FAKE_LIFECYCLE) == code
     capsys.readouterr()
 
 
 def test_inspect_weekday_inspects_only_with_run_id(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    calls, _, lifecycle, calendar, _ = _install_fakes(monkeypatch)
+    calls, _, calendar = _install_fakes(monkeypatch)
     target = uuid4()
     args = argparse.Namespace(command="inspect-weekday", run_id=target, output=None)
 
-    assert run_analysis(args, _FAKE_ARTIFACTS, _FAKE_RESEARCH, "dsn") == 0
+    assert run_analysis(args, _FAKE_ARTIFACTS, _FAKE_RESEARCH, _FAKE_LIFECYCLE) == 0
 
     assert [call[0] for call in calls] == ["inspect"]
     assert calls[0][1] == target
-    assert calls[0][4] is lifecycle
+    assert calls[0][4] is _FAKE_LIFECYCLE
     assert calls[0][5] is calendar
     view = json.loads(capsys.readouterr().out)
     assert view["run"]["state"] == "HUMAN_REVIEW_PENDING"
@@ -279,7 +284,7 @@ def test_inspect_outcome_uses_same_codes_from_view(
 ) -> None:
     _install_fakes(monkeypatch, state=state, assessment=assessment)
     args = argparse.Namespace(command="inspect-weekday", run_id=uuid4(), output=None)
-    assert run_analysis(args, _FAKE_ARTIFACTS, _FAKE_RESEARCH, "dsn") == code
+    assert run_analysis(args, _FAKE_ARTIFACTS, _FAKE_RESEARCH, _FAKE_LIFECYCLE) == code
     capsys.readouterr()
 
 
@@ -289,7 +294,10 @@ def test_html_output_written_utf8_in_existing_directory(
     calls, *_ = _install_fakes(monkeypatch)
     out = tmp_path / "report.html"
 
-    assert run_analysis(_analyze_args(output=out), _FAKE_ARTIFACTS, _FAKE_RESEARCH, "dsn") == 0
+    assert (
+        run_analysis(_analyze_args(output=out), _FAKE_ARTIFACTS, _FAKE_RESEARCH, _FAKE_LIFECYCLE)
+        == 0
+    )
 
     assert out.exists()
     assert out.read_text(encoding="utf-8") == "<html>weekday-report</html>"
@@ -307,7 +315,7 @@ def test_html_refuses_overwrite_preserves_content_and_does_not_rerun_analysis(
     out.write_text("existing-content", encoding="utf-8")
 
     with pytest.raises(FileExistsError):
-        run_analysis(_analyze_args(output=out), _FAKE_ARTIFACTS, _FAKE_RESEARCH, "dsn")
+        run_analysis(_analyze_args(output=out), _FAKE_ARTIFACTS, _FAKE_RESEARCH, _FAKE_LIFECYCLE)
 
     assert out.read_text(encoding="utf-8") == "existing-content"
     assert sum(1 for call in calls if call[0] == "start") == 1
@@ -333,7 +341,7 @@ def test_inspect_error_propagates_without_retry(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(analysis_mod, "inspect_weekday_analysis", failing_inspect)
     args = argparse.Namespace(command="inspect-weekday", run_id=uuid4(), output=None)
     with pytest.raises(ValueError, match="weekday unavailable"):
-        run_analysis(args, _FAKE_ARTIFACTS, _FAKE_RESEARCH, "dsn")
+        run_analysis(args, _FAKE_ARTIFACTS, _FAKE_RESEARCH, _FAKE_LIFECYCLE)
     assert [call[0] for call in calls] == ["inspect"]
 
 
@@ -342,6 +350,9 @@ def test_no_browser_is_opened(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
     monkeypatch.setattr(webbrowser, "open", lambda *args, **kwargs: opened.append(args))
     _install_fakes(monkeypatch)
     run_analysis(
-        _analyze_args(output=tmp_path / "report.html"), _FAKE_ARTIFACTS, _FAKE_RESEARCH, "dsn"
+        _analyze_args(output=tmp_path / "report.html"),
+        _FAKE_ARTIFACTS,
+        _FAKE_RESEARCH,
+        _FAKE_LIFECYCLE,
     )
     assert opened == []

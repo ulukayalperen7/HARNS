@@ -37,12 +37,14 @@ def test_retained_scenarios_keep_exact_results_on_sqlite(
         research.save_run(record)
     lifecycle = SQLiteLifecycleStore(path)
     request, attempt = ScenarioRequest(kind, source.run_id, cutoff, descriptive), uuid4()
+    assert lifecycle.find_creation(attempt) is None
     run = review_scenario(
         attempt, request, artifacts, research, lifecycle, calendar=bist_calendar()
     )
     assert run.state == "HUMAN_REVIEW_PENDING"
     before = lifecycle.history(run.run_id)
     reopened = SQLiteLifecycleStore(path)
+    assert reopened.find_creation(attempt) == run
     assert (
         review_scenario(attempt, request, artifacts, research, reopened, calendar=bist_calendar())
         == run
@@ -75,7 +77,41 @@ def test_concurrent_weekday_origination_reuses_one_financial_result(tmp_path: Pa
         )
     assert all(run == results[0] for run in results)
     assert len(lifecycle.history(results[0].run_id)[1]) == 11
+    reopened = SQLiteLifecycleStore(path)
     view = inspect_weekday_analysis(
-        results[0].run_id, artifacts, research, lifecycle, calendar=bist_calendar()
+        results[0].run_id, artifacts, research, reopened, calendar=bist_calendar()
     )
+    assert view["source_run"]["snapshot_ids"] == [str(snapshot.snapshot_id)]
     assert view["result"]["measurements"]["summaries"][0]["mean_return"] == "0.0625"
+    assert (
+        start_weekday_analysis(
+            attempt, request, artifacts, research, reopened, calendar=bist_calendar()
+        )
+        == results[0]
+    )
+
+
+def test_equivalent_concurrent_reviews_reuse_one_lifecycle(tmp_path: Path) -> None:
+    artifacts, memory, source, cutoff = make_source(tmp_path / "artifacts", "weekday", False)
+    path = tmp_path / "harns.sqlite"
+    research = SQLiteResearchStore(path)
+    research.migrate()
+    for snapshot in memory.records.values():
+        research.publish(snapshot)
+    for run in memory.runs.values():
+        research.save_run(run)
+    lifecycle = SQLiteLifecycleStore(path)
+    attempt, request = uuid4(), ScenarioRequest("weekday", source.run_id, cutoff, False)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(
+            pool.map(
+                lambda _: review_scenario(
+                    attempt, request, artifacts, research, lifecycle, calendar=bist_calendar()
+                ),
+                range(4),
+            )
+        )
+    assert all(run == results[0] for run in results)
+    assert results[0].state == "HUMAN_REVIEW_PENDING"
+    assert results[0].assessment == "BLOCKED_BY_DATA_QUALITY"
+    assert len(lifecycle.history(results[0].run_id)[1]) == 11

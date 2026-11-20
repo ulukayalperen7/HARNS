@@ -172,7 +172,7 @@ Each experiment needs enough metadata to distinguish **what was trained** from *
 | Evaluation | Test-set manifest, evaluation-script/rubric version, raw predictions, metrics, failures and sample counts |
 | Serving | Inference runtime, actual loaded base+adapter revision, endpoint/deployment ID, generation settings and health-check result |
 
-Keep large datasets, weights, private checkpoints and restricted source captures **out of Git**. Use the proposed private object storage or another access-controlled artifact location. Shared PostgreSQL may hold manifest IDs and references; it is not the storage location for model weights. No remote service is considered provisioned until credentials, costs, access and recovery are tested.
+Keep large datasets, weights, private checkpoints and restricted source captures **out of Git**. Use an access-controlled artifact location. Keep only manifest IDs and references in workspace metadata.
 
 A hash confirms file integrity, not the factual correctness of training labels.
 

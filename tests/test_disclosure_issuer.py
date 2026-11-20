@@ -236,8 +236,7 @@ def test_cli_binds_saved_manifest_and_sanitizes_input_failures(
             }
         )
     )
-    monkeypatch.setenv("HARNS_DATABASE_URL", "unusable-secret")
-    monkeypatch.setattr(composition, "PostgresResearchStore", lambda _: r)
+    monkeypatch.setattr(composition, "SQLiteResearchStore", lambda _: r)
     args = [
         "disclosure-reaction",
         "--stock-snapshot",

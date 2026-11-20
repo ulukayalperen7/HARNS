@@ -20,8 +20,7 @@ def test_cli_publishes_exact_source_portfolio(
     import harns.interfaces.research as composition
 
     _, repo, source = performance(tmp_path, "A", descriptive)
-    monkeypatch.setenv("HARNS_DATABASE_URL", "never-disclose")
-    monkeypatch.setattr(composition, "PostgresResearchStore", lambda _: repo)
+    monkeypatch.setattr(composition, "SQLiteResearchStore", lambda _: repo)
     args = ["strategy-portfolio", "--source-run", str(source.run_id), "--artifacts", str(tmp_path)]
     if descriptive:
         args.append("--descriptive")
@@ -39,8 +38,7 @@ def test_cli_rejects_duplicate_sources_without_connection_details(
     import harns.interfaces.research as composition
 
     _, repo, source = performance(tmp_path, "A")
-    monkeypatch.setenv("HARNS_DATABASE_URL", "never-disclose")
-    monkeypatch.setattr(composition, "PostgresResearchStore", lambda _: repo)
+    monkeypatch.setattr(composition, "SQLiteResearchStore", lambda _: repo)
     before = set(repo.runs)
     assert (
         main(

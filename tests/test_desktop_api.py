@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
-import psycopg
 import pytest
 
 from harns.application.acquisition import acquire
@@ -25,12 +24,10 @@ from tests.test_weekday_research import inputs
 
 
 @pytest.fixture(autouse=True)
-def forbid_postgres(monkeypatch: pytest.MonkeyPatch) -> None:
+def forbid_network_acquisition(monkeypatch: pytest.MonkeyPatch) -> None:
     def forbidden(*args: Any, **kwargs: Any) -> None:
-        raise AssertionError("desktop must never connect to PostgreSQL")
+        raise AssertionError("unexpected market data acquisition")
 
-    monkeypatch.setattr(psycopg, "connect", forbidden)
-    monkeypatch.setenv("HARNS_DATABASE_URL", "postgresql://must-not-connect/private")
     monkeypatch.setattr(desktop_api, "acquire_selected_price", forbidden)
 
 

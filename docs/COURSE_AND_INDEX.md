@@ -65,7 +65,7 @@ different cost bases. Source eligibility/tradability/corporate actions remain un
 
 The report pins source run/report, stock/index fingerprints/prices and calendar; full index
 paths, missing dates and diagnostics stay in artifacts. CLI stdout contains bounded
-per-period metrics/counts and refs. PostgreSQL uses HARNS_DATABASE_URL. No provider/model
+per-period metrics/counts and refs. Use the SQLite workspace that contains the inputs. No provider/model
 call occurs. A private retained XU100 proof preserves two Christmas-date gaps in full/
 research windows and a complete OOS path, without altering source strategy outputs.
 

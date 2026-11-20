@@ -29,7 +29,7 @@ uv run --locked harns report-package --index /private/research/report-index.json
   --output-dir /private/research/course-report
 ```
 
-Uses HARNS_DATABASE_URL. Exit0 means the package was produced, including incomplete
+Uses the local SQLite workspace. Exit0 means the package was produced, including incomplete
 packages with explicit diagnostics; it never means a scenario/course/financial claim
 was approved. Exit2 reports sanitized invalid input/storage failures.
 

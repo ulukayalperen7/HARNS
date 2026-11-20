@@ -33,18 +33,9 @@ def args(root: Path) -> list[str]:
     ]
 
 
-def test_macro_strategy_cli_requires_database(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.delenv("HARNS_DATABASE_URL", raising=False)
-    assert main(args(tmp_path)) == 2
-    assert json.loads(capsys.readouterr().out) == {"error": "missing HARNS_DATABASE_URL"}
-
-
 def test_macro_strategy_cli_sanitizes_invalid_index(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("HARNS_DATABASE_URL", "private-invalid-connection")
     (tmp_path / "bundles.json").write_text('{"private":"value","private":"again"}')
     assert main(args(tmp_path)) == 2
     assert json.loads(capsys.readouterr().out) == {

@@ -6,10 +6,10 @@ workspace arguments for the running installation. The host supplies the command;
 conversation can change it. In development, the equivalent invocation is:
 
 ```sh
-python /absolute/path/HARNS-UI/desktop/app.py --mcp --workspace /absolute/private/workspace
+python /absolute/path/HARNS/ui/desktop/app.py --mcp --workspace /absolute/private/workspace
 ```
 
-Install the matching HARNS core and `HARNS-UI/desktop/requirements.txt` in that interpreter.
+Install the core from this checkout and `ui/desktop/requirements.txt` in that interpreter.
 The frozen macOS executable accepts the same `--mcp --workspace ...` arguments without
 opening the graphical interface. Client configuration formats differ; copy its command
 and argument array into the stdio-server section of your selected MCP client. The

@@ -1,6 +1,6 @@
 # Native research workspace
 
-HARNS uses a React/TypeScript research client in HARNS-UI and a Python pywebview native host. Financial calculations, source validation, quality and risk gates, lifecycle transitions and report rendering remain in the HARNS application. The compact interface contains no simulated market panels or disconnected workflow controls. Chat opens by default; repeated explanatory copy belongs in documentation.
+HARNS uses a React/TypeScript research client in [`ui/`](../ui/README.md) and a Python pywebview native host in [`ui/desktop/`](../ui/desktop/README.md). Financial calculations, source validation, quality and risk gates, lifecycle transitions and report rendering remain in the HARNS application. The compact interface contains no simulated market panels or disconnected workflow controls. Chat opens by default; repeated explanatory copy belongs in documentation.
 
 ## Working application surface
 
@@ -20,7 +20,7 @@ dispatch/cancel, receipt identity, migration and terminal-state contracts.
 
 ## Local persistence
 
-On macOS the default workspace is `~/Library/Application Support/HARNS`. It contains `harns.sqlite` and content-addressed `artifacts/`. The webview uses a nonpersistent session so bundled UI assets load without a retained browser cache. A trusted launcher `--workspace /absolute/local/path` override supports testing. The browser cannot choose arbitrary filesystem paths. The desktop initializes SQLite and does not require PostgreSQL. Existing PostgreSQL workspaces are not automatically synchronized.
+On macOS the default workspace is `~/Library/Application Support/HARNS`. It contains `harns.sqlite` and content-addressed `artifacts/`. The webview uses a nonpersistent session so bundled UI assets load without a retained browser cache. A trusted launcher `--workspace /absolute/local/path` override supports testing. The browser cannot choose arbitrary filesystem paths. The desktop initializes SQLite in that workspace. CLI commands use the same database path by default.
 
 Keep the database and artifacts together; follow the consistent backup guidance in [SQLite storage](SQLITE_STORAGE.md). Empty workspaces display empty catalogs. Generated workspaces, captures, model weights and bundles stay outside Git.
 
@@ -49,11 +49,9 @@ See [weekday requests](WEEKDAY_ANALYSIS.md), [technical requests](TECHNICAL_ANAL
 
 ## Build and delivery
 
-The matching HARNS core wheel and native dependencies are installed in the desktop Python environment. HARNS-UI `desktop/README.md` owns development and build instructions. Build the UI, then run `python desktop/build.py`. On macOS this bundles the local UI/core/resources and produces a verified `HARNS-macos-arm64.dmg` on Apple Silicon. The image contains the app and Applications shortcut, without a user workspace.
+Install the core from this checkout and the native dependencies in the desktop Python environment. Follow the [desktop build instructions](../ui/desktop/README.md) to build the frontend and run `ui/desktop/build.py`. On Apple Silicon the output is `ui/desktop/dist/HARNS-macos-arm64.dmg`. The image contains the app and Applications shortcut.
 
 `--check` validates bundled assets and initializes an actual workspace without opening a GUI. A startup check alone does not prove native research execution. Developer ID signing/notarization and other-platform desktop packages require separate verification. Live acquisition requires network access; retained research does not call a cloud AI service.
-
-HARNS-UI is a separate locally committed Git repository without a configured remote. Core commits contain the bridge and documentation, while UI/launcher source belongs to that repository.
 
 ## Scope limits
 

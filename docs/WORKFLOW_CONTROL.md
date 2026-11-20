@@ -51,7 +51,7 @@ operational result as an upgraded research assessment.
 `application.lifecycle` journals trusted stage transitions separately from the in-process
 tool controller. A run pins configuration, named policy and transition-rules version1;
 unsupported rule versions cannot be silently replayed. `storage.lifecycle` atomically
-appends the event and updates the header with PostgreSQL row locking and revision checks.
+appends the event and updates the header with a short SQLite write transaction and revision checks.
 Creation/transition attempt IDs share one lifecycle namespace; snapshot/calculation attempts
 remain separate. Same-request event retries return their original event after later progress.
 A matching creation retry returns the current progressed header without resetting it.

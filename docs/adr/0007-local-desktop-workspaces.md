@@ -1,6 +1,6 @@
 # ADR 0007 — Local desktop workspaces
 
-**Status:** Accepted
+**Status:** Superseded by [ADR 0008](0008-local-first-monorepo.md)
 
 **Decision date:** 2026-11-20
 

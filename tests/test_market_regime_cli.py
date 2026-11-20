@@ -20,8 +20,7 @@ def test_cli_reports_descriptive_or_strict_blocked_result(
     import harns.interfaces.research as composition
 
     _, repo, source, index = inputs(tmp_path, descriptive=descriptive)
-    monkeypatch.setenv("HARNS_DATABASE_URL", "private-not-printed")
-    monkeypatch.setattr(composition, "PostgresResearchStore", lambda _: repo)
+    monkeypatch.setattr(composition, "SQLiteResearchStore", lambda _: repo)
     args = [
         "strategy-market-regimes",
         "--source-run",
@@ -57,8 +56,7 @@ def test_cli_invalid_config_does_not_publish_or_disclose_connection(
 
     _, repo, source, index = inputs(tmp_path)
     before = set(repo.runs)
-    monkeypatch.setenv("HARNS_DATABASE_URL", "private-not-printed")
-    monkeypatch.setattr(composition, "PostgresResearchStore", lambda _: repo)
+    monkeypatch.setattr(composition, "SQLiteResearchStore", lambda _: repo)
     args = [
         "strategy-market-regimes",
         "--source-run",

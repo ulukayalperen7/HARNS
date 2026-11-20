@@ -2,12 +2,10 @@
 
 This local product slice takes an existing immutable daily-price snapshot, starts a
 new analysis under HARNS lifecycle controls, and exports a standalone Turkish report.
-It requires initialized PostgreSQL and the retained artifact directory; it never fetches
+It requires an initialized SQLite workspace and the retained artifact directory; it never fetches
 new prices or calls a model.
 
 ```sh
-export HARNS_DATABASE_URL='your PostgreSQL connection string'
-
 harns analyze-weekday --snapshot SNAPSHOT_UUID \
   --start 2024-01-01 --split 2026-01-01 --as-of 2026-09-10 \
   --per-side-cost-bps 12.5 --descriptive --attempt-id REQUEST_UUID \

@@ -1,4 +1,4 @@
-"""The local product commands work without a PostgreSQL service or credentials."""
+"""Local CLI storage chooses the workspace and its associated artifacts."""
 
 import json
 from pathlib import Path
@@ -13,22 +13,22 @@ from tests.test_weekday_research import inputs
 
 
 @pytest.mark.parametrize("descriptive", [False, True])
-def test_sqlite_weekday_cli_analyzes_and_reopens_without_postgres(
+def test_sqlite_weekday_cli_analyzes_and_reopens(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     descriptive: bool,
 ) -> None:
-    store, memory, snapshot, config = inputs(tmp_path / "artifacts")
+    from harns.interfaces import research
+
+    monkeypatch.setattr(research, "default_workspace", lambda: tmp_path)
+    _, _, snapshot, config = inputs(tmp_path / "artifacts")
     path = tmp_path / "harns.sqlite"
     repository = SQLiteResearchStore(path)
     repository.migrate()
     repository.publish(snapshot)
-    monkeypatch.setenv("HARNS_DATABASE_URL", "must-not-connect-to-this-secret")
     attempt = uuid4()
     args = [
-        "--database",
-        str(path),
         "analyze-weekday",
         "--snapshot",
         str(snapshot.snapshot_id),
@@ -42,15 +42,11 @@ def test_sqlite_weekday_cli_analyzes_and_reopens_without_postgres(
         str(config.per_side_cost_bps),
         "--attempt-id",
         str(attempt),
-        "--artifacts",
-        str(tmp_path / "artifacts"),
     ]
     if descriptive:
         args.append("--descriptive")
     assert main(args + ["--output", str(tmp_path / "report.html")]) == (0 if descriptive else 1)
-    output = capsys.readouterr().out
-    assert "must-not-connect" not in output
-    view = json.loads(output)
+    view = json.loads(capsys.readouterr().out)
     assert view["analytical_state"] == ("INVESTIGATE" if descriptive else "ANALYSIS_UNSAFE")
     assert "<!DOCTYPE html>" in (tmp_path / "report.html").read_text()
     assert main(args) == (0 if descriptive else 1)
@@ -62,8 +58,6 @@ def test_sqlite_weekday_cli_analyzes_and_reopens_without_postgres(
             "inspect-weekday",
             "--run-id",
             view["run"]["run_id"],
-            "--artifacts",
-            str(tmp_path / "artifacts"),
         ]
     ) == (0 if descriptive else 1)
     assert json.loads(capsys.readouterr().out) == view
@@ -71,13 +65,45 @@ def test_sqlite_weekday_cli_analyzes_and_reopens_without_postgres(
 
 
 def test_sqlite_storage_initialization_is_explicit(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.delenv("HARNS_DATABASE_URL", raising=False)
     path = tmp_path / "workspace.sqlite"
     assert main(["--database", str(path), "storage-init"]) == 0
     assert json.loads(capsys.readouterr().out)["backend"] == "sqlite"
     assert path.is_file()
+
+
+def test_default_workspace_only_created_by_initialization(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from harns.interfaces import research
+
+    workspace = tmp_path / "workspace"
+    monkeypatch.setattr(research, "default_workspace", lambda: workspace)
+    assert main(["harness-history", "--run-id", str(uuid4())]) == 2
+    assert json.loads(capsys.readouterr().out)["error"] == "storage_operation_failed"
+    assert not workspace.exists()
+    assert main(["storage-init"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"status": "initialized", "backend": "sqlite"}
+    assert (workspace / "harns.sqlite").is_file()
+
+
+def test_capture_without_initialized_workspace_never_acquires_prices(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from harns.interfaces import research
+
+    workspace = tmp_path / "workspace"
+    monkeypatch.setattr(research, "default_workspace", lambda: workspace)
+    monkeypatch.setattr(
+        research, "acquire_selected_price", lambda *_, **__: pytest.fail("unexpected price capture")
+    )
+    assert main(["capture", "THYAO.IS", "--start", "2026-01-02", "--end", "2026-01-08"]) == 2
+    assert json.loads(capsys.readouterr().out) == {
+        "error": "storage_operation_failed",
+        "category": "OperationalError",
+    }
+    assert not workspace.exists()
 
 
 def test_sqlite_inspection_does_not_create_an_absent_database(

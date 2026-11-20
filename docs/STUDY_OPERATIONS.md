@@ -9,7 +9,7 @@ name/version/namespace and calendar identity/digest.
 
 ## Execution and recovery
 
-Immutable operation and signal tables exist in SQLite and PostgreSQL. A single
+SQLite stores immutable operation and signal tables. A single
 dispatch-or-cancel signal arbitrates the pre-dispatch race in a short transaction.
 Cancellation after dispatch is rejected with instructions to reconcile the same
 operation. Text-generation Stop does not roll back or cancel dispatched financial work.
@@ -49,8 +49,8 @@ text completion. Full conversation persistence remains a separate [product task]
 
 ## Storage
 
-SQLite migration2 adds operation tables while preserving migration1 bytes and checksum.
-PostgreSQL migration4 follows the existing three migrations. Both runners validate the
-ordered checksum prefix and reject missing, changed or unknown migrations. Calculations
+SQLite migration 2 adds operation tables while preserving migration 1 bytes and checksum.
+The migration runner validates the ordered checksum prefix and rejects missing, changed or
+unknown migrations. Calculations
 run outside metadata transactions. Keep database and immutable artifacts together using
 the [consistent backup guidance](SQLITE_STORAGE.md).

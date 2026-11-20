@@ -10,7 +10,7 @@ This document defines the major business/domain concepts in HARNS and the bounda
 
 The goal is to keep the financial research core independent from specific providers, databases, UI frameworks, LLM vendors, and markets.
 
-This document describes conceptual models. Exact Python classes and database tables may differ. Hosting the shared metadata in PostgreSQL, storing large artifacts privately, or serving an LLM remotely changes infrastructure adapters, not the identities or meanings defined here.
+This document describes conceptual models. Exact Python classes and database tables may differ. The SQLite workspace and private artifact directory implement these concepts without changing their identities.
 
 ---
 
@@ -271,7 +271,7 @@ An immutable original artifact or accurately labeled source capture. See [captur
 
 ## 20. Dataset Snapshot
 
-A published immutable analytical input identified by `snapshot_id`, distinct from its logical `dataset_id`. Runs reference exact snapshot IDs. Both contributors must resolve a given ID to the same published artifact versions; the underlying PostgreSQL/object-storage publication protocol belongs to [data policy](DATA_AND_PROVENANCE.md#24-dataset-snapshot-and-manifest), not to the domain entity.
+A published immutable analytical input identified by `snapshot_id`, distinct from its logical `dataset_id`. Runs reference exact snapshot IDs. A retained ID resolves to the same published artifact versions. The publication protocol belongs to [data policy](DATA_AND_PROVENANCE.md#24-dataset-snapshot-and-manifest), not to the domain entity.
 
 ---
 

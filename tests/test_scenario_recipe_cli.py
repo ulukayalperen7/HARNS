@@ -19,13 +19,11 @@ def test_cli_runs_and_inspects_the_same_pinned_review(
     code: int,
 ) -> None:
     import harns.interfaces.research as storage
-    import harns.interfaces.scenario_recipes as composition
 
     _, repo, source, cutoff = make_source(tmp_path, "weekday", descriptive)
     lifecycle = RecipeMemory()
-    monkeypatch.setenv("HARNS_DATABASE_URL", "never-print-credentials")
-    monkeypatch.setattr(storage, "PostgresResearchStore", lambda _: repo)
-    monkeypatch.setattr(composition, "PostgresLifecycleStore", lambda _: lifecycle)
+    monkeypatch.setattr(storage, "SQLiteResearchStore", lambda _: repo)
+    monkeypatch.setattr(storage, "SQLiteLifecycleStore", lambda _: lifecycle)
     args = [
         "review-scenario",
         "--scenario",
@@ -59,13 +57,11 @@ def test_cli_wrong_mode_is_sanitized_before_any_session(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     import harns.interfaces.research as storage
-    import harns.interfaces.scenario_recipes as composition
 
     _, repo, source, cutoff = make_source(tmp_path, "weekday", False)
     lifecycle = RecipeMemory()
-    monkeypatch.setenv("HARNS_DATABASE_URL", "never-print-credentials")
-    monkeypatch.setattr(storage, "PostgresResearchStore", lambda _: repo)
-    monkeypatch.setattr(composition, "PostgresLifecycleStore", lambda _: lifecycle)
+    monkeypatch.setattr(storage, "SQLiteResearchStore", lambda _: repo)
+    monkeypatch.setattr(storage, "SQLiteLifecycleStore", lambda _: lifecycle)
     assert (
         main(
             [

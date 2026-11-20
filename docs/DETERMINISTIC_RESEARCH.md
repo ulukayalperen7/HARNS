@@ -1,7 +1,7 @@
 # Deterministic price research
 
 **Status:** Local snapshot publication and a price-only catch-up event study are implemented.
-Strict historical eligibility, shared artifact hosting, reference-data persistence and
+Strict historical eligibility, reference-data persistence and
 the complete four-scenario system remain incomplete.
 
 This document owns commands and operational limits for this slice. Architecture,
@@ -10,34 +10,27 @@ DATA_AND_PROVENANCE, RESEARCH_AND_BACKTESTING and DOMAIN_MODEL.
 
 ## Prerequisites
 
-Run `uv sync --locked` with the required uv version. PostgreSQL 17 is used in CI;
-local integration checks also run against PostgreSQL 17. Use a dedicated development
-database and an artifact directory outside Git. Supply `HARNS_DATABASE_URL` through
-the shell environment; HARNS does not automatically load `.env` files. Use TLS and
-appropriately restricted credentials for any remote server. No managed server or shared
-bucket is provisioned by these commands.
-
-`LocalArtifacts` is a local/test adapter. Both metadata **and** referenced artifact bytes
-must be available to replay. A shared PostgreSQL URL with files on one laptop is not a
-shared artifact deployment. No absolute artifact path is published in metadata.
+Run `uv sync --locked`. Use a dedicated SQLite file and an artifact directory outside
+Git for isolated research. Replay requires both the saved metadata and the referenced
+artifact bytes. See [SQLite storage](SQLITE_STORAGE.md) for defaults and backup guidance.
 
 ## Commands
 
 ```shell
-# Set HARNS_DATABASE_URL to your dedicated PostgreSQL connection before these commands.
-uv run --locked harns storage-init
+mkdir -p artifacts/research
+uv run --locked harns --database artifacts/research/harns.sqlite storage-init
 
 # Schedule inspection is offline and does not require a database connection.
 uv run --locked harns calendar --start 2024-04-08 --end 2024-04-16
 
-uv run --locked harns capture BIMAS.IS --start 2024-01-01 --end 2026-09-11 --artifacts artifacts/research
-uv run --locked harns capture MGROS.IS --start 2024-01-01 --end 2026-09-11 --artifacts artifacts/research
-uv run --locked harns capture MAVI.IS --start 2024-01-01 --end 2026-09-11 --artifacts artifacts/research
+uv run --locked harns --database artifacts/research/harns.sqlite capture BIMAS.IS --start 2024-01-01 --end 2026-09-11 --artifacts artifacts/research
+uv run --locked harns --database artifacts/research/harns.sqlite capture MGROS.IS --start 2024-01-01 --end 2026-09-11 --artifacts artifacts/research
+uv run --locked harns --database artifacts/research/harns.sqlite capture MAVI.IS --start 2024-01-01 --end 2026-09-11 --artifacts artifacts/research
 
 # Substitute the returned immutable snapshot IDs. Rejected captures also get IDs.
-uv run --locked harns catch-up --snapshot <BIMAS_ID> --snapshot <MGROS_ID> --snapshot <MAVI_ID> --start 2024-01-01 --as-of 2026-09-10 --artifacts artifacts/research
+uv run --locked harns --database artifacts/research/harns.sqlite catch-up --snapshot <BIMAS_ID> --snapshot <MGROS_ID> --snapshot <MAVI_ID> --start 2024-01-01 --as-of 2026-09-10 --artifacts artifacts/research
 
-uv run --locked harns replay <RUN_ID> --artifacts artifacts/research
+uv run --locked harns --database artifacts/research/harns.sqlite replay <RUN_ID> --artifacts artifacts/research
 ```
 
 End dates are exclusive. `--as-of` is inclusive. The snapshot choices constitute an
@@ -245,30 +238,22 @@ artifacts. Neither operation silently replaces a snapshot from Yahoo.
 
 ## Storage protocol and tests
 
-Application protocols own snapshot/run metadata and artifact references. The PostgreSQL
-adapter applies two packaged, checksummed SQL migrations in a schema-scoped advisory-lock
-transaction. Concurrent matching publication attempts return one snapshot identity;
-conflicting attempts fail. Database triggers prevent updates/deletes of published rows.
-Run records and their foreign-key input references commit together.
+The SQLite adapter runs checksum-pinned migrations within a write transaction.
+Concurrent matching attempts resolve to the same published identity. Conflicts fail.
+Database triggers guard published rows. Run records and their input links commit together.
 
-Artifacts use SHA-256 keys, temporary uploads, exclusive atomic links and read verification.
-POSIX publication syncs file and directory entries. Publication never overwrites an
-existing artifact; a mismatched existing file is an error. A failure before metadata
-commit can leave an unreferenced artifact. Automatic garbage collection is not implemented;
-do not delete objects referenced by published snapshots or runs.
+Artifacts use SHA-256 keys, temporary files, exclusive atomic links and read
+verification. POSIX publication syncs file and directory entries. A failure before
+metadata commit can leave an unreferenced file. Preserve files referenced by saved
+snapshots and runs.
 
 ```shell
 uv run --locked pytest -q
-# Set HARNS_TEST_DATABASE_URL to an isolated PostgreSQL database for integration tests.
-uv run --locked pytest -q tests/test_postgres.py
 ```
 
-Integration fixtures create and remove uniquely named schemas, not databases or shared
-application schemas. The Ubuntu PostgreSQL CI job executes them; ordinary environments
-without HARNS_TEST_DATABASE_URL explicitly skip those tests. Unit/contract tests include
-corrupt/missing artifacts, interrupted uploads, rejected capture preservation, hand-checked
-returns, incomplete windows, overlap, precision isolation, future-bar invariance, quality
-blocks, secret-safe CLI failures and replay. These checks do not certify source data.
+Integration fixtures create isolated SQLite files. Tests cover corrupt/missing
+artifacts, rejected captures, interrupted publication, hand-checked returns, incomplete
+windows, future-bar invariance and replay.
 
 ## Source readiness
 
@@ -335,8 +320,7 @@ or historical source certification.
 
 `disclosure-reaction` joins saved `import-kap` manifests to pinned stock/index/peer
 snapshots. Use the same artifact root for source captures/evidence, prices and reports.
-The command fetches no data and invokes no model. A PostgreSQL connection via
-`HARNS_DATABASE_URL` and initialized storage are required, as for other research commands.
+The command fetches no data and invokes no model. It needs an initialized SQLite database and the retained artifacts.
 
 ```shell
 uv run --locked harns disclosure-reaction \
