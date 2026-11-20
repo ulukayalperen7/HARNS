@@ -270,9 +270,9 @@ checks, simulator integration and remaining statistical evaluations are open.
 operation path (`prepare_study_operation` → `execute_study_operation` → `inspect_run`)
 retained a strict and a descriptive run for each of the five questions. Same-submission
 retries returned the same operation and run. All five strict runs are
-`BLOCKED_BY_DATA_QUALITY` with explicit reasons. The weekday, technical and FX reports
-are byte-identical to the rehearsal. Catch-up uses the selected-group reference (27
-events), and TUPRS uses the 11-disclosure bundle (33 complete windows). Strict requests
+`BLOCKED_BY_DATA_QUALITY` with explicit reasons. All ten reports are byte-identical to
+the [deterministic rehearsal](course/deterministic-acceptance.md), including the
+selected-group catch-up (27 events) and the 11-disclosure TUPRS bundle. Strict requests
 that carried descriptive clocks or a descriptive macro context were rejected. React form
 interaction and model-originated calls were not exercised.
 
