@@ -12,9 +12,11 @@ from harns.application.snapshots import (
     SnapshotRepository,
     canonical_json,
 )
+from harns.application.verification import artifact_ref, read_json, require_fields, require_string
 from harns.data.validation import Diagnostic, validate
-from harns.domain.calendar import CalendarCoverageError, MarketCalendar
+from harns.domain.calendar import CalendarCoverageError, CalendarSource, MarketCalendar
 from harns.domain.prices import BASIS, PriceBar, PriceRequest
+from harns.domain.reference import DateRange
 from harns.storage.prices import decode_prices
 
 
@@ -29,6 +31,54 @@ class PriceResearchInput:
     diagnostics: tuple[Diagnostic, ...]
     blocked: tuple[str, ...]
     warnings: tuple[str, ...]
+
+
+def read_retained_calendar(artifacts: ArtifactStore, reference: object) -> MarketCalendar:
+    ref = artifact_ref(reference)
+    if ref.size > 65536:
+        raise ValueError("retained calendar size limit")
+    payload = artifacts.read(ref)
+    value = read_json(payload)
+    if not isinstance(value, dict):
+        raise ValueError("retained calendar object required")
+
+    def dates(key: str) -> frozenset[date]:
+        days = value.get(key)
+        if not isinstance(days, list):
+            raise ValueError("retained calendar dates require a list")
+        return frozenset(date.fromisoformat(require_string(day)) for day in days)
+
+    raw_sources = value.get("sources")
+    if not isinstance(raw_sources, list):
+        raise ValueError("retained calendar sources require a list")
+    sources = []
+    for item in raw_sources:
+        source = require_fields(item, {"year", "url", "digest"})
+        year = source["year"]
+        if type(year) is not int:
+            raise ValueError("retained calendar source year requires an integer")
+        sources.append(
+            CalendarSource(year, require_string(source["url"]), require_string(source["digest"]))
+        )
+    calendar = MarketCalendar(
+        require_string(value.get("calendar_id")),
+        require_string(value.get("venue")),
+        require_string(value.get("timezone")),
+        DateRange(
+            date.fromisoformat(require_string(value.get("start"))),
+            date.fromisoformat(require_string(value.get("end_exclusive"))),
+        ),
+        dates("closed_days"),
+        dates("half_days"),
+        tuple(sources),
+    )
+    if (
+        len(payload) != ref.size
+        or calendar.digest != ref.digest
+        or canonical_json(calendar.to_dict()) != payload
+    ):
+        raise ValueError("retained calendar differs from pinned artifact")
+    return calendar
 
 
 def load_price_research(

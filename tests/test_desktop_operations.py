@@ -1,6 +1,8 @@
 """Durable native operation identities survive uncertain responses and reopen."""
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from datetime import date
 from pathlib import Path
 from threading import Event
 from typing import Any
@@ -11,9 +13,13 @@ import pytest
 from harns.application import study_operations
 from harns.application.lifecycle import HarnessRun
 from harns.application.study_analysis import start_study_analysis
+from harns.application.technical_requests import TechnicalRequest
+from harns.data.bist_calendar import bist_calendar
+from harns.interfaces import desktop_api
 from harns.interfaces.desktop_api import DesktopAPI
 from tests.test_chat_sessions import terminal
 from tests.test_desktop_api import weekday_payload
+from tests.test_technical_requests import config as technical_config
 
 
 def registration(tmp_path: Path) -> dict[str, Any]:
@@ -66,6 +72,44 @@ def test_cancel_before_dispatch_creates_no_study_and_cannot_be_executed(tmp_path
     assert cancelled["data"]["status"] == "CANCELLED_BEFORE_DISPATCH"
     assert not api.execute_study_operation({"operation_id": identity})["ok"]
     assert api.get_workspace()["data"]["runs"] == []
+
+
+@pytest.mark.parametrize("kind", ["weekday", "technical"])
+def test_completed_report_reopens_with_its_pinned_calendar(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    payload = registration(tmp_path)
+    if kind == "technical":
+        payload["kind"] = kind
+        payload["request"] = TechnicalRequest(
+            UUID(payload["request"]["snapshot_id"]), technical_config(), True
+        ).to_dict()
+    api = DesktopAPI(tmp_path)
+    prepared = api.prepare_study_operation(payload)
+    assert prepared["ok"], prepared
+    identity = {"operation_id": prepared["data"]["operation"]["operation_id"]}
+    completed = api.execute_study_operation(identity)
+    assert completed["ok"], completed
+    report = completed["data"]["report"]
+    pinned_calendar = report["view"]["result"]["calendar"]
+    run_id = report["view"]["run"]["run_id"]
+    files = set((tmp_path / "artifacts").iterdir())
+
+    current = bist_calendar()
+    revised = replace(
+        current,
+        calendar_id="bist-revised",
+        closed_days=current.closed_days | {date(2026, 1, 7)},
+    )
+    monkeypatch.setattr(desktop_api, "bist_calendar", lambda: revised)
+    reopened = DesktopAPI(tmp_path)
+    assert reopened.get_study_operation(identity) == completed
+    assert reopened.inspect_run(run_id) == {"ok": True, "data": report}
+    assert set((tmp_path / "artifacts").iterdir()) == files
+
+    (tmp_path / "artifacts" / pinned_calendar["artifact"]["key"]).write_bytes(b"corrupt")
+    assert not reopened.inspect_run(run_id)["ok"]
+    assert reopened.get_study_operation(identity)["data"]["status"] == "UNVERIFIED"
 
 
 def test_stopping_text_does_not_cancel_a_dispatched_financial_operation(

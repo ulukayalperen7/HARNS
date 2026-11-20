@@ -14,7 +14,7 @@ from harns.application.lifecycle import (
     LifecycleCommand,
     LifecycleService,
 )
-from harns.application.price_research import PriceResearchInput
+from harns.application.price_research import PriceResearchInput, read_retained_calendar
 from harns.application.research import CompletedRun, ResearchRepository
 from harns.application.scenario_recipes import ScenarioLifecycleRepository
 from harns.application.scenario_sources import reproduce_scenario_source
@@ -377,14 +377,20 @@ def inspect_study_analysis[RequestT: StudyRequest](
     source, result = None, None
     if run.state == "HUMAN_REVIEW_PENDING":
         retained = RetainedArtifacts(artifacts)
+        if len(events) != 11 or events[-1].command.artifact is None:
+            raise ValueError("study completed event sequence required")
+        final_proof = artifacts.read(events[-1].command.artifact)
+        if config["calendar"] != {"calendar_id": calendar.calendar_id, "digest": calendar.digest}:
+            proof = read_json(final_proof)
+            if not isinstance(proof, dict):
+                raise ValueError("study result proof required")
+            calendar = read_retained_calendar(retained, proof.get("calendar"))
         inputs = recipe.prepare(request, retained, research, calendar)
         if canonical_json(config) != study_configuration(
             recipe, request, inputs.snapshot, calendar
         ):
             raise ValueError("study snapshot or calendar differs from pinned input")
-        if len(events) != 11 or events[-1].command.artifact is None:
-            raise ValueError("study completed event sequence required")
-        source = _proof_source(artifacts.read(events[-1].command.artifact))
+        source = _proof_source(final_proof)
         result = _verify_source(recipe, source, run, request, inputs, artifacts, research, calendar)
         for event, stage in zip(events, STAGES[1:12], strict=True):
             proof = _proof(recipe, run, stage, inputs, source, retained)
