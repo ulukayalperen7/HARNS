@@ -36,8 +36,8 @@ controlled weekday/report commands without a separate database service. Select a
 file with `harns --database /path/to/harns.sqlite ...`; initialize it with `storage-init`.
 The [native desktop application](docs/DESKTOP_APP.md) uses the existing HARNS-UI project
 and a bounded Python bridge for price capture, explicit missing-OHLC derivatives,
-controlled weekday studies, five registered retained-scenario reviews and verified
-lifecycle/report inspection. Model integration and signed/notarized distribution remain open.
+controlled weekday and technical studies, five registered retained-scenario reviews and verified
+lifecycle/report inspection. Local conversation uses a bounded loopback model adapter; [MCP tools](docs/MCP_CLIENTS.md) share the same financial controls. Model adaptation/evaluation and signed/notarized distribution remain open.
 
 ## Run the Foundation
 

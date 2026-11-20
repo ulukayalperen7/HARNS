@@ -9,6 +9,8 @@ from typing import Any
 from uuid import UUID
 
 from harns.application.lifecycle import LifecycleService
+from harns.application.local_chat import LocalChat
+from harns.application.local_runtime import ManagedLocalModel
 from harns.application.price_demo import acquire_selected_price
 from harns.application.quarantine import quarantine_snapshot
 from harns.application.research import CompletedRun
@@ -21,6 +23,11 @@ from harns.application.scenario_recipes import (
 )
 from harns.application.scenario_sources import read_scenario_source
 from harns.application.snapshots import publish_acquisition
+from harns.application.technical_analysis import (
+    inspect_technical_analysis,
+    start_technical_analysis,
+)
+from harns.application.technical_requests import TechnicalRequest
 from harns.application.verification import read_json, require_fields, require_string
 from harns.application.weekday_analysis import inspect_weekday_analysis, start_weekday_analysis
 from harns.application.weekday_requests import WeekdayRequest
@@ -101,7 +108,7 @@ def _error(error: Exception) -> dict[str, Any]:
 
 
 class DesktopAPI:
-    def __init__(self, workspace: Path) -> None:
+    def __init__(self, workspace: Path, *, mcp_command: tuple[str, ...] | None = None) -> None:
         self._workspace = workspace.resolve()
         self._workspace.mkdir(parents=True, exist_ok=True)
         self._artifacts = LocalArtifacts(self._workspace / "artifacts")
@@ -112,6 +119,10 @@ class DesktopAPI:
         self._catalog = SQLiteWorkspaceCatalog(database)
         self._calendar = bist_calendar()
         self._capture_lock = Lock()
+        self._mcp_command = mcp_command
+        self._model_connected = False
+        self._chat = LocalChat(self._chat_tool)
+        self._local_model = ManagedLocalModel(lambda: self._chat.runtime_status({"runtime": "mlx"}))
 
     def get_workspace(self) -> dict[str, Any]:
         try:
@@ -175,7 +186,7 @@ class DesktopAPI:
                     "snapshots": self._catalog.snapshots(),
                     "studies": studies,
                     "runs": runs,
-                    "runtime": {"local": True, "model_connected": False},
+                    "runtime": {"local": True, "model_connected": self._model_connected},
                 },
             }
         except Exception as error:
@@ -189,8 +200,9 @@ class DesktopAPI:
             raise ValueError("source report object required")
         return result
 
-    def _inspection(self, run_id: UUID) -> dict[str, Any]:
-        view = inspect_weekday_analysis(
+    def _inspection(self, run_id: UUID, *, technical: bool = False) -> dict[str, Any]:
+        inspect = inspect_technical_analysis if technical else inspect_weekday_analysis
+        view = inspect(
             run_id, self._artifacts, self._research, self._lifecycle, calendar=self._calendar
         )
         current, events = LifecycleService(self._artifacts, self._lifecycle).inspect(run_id)
@@ -200,7 +212,9 @@ class DesktopAPI:
             "ok": True,
             "data": {
                 "view": view,
-                "report_html": render_weekday_report(view),
+                "report_html": render_scenario_report(view, study_kind="technical-events")
+                if technical
+                else render_weekday_report(view),
                 "events": [event.to_dict() for event in events],
             },
         }
@@ -212,6 +226,8 @@ class DesktopAPI:
             run = self._lifecycle.get(identity)
             if run.policy.name == "weekday_analysis":
                 return self._inspection(identity)
+            if run.policy.name == "technical_analysis":
+                return self._inspection(identity, technical=True)
             if run.policy.name != "retained_scenario_review":
                 raise ValueError("unsupported desktop recipe")
             view = inspect_scenario_review(
@@ -332,3 +348,120 @@ class DesktopAPI:
             return {"ok": True, "data": {"snapshot": snapshot_projection(saved)}}
         except Exception as error:
             return _error(error)
+
+    def start_technical(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(payload, {"attempt_id", "request"})
+            request = TechnicalRequest.from_dict(document["request"])
+            run = start_technical_analysis(
+                _uuid(document["attempt_id"]),
+                request,
+                self._artifacts,
+                self._research,
+                self._lifecycle,
+                calendar=self._calendar,
+            )
+            return self._inspection(run.run_id, technical=True)
+        except Exception as error:
+            return _error(error)
+
+    def _chat_tool(self, name: str, arguments: dict[str, object]) -> object:
+        if name == "get_workspace" and not arguments:
+            response = self.get_workspace()
+        elif name == "inspect_run" and set(arguments) == {"run_id"}:
+            response = self.inspect_run(arguments["run_id"])
+        else:
+            raise ValueError("Unsupported conversation tool.")
+        if not response["ok"]:
+            raise ValueError("The requested research record could not be verified.")
+        data = response["data"]
+        if name == "inspect_run":
+            view = data["view"]
+            result = view.get("result")
+            context = {
+                key: view.get(key)
+                for key in (
+                    "run",
+                    "request",
+                    "source_run",
+                    "analytical_state",
+                    "point_in_time_eligible",
+                    "verification_scope",
+                )
+            }
+            if isinstance(result, dict):
+                context["result"] = {
+                    key: result.get(key)
+                    for key in (
+                        "workflow",
+                        "symbol",
+                        "mode",
+                        "parameters",
+                        "assessment",
+                        "analytical_state",
+                        "blocked_reasons",
+                        "warnings",
+                    )
+                }
+                measurements = result.get("measurements")
+                if isinstance(measurements, dict):
+                    summaries = measurements.get("summaries")
+                    if isinstance(summaries, list):
+                        context["summary_preview"] = summaries[:12]
+                        context["summary_count"] = len(summaries)
+                        context["summary_preview_limit"] = 12
+            return context
+        return {
+            "snapshots": data["snapshots"][:10],
+            "runs": data["runs"][:10],
+            "studies": data["studies"][:10],
+            "catalog_preview_limit": 10,
+        }
+
+    def get_chat_status(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            status = self._chat.runtime_status(payload)
+            self._model_connected = status["connected"] is True
+            return {"ok": True, "data": status}
+        except Exception as error:
+            return _error(error)
+
+    def chat(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            result = self._chat.chat(payload)
+            self._model_connected = True
+            return {"ok": True, "data": result}
+        except Exception as error:
+            return _error(error)
+
+    def start_local_model(self) -> dict[str, Any]:
+        try:
+            status = self._local_model.start()
+            self._model_connected = status["connected"] is True
+            return {"ok": True, "data": status}
+        except Exception as error:
+            return _error(error)
+
+    def get_client_config(self) -> dict[str, Any]:
+        if not self._mcp_command:
+            return _error(ValueError("MCP host configuration is unavailable"))
+        return {
+            "ok": True,
+            "data": {
+                "transport": "stdio",
+                "command": self._mcp_command[0],
+                "args": list(self._mcp_command[1:]),
+                "tools": [
+                    "get_workspace",
+                    "capture_prices",
+                    "quarantine_prices",
+                    "start_weekday",
+                    "start_technical",
+                    "review_scenario",
+                    "inspect_run",
+                ],
+            },
+        }

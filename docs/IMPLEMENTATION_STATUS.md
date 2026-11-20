@@ -27,7 +27,7 @@ Bounded single-session/wider-window requeries retain the April9 gaps for two sam
 affected stocks, with a complete control; provider-versus-SDK cause remains unresolved.
 The inspected2026 partition is chronological OOS, not a certified untouched holdout.
 
-Latest local verification: 1912 tests, mypy over 269 source files and Ruff over 406 files.
+Latest local verification: 1969 tests, mypy over 278 source files and Ruff over 420 files.
 Linux/Windows/PG CI is required on each proposed merge.
 This is implementation evidence, not certification of provider data or course completion.
 
@@ -70,7 +70,7 @@ macOS arm64 UI proof; model integration and broader scenario UI coverage remain 
 [Local SQLite storage](SQLITE_STORAGE.md) supports immutable snapshot/result publication,
 transactional lifecycle history and the same research/inspection commands without a
 database service. The desktop direction preserves the existing React interface, with a
-Python webview shell and bounded bridge to these services. Workspace catalogs, price capture, explicit missing-OHLC derivatives, controlled weekday
+Python webview shell and bounded bridge to these services. Workspace catalogs, price capture, explicit missing-OHLC derivatives, controlled weekday and technical
 origination, five registered retained-scenario reviews and verified lifecycle/report
 inspection are implemented. The interface follows Sources, New study, Research history
 and Workspace; it contains no illustrative financial dashboards.
@@ -86,7 +86,7 @@ The frozen macOS arm64 weekday UI workflow is verified; signed/notarized distrib
 | 4 | Scenario completion | Stored indicators, exact frozen course peers and complete22-family causal technical catalogue implemented; historical identity bindings, integrated fundamentals/macro and four complete reports pending |
 | 5 | Statistical evaluation | Wilson/Holm primitives, technical IS/OOS censoring/nominal bounds/nonoverlap sensitivity, catch-up chronology, reproduced strategy Newey–West diagnostics and prior index trend/volatility groups implemented; other scenario inference and full market-regime validation pending |
 | 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer B, temporal C, macro D, buy-and-hold, A/index, reproduced-ledger diagnostics and fixed-capital sleeve aggregation implemented; actual C/D evidence remains blocked, E, shared portfolio risk rules and full market-regime validation pending |
-| 7 | Harness and MCP | In-process pinned tools, context admission audit and transactional versioned lifecycle journal and five registered retained-scenario recipes with semantic read-only inspection implemented; controlled weekday origination/reporting implemented; other financial-request execution, authenticated permissions, committed evidence, own model runtime and MCP remain pending |
+| 7 | Harness and MCP | In-process pinned tools, context admission audit and transactional versioned lifecycle journal and five registered retained-scenario recipes with semantic read-only inspection implemented; controlled weekday origination/reporting implemented; multi-source and disclosure request execution, authenticated permissions, committed evidence, own model runtime and MCP remain pending |
 | 8 | Review and memory | Pending: append-only human review/events and temporal/episodic/procedural evidence with replay |
 | 9 | Local LLM data/evaluation | Pending: document/time-aware splits, held-out permutations, numerical/tool/rule metrics, unchanged base-model baseline |
 | 10 | Local fine-tuning | Pending: isolated MLX-LM environment, pinned permitted weights, measured LoRA pilot and base-versus-tuned results |

@@ -1,0 +1,46 @@
+# Local model conversation
+
+The desktop Chat view connects to a local OpenAI-compatible MLX server on
+`127.0.0.1:18080` or Ollama on `127.0.0.1:11434`. These are fixed loopback destinations;
+the API accepts no cloud URL, API key, caller-selected executable or filesystem path.
+Model selection is restricted to models advertised by the selected local server.
+
+Conversation is separate from verified financial research. Model text does not approve
+evidence, certify numbers or complete human review. The model can request two read-only
+operations: a bounded workspace preview and inspection of an existing research run.
+The backend dispatches only those operations and preserves actual run references.
+Financial writes and calculations remain in the explicit research screens or the
+registered external MCP tool adapter. Prompt restrictions are not a claim that every
+model response has passed numerical or financial-advice verification.
+
+Requests accept only user/assistant history, at most24 messages and64KiB of text.
+Generation is bounded to512 output tokens, three model turns and four read-only calls.
+Provider responses are bounded2MiB. Invalid calls, unsupported roles, redirects,
+unadvertised models and malformed responses fail explicitly. Source inspection includes
+the original parameters, caveats and a bounded preview of retained summaries; omitted
+rows are not inferred. Chat history stays in the running client and is not an immutable
+approved research record.
+
+## Managed Apple Silicon runtime
+
+The optional MLX environment is separate from the HARNS runtime under
+`~/Library/Application Support/HARNS/runtime/.venv`. Weights reside under the sibling
+`models/` directory, with a trusted `runtime/model.json` describing the installed model.
+The desktop Start local model action launches only that installed interpreter and
+model directory, on loopback port18080, with offline model resolution. It does not
+download weights, execute model repository code or accept a command from a conversation.
+No system launch service is installed. A process started by this app is stopped when
+the application exits; an independently running server is left alone.
+
+The selected local base-model setup uses `mlx-community/Qwen3.5-4B-4bit`, revision
+`0e7ffd5c629ef7719d4cbc04069232580bfa9d9c`, with MLX-LM0.32.2. Upstream
+`Qwen/Qwen3.5-4B` revision `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` supplies the
+Apache-2.0 license evidence. This is a base model for local application work, not a
+group-fine-tuned course model or a measured improvement over a baseline. MLX request
+template settings disable thinking to keep the bounded response budget usable.
+
+Model weights and runtime logs are private generated artifacts outside Git and the
+desktop download. See the official [MLX-LM project](https://github.com/ml-explore/mlx-lm)
+and [model repository](https://huggingface.co/mlx-community/Qwen3.5-4B-4bit) for runtime
+and model details. Model adaptation/evaluation remains governed by
+[model training](MODEL_TRAINING_AND_EVALUATION.md).

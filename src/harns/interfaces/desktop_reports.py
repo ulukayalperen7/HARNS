@@ -69,9 +69,17 @@ def _values(value: object, budget: list[int], depth: int = 0) -> str:
     return _text(value)
 
 
-def render_scenario_report(view: dict[str, Any]) -> str:
+def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = None) -> str:
     request, run = view["request"], view["run"]
     result = view.get("result")
+    kind = request["kind"] if study_kind is None else study_kind
+    source_id = (
+        request["source_run_id"]
+        if study_kind is None
+        else (view.get("source_run") or {}).get("run_id")
+    )
+    cutoff = request["as_of"] if study_kind is None else request["parameters"]["as_of"]
+    title = "Retained study review" if study_kind is None else "Technical event study"
     source_json = json.dumps(result, indent=2, ensure_ascii=False)
     transcript_json = json.dumps(view.get("transcript"), indent=2, ensure_ascii=False)
     if (
@@ -97,17 +105,19 @@ def render_scenario_report(view: dict[str, Any]) -> str:
         "th{background:#eaf0e9;text-transform:capitalize}.table-scroll{overflow:auto}"
         "details{margin:20px 0;border-top:1px solid #d7ddd5;padding-top:16px}"
         "summary{cursor:pointer}",
-        "</style></head><body><h1>Retained study review · ",
-        escape(str(request["kind"])),
+        "</style></head><body><h1>",
+        escape(title),
+        " · ",
+        escape(str(kind)),
         "</h1>",
-        "<aside>This review reproduces retained measurements. "
+        "<aside>This document presents verified retained measurements. "
         "Historical source eligibility and human review are not established. "
         "This is not investment advice.</aside><dl>",
     ]
     for label, value in (
         ("Run", run["run_id"]),
-        ("Source study", request["source_run_id"]),
-        ("Analysis cutoff", request["as_of"]),
+        ("Source study", source_id),
+        ("Analysis cutoff", cutoff),
         ("Lifecycle", run["state"]),
         ("Assessment", run["assessment"]),
         ("Analytical state", view.get("analytical_state")),
