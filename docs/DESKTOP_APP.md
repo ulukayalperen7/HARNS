@@ -129,4 +129,4 @@ Install the core from this checkout and the native dependencies in the desktop P
 
 ## Scope limits
 
-New controlled calculations include FX-stock, disclosure reaction, catch-up, weekday and technical research. Semantic evidence commitment, historical source eligibility, authenticated human approval, model adaptation/evaluation and authenticated review remain separate work. A successful local calculation or reproducible report does not establish full course completion.
+Controlled calculations include FX-stock, disclosure reaction, catch-up, weekday and technical research. The descriptive FX-stock evidence policy supports committed measurements, verified structured claims and device-authenticated review and closure. Broader evidence and review coverage, strict historical source eligibility and model adaptation/evaluation remain open. See the [course acceptance status](IMPLEMENTATION_STATUS.md).

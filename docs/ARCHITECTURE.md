@@ -1,6 +1,7 @@
 # HARNS — Architecture
 
-**Status:** Phases 1–3 and a bounded local SQLite/artifact/catch-up slice implemented; full research readiness pending
+The Python core, React UI and native host share a local SQLite and artifact workspace.
+For implementation coverage and remaining research gates, see [course status](IMPLEMENTATION_STATUS.md).
 
 Owns module boundaries and dependency direction. [DOMAIN_MODEL](DOMAIN_MODEL.md#canonical-terminology) owns terminology; [DEVELOPMENT](DEVELOPMENT.md#documentation-ownership) identifies all document owners.
 

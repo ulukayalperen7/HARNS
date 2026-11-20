@@ -16,9 +16,10 @@ venv/
 env/
 ENV/
 
-# Local IDE and Windows settings
+# Local IDE and OS metadata
 .idea/
 .vscode/
+.DS_Store
 *.swp
 *.swo
 Thumbs.db

@@ -1,0 +1,39 @@
+# Context quality
+
+## Purpose and scope
+
+Keep the session reading path short and make each project claim traceable to its owner.
+
+## Rules
+
+- Link facts that can be recovered directly from code, a test, a retained report or an
+  owning document. Add a summary only where it helps decide what to do.
+- Separate proposals, implemented behavior, executed validation and unresolved evidence.
+  A passing test supports the behavior it exercises. Course acceptance requires the
+  recorded scenario, source, model and delivery evidence.
+- Include inputs, execution scope and limitations when reporting a number. Keep
+  private source payloads, credentials, weights and artifacts outside Git.
+- Keep live pages current. Use Git for superseded plans and dated verification records
+  for reproducibility evidence. Avoid parallel checklists and session transcripts.
+- Document one subject per page. Use English, relative source links and descriptive
+  file names. Update the index and the tree when page locations change.
+
+## Source anchors
+
+[Task criteria](../../docs/PRODUCT_TODO.md), [deterministic acceptance](../../docs/DETERMINISTIC_ACCEPTANCE.md)
+and [provenance](../../docs/DATA_AND_PROVENANCE.md).
+
+## Verification checklist
+
+- Link code and contract claims to a path or section that exists.
+- Read the linked sources to check claims about status, API, date cutoffs and scope.
+- Trace each open task to its owner. Remove duplicate or superseded instructions from
+  the active reading path.
+
+## Related docs
+
+[Wiki authoring](../WIKI-CREATOR.md) · [Repository and wiki layout](file-structure.md).
+
+## Last updated
+
+2026-11-20

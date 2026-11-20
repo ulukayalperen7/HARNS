@@ -1,0 +1,35 @@
+# Wiki authoring
+
+## Purpose and scope
+
+Maintain small, actionable session context when code, evidence or decisions change.
+
+## Rules
+
+1. Find the subject owner in the [technical index](../docs/README.md).
+2. Update the authoritative behavior, acceptance result or decision at that owner.
+3. Update the wiki route or [resume page](project/resume.md) when the change affects
+   discovery, the next task or a material blocker.
+4. For a new wiki page, use the [page template](_templates/PAGE.md). Add it to
+   the [wiki index](README.md) and [tree](architecture/file-structure.md).
+5. Record a significant accepted decision through the [existing ADR process](../docs/adr/README.md).
+   Keep a single ADR index under `docs/adr/`.
+
+## Source anchors
+
+[Context quality](architecture/context-quality.md), [technical index](../docs/README.md)
+and [product checklist](../docs/PRODUCT_TODO.md).
+
+## Verification checklist
+
+- Read the source linked by each changed claim. Check links, workflow and scope.
+- Remove redundant context if the owning document already answers the same question.
+- Refresh the page date after a substantive edit.
+
+## Related docs
+
+[Page template](_templates/PAGE.md) · [ADR template](_templates/ADR.md).
+
+## Last updated
+
+2026-11-20

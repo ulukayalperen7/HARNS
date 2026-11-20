@@ -1,6 +1,7 @@
 # HARNS — Roadmap
 
-**Status:** Phases 1–3 and a bounded local snapshot/catch-up/replay path implemented; M1 research-readiness work pending
+The [product checklist](PRODUCT_TODO.md) owns task status. The
+[resume page](../wiki/project/resume.md) identifies the next session's starting point.
 
 Owns sequencing and milestones. [VISION_SCOPE](VISION_SCOPE.md) owns requirements; later capability ideas are not current implementation commitments.
 
@@ -15,7 +16,7 @@ Accepted implementation direction: Python modular monolith and React desktop in 
 
 The **group-developed LLM** is in course scope based on the user-reported announcement under [course-source alignment](VISION_SCOPE.md#course-reference-alignment). The planned compliance path is fine-tuning an open-weight model for financial interpretation and evaluating it against its unchanged base model. This is distinct from optional future numerical prediction models.
 
-Begin Scenario 4 source/publication-history feasibility and course-policy clarification alongside M1 and M-LLM, not after technical research is complete. Define experiment inputs and acceptance checks early; implement only the contracts and fixtures needed by each slice. Minimal run state, evidence and gates start in M1 and expand in M5. These prerequisites remain unverified.
+Resolve Scenario 4 publication-history and course-policy questions alongside evaluation design. See the [source matrix](ISSUER_METRICS.md#official-presentation-availability-acquisition-inventory) and the [open decisions](OPEN_QUESTIONS.md#course-mvp).
 
 ## Local Course LLM Track
 
@@ -36,30 +37,11 @@ Begin Scenario 4 source/publication-history feasibility and course-policy clarif
 
 This is a price/sector baseline, not completion of the full fundamental/macro/context-enhanced course scenario.
 
-Work in this dependency order:
-
-1. **Phase 1 — Project Foundation (implemented 2026-11-16):** installable `src/harns` package, locked Python/development environment, environment-based configuration, JSON logging, CLI smoke check, offline tests and CI checks. See [development setup and verification](DEVELOPMENT.md#local-development-commands). Shared-service credentials are deferred until the corresponding integration; this phase needs none.
-2. **Reference/time/storage foundation:** Phase 2 instrument IDs, dated aliases, system/custom universe revisions and frozen selections are implemented in memory (2026-11-17). Verified cohort bindings/sector versions, and full bar/session policy remain. SQLite metadata and immutable snapshot publication are implemented.
-3. **Market-data acquisition:** verify permitted Yahoo/yfinance access for historical BIST data, then implement source capture, normalization, validation and immutable published daily data plus XU100 benchmark. Begin with a declared subset of the instructor cohort containing usable peer groups.
-4. **Minimal research prerequisites:** returns/relative performance, event detection contract, isolated forward-outcome evaluation, benchmark alignment, overlap/OOS/sample reporting, evidence IDs and basic quality/research gates.
-5. **One scenario end-to-end:** frozen question/parameters -> snapshot inputs -> eligible sector peers -> lag events -> historical relative-return measurements -> supporting/contradicting evidence -> report and stored run metadata.
-
-Do not build every technical indicator before this scenario. A trading simulation or AI explanation is not required for the first slice.
-
-**Current implementation boundary:** Local SQLite persistence and immutable snapshot/report storage are implemented. Remaining Phase 4/M1 work includes authoritative reference integration and the research-readiness gates in DATA_AND_PROVENANCE. The current queue prioritizes completing deterministic scenario inputs/evaluation before local model work.
+The implementation publishes local SQLite snapshot and run metadata with immutable capture, Parquet and report artifacts. Controlled catch-up supports the declared peer reference and explicit cutoff. For current scope and verified results, see [deterministic research](DETERMINISTIC_RESEARCH.md) and [acceptance evidence](DETERMINISTIC_ACCEPTANCE.md).
 
 ### M1 acceptance
 
-The local implementation in [DETERMINISTIC_RESEARCH](DETERMINISTIC_RESEARCH.md) supplies
-SQLite snapshot/completed-run metadata, immutable local source/Parquet/report artifacts,
-explicit strict-data blocks, descriptive price-only catch-up measurements and replay.
-It does not complete Phase 4 or M1. Scheduled BIST dates/half-days for 2024–2026 have a
-pinned annual-notice reference, used independently of provider labels. Explicit missing-OHLC
-quarantine supports descriptive valid-window research with immutable parent/exclusion
-lineage; it does not repair upstream gaps or grant historical eligibility. Next: establish
-permitted complete source data, exceptional closures, session-end/adjustment and identity semantics, then finish
-durable reference integration and the complete
-scenario evidence/evaluation requirements below.
+Scheduled BIST sessions and half-days for the covered period use pinned reference evidence. Descriptive quarantine retains every exclusion and the parent snapshot. Strict acceptance still depends on compatible source coverage, identity, session-end and adjustment evidence. See [cohort readiness](COURSE_DATA_READINESS.md).
 
 - Published inputs reload without refetching the provider; view replay shows the original artifacts when accessible. Cached/exported copies enable offline inspection, while inaccessible remote artifacts produce an explicit failure.
 - Deterministic recomputation uses pinned inputs/configuration and reports reproducibility limits.
@@ -84,18 +66,7 @@ Only start each dependent part after its input contracts and prerequisites are v
 
 These milestones group work, not large single changes. Minimal evidence, data gates and run metadata begin in M1; M5 expands them rather than retrofitting correctness after research is finished. The full course uses the instructor's 30-stock cohort with recorded coverage/exclusions, not only the initial subset. The course workspace is device-local.
 
-Scenario 2 has a bounded pure calculation core and stored single-snapshot CLI workflow
-for Wednesday-selected Mon–Wed declines, Thu–Fri outcomes and separate
-IS/OOS/unconditional summaries. Calendar/price gaps, quality gates and cost-sensitivity
-limits are explicit; immutable reports support retry/replay. It does not complete M2:
-MCP composition, multi-stock/regime comparisons and statistics remain. Scenario 3 has a
-lower-band pilot: causal indicators, two combined cohorts and gap-aware 1/3/5/10
-session endpoint measurements with a pinned-snapshot stored CLI workflow/replay. The
-[22-family catalogue](TECHNICAL_EVENTS.md) adds the required broader technical events,
-explicit IS/OOS censoring, within-window outcomes, high-volume comparisons and nominal
-uncertainty/nonoverlap sensitivity. MCP and dependence-aware/regime evaluation remain pending.
-See [calculation contract](RESEARCH_AND_BACKTESTING.md#implemented-weekday-calculation-core)
-and [executed checks](DEVELOPMENT.md#weekday-calculation-verification--2026-11-19).
+Read [weekday analysis](WEEKDAY_ANALYSIS.md) and the [technical catalogue](TECHNICAL_EVENTS.md) for measurement contracts. The [MCP surface](MCP_CLIENTS.md) supports both study kinds. Remaining statistical, source and delivery evidence is tracked in [implementation status](IMPLEMENTATION_STATUS.md).
 
 Rule variants A–E belong to [research policy](RESEARCH_AND_BACKTESTING.md#28-course-strategy-variants). Harness experiments A–E are a different comparison, owned by [AI_AND_HARNESS](AI_AND_HARNESS.md#28-course-harness-experiments). Base-versus-fine-tuned LLM evaluation is a **third, separate** comparison and must not be used to claim a harness improvement.
 

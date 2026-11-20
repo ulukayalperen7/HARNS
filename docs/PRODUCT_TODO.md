@@ -1,19 +1,15 @@
 # HARNS Product TODO — Implementation Plan
 
-> **For agentic workers:** Implement approved work packets using superpowers:executing-plans or superpowers:subagent-driven-development. Keep this checklist current; do not start multiple independent product milestones at once.
-
 **Status:** T01–T09 complete. T10–T11 have controlled analysis flows and open
 historical source gates. T12 has partial evidence, review and replay coverage.
-**Goal:** A local research assistant that turns a question into controlled, reproducible financial research with an inspectable result.
-**Architecture:** Reuse the deterministic application services and native bridge. Connect the existing evidence/forms/results journey first, then add durable controlled conversational actions. External MCP shares the same financial authority.
-**Tech stack:** Python, SQLite, React/TypeScript, pywebview, MLX/Ollama, official MCP SDK.
-**Spec:** [Product research workspace](superpowers/specs/2026-11-20-product-research-workspace-design.md).
+Use the [wiki resume page](../wiki/project/resume.md) for the next session and
+the [technical index](README.md) for owning contracts.
 
 ## Working rules
 
 - `[x]` means the stated acceptance evidence exists. A backend handler, passing unit tests or a visible button alone does not close a product milestone.
 - Work on one product packet at a time. Parallel agents may implement independent parts of that packet with explicit file ownership.
-- Every packet records changed files, meaningful checks, actual snapshot/run IDs where relevant, limitations and commit/PR. Unknown external evidence stays an open gate, not a fabricated success.
+- Record meaningful local checks, actual snapshot/run IDs where relevant, limitations and commit. Leave unknown external evidence open.
 - Keep this file as the execution checklist. [Implementation status](IMPLEMENTATION_STATUS.md) is the capability inventory; [roadmap](ROADMAP.md) and accepted ADRs own scope/architecture.
 - Financial controls, dates, quality and explicit assumptions stay in HARNS. No unrestricted SQL, shell, approval or broker tools.
 - The course profile remains fully local. Training and verified AI explanations are separate deliverables from installing an unchanged base model.
@@ -26,11 +22,11 @@ historical source gates. T12 has partial evidence, review and replay coverage.
 - Model prose, user skills, uploaded documents and tool results cannot alter mandatory financial policy.
 - Attractive charts, provider responses and replicated calculations cannot certify historical eligibility or accounting comparability.
 
-## Baseline — retained, not rebuilt
+## Baseline
 
-- [x] **T00 — Inspect supplied references and current implementation.**48local references accessible and inspected (44images/4HTML), plus the attached two-tool HARNS screenshot. Reference families and limits are mapped in the spec; raw material stays outside Git.
+- [x] **T00 — Inspect supplied references and current implementation.** The reference set comprised 44 images and four HTML captures. UI direction lives in the [design system](../ui/DESIGN_SYSTEM.md). Source material stays outside Git.
 - [x] Native desktop, Gated H app resources, compact navigation, source capture/inspection, SQLite history and controlled weekday/technical forms exist.
-- [x] Local MLX base model, streaming, Stop, interrupted-history exclusion and separate seven-tool MCP adapter exist. PR54 records1998core tests,10desktop tests,8frontend tests and native streaming/Stop evidence. These are baseline results, not tests rerun for this planning task.
+- [x] Local base-model streaming, Stop, interrupted-history exclusion and a separate MCP adapter exist. See [local chat](LOCAL_CHAT.md) and [client validation](MCP_CLIENT_VALIDATION.md).
 
 ## Packet 1 — Make the current research journey usable
 
@@ -64,7 +60,7 @@ historical source gates. T12 has partial evidence, review and replay coverage.
 **Closes when:** source selection -> chat -> weekday/technical form -> actual saved run -> report -> follow-up succeeds. Python revalidates source eligibility and source.start <= start < split <= as_of < source.end_exclusive. Selection never silently supplies a split or descriptive mode. Verify duplicate submit/unchanged-request retry and lost acknowledgement within the mounted app, navigation during execution, cancelled forms, changed inputs, blocked/failed saved runs and failed refresh. A blocked saved run is not presented as a successful calculation. Restart recovery belongs to T04; this handoff is not autonomous model execution.
 **Dependencies:** T01,T02. **First product checkpoint:** demonstrate this complete native journey before expanding scope.
 
-**Acceptance evidence (2026-11-20):** 2044 core tests with SQLite/PostgreSQL,39 frontend tests and10 desktop-host/MCP tests passed; build, lint (three existing component-export warnings), Ruff and mypy passed. Native execution used snapshot `067fc246-ecae-4a55-b4c1-017db451d2e6`, explicit2026-01-01 split and2026-09-10 cutoff. Weekday run `39e2a793-de6b-4fd5-96e2-a2e6413c51ba` and descriptive technical run `7b45cf34-5f12-4ac9-95a7-93b7d0a83a30` retained INCONCLUSIVE/HUMAN_REVIEW_PENDING outcomes; strict technical run `2881eaa7-a42d-4063-a710-fb20c533aa71` retained BLOCKED_BY_DATA_QUALITY and a visibly blocked card. Verified context clearing during streaming, rejected-source study controls, canonical report navigation, actual result follow-up and new-conversation card isolation. Regression tests cover nested submission mutation, failed copying, corrupt artifacts, beyond-preview selection, context limits, retry identity and late completion/newer handoff. The final packaged app completed a technical-run follow-up after compact metadata selection; measurement rows require explicit inspection. DMG checksum/startup and packaged official-SDK MCP discovery/read/rejection checks passed. UI commit `0a6ac3c`; core implementation is on `feature/research-workspace`. Generated proof and packages stay outside Git.
+**Acceptance evidence:** See the [recorded native and integration checks](archive/product-verification.md#t03).
 
 **Limits:** Base-model text remains unverified and can hallucinate issuer names. These descriptive studies do not establish historical source eligibility. Forms and per-message study settings supply explicit financial inputs. Model training and signed/notarized distribution remain open.
 
@@ -80,7 +76,7 @@ historical source gates. T12 has partial evidence, review and replay coverage.
 **Closes when:** test Stop before dispatch (no study), during calculation before publication, financial commit before lifecycle acknowledgement, and lifecycle completion before chat acknowledgement. Interruption/restart/retry preserves one result and any existing terminal state. Never report “nothing ran” solely because generation stopped. Changed parameters conflict; a stopped generation cannot hide/duplicate a committed study. A client role or tool-call ID cannot authorize execution.
 **Dependencies:** T03. Gate for all model-triggered financial writes.
 
-**Acceptance evidence (2026-11-20):**2107 core tests with real SQLite/PostgreSQL,51 frontend tests and10 desktop tests passed; Ruff/mypy/build passed. Native fault injection committed financial calculation `1fab3006-f484-4d2e-9150-24e784f14610` before acknowledgement for operation `2c2ff42f-c0a7-43d2-b03d-4db5cdac52f4`. History discovered it after reopening; explicit status/read and Resume completed the same harness `0993f34f-cdc8-441a-9751-7e3eb063f6c2` with unchanged run/calculation counts. Prepared operation `ecf3dee5-8a92-49b5-baa3-9d92218fc2c4` stayed undispatched through restarts and was cancelled before dispatch. Native form submission created operation `f62375c7-9244-45e8-89f0-cc4f189fe5bf` / harness `517f688e-5e1b-447d-a882-1931ddaaf1e6`, then reopened with its pinned inputs. Final package reopened the recovered report. Tests cover terminal/publication races, text Stop after dispatch, stale report headers, lost acknowledgements, recipe/calendar changes and populated migration upgrade. Packaged startup, seven-tool official-SDK MCP discovery/read/rejection and DMG checksum passed. UI commit `52e652f`; generated proof/backup/packages stay private outside Git. See [operation contracts](STUDY_OPERATIONS.md).
+**Acceptance evidence:** See the [recorded native and integration checks](archive/product-verification.md#t04).
 
 **Limits:** dispatch records uncertainty rather than a live worker; retries can repeat CPU work while publication is idempotent. Prepared work requires explicit resume. Local model actions use this durable foundation under the T05 per-message scope.
 
@@ -94,7 +90,7 @@ historical source gates. T12 has partial evidence, review and replay coverage.
 **Closes when:** scripted calls first, then the unchanged local model, create an actual study from a natural-language question; strict blocks remain blocked and explicit descriptive results remain inconclusive. Correct schema, cutoff, source, Stop/recovery and injection tests pass. The app/model catalog describes actual callable tools, not a desired tool count.
 **Dependencies:** T04.
 
-**Acceptance evidence (2026-11-20):**2143 core tests with real SQLite/PostgreSQL,60 frontend tests and10 desktop tests passed; Ruff/strict mypy/build/lint passed (three existing UI component-export warnings). Scripted loopback model calls publish/reopen actual SQLite studies; malformed sibling calls prevent all dispatch, repeated calls reuse one backend binding and Stop/queue/model failures preserve receipts. Independent review found a leading-zero cost mismatch, fixed with a Decimal-preserving regression. Native Qwen3.5-4B-4bit testing exposed its single-system-message requirement; the adapter combines validated scope with the initial system instruction, covered by regression tests. Native descriptive weekday operation `7c1651c2-ac33-4aed-a46d-6b2b757a8888` retained harness `cc33c747-a4b6-4ed9-916e-628565beaa9d`; descriptive technical operation `d2930ba1-5401-491e-b9b4-d7847b92b621` retained harness `ea10e531-8235-4ba5-a165-f1ae1cab1277` and completed a short model reply/citation-to-report journey. Strict technical operation `e6f4957c-84e9-44fd-923d-7b1cfe9057ee` retained harness `d3e8a432-af9e-495c-89b7-317606423c45` with BLOCKED_BY_DATA_QUALITY; text Stop preserved its card and excluded the partial reply. Reopening discovered all three operations in History. Packaged empty-workspace startup, official-SDK seven-tool MCP checks and DMG integrity passed. UI commit `623ecba`; generated proof/packages stay outside Git.
+**Acceptance evidence:** See the [recorded native and integration checks](archive/product-verification.md#t05).
 
 **Limits:** This is one user-configured action per message; missing financial settings are not inferred from prose. Local model text remains unverified: native testing observed issuer-name hallucination and a long reply could fail its token budget after the study was safely retained. Verified explanations, fine-tuning and signed/notarized delivery remain open.
 
@@ -265,7 +261,7 @@ checks, simulator integration and remaining statistical evaluations are open.
 - [ ] Run all five [instructor contracts](COURSE_QUESTION_CONTRACTS.md) through the app with actual pinned inputs, first scripted then base/tuned model; keep strict and descriptive outcomes distinct.
 - [ ] Vary stocks/sectors/dates and question ordering; verify cutoff, incomplete horizons, source citations, no unsupported numbers/advice and reproducibility.
 - [ ] Prepare required four-scenario reports, model/strategy/harness comparisons, reproducibility instructions, limitations and live offline demonstration.
-- [ ] Verify clean-machine model setup, backup/restore and final DMG; finish Developer ID signing/notarization and separately verify any other-platform packages before promising them.
+- [ ] Verify clean-machine model setup, backup/restore and the final macOS DMG. Finish Developer ID signing and notarization.
 
 **Closes when:** the complete acceptance matrix has inspectable outcomes and all required course gates are satisfied or an explicit course scope/source decision is recorded. Passing tests or an installer alone does not establish course completion.
 **Dependencies:** T09–T15 for the corresponding claims; run rehearsal early and repeat only when relevant changes require it.
@@ -276,7 +272,7 @@ checks, simulator integration and remaining statistical evaluations are open.
 - [x] Record dated, manually entered BIST holdings in a local research portfolio.
 - [x] Screen an explicit BIST session for closing price, percentage change and volume
   with source references and unknown values retained.
-- [ ] Validate descriptive holding valuation using an explicitly selected retained close
+- [x] Calculate descriptive holding valuation using an explicitly selected retained close
   and compatible share basis.
 - [ ] Add saved deterministic screens with source-backed financial metrics.
 - [ ] Scheduled routines and alerts after durable request/recovery, explicit triggers, source freshness and safe notification policies exist.

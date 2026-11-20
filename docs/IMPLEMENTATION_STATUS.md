@@ -16,7 +16,9 @@ Application and domain modules stay independent of presentation.
 - Explicit unverified issuer/time attachments with strict/cutoff exclusion gates.
 - Executed11-disclosure TUPRS conditional price windows and11 standalone issuer source
   packets;33 price outcomes independently match stored closes. Comparable period changes,
-  independent leverage and historical source eligibility remain unresolved.
+  independent leverage in the retained results and historical source eligibility remain
+  unresolved. [Separate statutory reconciliation](ISSUER_METRICS.md#independent-annual-net-debt--ttm-ebitda-checks)
+  reproduces FY2024 and FY2025 annual leverage.
 
 The [executed fixed-cohort readiness check](COURSE_DATA_READINESS.md) covers all 30
 declared stocks: technical/weekday calculations and 2026 OOS A paths execute for all;
@@ -51,7 +53,9 @@ returns by prior trend and volatility, retaining unknown contexts and source gat
 Executed38-source checks do not certify full market/liquidity/macro regimes.
 Fixed-capital [sleeve portfolios](FIXED_CAPITAL_PORTFOLIO.md) sum verified net wealth
 without missing-member fill or cash transfers. The30-stock full path is unavailable;
-all30 inspected2026 paths aggregate. This does not implement shared portfolio risk rules.
+all 30 inspected 2026 paths aggregate. A separate offline shared-cash simulator enforces
+admission limits for fixed-size buy orders and tests next-open fills against the reservation.
+Sell/stop handling and application integration remain open.
 
 Harness integration is active through a durable lifecycle foundation following the
 five-question rehearsal. Registered [retained-scenario reviews](SCENARIO_RECIPES.md)
@@ -72,6 +76,8 @@ Python webview shell and bounded bridge to these services. Workspace catalogs, p
 technical origination, five registered retained-scenario reviews and verified lifecycle/report
 inspection are implemented. Markets opens the 30-stock declared course catalog and
 charts retained sources with explicit date ranges, quality markers and links into research.
+Markets provides a dated price screener, watchlist and saved filters. Portfolio provides
+descriptive holding valuation against an explicit retained close.
 Chat, Sources, New study, History and Settings share the same workspace.
 Local chat uses runtime SSE, incremental native-bridge delivery, Stop and completed-only model history. Actual MLX streaming and cancellation are verified; model claims remain unverified.
 History commits and reopens typed supporting and contradicting FX-stock measurements.
@@ -95,9 +101,9 @@ remaining source/model gates; it is not a second task-completion checklist.
 | 3 | News and speech | Local news/WebVTT import, exact read-only reproduction, desktop catalog and bounded temporal observed selection implemented with genuine Fed proof. Approval, committed evidence and E admission remain unresolved. |
 | 4 | Scenario completion | Stored indicators, exact frozen course peers and complete22-family causal technical catalogue implemented; historical identity bindings, integrated fundamentals/macro and four complete reports pending |
 | 5 | Statistical evaluation | Wilson/Holm primitives, technical IS/OOS censoring/nominal bounds/nonoverlap sensitivity, catch-up chronology, reproduced strategy Newey–West diagnostics and prior index trend/volatility groups implemented; other scenario inference and full market-regime validation pending |
-| 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer B, temporal C, macro D, buy-and-hold, A/index, reproduced-ledger diagnostics and fixed-capital sleeve aggregation with optional closing exposure/concentration implemented; actual C/D evidence remains blocked, E, shared risk enforcement and full market-regime validation pending |
+| 6 | Strategy backtests | A–D, buy-and-hold, A/index, reproduced-ledger diagnostics and fixed-capital sleeves with closing risk checks implemented. Offline shared-cash admission covers fixed-size buys. Actual C/D evidence, Strategy E, broader order risk and full market-regime validation remain open. |
 | 7 | Harness and MCP | In-process pinned tools, context admission audit, transactional lifecycle journal, five retained-scenario reviews and controlled FX-stock, disclosure reaction, catch-up, weekday and technical origination implemented. Scoped local conversational analysis and stdio MCP are available. The CLI and desktop History record and replay verified structured FX-stock interpretations. Authenticated permissions and free-form AI publication remain open. |
-| 8 | Review and memory | macOS History appends device-authenticated reviews for verified FX-stock interpretations, closes eligible runs and links explicit follow-ups from a closing request for more analysis. CLI replay reads a verified closed FX episode at a declared cutoff. Broader temporal, episodic and procedural retrieval remains open. |
+| 8 | Review and memory | macOS History appends device-authenticated reviews for verified FX-stock interpretations, closes eligible runs and links explicit follow-ups. The CLI lists and replays verified closed FX episodes at a declared cutoff. Broader temporal, episodic and procedural retrieval remains open. |
 | 9 | Local LLM data/evaluation | Pending: document/time-aware splits, held-out permutations, numerical/tool/rule metrics, unchanged base-model baseline |
 | 10 | Local fine-tuning | Isolated local MLX inference runtime and pinned base weights installed; training data, measured LoRA pilot and base-versus-tuned results pending |
 | 11 | End-to-end experiments | Pending: separate strategy/model/harness comparisons, offline integration and unseen-question checks |

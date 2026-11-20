@@ -8,9 +8,11 @@ Compact desktop controls, small functional titles and dense lists support daily 
 
 ## Structure
 
+- Markets: course-cohort directory, retained charts and comparisons, watchlist, saved filters and dated price screener.
+- Portfolio: dated manual holdings and descriptive valuation against an explicit retained close.
 - Chat: local conversation, selected research context and explicitly configured study actions.
 - Sources: actual captures, rejection diagnostics and explicit missing-OHLC derivatives.
-- New study: controlled weekday and technical origination and five registered retained-study reviews.
+- New study: controlled weekday, technical, catch-up, disclosure and FX-stock origination and registered retained-study reviews.
 - Research history: saved runs, verified reports and actual lifecycle events.
 - Settings: bridge, storage and model capability information.
 
@@ -24,4 +26,4 @@ Use semantic tables, visible keyboard focus, labelled inputs and announced error
 
 ## Capability language
 
-Retained scenario review verifies an existing calculation; it does not originate one. Strict and descriptive modes remain distinct. Quality diagnostics, missing source-time evidence and unavailable historical eligibility remain visible. Human review stays pending until an authenticated approval adapter exists. Local chat uses an explicitly selected model and labels its unverified output separately from research.
+Retained scenario review verifies an existing calculation. Strict and descriptive modes remain distinct. Show quality diagnostics, missing source-time evidence and unavailable historical eligibility. History supports device-authenticated review for eligible verified FX-stock interpretations. Local chat uses an explicitly selected model and labels unverified text separately from research evidence.

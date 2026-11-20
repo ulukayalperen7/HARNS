@@ -1,9 +1,8 @@
 # Deterministic acceptance boundary
 
-The current milestone supplies bounded calculations, reproducible stored research and
-inspectable diagnostics before the separately scheduled harness/model integration.
-It does not certify complete course answers, historical data eligibility, a general
-portfolio risk engine or final submission readiness.
+This record documents deterministic rehearsal and evaluation evidence. The
+[implementation inventory](IMPLEMENTATION_STATUS.md) tracks current harness coverage;
+the [product checklist](PRODUCT_TODO.md) tracks final app and model acceptance.
 
 The [question contracts](COURSE_QUESTION_CONTRACTS.md) define measurement meanings;
 [cohort readiness](COURSE_DATA_READINESS.md), [index conditions](MARKET_REGIMES.md)
@@ -64,16 +63,14 @@ Report packages retain their pinned source JSON and rendering contracts.
 | Historical source eligibility | Publication/revision clocks, corporate-action basis, vintage and historical identity evidence. Current retrieval and artifact hashes alone cannot establish these. |
 | Comparable fundamentals and macro | Verified accounting definitions, inflation price levels, prior comparison windows, TTM denominator and release/vintage coverage. Do not derive a denominator by reversing a rounded reported ratio. |
 | News/speech and strategy E | Source approval and committed evidence. No instructor-approved list has been supplied. Import, temporal selection and read-only reproduction exist; approval and evidence admission cannot be fabricated. |
-| Harness/MCP | Agree durable lifecycle/state permissions, scenario recipes/tool catalogue, evidence commitment, allowed analytical states, claim checks and repeatable unseen-question tests. This integration is explicitly scheduled separately. |
-| Review and memory | Append-only human review/events and temporal, episodic and procedural evidence with replay remain pending. These deterministic lifecycle features belong to the separately planned harness/evidence design. |
+| Harness/MCP | Exercise supported lifecycle, tool and claim contracts on the five questions through the native app, then run unseen-question checks against the base and tuned models. See [current client validation](MCP_CLIENT_VALIDATION.md). |
+| Review and memory | Extend the verified FX-stock review and episode paths to the remaining applicable evidence policies. Verify temporal, episodic and procedural retrieval. |
 | Local LLM | Plan isolated MLX-LM weights/license verification, base-model baseline, document/time-aware splits, held-out question permutations, numerical/tool/rule metrics, local fine-tuning and offline inference. No training result is claimed. |
 | Experiments and delivery | Separate strategy, harness and base/tuned-model comparisons; report, live demonstration and final offline acceptance. Desktop follows as a thin application-service interface. |
 
-The existing bounded in-process tool execution and context-admission audit remain in place;
-this milestone does not extend them into durable harness integration or model training. Source
-limitations remain genuine acceptance blockers alongside the planned integration work.
-Further statistical or shared-capital portfolio policies require explicit research rules;
-the current bounded diagnostics do not silently supply those rules.
+Source limitations remain acceptance gates. The current harness and portfolio behavior
+are described in the [implementation inventory](IMPLEMENTATION_STATUS.md) and
+[portfolio contracts](FIXED_CAPITAL_PORTFOLIO.md).
 
 ## Verification record
 
