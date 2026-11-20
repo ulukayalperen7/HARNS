@@ -303,3 +303,51 @@ and net-debt observation with a reconciled inclusion/definition policy, consiste
 scope and explicitly compatible inflation price-level basis in the same source vintage.
 Rounded leverage and cross-vintage YTD subtraction cannot fill these gaps. Authorized
 retention/reuse and instructor acceptance remain separate gates.
+
+## Official presentation-availability acquisition inventory
+
+A bounded public-web review on 20 November 2026 followed the issuer's
+[Turkish announcement archive](https://www.tupras.com.tr/tr/duyuru-ve-yayinlar)
+to the individual KAP announcements below. Each listed KAP page explicitly states
+that the period's investor presentation is available on the issuer website. Each
+shows zero attachments, No update and No correction. These are observations about
+that announcement; they do not establish a complete revision history.
+
+| Financial period | KAP availability announcement | Displayed submission date and clock |
+| --- | --- | --- |
+| 2023 annual | [1254632](https://www.kap.org.tr/tr/Bildirim/1254632) | 2024-03-04 21:26:14 |
+| 2024 Q1 | [1289852](https://www.kap.org.tr/tr/Bildirim/1289852) | 2024-05-22 19:20:36 |
+| 2024 H1 | [1321192](https://www.kap.org.tr/tr/Bildirim/1321192) | 2024-08-05 19:50:52 |
+| 2024 nine months | Availability announcement not verified in this review | Unverified |
+| 2024 annual | [1393478](https://www.kap.org.tr/tr/Bildirim/1393478) | 2025-02-17 19:31:04 |
+| 2025 Q1 | [1431180](https://www.kap.org.tr/tr/Bildirim/1431180) | 2025-04-29 19:19:36 |
+| 2025 H1 | [1467958](https://www.kap.org.tr/tr/Bildirim/1467958) | 2025-07-29 19:28:53 |
+| 2025 nine months | [1510258](https://kap.org.tr/tr/Bildirim/1510258) | 2025-10-31 19:21:02 |
+| 2025 annual | [1554178](https://www.kap.org.tr/tr/Bildirim/1554178) | 2026-02-06 19:24:16 |
+| 2026 Q1 | [1602109](https://www.kap.org.tr/tr/Bildirim/1602109) | 2026-05-06 19:27:01 |
+| 2026 H1 | [1643171](https://www.kap.org.tr/tr/Bildirim/1643171) | 2026-08-04 19:22:20 |
+
+The issuer archive labels the 2026 Q1 announcement 7 May; the selected KAP page
+displays 6 May. Preserve both observations rather than substituting the archive
+label for the individual announcement clock. For 2024 nine months, the verified
+[financial filing 1353828](https://www.kap.org.tr/tr/Bildirim/1353828) establishes a
+separate financial-report identity; it does not certify presentation availability.
+
+These announcements support period-level availability claims for ten selected
+periods. None identifies the presentation's exact download URL, original bytes or
+authoritative digest, and the displayed clock does not certify timezone semantics.
+The availability announcement must remain distinct from the statutory filing's
+release clock. No runtime admission flag changes on the strength of this inventory.
+
+The official [English earnings presentation for 2024 annual results](https://www.tupras.com.tr/assets/uploads/investor-relations/presentation/tupras-q424-results-webcast-presentation.pdf)
+is an accessible additional acquisition candidate: page 2 declares IAS 29 reporting,
+page 14 supplies annual EBITDA and page 16 supplies net debt. The official
+[February 2026 investor presentation](https://www.tupras.com.tr/assets/uploads/investor-relations/presentation/investor_presentation_february_2026.pdf)
+and [March 2025 investor presentation](https://www.tupras.com.tr/assets/uploads/investor-relations/presentation/investor-presentation-march-2025.pdf)
+are also accessible annual-result candidates. These do not resolve independent
+leverage admission: an annual denominator alone does not certify debt inclusion,
+EBITDA reconciliation, common inflation price-level declarations or original-vintage
+identity. No interim TTM denominator is inferred from reported leverage or assembled
+across presentation vintages. Downloaded source bytes and generated evidence remain
+outside Git; this inventory is public acquisition metadata, not a retained artifact
+manifest or verified financial transcription.
