@@ -3,6 +3,7 @@
 import json
 import re
 from base64 import b64decode
+from collections.abc import Callable
 from contextlib import ExitStack, suppress
 from dataclasses import asdict
 from datetime import UTC, date, datetime
@@ -75,6 +76,12 @@ from harns.application.snapshots import ArtifactRef, canonical_json, publish_acq
 from harns.application.study_evidence import ClaimVerificationError, StudyEvidence
 from harns.application.study_interpretation import StudyInterpretation
 from harns.application.study_operations import StudyOperations
+from harns.application.study_review import (
+    ReviewAuthenticationError,
+    ReviewHistoryConflict,
+    ReviewRequest,
+    StudyReview,
+)
 from harns.application.technical_analysis import (
     inspect_technical_analysis,
     start_technical_analysis,
@@ -108,6 +115,7 @@ from harns.storage.sqlite_operations import SQLiteOperationStore
 from harns.storage.sqlite_research import SQLiteResearchStore
 from harns.storage.sqlite_study_evidence import SQLiteStudyEvidence
 from harns.storage.sqlite_study_interpretations import SQLiteStudyInterpretations
+from harns.storage.sqlite_study_reviews import SQLiteStudyReviews
 from harns.storage.sqlite_workspace import (
     ASSET_SNAPSHOT_LIMIT,
     WORKSPACE_RUN_LIMIT,
@@ -162,6 +170,10 @@ def _error(error: Exception) -> dict[str, Any]:
         code, message = "invalid_measurement_query", str(error)
     elif isinstance(error, ClaimVerificationError):
         code, message = "claim_verification_failed", str(error)
+    elif isinstance(error, ReviewAuthenticationError):
+        code, message = "review_authentication_required", str(error)
+    elif isinstance(error, ReviewHistoryConflict):
+        code, message = "review_history_conflict", str(error)
     elif isinstance(error, PublicationConflict) or (
         isinstance(error, ValueError) and "conflict" in str(error)
     ):
@@ -204,7 +216,13 @@ def _operation_error(error: Exception) -> dict[str, Any]:
 
 
 class DesktopAPI:
-    def __init__(self, workspace: Path, *, mcp_command: tuple[str, ...] | None = None) -> None:
+    def __init__(
+        self,
+        workspace: Path,
+        *,
+        mcp_command: tuple[str, ...] | None = None,
+        authenticate_review: Callable[[str], str | None] | None = None,
+    ) -> None:
         self._workspace = workspace.resolve()
         self._workspace.mkdir(parents=True, exist_ok=True)
         self._artifacts = LocalArtifacts(self._workspace / "artifacts")
@@ -239,6 +257,10 @@ class DesktopAPI:
             run_interpretation_model,
         )
         self._interpretation_lock = Lock()
+        self._study_review = StudyReview(
+            self._study_interpretation, SQLiteStudyReviews(database), authenticate_review
+        )
+        self._review_lock = Lock()
         self._capture_lock = Lock()
         self._mcp_command = mcp_command
         self._model_connected = False
@@ -926,6 +948,29 @@ class DesktopAPI:
                 return {"ok": True, "data": self._study_interpretation.start(run_id, attempt_id)}
             finally:
                 self._interpretation_lock.release()
+        except Exception as error:
+            return _error(error)
+
+    def get_study_reviews(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            request = require_fields(payload, {"run_id"})
+            return {"ok": True, "data": self._study_review.recent(_uuid(request["run_id"]))}
+        except Exception as error:
+            return _error(error)
+
+    def record_study_review(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            request = ReviewRequest.from_dict(payload)
+            if not self._review_lock.acquire(blocking=False):
+                raise ReviewAuthenticationError(
+                    "A review authentication request is already active."
+                )
+            try:
+                return {"ok": True, "data": self._study_review.record(request)}
+            finally:
+                self._review_lock.release()
         except Exception as error:
             return _error(error)
 

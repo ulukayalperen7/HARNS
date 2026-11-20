@@ -80,6 +80,11 @@ available and outcome manifest. A reservation prevents duplicate generation for
 the same ID while the model runs outside the write transaction. Replay reads the
 retained artifacts and does not require an active runtime.
 
+Migration 9 appends authenticated study review records. Each record binds the
+verified interpretation result and the previous review in the same run. SQLite
+checks the prior review inside the write transaction and preserves each review
+when a later one supersedes it.
+
 ## Desktop presentation
 
 The React/TypeScript interface and native launcher live under `ui/`. Python owns the

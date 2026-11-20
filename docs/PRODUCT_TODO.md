@@ -202,9 +202,10 @@ The controlled EREGL/CBRT replay preserves 660 complete pairs and 13 exclusions.
 The registered FX-stock policy commits versioned supporting and contradicting
 measurements and verifies structured claims against the saved evidence. The local
 CLI and desktop History record bounded MLX interpretations with pinned inputs, model
-provenance, explicit rejection outcomes and replay without inference. Other
-evidence policies, authenticated review, episodic replay
-and remaining strategy/risk evaluation are open.
+provenance, explicit rejection outcomes and replay without inference. macOS
+History records authenticated dispositions for this verified interpretation policy.
+Other evidence policies, lifecycle closure, episodic replay and remaining
+strategy/risk evaluation are open.
 
 ## Packet 5 — Group model and external-client delivery
 

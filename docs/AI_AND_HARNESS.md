@@ -352,7 +352,7 @@ envelope. Replay validates the saved response and its evidence without calling
 the runtime. Repeating the same attempt ID replays that attempt. A reservation
 without an outcome remains unresolved and repeats of its ID do not dispatch it.
 Supply a known UUID when an attempt must be recoverable after interruption.
-Authenticated review, other evidence policies and free-form AI explanations remain open.
+Other evidence policies and free-form AI explanations remain open.
 
 ---
 
@@ -463,6 +463,17 @@ Neither recomputation nor reinterpretation rewrites a completed run. Re-fetching
 ## 19. Human Review
 
 A reviewer records disposition and reason/notes separately from the measured assessment. Human rejection cannot rewrite the assessment.
+
+In macOS History, the reviewer selects a disposition and adds a note beneath a
+verified descriptive FX-stock interpretation. The native host requests device-owner
+authentication for that action and records the active macOS account. Each review pins
+the exact interpretation outcome and, when present, the review it supersedes.
+Authentication cancellation leaves the review history intact. The latest 20 reviews
+are inspectable in History without authentication or inference.
+
+This review surface appends a disposition separately from the financial assessment
+and run lifecycle. Explicit lifecycle closure and origination of a linked follow-up
+remain separate work.
 
 Initial concepts are `ACCEPT`, `REJECT` and `REQUEST_MORE_ANALYSIS`; the final vocabulary and optional modify/ignore actions remain in [OPEN_QUESTIONS](OPEN_QUESTIONS.md#course-mvp). "Modify" must not mean editing measured historical results.
 

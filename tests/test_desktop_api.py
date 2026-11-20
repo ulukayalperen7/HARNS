@@ -1,6 +1,7 @@
 """The native bridge exercises stored research without network or server databases."""
 
 import json
+import sqlite3
 from base64 import b64encode
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
@@ -19,6 +20,7 @@ from harns.application.weekday_requests import WeekdayRequest
 from harns.data.providers import ProviderError
 from harns.interfaces import desktop_api
 from harns.interfaces.desktop_api import DesktopAPI
+from harns.storage.sqlite_connection import connect
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_research import SQLiteResearchStore
 from tests.test_acquisition import Simulator, setup
@@ -258,6 +260,92 @@ def test_native_interpretation_reads_the_latest_attempt_without_running_the_mode
     assert reopened.inspect_run(run_id)["data"]["view"] == run["data"]["view"]
 
 
+def test_review_requires_native_auth_and_preserves_the_measured_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reasons: list[str] = []
+    authorized = False
+
+    def authenticate(reason: str) -> str | None:
+        reasons.append(reason)
+        return "reviewer (macOS UID 501)" if authorized else None
+
+    monkeypatch.setattr(
+        desktop_api, "run_interpretation_model", lambda raw: _response(_valid_reply(raw))
+    )
+    _, _, snapshot, fx_ref, config = fx_stock_inputs(tmp_path / "artifacts")
+    api = DesktopAPI(tmp_path, authenticate_review=authenticate)
+    database = tmp_path / "harns.sqlite"
+    SQLiteResearchStore(database).publish(snapshot)
+    run = api.start_fx_stock(
+        {
+            "attempt_id": str(uuid4()),
+            "request": FxStockRequest(
+                snapshot.snapshot_id, fx_ref, None, None, config, True
+            ).to_dict(),
+        }
+    )
+    assert run["ok"], run
+    run_scope = {"run_id": run["data"]["view"]["run"]["run_id"]}
+    assert api.commit_study_evidence(run_scope)["ok"]
+    attempt_scope = run_scope | {"attempt_id": str(uuid4())}
+    review = attempt_scope | {
+        "review_id": str(uuid4()),
+        "previous_review_id": None,
+        "disposition": "REJECT",
+        "note": "  Insufficient context.  ",
+    }
+    assert api.get_study_reviews(run_scope)["data"] == {"can_record": True, "reviews": []}
+    assert api.record_study_review(review)["error"]["code"] == "invalid_request"
+    assert (
+        api.record_study_review(review | {"reviewer": "forged"})["error"]["code"]
+        == "invalid_request"
+    )
+    assert not reasons
+    interpretation = api.start_study_interpretation(attempt_scope)
+    assert interpretation["data"]["state"] == "verified"
+    original = api.inspect_run(run_scope["run_id"])
+    assert (
+        DesktopAPI(tmp_path).record_study_review(review)["error"]["code"]
+        == "review_authentication_required"
+    )
+    assert not reasons
+    assert api.record_study_review(review)["error"]["code"] == "review_authentication_required"
+    assert len(reasons) == 1
+    assert api.get_study_reviews(run_scope)["data"]["reviews"] == []
+
+    authorized = True
+    first = api.record_study_review(review)
+    record = first["data"]
+    assert record["reviewer"] == "reviewer (macOS UID 501)"
+    assert record["note"] == "Insufficient context."
+    assert record["interpretation_result_digest"] == interpretation["data"]["result"]["digest"]
+    assert api.record_study_review(review) == first
+    assert api.record_study_review(review | {"note": "Changed"})["error"]["code"] == "conflict"
+    second = review | {"review_id": str(uuid4()), "disposition": "REQUEST_MORE_ANALYSIS"}
+    assert api.record_study_review(second)["error"]["code"] == "review_history_conflict"
+    assert len(reasons) == 2
+    second_result = api.record_study_review(second | {"previous_review_id": record["review_id"]})
+    assert second_result["ok"], second_result
+
+    reopened = DesktopAPI(tmp_path)
+    assert reopened.get_study_reviews(run_scope)["data"] == {
+        "can_record": False,
+        "reviews": [second_result["data"], record],
+    }
+    assert reopened.inspect_run(run_scope["run_id"]) == original
+    for mutation in (
+        "UPDATE study_reviews SET note = 'rewrite'",
+        "DELETE FROM study_reviews",
+        "INSERT OR REPLACE INTO study_reviews SELECT * FROM study_reviews",
+    ):
+        with (
+            pytest.raises(sqlite3.IntegrityError, match="immutable"),
+            connect(database, write=True) as transaction,
+        ):
+            transaction.execute(mutation)
+
+
 def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
     api = DesktopAPI(tmp_path / "new-workspace")
     assert api.get_workspace() == {
@@ -294,6 +382,8 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
         "verify_study_claims",
         "get_study_interpretation",
         "start_study_interpretation",
+        "get_study_reviews",
+        "record_study_review",
         "get_chat_status",
         "get_client_config",
         "chat",

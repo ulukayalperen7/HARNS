@@ -38,7 +38,7 @@ def main() -> int:
             "--icon", str(desktop / "assets" / "HARNS.icns"),
             "--osx-bundle-identifier", "org.harns.desktop",
         ))
-        for module in ("webview.platforms.cocoa", "objc", "AppKit", "Foundation", "WebKit"):
+        for module in ("webview.platforms.cocoa", "objc", "AppKit", "Foundation", "WebKit", "LocalAuthentication"):
             command.extend(("--hidden-import", module))
     command.append(str(desktop / "app.py"))
     result = subprocess.call(command, cwd=desktop)

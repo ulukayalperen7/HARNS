@@ -179,6 +179,21 @@ export type StoredStudyInterpretation = {
   state: "unresolved" | "rejected" | "runtime_failed"
   reason?: string
 })
+export type ReviewDisposition = "ACCEPT" | "REJECT" | "REQUEST_MORE_ANALYSIS"
+export type StudyReviewRequest = {
+  review_id: string
+  run_id: string
+  attempt_id: string
+  previous_review_id: string | null
+  disposition: ReviewDisposition
+  note: string
+}
+export type StoredStudyReview = StudyReviewRequest & {
+  reviewer: string
+  at: string
+  interpretation_result_digest: string
+}
+export type StudyReviewHistory = { reviews: StoredStudyReview[]; can_record: boolean }
 export type MeasurementFilters = { family: string | null; cohort: string | null; period: string | null; horizon: number | null }
 export type MeasurementSource = {
   status: "available" | "blocked" | "unavailable"
@@ -331,6 +346,8 @@ export interface DesktopBridge {
   commit_study_evidence?(payload: { run_id: string }): Promise<DesktopEnvelope<StoredStudyEvidence>>
   get_study_interpretation?(payload: { run_id: string }): Promise<DesktopEnvelope<StoredStudyInterpretation | null>>
   start_study_interpretation?(payload: { run_id: string; attempt_id: string }): Promise<DesktopEnvelope<StoredStudyInterpretation>>
+  get_study_reviews?(payload: { run_id: string }): Promise<DesktopEnvelope<StudyReviewHistory>>
+  record_study_review?(payload: StudyReviewRequest): Promise<DesktopEnvelope<StoredStudyReview>>
   get_measurement_catalog(payload: { run_id: string }): Promise<DesktopEnvelope<MeasurementCatalog>>
   get_measurement_summaries(payload: { run_id: string; report_digest: string; filters: MeasurementFilters; offset: number; limit: number }): Promise<DesktopEnvelope<MeasurementPage>>
   review_scenario(payload: { attempt_id: string; source_run_id: string; kind: ScenarioKind; as_of: string; descriptive: boolean }): Promise<DesktopEnvelope<ResearchReport>>
