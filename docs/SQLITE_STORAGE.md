@@ -44,10 +44,12 @@ when backing up. Use SQLite backup mechanisms rather than copying a live databas
 
 ## Desktop presentation
 
-The existing React/TypeScript interface is kept in the HARNS-UI project. Python owns
-financial services and SQLite. Native webview packaging and the bounded UI bridge are
-separate from storage delivery. A backend test or CLI report does not establish that a
-downloadable desktop installer is complete.
+The existing React/TypeScript interface is kept in the separate HARNS-UI project. Python
+owns financial services and SQLite. The [native desktop application](DESKTOP_APP.md)
+exposes four bounded operations for workspace listing, price capture, controlled weekday
+origination and verified inspection/reporting. Its frozen macOS arm64 weekday workflow
+is verified; live native provider capture, signed/notarized distribution and other-platform
+builds remain unverified. Other UI pages are illustrative; no LLM is connected.
 
 ## Performance
 
