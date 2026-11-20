@@ -276,6 +276,7 @@ the five retained desktop studies. Private sources and model outputs stay outsid
 - [ ] Vary stocks/sectors/dates and question ordering; verify cutoff, incomplete horizons, source citations, no unsupported numbers/advice and reproducibility.
 - [ ] Prepare required four-scenario reports, model/strategy/harness comparisons, reproducibility instructions, limitations and live offline demonstration.
 - [ ] Verify clean-machine model setup, backup/restore and the final macOS DMG. Finish Developer ID signing and notarization.
+- [ ] Install the packaged desktop app on a clean Windows machine, load the base model and trained adapter locally, and complete the five study questions offline. Record the Windows version, hardware, runtime and results.
 
 **Partial evidence:** On an isolated copy of the retained workspace, the desktop
 operation path (`prepare_study_operation` → `execute_study_operation` → `inspect_run`)
