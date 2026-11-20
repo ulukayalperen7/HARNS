@@ -112,6 +112,7 @@ from harns.storage.sqlite_conversations import SQLiteConversationStore
 from harns.storage.sqlite_disclosures import SQLiteDisclosureCatalog
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_operations import SQLiteOperationStore
+from harns.storage.sqlite_portfolio import ResearchHolding, SQLiteResearchPortfolio
 from harns.storage.sqlite_research import SQLiteResearchStore
 from harns.storage.sqlite_study_evidence import SQLiteStudyEvidence
 from harns.storage.sqlite_study_interpretations import SQLiteStudyInterpretations
@@ -119,6 +120,8 @@ from harns.storage.sqlite_study_reviews import SQLiteStudyReviews
 from harns.storage.sqlite_workspace import (
     ASSET_SNAPSHOT_LIMIT,
     WORKSPACE_RUN_LIMIT,
+    MarketFilter,
+    MarketFilterError,
     SQLiteWorkspaceCatalog,
     snapshot_projection,
 )
@@ -166,6 +169,8 @@ def _context_instant(value: object) -> datetime:
 def _error(error: Exception) -> dict[str, Any]:
     if isinstance(error, AssetHistoryError):
         code, message = "invalid_asset_history", str(error)
+    elif isinstance(error, MarketFilterError):
+        code, message = "invalid_market_filter", str(error)
     elif isinstance(error, MeasurementQueryError):
         code, message = "invalid_measurement_query", str(error)
     elif isinstance(error, ClaimVerificationError):
@@ -231,6 +236,7 @@ class DesktopAPI:
         self._research.migrate()
         self._lifecycle = SQLiteLifecycleStore(database)
         self._catalog = SQLiteWorkspaceCatalog(database)
+        self._portfolio = SQLiteResearchPortfolio(database)
         self._disclosure_catalog = SQLiteDisclosureCatalog(database)
         self._context_catalog = ResearchContextCatalog(
             self._artifacts, SQLiteContextCatalog(database)
@@ -280,10 +286,49 @@ class DesktopAPI:
         self._chat_conversations = SQLiteConversationStore(database)
         self._local_model = ManagedLocalModel(lambda: self._chat.runtime_status({"runtime": "mlx"}))
 
+    def get_research_portfolio(self) -> dict[str, Any]:
+        try:
+            return {
+                "ok": True,
+                "data": {"holdings": [asdict(item) for item in self._portfolio.holdings()]},
+            }
+        except Exception as error:
+            return _error(error)
+
+    def add_research_holding(self, payload: object) -> dict[str, Any]:
+        try:
+            data = require_fields(
+                payload, {"holding_id", "symbol", "quantity", "acquired_on", "unit_cost_try"}
+            )
+            cost = data["unit_cost_try"]
+            holding = ResearchHolding(
+                require_string(data["holding_id"]),
+                require_string(data["symbol"]),
+                require_string(data["quantity"]),
+                require_string(data["acquired_on"]),
+                None if cost is None else require_string(cost),
+            )
+            self._portfolio.add(holding)
+            return {"ok": True, "data": asdict(holding)}
+        except Exception as error:
+            return _error(error)
+
+    def remove_research_holding(self, payload: object) -> dict[str, Any]:
+        try:
+            data = require_fields(payload, {"holding_id"})
+            holding_id = require_string(data["holding_id"])
+            if str(UUID(holding_id)) != holding_id:
+                raise ValueError("A canonical holding UUID is required.")
+            self._portfolio.remove(holding_id)
+            return {"ok": True, "data": {"holding_id": holding_id}}
+        except Exception as error:
+            return _error(error)
+
     def get_asset_catalog(self) -> dict[str, Any]:
         try:
             members = declared_course_members()
             prices = self._catalog.price_symbols(tuple(f"{member.symbol}.IS" for member in members))
+            watched = self._catalog.watched_symbols()
             return {
                 "ok": True,
                 "data": {
@@ -292,8 +337,57 @@ class DesktopAPI:
                     "symbols_with_prices": [
                         member.symbol for member in members if f"{member.symbol}.IS" in prices
                     ],
+                    "watched_symbols": [
+                        member.symbol for member in members if member.symbol in watched
+                    ],
+                    "saved_filters": [asdict(item) for item in self._catalog.market_filters()],
                 },
             }
+        except Exception as error:
+            return _error(error)
+
+    def set_asset_watched(self, payload: object) -> dict[str, Any]:
+        try:
+            document = require_fields(payload, {"symbol", "watched"})
+            symbol = require_string(document["symbol"])
+            course_provider_alias(symbol)
+            watched = document["watched"]
+            if not isinstance(watched, bool):
+                raise ValueError("Watchlist selection must be a boolean.")
+            self._catalog.set_watched(symbol, watched)
+            return {"ok": True, "data": {"symbol": symbol, "watched": watched}}
+        except Exception as error:
+            return _error(error)
+
+    @staticmethod
+    def _market_filter_name(raw: object) -> str:
+        name = require_string(raw).strip()
+        if not 1 <= len(name) <= 48 or not name.isprintable():
+            raise MarketFilterError("Enter a filter name of 1 to 48 printable characters.")
+        return name
+
+    def save_market_filter(self, payload: object) -> dict[str, Any]:
+        try:
+            document = require_fields(payload, {"name", "query", "saved_prices", "watchlist_only"})
+            name = self._market_filter_name(document["name"])
+            query = require_string(document["query"]).strip()
+            if query and (len(query) > 80 or not query.isprintable()):
+                raise MarketFilterError("Search filters allow up to 80 printable characters.")
+            saved_prices, watchlist_only = document["saved_prices"], document["watchlist_only"]
+            if not isinstance(saved_prices, bool) or not isinstance(watchlist_only, bool):
+                raise MarketFilterError("Select the filters to save.")
+            selected = MarketFilter(name, query, saved_prices, watchlist_only)
+            self._catalog.save_market_filter(selected)
+            return {"ok": True, "data": asdict(selected)}
+        except Exception as error:
+            return _error(error)
+
+    def remove_market_filter(self, payload: object) -> dict[str, Any]:
+        try:
+            document = require_fields(payload, {"name"})
+            name = self._market_filter_name(document["name"])
+            self._catalog.remove_market_filter(name)
+            return {"ok": True, "data": {"name": name}}
         except Exception as error:
             return _error(error)
 
@@ -1073,6 +1167,22 @@ class DesktopAPI:
                 require_string(document["kind"]),
                 document["request"],
                 document["origin"],
+            )
+            return {"ok": True, "data": self._operation_view(operation.operation_id)}
+        except Exception as error:
+            return _error(error)
+
+    def prepare_study_followup(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(
+                payload, {"submission_id", "parent_run_id", "parent_review_id", "request"}
+            )
+            operation = self._study_operations.register_followup(
+                _uuid(document["submission_id"]),
+                _uuid(document["parent_run_id"]),
+                _uuid(document["parent_review_id"]),
+                document["request"],
             )
             return {"ok": True, "data": self._operation_view(operation.operation_id)}
         except Exception as error:

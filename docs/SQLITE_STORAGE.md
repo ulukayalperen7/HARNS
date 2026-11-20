@@ -85,6 +85,13 @@ verified interpretation result and the previous review in the same run. SQLite
 checks the prior review inside the write transaction and preserves each review
 when a later one supersedes it.
 
+Migration 10 adds the workspace watchlist. A toggle saves or removes one
+BIST cohort symbol in a short transaction. The watchlist is included in the
+same SQLite backup as the workspace.
+
+Migration 11 adds named Markets filters. Each stores the directory query and
+the saved-prices and watchlist toggles. Up to 20 filters can be saved per workspace.
+
 ## Desktop presentation
 
 The React/TypeScript interface and native launcher live under `ui/`. Python owns the
@@ -103,3 +110,18 @@ separate it from UI responsiveness or future model inference.
 See [ADR 0008](adr/0008-local-first-monorepo.md),
 [SQLite application uses](https://www.sqlite.org/whentouse.html) and
 [WAL behavior and corrected runtimes](https://www.sqlite.org/wal.html).
+
+## Manual research portfolio
+
+The desktop Portfolio view stores dated manual lots in each SQLite workspace. It
+accepts instruments from the declared BIST study catalog, a positive exact share
+quantity, an ISO acquisition date, and an optional nonnegative TRY unit cost per
+share. Decimal strings preserve up to 18 integer and 12 fractional digits. Missing
+cost stays unknown; no price, valuation, performance or broker position is inferred.
+
+Migration 12 adds `research_holdings` without changing prior migration checksums.
+Holding UUIDs make unchanged save retries idempotent; conflicting payloads are
+rejected. Removed IDs remain tombstoned so a delayed retry cannot restore a removed
+lot. The active portfolio is limited to 500 lots. This mutable local workspace view
+is separate from immutable historical research records and is included in database
+backups.

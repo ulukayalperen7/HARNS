@@ -4,7 +4,8 @@ HARNS uses a React/TypeScript research client in [`ui/`](../ui/README.md) and a 
 
 ## Working application surface
 
-- **Markets:** search the declared 30-stock cohort by symbol or sector and filter to instruments with saved prices. Markets opens a symbol with a retained capture when one is available. Choose a retained source and an inclusive display range or a quick range ending at the last available date in the selected capture interval. View daily OHLCV, Bollinger Bands and an optional compatible closing-price comparison. Open saved results tied to the selected snapshot, discuss that source or carry it and the visible range into a study form.
+- **Markets:** search the declared 30-stock cohort by symbol or sector, filter to instruments with saved prices, or star instruments in the workspace watchlist. Watchlist entries can be followed before capturing prices. Markets opens a symbol with a retained capture when one is available. Choose a retained source and an inclusive display range or a quick range ending at the last available date in the selected capture interval. View daily OHLCV, Bollinger Bands and an optional compatible closing-price comparison. Open saved results tied to the selected snapshot, discuss that source or carry it and the visible range into a study form.
+- **Portfolio:** save or remove dated holdings from the BIST study catalog. Quantity and optional user-entered TRY cost per share are retained exactly in the local workspace.
 
 - **Chat:** saved local conversations with source/run context, local report links and study cards. Start a separate conversation, reopen or rename one, or pick up an earlier discussion. Accepted sources open weekday/technical forms or explicitly configured per-message model actions. See [local chat](LOCAL_CHAT.md).
 
@@ -40,6 +41,9 @@ Bands use available preceding sessions and reset at scheduled gaps. The chart ex
 bars after the inclusive cutoff. Comparisons align on the same effective calendar and
 compatible units and price basis. The chart identifies whether each schedule comes
 from the retained capture or the installed calendar.
+
+Markets can save a named combination of search text, the price-availability filter
+and the watchlist filter. Select its name to apply it to the current workspace catalog.
 
 Markets uses the declared course cohort. When the chart's calendar differs from the
 installed one, the chart keeps its retained schedule and the study shortcut is disabled.

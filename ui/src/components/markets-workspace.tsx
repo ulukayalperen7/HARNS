@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react"
-import { ArrowRight, ChevronRight, Database, FlaskConical, MessageSquare, Search } from "lucide-react"
+import { ArrowRight, Database, FlaskConical, MessageSquare, Search, Star } from "lucide-react"
 import { AssetHistoryView } from "@/components/asset-history"
+import { SavedMarketFilters } from "@/components/saved-market-filters"
 import {
   desktopError, getDesktopBridge, onDesktopReady, unwrapDesktop,
   type Asset, type AssetCatalog, type AssetHistory, type AssetHistoryRequest, type AssetRange,
-  type AssetSources, type AssetStudy, type Snapshot,
+  type AssetSources, type AssetStudy, type MarketFilter, type Snapshot,
 } from "@/lib/desktop"
 import "./markets-workspace.css"
 
@@ -73,6 +74,9 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
   const [catalog, setCatalog] = useState<Loaded<AssetCatalog> | null>(null)
   const [query, setQuery] = useState("")
   const [savedOnly, setSavedOnly] = useState(false)
+  const [watchlistOnly, setWatchlistOnly] = useState(false)
+  const [savingWatch, setSavingWatch] = useState(false)
+  const [watchError, setWatchError] = useState("")
   const [symbol, setSymbol] = useState("")
   const [retry, setRetry] = useState(0)
   useEffect(() => {
@@ -100,34 +104,100 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
   const data = catalog && "data" in catalog ? catalog.data : null
   const assets = data?.assets ?? []
   const savedSymbols = new Set(data?.symbols_with_prices)
-  const search = searchText(query.trim())
-  const filtered = assets.filter(asset => (!savedOnly || savedSymbols.has(asset.symbol))
-    && searchText(`${asset.symbol} ${asset.sector_label}`).includes(search))
+  const watched = new Set(data?.watched_symbols)
+  function matchingAssets(criteria: Omit<MarketFilter, "name">) {
+    const search = searchText(criteria.query.trim())
+    return assets.filter(asset => (!criteria.saved_prices || savedSymbols.has(asset.symbol))
+      && (!criteria.watchlist_only || watched.has(asset.symbol))
+      && searchText(`${asset.symbol} ${asset.sector_label}`).includes(search))
+  }
+  const criteria = { query, saved_prices: savedOnly, watchlist_only: watchlistOnly }
+  const filtered = matchingAssets(criteria)
   const asset = assets.find(item => item.symbol === symbol)
+
+  async function toggleWatch(ticker: string) {
+    const api = getDesktopBridge()
+    if (savingWatch || !api?.set_asset_watched) return
+    const selected = !watched.has(ticker)
+    setSavingWatch(true)
+    setWatchError("")
+    try {
+      const saved = await unwrapDesktop(api.set_asset_watched({ symbol: ticker, watched: selected }))
+      if (saved.symbol !== ticker || saved.watched !== selected) {
+        throw new Error("The watchlist change could not be confirmed.")
+      }
+      setCatalog(current => {
+        if (!current || !("data" in current)) return current
+        const symbols = new Set(current.data.watched_symbols)
+        if (selected) symbols.add(ticker)
+        else symbols.delete(ticker)
+        return { data: { ...current.data, watched_symbols: [...symbols] } }
+      })
+    } catch (error) {
+      setWatchError(desktopError(error))
+    } finally {
+      setSavingWatch(false)
+    }
+  }
+
   return <div className="markets-workspace">
     <aside className="market-directory" aria-label="BIST instrument directory">
       <div className="market-directory-header">
         <h2>BIST instruments</h2>
         {assets.length > 0 && <span>{assets.length} in the research cohort</span>}
       </div>
+      {assets.length > 0 && <div className="market-directory-filters" role="group" aria-label="Instrument list">
+        <button type="button" aria-pressed={!watchlistOnly} onClick={() => setWatchlistOnly(false)}>All</button>
+        <button type="button" aria-pressed={watchlistOnly} onClick={() => {
+          setWatchlistOnly(true)
+          if (!watched.has(symbol) && watched.size) {
+            const first = assets.find(item => watched.has(item.symbol))
+            if (first) setSymbol(first.symbol)
+          }
+        }}>Watchlist <span aria-hidden="true">{watched.size}</span></button>
+      </div>}
       {assets.length > 0 && <label className="market-search">
         <Search size={15} aria-hidden="true" />
         <span className="screen-reader-only">Search ticker or sector</span>
-        <input type="search" placeholder="Search ticker or sector" value={query} onChange={event => setQuery(event.target.value)} />
+        <input type="search" maxLength={80} placeholder="Search ticker or sector" value={query} onChange={event => setQuery(event.target.value)} />
       </label>}
       {assets.length > 0 && <label className="market-saved-filter">
         <input type="checkbox" checked={savedOnly} onChange={event => setSavedOnly(event.target.checked)} />
         With saved prices <span>{savedSymbols.size}</span>
       </label>}
+      {assets.length > 0 && <SavedMarketFilters filters={data?.saved_filters ?? []} current={criteria}
+        onApply={filter => {
+          setQuery(filter.query)
+          setSavedOnly(filter.saved_prices)
+          setWatchlistOnly(filter.watchlist_only)
+          const results = matchingAssets(filter)
+          if (results.length && !results.some(item => item.symbol === symbol)) setSymbol(results[0].symbol)
+        }}
+        onSaved={filter => setCatalog(current => current && "data" in current ? {
+          data: { ...current.data, saved_filters: [
+            ...(current.data.saved_filters ?? []).filter(item => item.name !== filter.name), filter,
+          ].sort((a, b) => a.name.localeCompare(b.name)) },
+        } : current)}
+        onRemoved={name => setCatalog(current => current && "data" in current ? {
+          data: { ...current.data, saved_filters: current.data.saved_filters.filter(item => item.name !== name) },
+        } : current)}
+      />}
+      {watchError && <p role="alert" className="market-error">{watchError}</p>}
       {filtered.length > 0 && <ul className="market-instruments">{filtered.map(item => <li key={item.symbol}>
-        <button type="button" aria-pressed={symbol === item.symbol} onClick={() => setSymbol(item.symbol)}>
+        <button className="market-instrument-select" type="button" aria-pressed={symbol === item.symbol} onClick={() => setSymbol(item.symbol)}>
           <strong>{item.symbol}</strong>
           <span>{item.sector_label}{savedSymbols.has(item.symbol) && <small>Saved prices</small>}</span>
-          <ChevronRight size={14} aria-hidden="true" />
+        </button>
+        <button className="market-watch" type="button" aria-label={`Watch ${item.symbol}`}
+          aria-pressed={watched.has(item.symbol)} disabled={savingWatch || !getDesktopBridge()?.set_asset_watched}
+          title={watched.has(item.symbol) ? "Remove from watchlist" : "Add to watchlist"}
+          onClick={() => void toggleWatch(item.symbol)}>
+          <Star size={16} aria-hidden="true" />
         </button>
       </li>)}</ul>}
       {assets.length > 0 && !filtered.length && <p className="market-muted" role="status">
-        {savedOnly && !savedSymbols.size ? "No prices saved yet." : "No matching instruments."}
+        {watchlistOnly && !watched.size ? "Go to All and star an instrument to follow it."
+          : savedOnly && !savedSymbols.size ? "No prices saved yet." : "No matching instruments."}
       </p>}
     </aside>
     <section className="market-detail" aria-label="Selected BIST instrument">

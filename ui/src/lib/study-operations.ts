@@ -59,3 +59,7 @@ export function mergeStudyOperation(prior: StudyOperationView | undefined, next:
   return { ...next, financial_receipt: next.financial_receipt ?? prior.financial_receipt,
     report: next.report ?? (next.status === "RETAINED" && !operationReceiptMismatch(next) ? retainedReport : null) }
 }
+
+export function conversationStudyOrigin(origin: StudyOperationOrigin | null) {
+  return origin && "conversation_id" in origin ? origin : null
+}

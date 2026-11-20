@@ -252,12 +252,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     analyze_fx.add_argument("--attempt-id", type=UUID)
     analyze_fx.add_argument("--output", type=Path)
     _workspace_artifacts(analyze_fx)
+    episode = commands.add_parser(
+        "replay-study-episode", help="Replay a closed FX episode visible at an explicit cutoff"
+    )
+    episode.add_argument("--run-id", type=UUID, required=True)
+    episode.add_argument("--as-of", type=datetime.fromisoformat, required=True)
+    _workspace_artifacts(episode)
+
     inspect_fx = commands.add_parser(
         "inspect-fx-stock", help="Verify a retained stock and FX study"
     )
     inspect_fx.add_argument("--run-id", type=UUID, required=True)
     inspect_fx.add_argument("--output", type=Path)
     _workspace_artifacts(inspect_fx)
+    for command in ("select-weekday-evidence", "inspect-weekday-evidence", "verify-weekday-claims"):
+        evidence = commands.add_parser(command, help="Select or verify retained weekday evidence")
+        evidence.add_argument("--run-id", type=UUID, required=True)
+        if command == "verify-weekday-claims":
+            evidence.add_argument("--proposal", type=Path, required=True)
+        _workspace_artifacts(evidence)
     for command, help_text in (
         ("commit-study-evidence", "Commit the registered evidence for a verified study"),
         ("inspect-study-evidence", "Verify and display committed study evidence"),
@@ -353,6 +366,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     portfolio.add_argument("--source-run", type=UUID, action="append", required=True)
     portfolio.add_argument("--descriptive", action="store_true")
     portfolio.add_argument("--attempt-id", type=UUID)
+    portfolio.add_argument("--include-holdings", action="store_true")
     _workspace_artifacts(portfolio)
     stability = commands.add_parser(
         "strategy-stability", help="Diagnose reproduced daily returns under explicit lag/lookback"
@@ -609,6 +623,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         return 0
+    if arguments.command == "replay-study-episode":
+        from harns.interfaces.study_episode import run_episode
+
+        return run_episode(arguments)
     if arguments.command in {
         "storage-init",
         "harness-history",
@@ -622,6 +640,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "inspect-disclosure-reaction",
         "analyze-fx-stock",
         "inspect-fx-stock",
+        "select-weekday-evidence",
+        "inspect-weekday-evidence",
+        "verify-weekday-claims",
         "commit-study-evidence",
         "inspect-study-evidence",
         "verify-study-claims",
