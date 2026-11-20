@@ -1,0 +1,3 @@
+CREATE TABLE watchlist (
+    symbol TEXT NOT NULL PRIMARY KEY
+) STRICT;

@@ -119,6 +119,8 @@ from harns.storage.sqlite_study_reviews import SQLiteStudyReviews
 from harns.storage.sqlite_workspace import (
     ASSET_SNAPSHOT_LIMIT,
     WORKSPACE_RUN_LIMIT,
+    MarketFilter,
+    MarketFilterError,
     SQLiteWorkspaceCatalog,
     snapshot_projection,
 )
@@ -166,6 +168,8 @@ def _context_instant(value: object) -> datetime:
 def _error(error: Exception) -> dict[str, Any]:
     if isinstance(error, AssetHistoryError):
         code, message = "invalid_asset_history", str(error)
+    elif isinstance(error, MarketFilterError):
+        code, message = "invalid_market_filter", str(error)
     elif isinstance(error, MeasurementQueryError):
         code, message = "invalid_measurement_query", str(error)
     elif isinstance(error, ClaimVerificationError):
@@ -284,6 +288,7 @@ class DesktopAPI:
         try:
             members = declared_course_members()
             prices = self._catalog.price_symbols(tuple(f"{member.symbol}.IS" for member in members))
+            watched = self._catalog.watched_symbols()
             return {
                 "ok": True,
                 "data": {
@@ -292,8 +297,57 @@ class DesktopAPI:
                     "symbols_with_prices": [
                         member.symbol for member in members if f"{member.symbol}.IS" in prices
                     ],
+                    "watched_symbols": [
+                        member.symbol for member in members if member.symbol in watched
+                    ],
+                    "saved_filters": [asdict(item) for item in self._catalog.market_filters()],
                 },
             }
+        except Exception as error:
+            return _error(error)
+
+    def set_asset_watched(self, payload: object) -> dict[str, Any]:
+        try:
+            document = require_fields(payload, {"symbol", "watched"})
+            symbol = require_string(document["symbol"])
+            course_provider_alias(symbol)
+            watched = document["watched"]
+            if not isinstance(watched, bool):
+                raise ValueError("Watchlist selection must be a boolean.")
+            self._catalog.set_watched(symbol, watched)
+            return {"ok": True, "data": {"symbol": symbol, "watched": watched}}
+        except Exception as error:
+            return _error(error)
+
+    @staticmethod
+    def _market_filter_name(raw: object) -> str:
+        name = require_string(raw).strip()
+        if not 1 <= len(name) <= 48 or not name.isprintable():
+            raise MarketFilterError("Enter a filter name of 1 to 48 printable characters.")
+        return name
+
+    def save_market_filter(self, payload: object) -> dict[str, Any]:
+        try:
+            document = require_fields(payload, {"name", "query", "saved_prices", "watchlist_only"})
+            name = self._market_filter_name(document["name"])
+            query = require_string(document["query"]).strip()
+            if query and (len(query) > 80 or not query.isprintable()):
+                raise MarketFilterError("Search filters allow up to 80 printable characters.")
+            saved_prices, watchlist_only = document["saved_prices"], document["watchlist_only"]
+            if not isinstance(saved_prices, bool) or not isinstance(watchlist_only, bool):
+                raise MarketFilterError("Select the filters to save.")
+            selected = MarketFilter(name, query, saved_prices, watchlist_only)
+            self._catalog.save_market_filter(selected)
+            return {"ok": True, "data": asdict(selected)}
+        except Exception as error:
+            return _error(error)
+
+    def remove_market_filter(self, payload: object) -> dict[str, Any]:
+        try:
+            document = require_fields(payload, {"name"})
+            name = self._market_filter_name(document["name"])
+            self._catalog.remove_market_filter(name)
+            return {"ok": True, "data": {"name": name}}
         except Exception as error:
             return _error(error)
 
