@@ -2,8 +2,8 @@ import { useEffect, useState } from "react"
 import { desktopError, getDesktopBridge, unwrapDesktop, type ResearchReport, type StudyFollowupOrigin } from "@/lib/desktop"
 import { studyFollowupOrigin } from "@/lib/study-followup"
 
-export function StudyFollowupLink({ report, onFollowup }: {
-  report: ResearchReport; onFollowup: (origin: StudyFollowupOrigin) => void
+export function StudyFollowupLink({ report, onFollowup, disabled }: {
+  report: ResearchReport; disabled: boolean; onFollowup: (origin: StudyFollowupOrigin) => void
 }) {
   const [origin, setOrigin] = useState<StudyFollowupOrigin | null>(null)
   const [error, setError] = useState<string>()
@@ -19,7 +19,7 @@ export function StudyFollowupLink({ report, onFollowup }: {
   }, [report])
   return <section aria-label="Linked follow-up">
     {origin && <><p>The closing review requests more analysis. Start a separate linked run with explicitly changed inputs.</p>
-      <button type="button" className="secondary-button" onClick={() => onFollowup(origin)}>Prepare linked FX follow-up</button></>}
+      <button type="button" className="secondary-button" disabled={disabled} onClick={() => onFollowup(origin)}>Prepare linked FX follow-up</button></>}
     {error && <p className="notice is-error" role="alert">{error}</p>}
   </section>
 }

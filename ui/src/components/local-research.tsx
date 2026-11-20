@@ -599,7 +599,8 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
       <section className="surface"><div className="section-heading"><div><h2>Research runs</h2></div><Field label="Filter loaded runs"><input type="search" placeholder="Scenario, state or run ID" value={filter} onChange={event => setFilter(event.target.value)} /></Field></div>
         {!workspace?.runs.length ? <Empty title="No research runs yet">Saved studies and reviews appear here.</Empty> : !runs.length ? <div className="empty-state"><h3>No matching loaded runs</h3><p>Change the filter to search the currently loaded records.</p></div> : <div className="table-wrap"><table className="data-table"><thead><tr><th>Research</th><th>Created</th><th>Harness state</th><th>Assessment</th><th><span className="screen-reader-only">Actions</span></th></tr></thead><tbody>{runs.map(run => <tr key={run.run_id} aria-selected={report?.view.run.run_id === run.run_id}><td><strong>{titleFor(run.kind)}</strong><small className="source-id" title={run.run_id}>{shortId(run.run_id)} · {run.policy}</small></td><td><time dateTime={run.created_at}>{run.created_at.replace("T", " ").slice(0, 19)} UTC</time></td><td><span className="status-badge">{label(run.state)}</span></td><td>{run.assessment ? label(run.assessment) : "Not assessed"}</td><td><button className="text-button" onClick={() => onDiscuss(runEvidence(run.run_id, titleFor(run.kind)))}>Discuss</button><button className="text-button" disabled={disabled} onClick={() => void inspect(run.run_id)} aria-label={`Inspect run ${run.run_id}`}>Inspect <ArrowRight size={14} aria-hidden="true" /></button></td></tr>)}</tbody></table></div>}
       </section>
-      {report && <RunInspector report={report} reference={inspector} onFollowup={origin => {
+      {report && <RunInspector report={report} reference={inspector} followupDisabled={disabled} onFollowup={origin => {
+        if (busy.current) return
         handoffBinding.current = null
         fxStockAttempt.current = null
         setFollowup(structuredClone(origin))
@@ -631,11 +632,12 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   </div>
 }
 
-function RunInspector({ report, reference, onDiscuss, onClosed, onFollowup }: {
+function RunInspector({ report, reference, onDiscuss, onClosed, onFollowup, followupDisabled }: {
   report: ResearchReport
   reference: RefObject<HTMLElement | null>
   onDiscuss: () => void
   onClosed: (report: ResearchReport) => void
+  followupDisabled: boolean
   onFollowup: (origin: StudyFollowupOrigin) => void
 }) {
   const { view } = report
@@ -672,7 +674,7 @@ function RunInspector({ report, reference, onDiscuss, onClosed, onFollowup }: {
       closingReviewId={report.events.find(event => event.command.target === "CLOSED")?.command.attempt_id}
       onClosed={onClosed}
     />}
-    {supportsStudyEvidence && view.run.state === "CLOSED" && <StudyFollowupLink key={view.run.run_id} report={report} onFollowup={onFollowup} />}
+    {supportsStudyEvidence && view.run.state === "CLOSED" && <StudyFollowupLink key={view.run.run_id} report={report} disabled={followupDisabled} onFollowup={onFollowup} />}
     {supportsMeasurements && <RetainedMeasurements
       key={`${view.run.run_id}:${view.run.state}:${reportDigest}`}
       runId={view.run.run_id}
