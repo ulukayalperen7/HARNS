@@ -477,7 +477,19 @@ run using its latest verified review. The macOS account recorded on that review
 authenticates the closure. SQLite checks the latest review and lifecycle revision
 in the transaction that writes the closing event and updates the run header.
 The event pins a copy of the closing review. Later review notes and dispositions
-append to the history. Linked follow-up origination remains open.
+append to the history.
+
+The local application and desktop bridge can prepare a linked FX-stock follow-up
+from a verified closed run whose closing review requests `REQUEST_MORE_ANALYSIS`.
+The caller supplies a fresh submission identity and an explicitly changed complete
+FX-stock request. The operation retains the parent run, closing review and exact
+closure artifact in its immutable origin; dispatch and stored inspection reverify
+the link. The existing financial contract validates the child inputs and creates
+an independent run. Unchanged inputs, other closing dispositions, substituted
+review identities and damaged parent evidence fail closed. Later appended reviews
+do not replace the closing review pinned by the child. Preparation uses the
+closing review's retained authorization and does not record a new disposition;
+external tools receive no additional permission. History form integration remains open.
 
 Initial concepts are `ACCEPT`, `REJECT` and `REQUEST_MORE_ANALYSIS`; the final vocabulary and optional modify/ignore actions remain in [OPEN_QUESTIONS](OPEN_QUESTIONS.md#course-mvp). "Modify" must not mean editing measured historical results.
 

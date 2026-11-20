@@ -1078,6 +1078,22 @@ class DesktopAPI:
         except Exception as error:
             return _error(error)
 
+    def prepare_study_followup(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(
+                payload, {"submission_id", "parent_run_id", "parent_review_id", "request"}
+            )
+            operation = self._study_operations.register_followup(
+                _uuid(document["submission_id"]),
+                _uuid(document["parent_run_id"]),
+                _uuid(document["parent_review_id"]),
+                document["request"],
+            )
+            return {"ok": True, "data": self._operation_view(operation.operation_id)}
+        except Exception as error:
+            return _error(error)
+
     def execute_study_operation(self, payload: object) -> dict[str, Any]:
         try:
             _bounded_json(payload)

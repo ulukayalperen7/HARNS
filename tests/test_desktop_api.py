@@ -473,6 +473,7 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
         "get_local_model_settings",
         "install_local_model",
         "prepare_study_operation",
+        "prepare_study_followup",
         "execute_study_operation",
         "get_study_operation",
         "list_study_operations",

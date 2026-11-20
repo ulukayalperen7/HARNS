@@ -51,6 +51,18 @@ def canonical_request(kind: str, value: object) -> str:
 def canonical_origin(value: object) -> str | None:
     if value is None:
         return None
+    if isinstance(value, dict) and "follow_up" in value:
+        fields = require_fields(value, {"follow_up"})
+        link = require_fields(fields["follow_up"], {"parent_run_id", "parent_review_id", "closure"})
+        return canonical_json(
+            {
+                "follow_up": {
+                    "parent_run_id": str(operation_uuid(link["parent_run_id"])),
+                    "parent_review_id": str(operation_uuid(link["parent_review_id"])),
+                    "closure": asdict(artifact_ref(link["closure"])),
+                }
+            }
+        ).decode()
     fields = require_fields(value, {"conversation_id", "turn_id", "handoff_id"})
     return canonical_json({key: str(operation_uuid(item)) for key, item in fields.items()}).decode()
 
