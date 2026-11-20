@@ -26,6 +26,9 @@ attempt lookup exposes a financial publication committed before lifecycle acknow
 including when the lifecycle independently becomes terminal. Recovery preserves terminal
 states and reports retained financial references separately; it never revives a stopped run.
 Missing/corrupt evidence retains known identity with explicit UNVERIFIED status.
+Completed weekday and technical reports are reproduced with the calendar pinned
+to their lifecycle proof. Installing a revised calendar leaves those reports
+inspectable. Reproduction still requires the retained inputs and report artifacts.
 
 ## Native interface
 
