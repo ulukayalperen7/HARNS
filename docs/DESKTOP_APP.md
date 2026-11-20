@@ -4,7 +4,7 @@ HARNS uses a React/TypeScript research client in [`ui/`](../ui/README.md) and a 
 
 ## Working application surface
 
-- **Markets:** search the declared 30-stock cohort by symbol or sector. Choose a retained price source and an inclusive display range. View daily OHLCV, Bollinger Bands and an optional compatible closing-price comparison. Open saved results tied to the selected snapshot, discuss that source or carry it and the visible range into a study form.
+- **Markets:** search the declared 30-stock cohort by symbol or sector and filter to instruments with saved prices. Markets opens a symbol with a retained capture when one is available. Choose a retained source and an inclusive display range or a quick range ending at the last available date in the selected capture interval. View daily OHLCV, Bollinger Bands and an optional compatible closing-price comparison. Open saved results tied to the selected snapshot, discuss that source or carry it and the visible range into a study form.
 
 - **Chat:** selected source/run context, local report citations, bounded tools and durable study cards. Accepted sources open weekday/technical forms or explicitly configured per-message model actions. Responses remain separate from verified research. See [local chat](LOCAL_CHAT.md).
 

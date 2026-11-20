@@ -105,6 +105,7 @@ def test_catalog_and_asset_sources_are_exact_bounded_and_link_saved_studies(tmp_
     catalog = api.get_asset_catalog()["data"]
     assert catalog["selection_semantics"] == "study_cohort_not_historical_BIST100_or_BIST30"
     assert len(catalog["assets"]) == 30
+    assert catalog["symbols_with_prices"] == []
     assert {"symbol": "THYAO", "sector_label": "Transportation / Airlines"} in catalog["assets"]
     assert api.get_asset_sources({"symbol": "ASELS"})["data"]["snapshots"] == []
     assert not api.get_asset_sources({"symbol": "THYAO.IS"})["ok"]
@@ -113,6 +114,9 @@ def test_catalog_and_asset_sources_are_exact_bounded_and_link_saved_studies(tmp_
     snapshot = _publish(api, "THYAO.IS")
     rejected = _publish(api, "THYAO.IS", rejected=True)
     other = _publish(api, "ASELS.IS")
+    _publish(api, "BIMAS.IS", rejected=True)
+    _publish(api, "ZZZZ.IS")
+    assert api.get_asset_catalog()["data"]["symbols_with_prices"] == ["ASELS", "THYAO"]
     cutoff = date(2026, 2, 23)
     request = {
         "attempt_id": str(uuid4()),
