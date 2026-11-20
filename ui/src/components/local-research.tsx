@@ -14,7 +14,7 @@ import { emptyResearchContextCatalog, fxStockRequest, initialFxStockDraft, retai
 import { desktopError, getDesktopBridge, onDesktopReady, technicalIndicatorDefaults, technicalTrendDefaults, unwrapDesktop, type AssetRange, type ClientConfig, type JsonObject, type JsonValue, type ResearchContextRecord, type ResearchReport, type ScenarioKind, type Snapshot, type StoredStudy, type StudyFollowupOrigin, type StudyOperationKind, type StudyOperationView, type StudyOperationRequest, type Workspace } from "@/lib/desktop"
 
 import type { ResearchPanelProps, StudyHandoff, StudyKind } from "@/lib/research-workspace"
-import { buildStudyResult, dequeueInspection, enqueueInspection, freezeWeekdayParameters, handoffAfterResult, nextHandoffBinding, retainStudyResult, runEvidence, snapshotEvidence, shouldApplyStudyHandoff, studyFormModeForHandoff, type StudyFormMode } from "@/lib/research-handoff"
+import { buildStudyResult, dequeueInspection, enqueueInspection, freezeWeekdayParameters, handoffAfterResult, nextHandoffBinding, retainStudyResult, runEvidence, snapshotEvidence, shouldApplyStudyHandoff, studyFormModeForHandoff, studyRunNotice, type StudyFormMode } from "@/lib/research-handoff"
 
 import { acceptStudyOperation, canResumeOperation, createStudySubmission, mergeStudyOperation, operationLabel, operationReceiptMismatch, operationReport, operationSnapshotIds, sameMountOrigin, studyOperationTitles, type StudySubmission } from "@/lib/study-operations"
 
@@ -393,6 +393,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     await perform("quarantine", async () => {
       quarantineAttempt.current ??= crypto.randomUUID()
       const { snapshot } = await unwrapDesktop(api.quarantine_prices({ attempt_id: quarantineAttempt.current, snapshot_id: source.snapshot_id }))
+      handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-source" })
       quarantineAttempt.current = null; quarantineParent.current = null; retainSnapshot(snapshot); selectSnapshot(snapshot.snapshot_id, snapshot)
       setQuarantineId(""); setQuarantineConsent(false)
       setNotice(`${snapshot.symbol}: derivative retained without missing OHLC rows. The original capture and source warnings remain. It is selected for a new weekday study.`)
@@ -466,7 +467,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
       setReport(null); reviewAttempt.current ??= crypto.randomUUID()
       const result = await unwrapDesktop(api.review_scenario({ attempt_id: reviewAttempt.current, source_run_id: study.run_id, kind: study.kind, as_of: study.as_of, descriptive: study.mode !== "strict" }))
       reviewAttempt.current = null
-      setReport(result); onNavigate("history"); setNotice("Review saved.")
+      setReport(result); onNavigate("history"); setNotice(studyRunNotice("Review", result))
       await reloadAfterWrite()
     })
   }
