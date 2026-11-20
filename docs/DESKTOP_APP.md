@@ -15,7 +15,7 @@ One mounted controller preserves request identity and state through navigation. 
 
 ## Local persistence
 
-On macOS the default workspace is `~/Library/Application Support/HARNS`. It contains `harns.sqlite`, content-addressed `artifacts/` and native `browser/` preferences. A trusted launcher `--workspace /absolute/local/path` override supports testing. The browser cannot choose arbitrary filesystem paths. The desktop initializes SQLite and does not require PostgreSQL. Existing PostgreSQL workspaces are not automatically synchronized.
+On macOS the default workspace is `~/Library/Application Support/HARNS`. It contains `harns.sqlite` and content-addressed `artifacts/`. The webview uses a nonpersistent session so bundled UI assets load without a retained browser cache. A trusted launcher `--workspace /absolute/local/path` override supports testing. The browser cannot choose arbitrary filesystem paths. The desktop initializes SQLite and does not require PostgreSQL. Existing PostgreSQL workspaces are not automatically synchronized.
 
 Keep the database and artifacts together; follow the consistent backup guidance in [SQLite storage](SQLITE_STORAGE.md). Empty workspaces display empty catalogs. Generated workspaces, captures, model weights and bundles stay outside Git.
 
