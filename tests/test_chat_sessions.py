@@ -139,3 +139,60 @@ def test_oversized_queued_stream_fails_without_retaining_output(
         assert len(str(events)) < 512
     finally:
         sessions.close()
+
+
+def test_submitted_history_and_context_are_isolated_from_caller_mutation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entered, release = Event(), Event()
+    observed: list[object] = []
+
+    def generate(payload: object, **kwargs: Any) -> dict[str, object]:
+        entered.set()
+        assert release.wait(2)
+        observed.append(payload)
+        return {"message": "completed"}
+
+    chat = LocalChat()
+    monkeypatch.setattr(chat, "chat", generate)
+    sessions = ChatSessions(chat)
+    identity = uuid4()
+    payload: dict[str, Any] = {
+        "messages": [{"role": "user", "content": "Submitted question"}],
+        "context": {"snapshot_ids": ["submitted-source"], "run_ids": []},
+    }
+    try:
+        sessions.start(identity, payload)
+        assert entered.wait(1)
+        payload["messages"][0]["content"] = "Changed question"
+        payload["context"]["snapshot_ids"][0] = "changed-source"
+        release.set()
+        assert terminal(sessions, identity)[0]["type"] == "done"
+        assert observed == [
+            {
+                "messages": [{"role": "user", "content": "Submitted question"}],
+                "context": {"snapshot_ids": ["submitted-source"], "run_ids": []},
+            }
+        ]
+    finally:
+        release.set()
+        sessions.close()
+
+
+def test_failed_submission_copy_does_not_leave_a_session_active(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    chat = LocalChat()
+    monkeypatch.setattr(chat, "chat", lambda *args, **kwargs: {"message": "completed"})
+    sessions = ChatSessions(chat)
+    nested: dict[str, Any] = {}
+    for _ in range(600):
+        nested = {"child": nested}
+    try:
+        with pytest.raises(RecursionError):
+            sessions.start(uuid4(), nested)
+        identity = uuid4()
+        sessions.start(identity, {})
+        assert terminal(sessions, identity)[0]["type"] == "done"
+    finally:
+        sessions.close()
