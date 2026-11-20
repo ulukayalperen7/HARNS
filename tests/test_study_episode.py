@@ -16,19 +16,25 @@ from harns.application.study_episode import replay_study_episode
 from harns.application.study_evidence import StudyEvidence
 from harns.application.study_interpretation import StudyInterpretation
 from harns.application.study_review import ReviewRequest, StudyReview
+from harns.application.weekday_analysis import POLICY as WEEKDAY_POLICY
+from harns.interfaces import desktop_api
 from harns.interfaces.cli import main
+from harns.interfaces.desktop_api import DesktopAPI
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_research import SQLiteResearchStore
 from harns.storage.sqlite_study_evidence import SQLiteStudyEvidence
 from harns.storage.sqlite_study_interpretations import SQLiteStudyInterpretations
 from harns.storage.sqlite_study_reviews import SQLiteStudyReviews
+from tests.test_desktop_api import weekday_payload
 from tests.test_evidence_verification import retained_fx
 from tests.test_study_interpretation import _response, _valid_reply
+from tests.test_weekday_interpretation import _response as _weekday_response
+from tests.test_weekday_interpretation import _valid_reply as _weekday_reply
 
 
-def _closed(tmp_path: Path) -> tuple[Any, ...]:
+def _closed(tmp_path: Path, database: Path | None = None) -> tuple[Any, ...]:
     view, _, artifacts, memory, _, calendar = retained_fx(tmp_path)
-    path = tmp_path / "harns.sqlite"
+    path = database or tmp_path / "harns.sqlite"
     research = SQLiteResearchStore(path)
     research.migrate()
     for snapshot in memory.records.values():
@@ -60,8 +66,8 @@ def _closed(tmp_path: Path) -> tuple[Any, ...]:
     )
     attempt_id = uuid4()
     service.start(run_id, attempt_id)
-    lifecycle = SQLiteLifecycleStore(tmp_path / "harns.sqlite")
-    reviews = SQLiteStudyReviews(tmp_path / "harns.sqlite")
+    lifecycle = SQLiteLifecycleStore(path)
+    reviews = SQLiteStudyReviews(path)
     review = StudyReview(service, reviews, lambda _: "local-user", service.artifacts, lifecycle)
     request = ReviewRequest(uuid4(), run_id, attempt_id, None, "REJECT", "Descriptive only.")
     recorded = review.record(request)
@@ -222,3 +228,128 @@ def test_cli_episode_list_keeps_cutoff_ordering_and_pinned_summaries(
     unavailable = page(first_cutoff)
     assert unavailable["episodes"] == []
     assert unavailable["unavailable_count"] == 1
+
+
+def _closed_weekday(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[UUID, datetime, dict[str, Any]]:
+    monkeypatch.setattr(
+        desktop_api, "run_interpretation_model", lambda raw: _weekday_response(_weekday_reply(raw))
+    )
+    api = DesktopAPI(workspace, authenticate_review=lambda _reason: "reviewer (macOS UID 501)")
+    started = api.start_weekday(weekday_payload(workspace))
+    assert started["ok"], started
+    scope = {"run_id": started["data"]["view"]["run"]["run_id"]}
+    assert api.commit_study_evidence(scope)["ok"]
+    attempt = scope | {"attempt_id": str(uuid4())}
+    assert api.start_study_interpretation(attempt)["data"]["state"] == "verified"
+    review = attempt | {
+        "review_id": str(uuid4()),
+        "previous_review_id": None,
+        "disposition": "ACCEPT",
+        "note": "Holdout sample is small.",
+    }
+    recorded = api.record_study_review(review)
+    assert recorded["ok"], recorded
+    assert api.close_study_run(scope | {"review_id": review["review_id"]})["ok"]
+    run_id = UUID(scope["run_id"])
+    closed_at = SQLiteLifecycleStore(workspace / "harns.sqlite").get(run_id).last_event_at
+    assert closed_at is not None
+    return run_id, closed_at, recorded["data"]
+
+
+def _episode_cli(
+    capsys: pytest.CaptureFixture[str], workspace: Path, command: str, *options: str
+) -> tuple[int, dict[str, Any]]:
+    code = main(
+        [
+            "--database",
+            str(workspace / "harns.sqlite"),
+            command,
+            "--artifacts",
+            str(workspace / "artifacts"),
+            *options,
+        ]
+    )
+    result = loads(capsys.readouterr().out)
+    assert isinstance(result, dict)
+    return code, result
+
+
+def test_cli_lists_and_replays_closed_weekday_episode_after_closure_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run_id, closed_at, recorded = _closed_weekday(tmp_path, monkeypatch)
+    replay = ("replay-study-episode", "--run-id", str(run_id), "--as-of")
+    code, episode = _episode_cli(capsys, tmp_path, *replay, closed_at.isoformat())
+    assert (code, episode["state"]) == (0, "verified")
+    assert episode["study"]["run"]["policy"]["name"] == WEEKDAY_POLICY.name
+    assert episode["evidence"]["binding"]["policy_id"] == "weekday_descriptive_measurement"
+    assert episode["closing_review"] == recorded
+    assert episode["interpretation"]["result"]["digest"] == recorded["interpretation_result_digest"]
+    assert episode["point_in_time_eligible"] is False
+
+    code, listed = _episode_cli(
+        capsys, tmp_path, "list-study-episodes", "--as-of", closed_at.isoformat()
+    )
+    assert code == 0
+    assert listed["episodes"] == [
+        {
+            "run_id": str(run_id),
+            "closed_at": closed_at.isoformat(),
+            "closure_receipt": episode["closure"]["receipt"],
+            "assessment": episode["study"]["run"]["assessment"],
+            "disposition": "ACCEPT",
+        }
+    ]
+    assert (listed["unavailable_count"], listed["next_offset"]) == (0, None)
+
+    early = (closed_at - timedelta(microseconds=1)).isoformat()
+    code, hidden = _episode_cli(capsys, tmp_path, *replay, early)
+    assert (code, hidden["state"], hidden["reason"]) == (
+        1,
+        "unsafe_to_answer",
+        "episode_not_visible",
+    )
+    assert not {"study", "evidence", "interpretation", "closing_review", "closure"} & hidden.keys()
+    _, before = _episode_cli(capsys, tmp_path, "list-study-episodes", "--as-of", early)
+    assert (before["episodes"], before["unavailable_count"]) == ([], 0)
+
+
+def test_cli_episode_list_merges_policies_with_exact_pagination(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    database = tmp_path / "harns.sqlite"
+    _, oldest_id, _, _, _, oldest = _closed(tmp_path / "artifacts", database)
+    weekday_id, weekday_at, _ = _closed_weekday(tmp_path, monkeypatch)
+    _, newest_id, _, _, _, newest = _closed(tmp_path / "artifacts", database)
+    assert oldest.last_event_at < weekday_at < newest.last_event_at
+
+    def page(cutoff: datetime, limit: int, offset: int) -> dict[str, Any]:
+        code, result = _episode_cli(
+            capsys,
+            tmp_path,
+            "list-study-episodes",
+            "--as-of",
+            cutoff.isoformat(),
+            "--limit",
+            str(limit),
+            "--offset",
+            str(offset),
+        )
+        assert (code, result["unavailable_count"]) == (0, 0)
+        return result
+
+    def ids(result: dict[str, Any]) -> list[str]:
+        return [row["run_id"] for row in result["episodes"]]
+
+    expected = [str(newest_id), str(weekday_id), str(oldest_id)]
+    assert ids(page(newest.last_event_at, 20, 0)) == expected
+    for offset, run_id in enumerate(expected):
+        single = page(newest.last_event_at, 1, offset)
+        assert ids(single) == [run_id]
+        assert single["next_offset"] == (offset + 1 if offset < 2 else None)
+    pair = page(newest.last_event_at, 2, 1)
+    assert (ids(pair), pair["next_offset"]) == (expected[1:], None)
+    assert ids(page(weekday_at, 20, 0)) == expected[1:]
+    assert ids(page(weekday_at - timedelta(microseconds=1), 20, 0)) == expected[2:]

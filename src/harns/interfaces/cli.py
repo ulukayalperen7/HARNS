@@ -256,13 +256,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     analyze_fx.add_argument("--output", type=Path)
     _workspace_artifacts(analyze_fx)
     episode = commands.add_parser(
-        "replay-study-episode", help="Replay a closed FX episode visible at an explicit cutoff"
+        "replay-study-episode", help="Replay a closed study episode visible at an explicit cutoff"
     )
     episode.add_argument("--run-id", type=UUID, required=True)
     episode.add_argument("--as-of", type=datetime.fromisoformat, required=True)
     _workspace_artifacts(episode)
     episode_list = commands.add_parser(
-        "list-study-episodes", help="List verified closed FX episodes visible at a cutoff"
+        "list-study-episodes", help="List verified closed study episodes visible at a cutoff"
     )
     episode_list.add_argument("--as-of", type=datetime.fromisoformat, required=True)
     episode_list.add_argument("--limit", type=int, default=10)

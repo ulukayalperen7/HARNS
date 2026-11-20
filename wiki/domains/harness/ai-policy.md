@@ -756,24 +756,25 @@ The AI/harness design is successful if:
 - both contributors can access the configured shared model without sharing privileged credentials,
 - and future models/frameworks can be changed without rewriting the research core.
 
-### Closed FX episode possession replay
+### Closed study episode possession replay
 
-`list-study-episodes` discovers retained FX-stock episodes using the same aware
-cutoff as individual replay:
+`list-study-episodes` discovers retained closed episodes of every study policy with
+a registered evidence policy, using the same aware cutoff as individual replay:
 
 ```sh
 uv run --locked harns --database /path/to/harns.sqlite list-study-episodes \
   --as-of 2026-11-20T18:00:00+03:00 --limit 10
 ```
 
-The catalog sorts candidate closures newest first, breaking timestamp ties by run
-identity. It verifies each candidate before returning its run ID, closing time,
-closure receipt, measured assessment and pinned disposition. Unavailable candidates
+The catalog sorts candidate closures across those policies in one ordering, newest
+first, breaking timestamp ties by run identity. It verifies each candidate before
+returning its run ID, closing time, closure receipt, measured assessment and pinned
+disposition. Unavailable candidates
 are counted separately without returning their identifiers. Use `next_offset`
 with the same cutoff and limit for the next candidate page.
 
 `replay-study-episode` is a read-only local CLI view of one authenticated, closed
-FX-stock study. Supply an aware cutoff explicitly:
+study with a registered evidence policy. Supply an aware cutoff explicitly:
 
 ```sh
 uv run --locked harns --database /path/to/harns.sqlite replay-study-episode \
@@ -783,9 +784,9 @@ uv run --locked harns --database /path/to/harns.sqlite replay-study-episode \
 The versioned `closed-episode-possession/1` visibility policy requires closure at
 or before the cutoff. Closure anchors the retained configuration, source/result,
 evidence, verified model attempt and exact closing human review. It checks the
-append-only lifecycle and closure receipt, reuses the deterministic FX/evidence
-inspectors, and revalidates the stored model response using its pinned request
-profile. It neither loads a model nor creates an attempt, review or migration.
+append-only lifecycle and closure receipt, reuses the deterministic study and
+evidence inspectors registered for the run's policy, and revalidates the stored
+model response using its pinned request profile. It neither loads a model nor creates an attempt, review or migration.
 SQLite read-only access can create transient WAL/shared-memory sidecars; research
 records and immutable artifacts are not written.
 
@@ -802,7 +803,8 @@ this command does not retain or execute historical code environments. The pinned
 model profile can be replayed without the current model installation.
 
 This is local recorded-possession episode inspection, not certification of
-public-information availability or historical signal eligibility. The descriptive
-FX result remains `point_in_time_eligible=false`; review does not replace its
+public-information availability or historical signal eligibility. Descriptive
+results remain `point_in_time_eligible=false`; review does not replace their
 measured assessment. Partial temporal retrieval, procedural policy execution,
-other study policies and outcome-linked episodes remain outside this slice.
+study policies without a registered evidence policy and outcome-linked episodes
+remain outside this slice.

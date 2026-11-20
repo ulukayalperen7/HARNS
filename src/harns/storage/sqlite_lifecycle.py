@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from collections.abc import Collection
 from datetime import datetime
 from pathlib import Path
 from uuid import UUID
@@ -74,16 +75,21 @@ class SQLiteLifecycleStore:
         return HarnessRun.from_dict(json.loads(row["record"]))
 
     def closed_run_ids(
-        self, policy_name: str, cutoff: datetime, limit: int, offset: int
+        self, policy_names: Collection[str], cutoff: datetime, limit: int, offset: int
     ) -> tuple[UUID, ...]:
-        # Lifecycle timestamps are serialized in UTC with ISO precision.
+        names = tuple(policy_names)
+        if not names:
+            return ()
+        # One ordered query keeps limit/offset exact across policies. Lifecycle
+        # timestamps are serialized in UTC with ISO precision.
+        placeholders = ", ".join("?" for _ in names)
         with connect(self.path) as connection:
             rows = connection.execute(
                 "SELECT run_id, json_extract(record, '$.last_event_at') AS closed_at "
                 "FROM harness_sessions WHERE json_extract(record, '$.state') = 'CLOSED' "
-                "AND json_extract(record, '$.policy.name') = ? AND closed_at <= ? "
-                "ORDER BY closed_at DESC, run_id DESC LIMIT ? OFFSET ?",
-                (policy_name, cutoff.isoformat(), limit, offset),
+                f"AND json_extract(record, '$.policy.name') IN ({placeholders}) "
+                "AND closed_at <= ? ORDER BY closed_at DESC, run_id DESC LIMIT ? OFFSET ?",
+                (*names, cutoff.isoformat(), limit, offset),
             ).fetchall()
         return tuple(UUID(row["run_id"]) for row in rows)
 

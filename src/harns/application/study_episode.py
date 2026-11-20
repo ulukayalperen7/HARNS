@@ -1,4 +1,4 @@
-"""Read-only possession replay of an authenticated, closed FX-study episode."""
+"""Read-only possession replay of an authenticated, closed study episode."""
 
 from collections.abc import Callable
 from dataclasses import asdict

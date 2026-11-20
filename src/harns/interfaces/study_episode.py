@@ -7,9 +7,9 @@ from json import dumps
 from typing import Any
 from uuid import UUID
 
-from harns.application.fx_stock_analysis import POLICY, inspect_fx_stock_analysis
 from harns.application.study_episode import list_study_episodes, replay_study_episode
-from harns.application.study_evidence import StudyEvidence
+from harns.application.study_evidence import EVIDENCE_POLICIES, StudyEvidence
+from harns.application.study_inspection import inspect_originated_study
 from harns.config import default_workspace
 from harns.data.bist_calendar import bist_calendar
 from harns.storage.artifacts import LocalArtifacts
@@ -32,7 +32,7 @@ def run_episode(arguments: Namespace) -> int:
     calendar = bist_calendar()
 
     def inspect(run_id: UUID) -> dict[str, Any]:
-        return inspect_fx_stock_analysis(run_id, artifacts, research, lifecycle, calendar=calendar)
+        return inspect_originated_study(run_id, artifacts, research, lifecycle, calendar=calendar)
 
     evidence = StudyEvidence(artifacts, SQLiteStudyEvidence(database), inspect)
     interpretations = SQLiteStudyInterpretations(database)
@@ -55,7 +55,7 @@ def run_episode(arguments: Namespace) -> int:
             result = list_study_episodes(
                 arguments.as_of,
                 lambda cutoff, limit, offset: lifecycle.closed_run_ids(
-                    POLICY.name, cutoff, limit, offset
+                    tuple(EVIDENCE_POLICIES), cutoff, limit, offset
                 ),
                 replay,
                 limit=arguments.limit,
