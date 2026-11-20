@@ -14,6 +14,7 @@ from harns.analytics.catchup import CatchUpConfig
 from harns.application import disclosure_research, study_operations
 from harns.application.catchup_requests import CatchUpRequest
 from harns.application.disclosure_analysis import inspect_disclosure_reaction_analysis
+from harns.application.fx_stock_requests import FxStockRequest
 from harns.application.lifecycle import LifecycleCommand, LifecycleService
 from harns.application.operation_records import OperationReceipt, OperationSignal, StudyOperation
 from harns.application.research import CompletedRun
@@ -29,6 +30,7 @@ from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_operations import SQLiteOperationStore
 from harns.storage.sqlite_research import SQLiteResearchStore
 from tests.test_disclosure_research import inputs as disclosure_inputs
+from tests.test_fx_stock_research import inputs as fx_inputs
 from tests.test_research import inputs as catchup_inputs
 from tests.test_scenario_recipes import RecipeMemory
 from tests.test_technical_requests import config as technical_config
@@ -98,6 +100,9 @@ def setup(
             },
             "descriptive": True,
         }
+    elif kind == "fx-stock":
+        artifacts, research, snapshot, macro, config = fx_inputs(tmp_path)
+        request = FxStockRequest(snapshot.snapshot_id, macro, None, None, config, True).to_dict()
     else:
         artifacts, research, snapshot, config = inputs(tmp_path)
         request = (
@@ -113,7 +118,7 @@ def setup(
     return service, operations, artifacts, research, lifecycle, request
 
 
-@pytest.mark.parametrize("kind", ["weekday", "catch-up", "disclosure-reaction"])
+@pytest.mark.parametrize("kind", ["weekday", "catch-up", "disclosure-reaction", "fx-stock"])
 def test_registration_retry_lost_ack_and_cancel_before_dispatch_publish_no_study(
     tmp_path: Path, kind: str
 ) -> None:
@@ -130,6 +135,12 @@ def test_registration_retry_lost_ack_and_cancel_before_dispatch_publish_no_study
     strict = {**request, "descriptive": False}
     if kind == "disclosure-reaction":
         strict["parameters"] = {**request["parameters"], "assumptions": None}
+    if kind == "fx-stock":
+        strict["parameters"] = {
+            **request["parameters"],
+            "assumed_full_close_time": None,
+            "assumed_half_close_time": None,
+        }
     with pytest.raises(ValueError, match="conflict"):
         service.register(submission, kind, strict, origin)
     service.cancel(record.operation_id)
@@ -168,7 +179,9 @@ def test_dispatch_crash_and_completion_before_response_reuse_server_attempt(
 
 
 @pytest.mark.parametrize("terminal", [False, True])
-@pytest.mark.parametrize("kind", ["weekday", "technical", "catch-up", "disclosure-reaction"])
+@pytest.mark.parametrize(
+    "kind", ["weekday", "technical", "catch-up", "disclosure-reaction", "fx-stock"]
+)
 def test_financial_publication_without_ack_is_visible_even_after_terminal_cancellation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, terminal: bool, kind: str
 ) -> None:

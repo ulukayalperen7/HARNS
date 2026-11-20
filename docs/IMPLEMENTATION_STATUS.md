@@ -69,7 +69,7 @@ macOS arm64 UI proof; verified model/workflow integration and broader scenario U
 [Local SQLite storage](SQLITE_STORAGE.md) supports immutable snapshot/result publication,
 transactional lifecycle history and the same research/inspection commands without a
 database service. The desktop direction preserves the existing React interface, with a
-Python webview shell and bounded bridge to these services. Workspace catalogs, price capture, explicit missing-OHLC derivatives, controlled disclosure reaction, catch-up, weekday and
+Python webview shell and bounded bridge to these services. Workspace catalogs, price capture, explicit missing-OHLC derivatives, controlled FX-stock, disclosure reaction, catch-up, weekday and
 technical origination, five registered retained-scenario reviews and verified lifecycle/report
 inspection are implemented. Markets opens the 30-stock declared course catalog and
 charts retained sources with explicit date ranges, quality markers and links into research.
@@ -86,12 +86,12 @@ remaining source/model gates; it is not a second task-completion checklist.
 | Order | Deliverable | State / acceptance |
 |---|---|---|
 | 1 | Issuer period changes | Implemented guarded prior-year differences and optional artifacts; real-source comparability remains unresolved |
-| 2 | Macro/context inputs | FX, policy/Fed and temporal CPI selection plus verified macro composition and D admission implemented; actual release/vintage evidence and controlled tool exposure pending |
-| 3 | News and speech | Local news/WebVTT import, exact read-only reproduction and bounded temporal observed selection implemented with genuine Fed proof; approval, committed evidence/harness and E integration remain unresolved; no approved list supplied |
+| 2 | Macro/context inputs | FX, policy/Fed and temporal CPI selection plus verified macro composition and D admission implemented. Controlled FX-stock takes matching retained FX and macro evidence. Actual release/vintage evidence remains unresolved. |
+| 3 | News and speech | Local news/WebVTT import, exact read-only reproduction, desktop catalog and bounded temporal observed selection implemented with genuine Fed proof. Approval, committed evidence and E admission remain unresolved. |
 | 4 | Scenario completion | Stored indicators, exact frozen course peers and complete22-family causal technical catalogue implemented; historical identity bindings, integrated fundamentals/macro and four complete reports pending |
 | 5 | Statistical evaluation | Wilson/Holm primitives, technical IS/OOS censoring/nominal bounds/nonoverlap sensitivity, catch-up chronology, reproduced strategy Newey–West diagnostics and prior index trend/volatility groups implemented; other scenario inference and full market-regime validation pending |
 | 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer B, temporal C, macro D, buy-and-hold, A/index, reproduced-ledger diagnostics and fixed-capital sleeve aggregation implemented; actual C/D evidence remains blocked, E, shared portfolio risk rules and full market-regime validation pending |
-| 7 | Harness and MCP | In-process pinned tools, context admission audit, transactional lifecycle journal, five retained-scenario reviews and controlled disclosure reaction, catch-up, weekday and technical origination implemented. Scoped local conversational analysis and stdio MCP are available. Authenticated permissions, committed evidence and verified AI explanations are pending. |
+| 7 | Harness and MCP | In-process pinned tools, context admission audit, transactional lifecycle journal, five retained-scenario reviews and controlled FX-stock, disclosure reaction, catch-up, weekday and technical origination implemented. Scoped local conversational analysis and stdio MCP are available. Authenticated permissions, committed evidence and verified AI explanations are pending. |
 | 8 | Review and memory | Pending: append-only human review/events and temporal/episodic/procedural evidence with replay |
 | 9 | Local LLM data/evaluation | Pending: document/time-aware splits, held-out permutations, numerical/tool/rule metrics, unchanged base-model baseline |
 | 10 | Local fine-tuning | Isolated local MLX inference runtime and pinned base weights installed; training data, measured LoRA pilot and base-versus-tuned results pending |

@@ -49,6 +49,7 @@ def snapshot_projection(manifest: SnapshotManifest) -> dict[str, object]:
         "provider": details.get("provider"),
         "source": details.get("source"),
         "price_unit": details.get("price_unit"),
+        "currency": details.get("currency"),
         "fetched_at": details.get("fetched_at"),
     }
 
@@ -96,7 +97,7 @@ class SQLiteWorkspaceCatalog:
                 "SELECT record FROM harness_sessions "
                 "WHERE json_extract(record, '$.policy.name') IN "
                 "('weekday_analysis', 'technical_analysis', 'catchup_analysis', "
-                "'disclosure_reaction_analysis', 'retained_scenario_review') "
+                "'disclosure_reaction_analysis', 'fx_stock_analysis', 'retained_scenario_review') "
                 "ORDER BY json_extract(record, '$.created_at') DESC, rowid DESC LIMIT ?",
                 (WORKSPACE_RUN_LIMIT,),
             ).fetchall()
@@ -109,6 +110,7 @@ class SQLiteWorkspaceCatalog:
                     "technical_analysis": "technical-events",
                     "catchup_analysis": "catch-up",
                     "disclosure_reaction_analysis": "disclosure-reaction",
+                    "fx_stock_analysis": "fx-stock",
                 }.get(record["policy"]["name"]),
             }
             for row in rows

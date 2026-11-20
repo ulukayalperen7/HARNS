@@ -3,12 +3,14 @@
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal, localcontext
+from functools import cached_property
+from typing import Any
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from harns.analytics.fx_relationship import FxRelationshipConfig, analyze_fx_relationship
 from harns.application.macro_context import load_macro_context
-from harns.application.price_research import load_price_research
+from harns.application.price_research import PriceResearchInput, load_price_research
 from harns.application.research import CompletedRun, ResearchRepository
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
 from harns.application.verification import retain_verified
@@ -28,7 +30,10 @@ class FxStockResearchConfig:
     def __post_init__(self) -> None:
         calendar_date(self.start)
         instant(self.as_of)
-        object.__setattr__(self, "as_of", self.as_of.astimezone(UTC))
+        try:
+            object.__setattr__(self, "as_of", self.as_of.astimezone(UTC))
+        except OverflowError as error:
+            raise ValueError("FX cutoff outside supported UTC range") from error
         if self.currency not in ("USD", "EUR"):
             raise ValueError("FX currency must be USD or EUR")
         if type(self.minimum_pairs) is not int or self.minimum_pairs < 2:
@@ -36,6 +41,22 @@ class FxStockResearchConfig:
         for clock in (self.assumed_full_close_time, self.assumed_half_close_time):
             if clock is not None and (type(clock) is not time or clock.tzinfo is not None):
                 raise ValueError("assumed close clocks must be naive times")
+
+
+@dataclass(frozen=True)
+class FxStockResearchInput:
+    prices: PriceResearchInput
+    macro_context_ref: ArtifactRef
+    macro: dict[str, Any]
+    config: FxStockResearchConfig
+    calendar: MarketCalendar
+    local_day: date
+    cutoff_day: date
+    blocked: tuple[str, ...]
+
+    @cached_property
+    def report_payload(self) -> bytes:
+        return _report_payload(self)
 
 
 def _close_at(day: date, clock: time, zone: ZoneInfo) -> datetime:
@@ -49,8 +70,7 @@ def _close_at(day: date, clock: time, zone: ZoneInfo) -> datetime:
     return first.astimezone(UTC)
 
 
-def run_fx_stock_relationship(
-    attempt_id: UUID,
+def prepare_fx_stock_relationship(
     snapshot_id: UUID,
     macro_context_ref: ArtifactRef,
     config: FxStockResearchConfig,
@@ -59,7 +79,7 @@ def run_fx_stock_relationship(
     *,
     calendar: MarketCalendar,
     descriptive: bool = False,
-) -> CompletedRun:
+) -> FxStockResearchInput:
     clocks = (config.assumed_full_close_time, config.assumed_half_close_time)
     if (descriptive and any(clock is None for clock in clocks)) or (
         not descriptive and any(clock is not None for clock in clocks)
@@ -110,6 +130,14 @@ def run_fx_stock_relationship(
         blocked.append("requires_TRY_quote_per_share_stock_prices")
     if not descriptive:
         blocked.append("historical_fx_eligibility_unverified")
+    return FxStockResearchInput(
+        inputs, macro_context_ref, macro, config, calendar, local_day, cutoff_day, tuple(blocked)
+    )
+
+
+def _report_payload(prepared: FxStockResearchInput) -> bytes:
+    inputs, macro, config = prepared.prices, prepared.macro, prepared.config
+    blocked = list(prepared.blocked)
     grid = set(inputs.sessions)
     fx: dict[date, Decimal] = {}
     excluded_grid = []
@@ -129,7 +157,7 @@ def run_fx_stock_relationship(
                 {bar.session_date: bar.close for bar in inputs.bars},
                 fx,
                 inputs.sessions,
-                FxRelationshipConfig(config.start, local_day, config.minimum_pairs),
+                FxRelationshipConfig(config.start, prepared.local_day, config.minimum_pairs),
             )
         )
         stages.append("ANALYSIS_EXECUTED")
@@ -143,18 +171,18 @@ def run_fx_stock_relationship(
         "workflow_version": "1",
         "calculation_version": "1",
         "decimal_precision": 28,
-        "mode": expected_mode,
+        "mode": macro["mode"],
         "parameters": parameters,
-        "snapshot_ids": [str(snapshot_id)],
+        "snapshot_ids": [str(inputs.snapshot.snapshot_id)],
         "symbol": inputs.snapshot.symbol,
-        "macro_context": asdict(macro_context_ref),
+        "macro_context": asdict(prepared.macro_context_ref),
         "calendar": {
-            "calendar_id": calendar.calendar_id,
-            "digest": calendar.digest,
+            "calendar_id": prepared.calendar.calendar_id,
+            "digest": prepared.calendar.digest,
             "artifact": asdict(inputs.calendar_ref),
         },
         "session_policy": "adjacent_completed_scheduled_sessions_no_fill",
-        "last_completed_session": cutoff_day,
+        "last_completed_session": prepared.cutoff_day,
         "calendar_coverage": inputs.coverage,
         "return_unit": "fraction",
         "fx_level_unit": "TRY_per_one_foreign_currency",
@@ -190,5 +218,40 @@ def run_fx_stock_relationship(
     }
     with localcontext() as context:
         context.capitals = 1
-        ref = retain_verified(canonical_json(report), artifacts)
-    return repository.save_run(CompletedRun(uuid4(), attempt_id, (snapshot_id,), ref))
+        return canonical_json(report)
+
+
+def publish_prepared_fx_stock_relationship(
+    attempt_id: UUID,
+    prepared: FxStockResearchInput,
+    artifacts: ArtifactStore,
+    repository: ResearchRepository,
+) -> CompletedRun:
+    snapshot = prepared.prices.snapshot
+    if repository.get_snapshot(snapshot.snapshot_id) != snapshot:
+        raise ValueError("FX stock snapshot differs from prepared input")
+    ref = retain_verified(prepared.report_payload, artifacts)
+    return repository.save_run(CompletedRun(uuid4(), attempt_id, (snapshot.snapshot_id,), ref))
+
+
+def run_fx_stock_relationship(
+    attempt_id: UUID,
+    snapshot_id: UUID,
+    macro_context_ref: ArtifactRef,
+    config: FxStockResearchConfig,
+    artifacts: ArtifactStore,
+    repository: ResearchRepository,
+    *,
+    calendar: MarketCalendar,
+    descriptive: bool = False,
+) -> CompletedRun:
+    prepared = prepare_fx_stock_relationship(
+        snapshot_id,
+        macro_context_ref,
+        config,
+        artifacts,
+        repository,
+        calendar=calendar,
+        descriptive=descriptive,
+    )
+    return publish_prepared_fx_stock_relationship(attempt_id, prepared, artifacts, repository)

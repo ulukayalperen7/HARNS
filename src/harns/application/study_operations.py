@@ -6,12 +6,17 @@ from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID, uuid4, uuid5
 
-from harns.application import catchup_analysis, disclosure_analysis
+from harns.application import catchup_analysis, disclosure_analysis, fx_stock_analysis
 from harns.application.catchup_requests import CatchUpRequest, prepare_catchup
 from harns.application.disclosure_requests import (
     DisclosureReactionInput,
     DisclosureReactionRequest,
     prepare_disclosure_reaction,
+)
+from harns.application.fx_stock_requests import (
+    FxStockAnalysisInput,
+    FxStockRequest,
+    prepare_fx_stock_analysis,
 )
 from harns.application.lifecycle import TERMINAL, HarnessRun, LifecycleService
 from harns.application.operation_records import (
@@ -55,6 +60,7 @@ class _PinnedStudy:
     disclosure: tuple[DisclosureReactionRequest, DisclosureReactionInput, MarketCalendar] | None = (
         None
     )
+    fx_stock: tuple[FxStockRequest, FxStockAnalysisInput, MarketCalendar] | None = None
 
 
 class StudyOperations:
@@ -129,6 +135,14 @@ class StudyOperations:
                     disclosure, inputs_disclosure, self.calendar
                 ),
             )
+        if kind == "fx-stock":
+            fx_request = FxStockRequest.from_dict(request)
+            fx_inputs = prepare_fx_stock_analysis(
+                fx_request, self.artifacts, self.research, calendar=self.calendar
+            )
+            return fx_stock_analysis.NAMESPACE, fx_stock_analysis.fx_stock_configuration(
+                fx_request, fx_inputs, self.calendar
+            )
         recipe = _recipe(kind)
         parsed = recipe.parse_request(request)
         snapshot = self.research.get_snapshot(parsed.snapshot_id)
@@ -167,6 +181,7 @@ class StudyOperations:
         if canonical_json(config["request"]).decode() != operation.request_json:
             raise ValueError("operation configuration request differs")
         prepared_disclosure = None
+        prepared_fx = None
         if operation.kind == "catch-up":
             if namespace != catchup_analysis.NAMESPACE:
                 raise ValueError("operation namespace differs from the pinned catch-up recipe")
@@ -180,6 +195,13 @@ class StudyOperations:
                 config, self.artifacts, self.research
             )
             pinned_calendar = prepared_disclosure[2]
+        elif operation.kind == "fx-stock":
+            if namespace != fx_stock_analysis.NAMESPACE:
+                raise ValueError("operation namespace differs from the pinned FX recipe")
+            prepared_fx = fx_stock_analysis.read_fx_stock_configuration(
+                config, self.artifacts, self.research
+            )
+            pinned_calendar = prepared_fx[2]
         else:
             recipe = _recipe(operation.kind)
             if config["workflow"] != recipe.policy.name:
@@ -203,7 +225,7 @@ class StudyOperations:
             or pinned_calendar.digest != self.calendar.digest
         ):
             raise ValueError("operation configuration requires its pinned recipe and calendar")
-        return _PinnedStudy(config, namespace, prepared_disclosure)
+        return _PinnedStudy(config, namespace, prepared_disclosure, prepared_fx)
 
     def cancel(self, operation_id: UUID) -> OperationReceipt:
         receipt = self.operations.get(operation_id)
@@ -248,6 +270,17 @@ class StudyOperations:
                 self.lifecycle,
                 calendar=calendar,
             )
+        if pinned.fx_stock is not None:
+            fx_request, fx_inputs, calendar = pinned.fx_stock
+            return fx_stock_analysis.start_prepared_fx_stock_analysis(
+                operation.attempt_id,
+                fx_request,
+                fx_inputs,
+                self.artifacts,
+                self.research,
+                self.lifecycle,
+                calendar=calendar,
+            )
         request = read_json(operation.request_json.encode())
         if operation.kind == "catch-up":
             return catchup_analysis.start_catchup_analysis(
@@ -279,13 +312,19 @@ class StudyOperations:
         attempt = uuid5(run.run_id, pinned.namespace + ":financial")
         if receipt.attempt_id != attempt:
             raise ValueError("financial receipt differs from operation")
-        report = read_json(self._read(receipt.report, 16 * 1024 * 1024))
+        payload = self._read(receipt.report, 16 * 1024 * 1024)
+        report = read_json(payload)
         if not isinstance(report, dict) or report.get("snapshot_ids") != list(
             map(str, receipt.snapshot_ids)
         ):
             raise ValueError("financial receipt report differs from operation")
         if pinned.disclosure is not None:
             disclosure_analysis.validate_disclosure_reaction_report(*pinned.disclosure, report)
+            return
+        if pinned.fx_stock is not None:
+            if payload != canonical_json(report):
+                raise ValueError("FX financial receipt JSON differs from its canonical bytes")
+            fx_stock_analysis.validate_fx_stock_report(*pinned.fx_stock, report)
             return
         config = pinned.configuration
         if operation.kind == "catch-up":

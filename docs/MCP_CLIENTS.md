@@ -18,8 +18,8 @@ coding-agent client has been exercised.
 
 ## Tool surface
 
-The server exposes `get_workspace`, `get_disclosure_catalog`, `capture_prices`, `quarantine_prices`,
-`start_weekday`, `start_technical`, `start_catchup`, `start_disclosure_reaction`, `review_scenario`, `inspect_run`,
+The server exposes `get_workspace`, `get_disclosure_catalog`, `get_research_context_catalog`, `capture_prices`, `quarantine_prices`,
+`start_weekday`, `start_technical`, `start_catchup`, `start_disclosure_reaction`, `start_fx_stock`, `review_scenario`, `inspect_run`,
 `get_measurement_catalog` and `get_measurement_summaries`. JSON schemas prohibit
 extra request fields, and all calls pass through
 the same strict DesktopAPI and application gates. Matching `attempt_id` and unchanged requests retain the
@@ -39,6 +39,11 @@ inputs. `start_disclosure_reaction` accepts an `attempt_id` and the exact
 It returns the verified lifecycle view and operation ID. Use the same attempt
 and unchanged selection to retry. File and issuer-manifest import are local desktop
 actions.
+
+`get_research_context_catalog` returns bounded metadata for retained FX reports, macro
+bundles and source selections. `start_fx_stock` accepts an `attempt_id` and the exact
+[FX-stock request](MACRO_CONTEXT.md#controlled-fx-stock-studies). Optional attachments
+have their own approval and cutoff gates. Text excerpts are untrusted external claims.
 
 Stdout carries protocol messages only. Provider diagnostics go to stderr. The official
 SDK owns transport framing and protocol negotiation; HARNS does not implement a custom

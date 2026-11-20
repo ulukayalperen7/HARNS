@@ -298,3 +298,13 @@ summary { cursor: pointer; }
     --error-border: #704751;
   }
 }
+
+.research-context-group { display: grid; gap: 10px; margin-top: 20px; padding-top: 9px; border-top: 1px solid var(--border); }
+.research-context-group legend, .research-context-binding legend { padding-right: 8px; font-size: 12px; font-weight: 600; }
+.research-context-group > *, .research-context-form > * { margin-block: 0; }
+.research-context-group > .form-actions, .research-context-form > .form-actions { margin-top: 4px; }
+.research-context-sources > details { margin-top: 8px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 7px; }
+.research-context-form { display: grid; gap: 10px; padding-top: 12px; }
+.research-context-binding { display: grid; gap: 7px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 7px; }
+.research-context-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.research-context-sources > .table-wrap { margin-top: 14px; }

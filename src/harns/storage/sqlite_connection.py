@@ -100,6 +100,7 @@ def migrate(path: Path) -> None:
         "sqlite_conversations.sql",
         "sqlite_catchup_operations.sql",
         "sqlite_disclosure_operations.sql",
+        "sqlite_fx_context_operations.sql",
     )
     for version, filename in enumerate(schemas, start=1):
         script = files("harns.storage").joinpath(filename).read_text()

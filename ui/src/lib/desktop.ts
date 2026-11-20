@@ -5,7 +5,7 @@ export type JsonObject = { [key: string]: JsonValue }
 export type DesktopEnvelope<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string } }
 export type WorkspacePage = "sources" | "study" | "history" | "workspace"
 export type ScenarioKind = "catch-up" | "weekday" | "technical-events" | "disclosure-reaction" | "fx-stock"
-export type Snapshot = { snapshot_id: string; symbol: string; start: string; end_exclusive: string; row_count: number; rejected: boolean; diagnostics: { code: string; severity: string; session_date: string | null }[]; quarantine_available: boolean; parent_snapshot_id: string | null; provider: string | null; source: string | null; fetched_at: string | null; price_unit?: string | null }
+export type Snapshot = { snapshot_id: string; symbol: string; start: string; end_exclusive: string; row_count: number; rejected: boolean; diagnostics: { code: string; severity: string; session_date: string | null }[]; quarantine_available: boolean; parent_snapshot_id: string | null; provider: string | null; source: string | null; fetched_at: string | null; price_unit?: string | null; currency?: string | null }
 export type Asset = { symbol: string; sector_label: string }
 export type AssetCatalog = { assets: Asset[]; selection_semantics: string; symbols_with_prices: string[] }
 export type AssetStudy = { run_id: string; snapshot_id: string; kind: ScenarioKind; assessment: string | null; as_of: string }
@@ -58,6 +58,54 @@ export type CatchUpRequest = {
   descriptive: boolean
 }
 export type ArtifactReference = { key: string; digest: string; size: number }
+export type FxStockRequest = {
+  snapshot_id: string
+  macro_context: ArtifactReference
+  macro_bundle: ArtifactReference | null
+  context_selection: ArtifactReference | null
+  parameters: { start: string; as_of: string; currency: "USD" | "EUR"; minimum_pairs: number; assumed_full_close_time: string | null; assumed_half_close_time: string | null }
+  descriptive: boolean
+}
+export type ResearchContextKind = "macro_context" | "macro_bundle" | "context_selection" | "source_manifest"
+export type MacroMode = "strict" | "descriptive_assumed_latest_vintage"
+type ContextReference<T extends ResearchContextKind> = { kind: T; reference: ArtifactReference; label: string; point_in_time_eligible: boolean }
+export type RetainedMacroContext = ContextReference<"macro_context"> & { as_of: string; mode: MacroMode; start: string; assumed_fixing_time: string | null; observation_count: number; excluded_source_count: number; unavailable_count: number }
+export type RetainedMacroBundle = ContextReference<"macro_bundle"> & { as_of: string; mode: MacroMode; start: string; fx_context_ref: ArtifactReference; available_count: number; unavailable_count: number }
+export type ObservedSourceMetadata = {
+  kind: "news" | "speech"; source_url: string; title: string; declared_publication_at: string | null
+  speaker: string | null; channel: string | null; media_duration_seconds: string | null
+}
+export type ObservedSourceImport = { content_base64: string; source: ObservedSourceMetadata; retrieved_at: string | null }
+export type ObservedContextRequest = {
+  sources: { manifest_ref: ArtifactReference; assumed_available_at: string | null }[]
+  as_of: string
+  terms: string[]
+  max_items: number
+  max_text_bytes: number
+  descriptive_observed: boolean
+}
+export type RetainedSourceManifest = ContextReference<"source_manifest"> & { source: ObservedSourceMetadata; declared_publication_at?: string | null; retrieved_at: string; item_count: number; approval_status: string; source_report_ref: ArtifactReference; raw_capture_ref: ArtifactReference }
+export type ContextSelectionSourceAudit = {
+  manifest_ref: ArtifactReference
+  source_report_ref: ArtifactReference
+  kind: "news" | "speech"
+  approval_status: string
+  point_in_time_eligible: boolean
+  assumed_available_at: string | null
+  item_count: number
+  matched_count: number
+  selected_count: number
+  exclusion_reasons: string[]
+  excluded_counts: Record<string, number>
+  source_warnings: string[]
+}
+export type RetainedContextSelection = ContextReference<"context_selection"> & {
+  as_of: string; mode: "strict" | "descriptive_observed"; selected_count: number; source_count: number
+  eligible_source_count: number; excluded_source_count: number; strategy_e_eligible: boolean; sources: ContextSelectionSourceAudit[]
+}
+export type ResearchContextRecord = RetainedMacroContext | RetainedMacroBundle | RetainedSourceManifest | RetainedContextSelection
+export type ResearchContextCatalog = { macro_contexts: RetainedMacroContext[]; macro_bundles: RetainedMacroBundle[]; context_selections: RetainedContextSelection[]; source_manifests: RetainedSourceManifest[]; truncated: boolean; omitted?: number; next_offset?: number | null }
+
 export type DisclosureAssumptions = { publication_timezone: string; full_close: string; half_close: string }
 export type IssuerEvidenceBinding = { disclosure_id: number; issuer_ref: string; assumed_available_at: string; manifest: ArtifactReference }
 export type DisclosureReactionRequest = {
@@ -174,9 +222,9 @@ export function completeChatTurn(history: ChatMessage[], prompt: string, state: 
   return [...history, { role: "user", content: prompt }, { role: "assistant", content: state.result.message, tools: state.result.tool_calls.map(call => call.name), runs: state.result.cited_run_ids }]
 }
 export type ClientConfig = {transport: "stdio"; command: string; args: string[]; tools: string[]}
-export type StudyOperationKind = "weekday" | "technical" | "catch-up" | "disclosure-reaction"
+export type StudyOperationKind = "weekday" | "technical" | "catch-up" | "disclosure-reaction" | "fx-stock"
 export type StudyOperationOrigin = { conversation_id: string; turn_id: string; handoff_id: string }
-export type StudyOperationRequest = WeekdayRequest | TechnicalRequest | CatchUpRequest | DisclosureReactionRequest
+export type StudyOperationRequest = WeekdayRequest | TechnicalRequest | CatchUpRequest | DisclosureReactionRequest | FxStockRequest
 export type StudyOperationView = {
   operation: { operation_id: string; submission_id: string; attempt_id: string; kind: StudyOperationKind; request: StudyOperationRequest; origin: StudyOperationOrigin | null; configuration: { key: string; digest: string; size: number }; created_at: string }
   signal: { operation_id: string; action: "dispatch" | "cancel"; at: string } | null
@@ -192,6 +240,10 @@ export interface DesktopBridge {
   get_study_operation(payload: { operation_id: string }): Promise<DesktopEnvelope<StudyOperationView>>
   list_study_operations(payload: { offset: number; limit: number }): Promise<DesktopEnvelope<{ operations: StudyOperationView[]; next_offset: number | null }>>
   cancel_study_operation(payload: { operation_id: string }): Promise<DesktopEnvelope<StudyOperationView>>
+  get_research_context_catalog?(payload?: { offset: number }): Promise<DesktopEnvelope<ResearchContextCatalog>>
+  register_research_context?(payload: { kind: ResearchContextKind; reference: ArtifactReference }): Promise<DesktopEnvelope<ResearchContextRecord>>
+  import_observed_context?(payload: ObservedSourceImport): Promise<DesktopEnvelope<RetainedSourceManifest>>
+  select_observed_context?(payload: ObservedContextRequest): Promise<DesktopEnvelope<RetainedContextSelection>>
   get_disclosure_catalog?(): Promise<DesktopEnvelope<DisclosureCatalog>>
   verify_disclosure_input?(payload: { ref: ArtifactReference }): Promise<DesktopEnvelope<RetainedDisclosure>>
   import_disclosure_input?(payload: { disclosure_id: number; content_base64: string }): Promise<DesktopEnvelope<RetainedDisclosure>>

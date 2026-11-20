@@ -64,6 +64,10 @@ evidence references in `desktop_disclosure_inputs`. The artifact store retains t
 original HTML and parsed evidence. The transaction preserves existing operations,
 signals, chat origins and migration 1–4 checksums.
 
+Migration 6 admits FX-stock operations and indexes verified local macro/context references
+by kind and cutoff in `research_context_catalog`. Claims and original source objects remain
+in the artifact store. Migration 1–5 checksums are preserved.
+
 ## Desktop presentation
 
 The React/TypeScript interface and native launcher live under `ui/`. Python owns the

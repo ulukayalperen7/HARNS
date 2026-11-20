@@ -1,3 +1,4 @@
+import { encodeLocalFile } from "@/lib/retained-source"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { ArrowRight, FileText } from "lucide-react"
 import { desktopError, getDesktopBridge, unwrapDesktop, type DisclosureCatalog, type RetainedDisclosure, type Snapshot } from "@/lib/desktop"
@@ -5,20 +6,6 @@ import { disclosureArtifactReference, disclosureBundleDraft, disclosureId, discl
 
 function priceLabel(snapshot: Snapshot): string {
   return `${snapshot.symbol} · ${snapshot.start} – ${snapshot.end_exclusive} exclusive · ${snapshot.snapshot_id.slice(0, 8)}${snapshot.price_unit == null ? " · unit unavailable" : ""}`
-}
-
-function encodeDisclosureFile(file: File): Promise<string> {
-  if (!/\.html?$/i.test(file.name) || !file.size || file.size > maxDisclosureUploadBytes) throw new Error("Choose a local HTML file between one byte and 10 MiB.")
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = () => reject(new Error("The local HTML file could not be read."))
-    reader.onload = () => {
-      const payload = typeof reader.result === "string" ? reader.result.split(",", 2)[1] : null
-      if (payload) resolve(payload)
-      else reject(new Error("The local HTML file could not be read."))
-    }
-    reader.readAsDataURL(file)
-  })
 }
 
 export function DisclosureStudy({ snapshots, draft, connected, disabled, pending, error, onChange, onSubmit, onOpenSources }: {
@@ -106,7 +93,8 @@ export function DisclosureStudy({ snapshots, draft, connected, disabled, pending
       if (!api?.import_disclosure_input || !htmlFile) throw new Error("Choose a rendered KAP HTML file in the native app.")
       const disclosure_id = disclosureId(kapId.trim())
       if (filings.some(item => item.disclosure_id === disclosure_id)) throw new Error("This KAP disclosure is already selected.")
-      const content_base64 = await encodeDisclosureFile(htmlFile)
+      if (!/\.html?$/i.test(htmlFile.name) || !htmlFile.size || htmlFile.size > maxDisclosureUploadBytes) throw new Error("Choose a local HTML file between one byte and 10 MiB.")
+      const content_base64 = await encodeLocalFile(htmlFile)
       const record = await unwrapDesktop(api.import_disclosure_input({ disclosure_id, content_base64 }))
       if (record.disclosure_id !== disclosure_id) throw new Error("The imported disclosure ID differs from the selected ID.")
       addFiling(record)

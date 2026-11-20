@@ -250,3 +250,41 @@ and finance-commentary corroboration remain separate runtime composition work.
 
 A private actual EREGL/CBRT proof produces660 pairs and13 exclusions, with identical stored
 retry/replay results. These counts document execution, not a validated investment signal.
+
+### Controlled FX-stock studies
+
+New study → FX and stock, CLI `analyze-fx-stock`, and MCP `start_fx_stock` share a
+durable request. The study pins an accepted retained TRY equity snapshot and a
+verified FX context report. The FX context mode and cutoff must match the request,
+and its history must begin by the requested start date. Strict requests use null
+close clocks. Descriptive requests supply both full and half-day close clocks.
+
+| Field | Contract |
+|---|---|
+| `snapshot_id` | UUID of the retained TRY equity snapshot. |
+| `macro_context` | Retained CBRT FX report reference with `key`, `digest` and `size`. |
+| `macro_bundle` | Null, or a verified same-mode, same-cutoff bundle that refers to the selected FX context. |
+| `context_selection` | Null, or a verified same-cutoff observed selection. Strict mode accepts a strict exclusion audit with no excerpt text. |
+| `parameters` | `start`, offset-bearing `as_of`, `currency` (`USD` or `EUR`), integer `minimum_pairs`, and nullable `assumed_full_close_time` and `assumed_half_close_time`. |
+| `descriptive` | Explicit boolean selecting the source eligibility mode. |
+
+```sh
+uv run --locked harns analyze-fx-stock --request selection.json \
+  --attempt-id SUBMISSION_UUID --output fx-stock.html
+uv run --locked harns inspect-fx-stock --run-id LIFECYCLE_UUID
+```
+
+The desktop catalog can select retained artifacts already associated with the workspace.
+Add a saved report or source reference to register it for later selection. News plaintext
+and UTF-8 WebVTT can be imported locally with a public source URL and declared provenance.
+Observed selection uses explicit availability instants, terms and item/text limits. It
+preserves source approval, original references, independent excerpts and temporal exclusions.
+Macroeconomic context and excerpts are shown separately from deterministic return arithmetic.
+
+The controlled actual EREGL replay preserves the raw report bytes with 660 complete pairs
+and 13 exclusions. A same-cutoff macro bundle contains four descriptive components. CPI
+remains unavailable without bound release evidence. A same-cutoff Fed selection shows one
+written statement as an unverified source claim. The speech transcript's 1,149 cues remain
+excluded because their availability is unknown. The strict replay withholds financial
+measurements and source claim text. The result leaves investment advice and price targets
+outside the calculation.

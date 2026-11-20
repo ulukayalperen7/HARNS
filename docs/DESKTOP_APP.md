@@ -9,13 +9,13 @@ HARNS uses a React/TypeScript research client in [`ui/`](../ui/README.md) and a 
 - **Chat:** saved local conversations with source/run context, local report links and study cards. Start a separate conversation, reopen or rename one, or pick up an earlier discussion. Accepted sources open weekday/technical forms or explicitly configured per-message model actions. See [local chat](LOCAL_CHAT.md).
 
 - **Sources:** acquire BIST equity and BIST 100 (`XU100.IS`) prices, inspect retained snapshots and diagnostics, and explicitly derive missing-OHLC exclusions from eligible rejected captures. The original stays retained. No prices are imputed and historical source eligibility is not approved.
-- **New study:** originate disclosure reaction, sector catch-up, weekday or full-catalogue technical studies. A registered review verifies a retained scenario calculation using its original inputs.
+- **New study:** originate FX-stock, disclosure reaction, sector catch-up, weekday or full-catalogue technical studies. A registered review verifies a retained scenario calculation using its original inputs.
 - **Research history:** discover and reconcile durable study operations after restart, search saved runs and inspect their verified lifecycle events, quality/risk outcomes and source-linked report. The Measurements table reads digest-bound summary pages for weekday and technical studies. Full reports display in a sandboxed iframe.
 - **Settings:** see managed model installation and connection status, start the model, or consent to its pinned download on supported Apple Silicon Macs. [MCP client configuration](MCP_CLIENTS.md) is also available.
 
 One mounted controller preserves request identity and state through navigation. Forms validate dates, source bounds and costs before submission; Python validates again. Unknown write outcomes retain their attempt identity for retry. A failed list refresh cannot turn an already successful publication into a failed write.
 
-Disclosure reaction, catch-up, weekday and technical forms register immutable server-owned operation identities before
+FX-stock, disclosure reaction, catch-up, weekday and technical forms register immutable server-owned operation identities before
 execution. History provides paged discovery, read-only status checks and explicit
 resume using pinned inputs. See [durable study operations](STUDY_OPERATIONS.md) for
 dispatch/cancel, receipt identity, migration and terminal-state contracts.
@@ -26,6 +26,11 @@ measurement manifests. Enter an analysis cutoff with a UTC offset. Descriptive a
 requires explicit timezone and session close assumptions. The verified report shows filing
 coverage, the stock/index/peer windows, excluded observations and source-bound fundamentals.
 See [disclosure research](DETERMINISTIC_RESEARCH.md#disclosure-reaction-workflow).
+
+**New FX-stock study** uses a retained TRY equity snapshot and a matching CBRT FX
+context. It can attach a macro evidence bundle, local news or WebVTT excerpts at that
+same cutoff. The source catalog retains registrations, assumptions, unverified approval
+and exclusions. See [FX and macro research](MACRO_CONTEXT.md#controlled-fx-stock-studies).
 
 ## Asset data
 
@@ -72,6 +77,11 @@ own tool catalog.
 | `verify_disclosure_input(payload)` | Exact `ref`; validate and add an existing KAP evidence object to the local catalog. |
 | `retain_issuer_manifest(payload)` | Exact `manifest`; read-verify a structured issuer import and retain its exact reference. |
 | `start_disclosure_reaction(payload)` | Exact `attempt_id` and `request`; register and execute the durable disclosure analysis. |
+| `get_research_context_catalog(payload)` | Verified FX, macro and source-selection metadata. Omit the payload for the first page or use the returned `next_offset`. Missing or corrupt references are counted as omissions. |
+| `register_research_context(payload)` | Exact `kind` and `reference`; register a verifiable retained source from the same artifact store. |
+| `import_observed_context(payload)` | Strict source metadata, retrieval timestamp or null, and up to 2 MiB of decoded UTF-8 plaintext or WebVTT. |
+| `select_observed_context(payload)` | Pinned source manifest references, assumed availability instants, matching cutoff, query and item/text limits, and explicit observed mode. |
+| `start_fx_stock(payload)` | Exact `attempt_id` and `request`; register and execute a durable FX-stock analysis. |
 | `start_weekday(payload)` | Exactly `attempt_id`, strict `request`; delegates controlled origination and returns verified view, report HTML and lifecycle events. |
 | `review_scenario(payload)` | Exactly `attempt_id`, `source_run_id`, `kind`, exact `as_of`, boolean `descriptive`; delegates registered retained-scenario control. |
 | `inspect_run(run_id)` | UUID of a supported lifecycle; verifies the result and actual lifecycle events without publication. |
@@ -81,7 +91,7 @@ own tool catalog.
 | `list_study_operations(payload)` | Exact offset/limit, at most50 records per metadata page, with next_offset. |
 | `cancel_study_operation(payload)` | Exact operation_id; cancels only before dispatch, never cancels dispatched financial work. |
 
-Metadata requests are bounded to 64 KiB of JSON with strict keys/types and nonzero UUIDs. KAP HTML import has its own file size limit. Responses use `ok/data` or sanitized `ok:false/error` envelopes. Service attributes stay private. No arbitrary SQL, shell, paths, roles, policy changes or general method dispatch are exposed. Financial methods do not invoke a model; the separate chat methods own bounded local inference. Matching attempts preserve retry semantics; changed inputs conflict. Inspection retains unsupported-state and integrity failures rather than manufacturing a successful result.
+Metadata requests are bounded to 64 KiB of JSON with strict keys/types and nonzero UUIDs. Local file imports have individual file size limits. Responses use `ok/data` or sanitized `ok:false/error` envelopes. Service attributes stay private. No arbitrary SQL, shell, paths, roles, policy changes or general method dispatch are exposed. Financial methods do not invoke a model; the separate chat methods own bounded local inference. Matching attempts preserve retry semantics; changed inputs conflict. Inspection retains unsupported-state and integrity failures rather than manufacturing a successful result.
 
 See [weekday requests](WEEKDAY_ANALYSIS.md), [technical requests](TECHNICAL_ANALYSIS.md), [scenario recipes](SCENARIO_RECIPES.md), [workflow control](WORKFLOW_CONTROL.md) and [accepted desktop boundary](adr/0008-local-first-monorepo.md) for the authoritative financial and lifecycle contracts.
 
@@ -93,4 +103,4 @@ Install the core from this checkout and the native dependencies in the desktop P
 
 ## Scope limits
 
-New controlled calculations include disclosure reaction, catch-up, weekday and technical research. FX-stock scenario review uses existing calculations. Semantic evidence commitment, historical source eligibility, authenticated human approval, model adaptation/evaluation and authenticated review remain separate work. A successful local calculation or reproducible report does not establish full course completion.
+New controlled calculations include FX-stock, disclosure reaction, catch-up, weekday and technical research. Semantic evidence commitment, historical source eligibility, authenticated human approval, model adaptation/evaluation and authenticated review remain separate work. A successful local calculation or reproducible report does not establish full course completion.

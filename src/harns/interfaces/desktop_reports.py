@@ -78,7 +78,7 @@ def _percentage(value: object, unit: str) -> str:
     return f"{Decimal(str(value)) * 100:.2f}{unit}"
 
 
-def _disclosure_percent(value: object, unit: str) -> str:
+def _precise_percentage(value: object, unit: str) -> str:
     if value is None:
         return "—"
     converted = Decimal(str(value)) * 100
@@ -146,7 +146,7 @@ def _issuer_rows(attachments: list[dict[str, Any]]) -> Iterable[tuple[object, ..
             value = record["value"]
             if value is not None:
                 value = (
-                    _disclosure_percent(value, "%")
+                    _precise_percentage(value, "%")
                     if record["name"] == "issuer_ebitda_margin"
                     else f"{value}×"
                 )
@@ -247,9 +247,9 @@ def _disclosure_tables(result: dict[str, Any]) -> str:
                         row["horizon"],
                         row["completed"],
                         row["incomplete"],
-                        _disclosure_percent(row["median_stock_return"], "%"),
-                        _disclosure_percent(row["median_benchmark_difference"], " pp"),
-                        _disclosure_percent(row["median_sector_difference"], " pp"),
+                        _precise_percentage(row["median_stock_return"], "%"),
+                        _precise_percentage(row["median_benchmark_difference"], " pp"),
+                        _precise_percentage(row["median_sector_difference"], " pp"),
                         ", ".join(f"{reason}: {count}" for reason, count in row["exclusions"]),
                     )
                     for row in summary
@@ -280,11 +280,11 @@ def _disclosure_tables(result: dict[str, Any]) -> str:
                             event["availability_used_at"],
                             event["anchor_session"],
                             row["end_session"],
-                            _disclosure_percent(row["stock_return"], "%"),
-                            _disclosure_percent(row["benchmark_return"], "%"),
-                            _disclosure_percent(row["peer_median_return"], "%"),
-                            _disclosure_percent(row["benchmark_difference"], " pp"),
-                            _disclosure_percent(row["sector_difference"], " pp"),
+                            _precise_percentage(row["stock_return"], "%"),
+                            _precise_percentage(row["benchmark_return"], "%"),
+                            _precise_percentage(row["peer_median_return"], "%"),
+                            _precise_percentage(row["benchmark_difference"], " pp"),
+                            _precise_percentage(row["sector_difference"], " pp"),
                             " · ".join(
                                 filter(
                                     None,
@@ -427,6 +427,129 @@ def _catchup_tables(measurements: dict[str, Any]) -> str:
     return "".join(sections)
 
 
+def _fx_tables(result: dict[str, Any], attachments: dict[str, Any]) -> str:
+    parameters = result["parameters"]
+    parts = [
+        "<h2>Paired stock and FX returns</h2><p>",
+        _text(result["symbol"]),
+        " and ",
+        _text(parameters["currency"]),
+        "/TRY. Daily return pairs use adjacent completed "
+        "scheduled sessions. The indicative FX buying rate and stock close use different clocks. "
+        "A missing endpoint excludes the pair. This study leaves causal effects, predictions "
+        "and target prices unanswered.</p>",
+        _table(
+            ("Input", "Retained setting"),
+            (
+                ("Start", parameters["start"]),
+                ("Last completed session", result["last_completed_session"]),
+                ("Assumed full-day close", parameters["assumed_full_close_time"]),
+                ("Assumed half-day close", parameters["assumed_half_close_time"]),
+                ("Minimum pairs for correlation", parameters["minimum_pairs"]),
+                ("FX report digest", result["macro_context"]["digest"]),
+            ),
+        ),
+    ]
+    measurements = result["measurements"]
+    if measurements is None:
+        parts.append(
+            "<p>Source eligibility blocks price and FX measurements. "
+            "See the quality checks below.</p>"
+        )
+    else:
+        counts = measurements["quadrant_counts"]
+        correlation = measurements["correlation"]
+        rows = (
+            ("Usable pairs", measurements["pair_count"]),
+            ("Excluded endpoints", len(measurements["exclusions"])),
+            ("Average stock return", _precise_percentage(measurements["mean_stock_return"], "%")),
+            ("Average FX return", _precise_percentage(measurements["mean_fx_return"], "%")),
+            (
+                "Pearson correlation",
+                f"{Decimal(correlation):.4f}"
+                if correlation is not None
+                else measurements["reason"],
+            ),
+            ("FX up · stock up", counts["fx_up_stock_up"]),
+            ("FX up · stock down", counts["fx_up_stock_down"]),
+            ("FX down · stock up", counts["fx_down_stock_up"]),
+            ("FX down · stock down", counts["fx_down_stock_down"]),
+            ("Either return zero", counts["zero_pairs"]),
+        )
+        parts.append(_table(("Measure", "Value"), rows))
+        parts.extend(
+            (
+                "<details><summary>Excluded sessions and reasons</summary>",
+                _table(
+                    ("Session", "Reasons"),
+                    (
+                        (row["date"], ", ".join(row["reasons"]))
+                        for row in measurements["exclusions"]
+                    ),
+                ),
+                "</details>",
+            )
+        )
+    macro = attachments.get("macro_bundle")
+    if macro is not None:
+        parts.append(
+            "<h2>Macro context at the analysis cutoff</h2><p>These source observations "
+            "provide separate context for the price and FX study.</p>"
+        )
+        for name, row in macro["result"]["components"].items():
+            parts.extend(("<h3>", _label(name), "</h3>"))
+            parts.append(
+                _values({key: row[key] for key in ("status", "reason", "value", "unit")}, [48])
+            )
+    context = attachments.get("context_selection")
+    if context is not None:
+        selected = context["result"]
+        parts.append(
+            "<h2>Observed source claims</h2><p>Source approval and historical availability "
+            "remain unverified. The original quotes and excluded sources are retained. "
+            "These claims do not modify the calculation.</p>"
+        )
+        labels = {
+            row["source_report_ref"]["digest"]: row["metadata"]
+            for row in selected["sources"]
+            if row["metadata"] is not None
+        }
+        parts.append(
+            _table(
+                ("Kind", "Approval", "Assumed availability", "Selected", "Exclusions"),
+                (
+                    (
+                        row["kind"],
+                        row["approval_status"],
+                        row["assumed_available_at"],
+                        row["selected_count"],
+                        ", ".join(row["exclusion_reasons"]) or None,
+                    )
+                    for row in selected["sources"]
+                ),
+            )
+        )
+        if selected["selected"]:
+            parts.append("<details><summary>Retained source excerpts</summary>")
+            for row in selected["selected"]:
+                source = labels[row["source_report_digest"]]
+                parts.extend(
+                    (
+                        "<h3>",
+                        _text(source["title"]),
+                        "</h3><p>",
+                        _text(source["source_url"]),
+                        " · item ",
+                        _text(row["ordinal"]),
+                        "</p><blockquote>",
+                        _text(row["text"]),
+                        "</blockquote>",
+                    )
+                )
+            parts.append("</details>")
+    return "".join(parts)
+
+
 def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = None) -> str:
     request, run = view["request"], view["run"]
     result = view.get("result")
@@ -442,11 +565,16 @@ def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = Non
         title = "Sector catch-up study"
     elif study_kind == "disclosure-reaction":
         title = "Quarterly disclosure and price reaction"
+    elif study_kind == "fx-stock":
+        title = "Stock and exchange-rate association"
     source_json = json.dumps(result, indent=2, ensure_ascii=False)
     transcript_json = json.dumps(view.get("transcript"), indent=2, ensure_ascii=False)
+    attachments = view.get("attachments") or {}
+    attachments_json = json.dumps(attachments, indent=2, ensure_ascii=False)
     if (
         len(source_json.encode()) > 16 * 1024 * 1024
         or len(transcript_json.encode()) > 4 * 1024 * 1024
+        or len(attachments_json.encode()) > 4 * 1024 * 1024
     ):
         raise ValueError("desktop report size limit")
     parts = [
@@ -512,6 +640,8 @@ def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = Non
             parts.append(_catchup_tables(result["measurements"]))
     if study_kind == "disclosure-reaction" and isinstance(result, dict):
         parts.append(_disclosure_tables(result))
+    if study_kind == "fx-stock" and isinstance(result, dict):
+        parts.append(_fx_tables(result, attachments))
     if result is None:
         parts.append(
             "<p>No verified financial conclusion is available for this operational state.</p>"
@@ -522,7 +652,7 @@ def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = Non
             ("Pinned parameters", "parameters"),
             ("Quality blocks", "blocked_reasons"),
         )
-        if study_kind in {"catch-up", "disclosure-reaction"}:
+        if study_kind in {"catch-up", "disclosure-reaction", "fx-stock"}:
             blocks += (
                 ("Session coverage", "calendar_coverage"),
                 ("Retained sources", "source_quality"),
@@ -543,6 +673,14 @@ def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = Non
                     _values(result.get(key), budget),
                 )
             )
+    if any(attachments.values()):
+        parts.extend(
+            (
+                "<details><summary>Complete retained context</summary><pre>",
+                escape(attachments_json),
+                "</pre></details>",
+            )
+        )
     parts.extend(
         (
             "<details><summary>Complete verified source data</summary><pre>",

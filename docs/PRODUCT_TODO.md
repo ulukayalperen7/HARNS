@@ -179,13 +179,16 @@ The controlled TUPRS run covers 11 filings from 2023 year-end to 2026 half-year 
 
 ### T11 — FX, macro, news and approved speech context
 
-- [ ] Add controlled FX-stock origination and discoverable retained macro/context inputs with matching cutoff and availability clocks.
-- [ ] Connect permitted news/transcript imports as dated source claims; preserve approval state, original references and contradictions.
-- [ ] Diagnose30-stock missing sessions, identity/adjustment history, exceptional closures and provider coverage. Test any additional provider's actual access/license/semantics before admitting it.
+- [x] Add controlled FX-stock origination and a retained macro/context catalog with exact cutoff, compatible mode and pinned availability assumptions.
+- [x] Connect permitted local news and WebVTT imports as dated source claims. Preserve original references, source approval state, excluded claims and coexisting excerpts.
+- [x] Diagnose the 30-stock cohort against the scheduled calendar. Twenty-one series have all four OHLC fields missing on the April 9, 2024 half-day.
+- [ ] Resolve the remaining original-vintage, identity/adjustment and compatible missing-price evidence. Supply course-approved commentary with verified availability before strict admission.
 
 **Reuse:** `run_fx_stock_relationship`, existing macro/context admission and source importers. No approved video list is currently supplied.
 **Closes when:** EREGL/FX question retrieves aligned actual evidence, reports pairing/missingness/assumptions and refuses advice/target prices; later releases are excluded. A genuine speech/news example retains its approval limitations. Strict source readiness is not declared while external evidence remains unresolved.
 **Dependencies:** T04,T06. Code completion and external source approval are separate states.
+
+The controlled EREGL/CBRT replay preserves 660 complete pairs and 13 exclusions. The same-cutoff descriptive macro bundle has four of five components, with inflation unavailable. The actual Fed written release contributes one unverified observed excerpt. The 1,149-cue transcript remains excluded for unknown availability. Strict pricing and context claim text remain gated. See [macro evidence](MACRO_CONTEXT.md#controlled-fx-stock-studies) and [cohort readiness](COURSE_DATA_READINESS.md).
 
 ### T12 — Evidence verification, review, memory and remaining evaluation
 
