@@ -56,6 +56,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser(
         "reference-demo", help="Exercise instrument and universe rules with synthetic data"
     )
+    readiness = commands.add_parser(
+        "context-readiness", help="Inspect retained source coverage without granting approval"
+    )
+    readiness.add_argument("--selection-ref", type=Path, required=True)
+    readiness.add_argument("--artifacts", type=Path, required=True)
     admission = commands.add_parser(
         "audit-context", help="Reproduce retained context and check evidence admission gates"
     )
@@ -402,6 +407,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     issuer.add_argument("--input", type=Path, required=True)
     issuer.add_argument("--source", type=Path, action="append", required=True)
     issuer.add_argument("--artifacts", type=Path, required=True)
+    coverage = commands.add_parser(
+        "issuer-coverage", help="Inspect retained issuer source coverage"
+    )
+    coverage.add_argument("--manifest", type=Path, action="append", required=True)
+    coverage.add_argument("--artifacts", type=Path, required=True)
     changes = commands.add_parser(
         "issuer-changes", help="Publish guarded same-source period changes"
     )
@@ -525,6 +535,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         from harns.interfaces.policy import run_import as run_policy_import
 
         return run_policy_import(arguments)
+    if arguments.command == "context-readiness":
+        from harns.interfaces.context_readiness import run_readiness
+
+        return run_readiness(arguments)
     if arguments.command == "audit-context":
         from harns.interfaces.context_admission import run_admission
 
@@ -557,6 +571,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         from harns.interfaces.macro import run_import as run_macro_import
 
         return run_macro_import(arguments)
+    if arguments.command == "issuer-coverage":
+        from harns.interfaces.issuer_metrics import run_coverage
+
+        return run_coverage(arguments)
     if arguments.command == "issuer-changes":
         from harns.interfaces.issuer_metrics import run_changes
 

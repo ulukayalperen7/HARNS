@@ -83,3 +83,34 @@ bounded diagnostic, not verification of stationarity or general market-regime in
 
 Harness integration and local LLM work are scheduled separately by the user. This
 readiness record covers deterministic services and executed data checks, not those phases.
+
+## Authoritative acquisition routes and unresolved gates
+
+A November 20, 2026 source review confirms the exchange's
+[2024 equity-market holiday schedule](https://www.borsaistanbul.com/files/duyuru-22379_ENG.pdf)
+explicitly schedules April 9 as a half-day. The missing OHLC observations cannot be
+reclassified as an exchange holiday from the Yahoo result.
+
+The exchange [market-data page](https://www.borsaistanbul.com/en/market-data) routes
+historical files to DataStore. Its
+[historical-data sales page](https://www.borsaistanbul.com/veriler/gecmise-donuk-veri-satisi)
+identifies DataStore for historical and selected reference data. The public
+[DataStore landing page](https://datastore.borsaistanbul.com/) provided no readable product
+rows in this review. No account entitlement, purchased file, exact OHLC product coverage,
+price-adjustment definition or redistribution permission is established. This is an
+authoritative acquisition route to evaluate, not a connected fallback provider.
+
+| Required evidence | Retained local evidence | Remaining acquisition/validation |
+|---|---|---|
+| April 9 prices | 21 missing OHLC rows and explicit exclusions; nine complete controls | Lawfully obtained original market/vendor records with instrument, currency, unit, session and adjustment compatibility; retain a separate capture and reconciliation before any derivative publication. |
+| Historical identity and adjustments | Latest-vintage Yahoo captures and action metadata | Authoritative instrument identity and corporate-action/adjustment basis over the complete requested window; a matching ticker or close alone is insufficient. |
+| FX and policy | CBRT daily XML, CBRT/Fed effective-state tables | Original vintages and independently supported availability clocks; determination/effective times are not publication evidence. |
+| Inflation | CBRT-published TURKSTAT percentage-change table | Month-specific release/vintage evidence and resolution of source-label conflicts; no inferred release calendar. |
+| Commentary | Official Fed statement and genuine video captions | Instructor approval plus independently supported availability/original caption vintage; no approved-channel list is supplied. |
+
+Existing source feasibility, retained captures and source restrictions are documented in
+[macro context](MACRO_CONTEXT.md#official-source-feasibility) and
+[context ingestion](CONTEXT_INGESTION.md#genuine-retained-source-proof).
+The read-only `context-readiness` command makes per-source observed-selection gaps
+inspectable while retaining every strict admission block. No calendar, price snapshot,
+actual application database or retained research run is modified by this review.

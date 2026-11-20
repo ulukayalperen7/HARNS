@@ -245,3 +245,61 @@ uses workflow version3; without it baseline version1/2 bytes remain unchanged. P
 measurements and analytical states are unchanged. Missing price-level declarations in
 the two retained real presentations exclude numeric differences; no metadata is inferred
 to make the real-data example pass. Independent authored compatible examples verify math.
+
+
+## Reproduced source coverage inventory
+
+`issuer-coverage` provides a bounded read-only inventory over one to 64 saved issuer
+import manifests in one artifact root:
+
+```shell
+uv run --locked harns issuer-coverage \
+  --manifest /private/references/2026Q2.import.json \
+  --manifest /private/references/2026Q1.import.json \
+  --artifacts /private/references/issuer-artifacts
+```
+
+Each manifest is bounded to 64 KiB. The command reproduces and verifies the complete
+source/transcription/report chain before emitting any inventory. Duplicate report digests,
+missing or modified artifacts, forged counts and invalid manifests fail with a sanitized
+error and exit 2. It performs no network/model/database calls or artifact publication.
+The Python entry point is `application.issuer_coverage.inspect_issuer_coverage`.
+
+Schema-1 JSON lists each report/transcription digest, source digests and every metric or
+reported-ratio window with issuer, source, dates, basis, availability and exclusion reason.
+Counts distinguish computed margins, exact standalone-quarter margins, independently
+computed leverage and source-reported leverage. They cover all current **and comparative**
+windows in each report; they are not counts of distinct filings or current quarters.
+Annual/YTD margins do not establish standalone Q4 coverage. No ratio denominator,
+publication clock, original vintage or accounting comparability is inferred.
+Report ordering follows report digest; the command does not merge observations across
+vintages or combine reports into a financial series.
+
+A read-only execution over the eleven retained TUPRS presentation manifests reproduced
+36 margins, including 20 standalone-quarter windows across current/comparative columns,
+and 20 reported leverage observations. Independent leverage coverage is zero: 16 windows
+lack same-source full-twelve-month EBITDA and six have unverified/incompatible accounting
+bases. These are exclusion categories, not evidence of invalid issuer reporting. All
+reports retain false historical eligibility and explicit timing/vintage/definition gates.
+The generated inventory stays outside Git.
+
+### Evidence still required for strict admission
+
+The official [KAP announcement 1643171](https://www.kap.org.tr/tr/Bildirim/1643171)
+currently displays 4 August 2026 at 19:22:20 and declares that the interim financial
+reports and presentation were made available on the issuer website. Its correction and
+update fields read No. These observations describe that announcement, not the complete
+amendment history of every financial report or the historical identity of a website PDF.
+They do not resolve the separate financial-report HTML/PDF clock discrepancy documented
+in [disclosure evidence](DISCLOSURE_EVIDENCE.md).
+
+Strict closure requires authoritative KAP/MKK or issuer investor-relations evidence of
+each original release and revision, including the original document bytes or an
+authoritative digest, timestamp/timezone semantics and when the exact presentation became
+available. A current website capture alone cannot establish these. The selected filing
+IDs and retained document hashes provide the identities for that evidence request.
+For independent leverage, the issuer must supply a full-twelve-month EBITDA observation
+and net-debt observation with a reconciled inclusion/definition policy, consistent currency,
+scope and explicitly compatible inflation price-level basis in the same source vintage.
+Rounded leverage and cross-vintage YTD subtraction cannot fill these gaps. Authorized
+retention/reuse and instructor acceptance remain separate gates.

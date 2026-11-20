@@ -60,3 +60,32 @@ def run_changes(arguments: argparse.Namespace) -> int:
     except (ValueError, OSError) as error:
         print(json.dumps({"error": "issuer_changes_failed", "category": type(error).__name__}))
         return 2
+
+
+def run_coverage(arguments: argparse.Namespace) -> int:
+    from harns.application.issuer_coverage import inspect_issuer_coverage
+    from harns.application.snapshots import canonical_json
+
+    try:
+        if len(arguments.manifest) > 64:
+            raise ValueError("select at most 64 issuer manifests")
+        if not arguments.artifacts.is_dir():
+            raise ValueError("existing artifact root required")
+        rows = inspect_issuer_coverage(
+            tuple(_read(path, 65536) for path in arguments.manifest),
+            LocalArtifacts(arguments.artifacts),
+        )
+        print(
+            canonical_json(
+                {
+                    "schema_version": "1",
+                    "status": "evidence_only",
+                    "point_in_time_eligible": False,
+                    "reports": [asdict(row) for row in rows],
+                }
+            ).decode()
+        )
+        return 0
+    except (ValueError, OSError, RecursionError) as error:
+        print(json.dumps({"error": "issuer_coverage_failed", "category": type(error).__name__}))
+        return 2
