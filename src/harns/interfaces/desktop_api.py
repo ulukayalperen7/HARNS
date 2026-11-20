@@ -112,6 +112,7 @@ from harns.storage.sqlite_conversations import SQLiteConversationStore
 from harns.storage.sqlite_disclosures import SQLiteDisclosureCatalog
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_operations import SQLiteOperationStore
+from harns.storage.sqlite_portfolio import ResearchHolding, SQLiteResearchPortfolio
 from harns.storage.sqlite_research import SQLiteResearchStore
 from harns.storage.sqlite_study_evidence import SQLiteStudyEvidence
 from harns.storage.sqlite_study_interpretations import SQLiteStudyInterpretations
@@ -235,6 +236,7 @@ class DesktopAPI:
         self._research.migrate()
         self._lifecycle = SQLiteLifecycleStore(database)
         self._catalog = SQLiteWorkspaceCatalog(database)
+        self._portfolio = SQLiteResearchPortfolio(database)
         self._disclosure_catalog = SQLiteDisclosureCatalog(database)
         self._context_catalog = ResearchContextCatalog(
             self._artifacts, SQLiteContextCatalog(database)
@@ -283,6 +285,44 @@ class DesktopAPI:
         self._chat_sessions = ChatSessions(self._chat)
         self._chat_conversations = SQLiteConversationStore(database)
         self._local_model = ManagedLocalModel(lambda: self._chat.runtime_status({"runtime": "mlx"}))
+
+    def get_research_portfolio(self) -> dict[str, Any]:
+        try:
+            return {
+                "ok": True,
+                "data": {"holdings": [asdict(item) for item in self._portfolio.holdings()]},
+            }
+        except Exception as error:
+            return _error(error)
+
+    def add_research_holding(self, payload: object) -> dict[str, Any]:
+        try:
+            data = require_fields(
+                payload, {"holding_id", "symbol", "quantity", "acquired_on", "unit_cost_try"}
+            )
+            cost = data["unit_cost_try"]
+            holding = ResearchHolding(
+                require_string(data["holding_id"]),
+                require_string(data["symbol"]),
+                require_string(data["quantity"]),
+                require_string(data["acquired_on"]),
+                None if cost is None else require_string(cost),
+            )
+            self._portfolio.add(holding)
+            return {"ok": True, "data": asdict(holding)}
+        except Exception as error:
+            return _error(error)
+
+    def remove_research_holding(self, payload: object) -> dict[str, Any]:
+        try:
+            data = require_fields(payload, {"holding_id"})
+            holding_id = require_string(data["holding_id"])
+            if str(UUID(holding_id)) != holding_id:
+                raise ValueError("A canonical holding UUID is required.")
+            self._portfolio.remove(holding_id)
+            return {"ok": True, "data": {"holding_id": holding_id}}
+        except Exception as error:
+            return _error(error)
 
     def get_asset_catalog(self) -> dict[str, Any]:
         try:
