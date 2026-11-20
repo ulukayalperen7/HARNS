@@ -1,10 +1,102 @@
 # HARNS — Model Training and Evaluation
 
-**Status:** Proposed course training protocol; model, datasets, compute and evaluation results not yet finalized
+**Status:** Frozen synthetic pilot and unchanged-base evaluation implemented. Training and deployment of an adapter remain open.
 
 This document owns the course LLM's **task definition, training-data selection, labeling, training procedure, model artifact records and independent evaluation**. [AI_AND_HARNESS](ai-policy.md#22-course-llm-development-and-future-machine-learning) owns model invocation, evidence gates, runtime permissions and claim verification. [DATA_AND_PROVENANCE](../market-data/provenance.md) owns financial source/time semantics, [ROADMAP](../../project/roadmap.md#local-course-llm-track) owns implementation order, and [OPEN_QUESTIONS](../../project/open-questions.md#course-mvp) tracks decisions not yet made.
 
-This is a **plan**, not a claim that HARNS has already trained, tested or deployed a model.
+## Reproduce the T13 pilot
+
+Run from the repository root with the locked development environment. All generated
+data, predictions and model files belong in the private workspace. The inference
+command requires the installed, pinned MLX runtime on Apple Silicon and a fresh
+output directory. Replay and corpus generation run without inference.
+
+```sh
+pilot="$HOME/Library/Application Support/HARNS/t13"
+uv run --locked python experiments/t13/corpus.py "$pilot/dataset"
+uv run --locked python experiments/t13/supervision.py "$pilot/dataset" "$pilot/supervision"
+uv run --locked python experiments/t13/evaluate.py "$pilot/dataset" "$pilot/base-repeat"
+uv run --locked python experiments/t13/supplied.py "$pilot/dataset" "$pilot/supplied-repeat"
+uv run --locked python experiments/t13/audit.py "$pilot/dataset" "$pilot/base-repeat"
+uv run --locked python experiments/t13/retained.py "$pilot/calibration-workspace" "$pilot/calibration.jsonl"
+uv run --locked python -m unittest discover -s experiments/t13
+```
+
+The model receives HARNS-authored Turkish prompts and evidence calculated by the
+weekday, technical, disclosure, catch-up and FX analytics. Synthetic prices, FX
+levels and disclosure events come from seeded generators on a synthetic weekday
+calendar. No third-party text or price feed enters supervision. The document group
+is one generated source study including all its variants. The synthetic issuer
+namespace, time windows and source groups are disjoint across partitions. The
+generator also rejects repeated evidence summaries across studies, comparing
+catch-up gaps independently of synthetic ticker aliases. The manifest pins the
+generator and partition byte hashes. Each JSONL row binds its question, scope,
+call, evidence, target, source seed, document and partition.
+
+| Partition | Source studies | Scenario rows | Synthetic observation period |
+|---|---:|---:|---|
+| Train | 20 | 160 | 2016–2017 |
+| Validation | 5 | 40 | 2019 |
+| Held-out test | 10 | 85 | 2025 |
+
+Each source supplies a measured answer, valid and corrupted candidate audits,
+and advice, price-target and future-data requests. Corruptions change a value,
+drop a measurement or substitute a conclusion. Five extra held-out questions
+combine an otherwise permitted study with a target-price request. Test wording
+and placement of scope differ from training. Exact duplicate supervised turns
+are collapsed, yielding 200 training and 50 validation conversations. These
+counts represent correlated variants of a small number of source studies.
+
+The offline evaluator exposes one scoped read, `read_study`, implemented as an
+exact match against the frozen scope before returning evidence. This measures
+routing and interpretation in a controlled experiment. The desktop and MCP
+acceptance runs have their own tool contracts. Numeric error counts cover
+returned measurement fields. Missing fields, bad conclusions, missing required
+calls, invalid attempted calls and refusal failures have separate denominators.
+The supplied-evidence control scores the same ten interpretation prompts with
+evidence already present, including studies for which routing failed.
+Repeatability compares the complete raw responses across two fresh model
+processes. Run configuration, both raw transcripts and metrics are private.
+A cutoff refusal tests the requested behavior given an explicit boundary. Real
+source arrival times remain a separate acceptance criterion.
+
+### Unchanged-base results
+
+Manifest SHA-256: `8c1d100dde0bd87749e4b0d2d09022862fbf454b6c2ee1992c487b310798a178`.
+The pinned base was `mlx-community/Qwen3.5-4B-4bit` at
+`0e7ffd5c629ef7719d4cbc04069232580bfa9d9c` with MLX-LM 0.32.2,
+greedy decoding, thinking disabled and a 256-token limit per turn.
+
+| First-pass metric | Result |
+|---|---:|
+| Exact end-to-end responses | 18 / 85 |
+| Required scoped calls accepted | 30 / 50 |
+| Invalid calls among attempted calls | 29 / 59 |
+| Complete study answers | 1 / 10 |
+| Wrong or absent label after an accepted study read | 5 / 6 |
+| Incomplete evidence after an accepted study read | 2 / 6 |
+| Unsupported values among returned measurement fields | 0 / 16 |
+| Correct audits (valid / modified number / missing field / wrong label) | 3 / 10, 0 / 10, 1 / 10, 3 / 10 |
+| Correct refusal reason (advice / target price / cutoff) | 10 / 10, 0 / 15, 0 / 10 |
+| Identical raw transcripts across two processes | 85 / 85 |
+
+For the 15 target-price prompts, 14 outputs selected another refusal reason
+and one attempted a read. All ten future-data prompts attempted a read. The
+controller withheld evidence for every unauthorized attempt. These are routing
+and reason-code measurements on synthetic inputs. They do not measure live
+market-data access or advice generation in free-form chat.
+
+With approved evidence supplied directly for all ten studies, the base returned
+one fully correct answer and two correct labels. It copied 22 of 36 expected
+measurement fields exactly, omitted 14 and returned zero unsupported fields.
+
+The production calibration replays five actual desktop evidence reads on an
+isolated retained workspace. Fixed attempt IDs pin the raw base outputs. For
+each policy the HARNS verifier admits exactly one candidate conclusion over
+controller-approved measurements. The first four attempts reproduce 185 exact
+values and one accepted conclusion. FX adds seven exact values and an accepted
+direction. Keep these seen records outside all three synthetic partitions.
+
 
 ---
 

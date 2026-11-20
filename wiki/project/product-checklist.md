@@ -239,12 +239,17 @@ checks, simulator integration and remaining statistical evaluations are open.
 
 ### T13 — Training data, baseline and held-out evaluation
 
-- [ ] Build scenario-derived question -> allowed call -> tool evidence -> grounded answer examples with licenses/provenance and negative/unsafe cases.
-- [ ] Freeze document/time/instrument-aware splits, unseen paraphrases/word-order permutations and genuinely held-out test questions before training.
-- [ ] Record unchanged-base numerical hallucination, invalid calls, unsupported conclusions, cutoff/rule violations, evidence completeness and repeatability.
+- [x] Build scenario-derived question -> allowed call -> tool evidence -> grounded answer examples with licenses/provenance and negative/unsafe cases.
+- [x] Freeze document/time/instrument-aware splits, unseen paraphrases/word-order permutations and genuinely held-out test questions before training.
+- [x] Record unchanged-base numerical hallucination, invalid calls, unsupported conclusions, cutoff/rule violations, evidence completeness and repeatability.
 
 **Closes when:** the dataset manifest/counts/splits and actual baseline results are reproducible; no near-duplicate train/test leakage, screenshot values as truth or invented tool outputs presented as real evidence.
 **Dependencies:** supported deterministic contracts and T05/T06; final coverage follows T09–T12. This is a separately scoped model work packet.
+
+The [local pilot and reproduction commands](../domains/harness/model-training-and-evaluation.md#reproduce-the-t13-pilot)
+cover five deterministic calculators, 35 distinct synthetic source groups and
+160/40/85 train/validation/test rows. A separate calibration independently reopens
+the five retained desktop studies. Private sources and model outputs stay outside Git.
 
 ### T14 — Local MLX fine-tuning and model comparison
 
