@@ -242,6 +242,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     inspect_disclosure.add_argument("--run-id", type=UUID, required=True)
     inspect_disclosure.add_argument("--output", type=Path)
     _workspace_artifacts(inspect_disclosure)
+    analyze_fx = commands.add_parser("analyze-fx-stock", help="Start a durable stock and FX study")
+    analyze_fx.add_argument("--request", type=Path, required=True)
+    analyze_fx.add_argument("--attempt-id", type=UUID)
+    analyze_fx.add_argument("--output", type=Path)
+    _workspace_artifacts(analyze_fx)
+    inspect_fx = commands.add_parser(
+        "inspect-fx-stock", help="Verify a retained stock and FX study"
+    )
+    inspect_fx.add_argument("--run-id", type=UUID, required=True)
+    inspect_fx.add_argument("--output", type=Path)
+    _workspace_artifacts(inspect_fx)
     weekday = commands.add_parser("weekday", help="Run a pinned weekday pattern event study")
     weekday.add_argument("--snapshot", type=UUID, required=True)
     weekday.add_argument("--start", type=date.fromisoformat, required=True)
@@ -575,6 +586,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "inspect-catch-up",
         "analyze-disclosure-reaction",
         "inspect-disclosure-reaction",
+        "analyze-fx-stock",
+        "inspect-fx-stock",
         "capture",
         "quarantine",
         "catch-up",

@@ -35,7 +35,7 @@ The CLI and desktop share a [local SQLite workspace](docs/SQLITE_STORAGE.md) by 
 Use `harns --database /path/to/harns.sqlite ...` for an isolated file and initialize it with
 `storage-init`. The [native desktop application](docs/DESKTOP_APP.md) lives under [`ui/`](ui/README.md)
 and uses a bounded Python bridge for price capture, explicit missing-OHLC derivatives,
-controlled disclosure reaction, catch-up, weekday and technical studies, five registered retained-scenario reviews and verified
+controlled FX-stock, disclosure reaction, catch-up, weekday and technical studies, five registered retained-scenario reviews and verified
 lifecycle/report inspection. Local conversation uses a bounded loopback model adapter; [MCP tools](docs/MCP_CLIENTS.md) share the same financial controls. Model adaptation/evaluation and signed/notarized distribution remain open.
 
 ## Run the Foundation

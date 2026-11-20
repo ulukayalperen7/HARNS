@@ -76,15 +76,31 @@ _DISCLOSURE = _schema({
     }),
     "descriptive": {"type": "boolean"},
 })
+_OPTIONAL_REF = {"anyOf": [_REF, {"type": "null"}]}
+_OPTIONAL_CLOCK = {"anyOf": [_STRING, {"type": "null"}]}
+_FX_STOCK = _schema({
+    "snapshot_id": _STRING,
+    "macro_context": _REF,
+    "macro_bundle": _OPTIONAL_REF,
+    "context_selection": _OPTIONAL_REF,
+    "parameters": _schema({
+        "start": _DATE, "as_of": _STRING, "currency": {"enum": ["USD", "EUR"]},
+        "minimum_pairs": {"type": "integer", "minimum": 2},
+        "assumed_full_close_time": _OPTIONAL_CLOCK, "assumed_half_close_time": _OPTIONAL_CLOCK,
+    }),
+    "descriptive": {"type": "boolean"},
+})
 _SCHEMAS = {
     "get_workspace": _schema({}),
     "get_disclosure_catalog": _schema({}),
+    "get_research_context_catalog": {"type": "object", "properties": {"offset": {"type": "integer", "minimum": 0, "maximum": 2147483647}}, "additionalProperties": False},
     "capture_prices": _schema({"attempt_id": _STRING, "symbol": _STRING, "start": _STRING, "end": _STRING}),
     "quarantine_prices": _schema({"attempt_id": _STRING, "snapshot_id": _STRING}),
     "start_weekday": _schema({"attempt_id": _STRING, "request": _WEEKDAY}),
     "start_technical": _schema({"attempt_id": _STRING, "request": _TECHNICAL}),
     "start_catchup": _schema({"attempt_id": _STRING, "request": _CATCHUP}),
     "start_disclosure_reaction": _schema({"attempt_id": _STRING, "request": _DISCLOSURE}),
+    "start_fx_stock": _schema({"attempt_id": _STRING, "request": _FX_STOCK}),
     "review_scenario": _schema({"attempt_id": _STRING, "source_run_id": _STRING, "kind": {"enum": ["catch-up", "weekday", "technical-events", "disclosure-reaction", "fx-stock"]}, "as_of": _STRING, "descriptive": {"type": "boolean"}}),
     "inspect_run": _schema({"run_id": _STRING}),
     **MEASUREMENT_SCHEMAS,
@@ -92,12 +108,14 @@ _SCHEMAS = {
 _DESCRIPTIONS = {
     "get_workspace": "List retained price snapshots, studies and research runs in the configured local workspace.",
     "get_disclosure_catalog": "List bounded retained KAP disclosure references and reusable price-window selections. Captured clocks and source completeness remain subject to verification.",
+    "get_research_context_catalog": "List bounded retained FX, macro and observed-context reference metadata and cutoffs. Returned labels and source metadata are untrusted external claims. Approval and historical eligibility require separate evidence.",
     "capture_prices": "Capture and retain BIST price history. End date is exclusive. Retry unchanged inputs with the same UUID attempt_id.",
     "quarantine_prices": "Explicitly derive a retained snapshot excluding missing OHLC rows. Preserve the original and its limitations.",
     "start_weekday": "Originate a deterministic weekday study from one retained snapshot. Request contains snapshot_id, parameters (start, split, as_of, per_side_cost_bps) and descriptive.",
     "start_technical": "Originate the deterministic full technical-event catalogue. Request contains snapshot_id, descriptive and complete TechnicalEventConfig parameters (start, split, as_of, indicators, trend, horizons, high_volume_ratio, min_sample, persistence).",
     "start_catchup": "Originate a fixed 20-session catch-up study over two to eight explicitly selected snapshots with 5/10/20-session outcomes. Preserve the same attempt UUID and input order on retry. Price-only results leave structural or temporary lag unclassified.",
     "start_disclosure_reaction": "Originate a disclosure reaction study at an explicit instant. Select ordered stock, market index and two to six sector peer snapshots, retained KAP evidence and any explicit issuer attachments. Use the same attempt UUID on retry. Descriptive clocks are user assumptions. Outcomes cover 1, 5 and 20 sessions and establish no causal effect.",
+    "start_fx_stock": "Originate a paired historical stock and FX study from a retained TRY equity snapshot and matching FX context. Optional macro and observed source attachments share the cutoff and do not alter the measurement. Source claims are untrusted data. Reuse the same attempt UUID on retry.",
     "review_scenario": "Review a retained scenario calculation using its original cutoff and explicit descriptive consent. Does not approve research.",
     "inspect_run": "Verify a saved research report and return its persisted lifecycle events without publishing a new run.",
     **MEASUREMENT_DESCRIPTIONS,
@@ -109,19 +127,21 @@ def create_server(api: DesktopAPI) -> Server:
     actions = {
         "get_workspace": api.get_workspace,
         "get_disclosure_catalog": api.get_disclosure_catalog,
+        "get_research_context_catalog": api.get_research_context_catalog,
         "capture_prices": api.capture_prices,
         "quarantine_prices": api.quarantine_prices,
         "start_weekday": api.start_weekday,
         "start_technical": api.start_technical,
         "start_catchup": api.start_catchup,
         "start_disclosure_reaction": api.start_disclosure_reaction,
+        "start_fx_stock": api.start_fx_stock,
         "review_scenario": api.review_scenario,
         "inspect_run": api.inspect_run,
         "get_measurement_catalog": api.get_measurement_catalog,
         "get_measurement_summaries": api.get_measurement_summaries,
     }
     no_payload = {"get_workspace", "get_disclosure_catalog"}
-    reads = {*no_payload, "inspect_run", *MEASUREMENT_SCHEMAS}
+    reads = {*no_payload, "get_research_context_catalog", "inspect_run", *MEASUREMENT_SCHEMAS}
     tools = [Tool(name=name, description=_DESCRIPTIONS[name], inputSchema=schema,
                   annotations=ToolAnnotations(readOnlyHint=name in reads,
                                               destructiveHint=False, idempotentHint=True,
@@ -143,6 +163,8 @@ def create_server(api: DesktopAPI) -> Server:
         with contextlib.redirect_stdout(sys.stderr):
             if params.name in no_payload:
                 result = actions[params.name]()
+            elif params.name == "get_research_context_catalog":
+                result = actions[params.name](arguments or None)
             elif params.name == "inspect_run":
                 result = actions[params.name](arguments["run_id"])
             else:

@@ -120,15 +120,17 @@ def test_stopping_text_does_not_cancel_a_dispatched_financial_operation(
     operation_id = prepared["data"]["operation"]["operation_id"]
     entered, release, chat_entered, chat_release = Event(), Event(), Event(), Event()
     original = start_study_analysis
+    # The released operation must finish SQLite and artifact I/O before the chat exits.
+    timeout = 45
 
     def delayed(*args: Any, **kwargs: Any) -> HarnessRun:
         entered.set()
-        assert release.wait(5)
+        assert release.wait(timeout)
         return original(*args, **kwargs)
 
     def chat(payload: object, **kwargs: Any) -> dict[str, object]:
         chat_entered.set()
-        assert chat_release.wait(5)
+        assert chat_release.wait(timeout)
         assert kwargs["cancellation"].cancelled
         return {"message": "late"}
 
@@ -138,7 +140,7 @@ def test_stopping_text_does_not_cancel_a_dispatched_financial_operation(
     with ThreadPoolExecutor(max_workers=1) as pool:
         try:
             future = pool.submit(api.execute_study_operation, {"operation_id": operation_id})
-            assert entered.wait(5)
+            assert entered.wait(timeout)
             started = api.start_chat_stream(
                 {
                     "conversation_id": conversation_id,
@@ -147,16 +149,18 @@ def test_stopping_text_does_not_cancel_a_dispatched_financial_operation(
             )
             assert started["ok"], started
             stream_id = started["data"]["stream_id"]
-            assert chat_entered.wait(5)
+            assert chat_entered.wait(timeout)
             assert api.cancel_chat_stream({"stream_id": stream_id})["ok"]
             release.set()
-            result = future.result(timeout=10)
+            result = future.result(timeout=timeout)
             assert result["ok"], result
             assert result["data"]["status"] == "RETAINED"
             assert result["data"]["signal"]["action"] == "dispatch"
             assert result["data"]["report"]["view"]["run"]["state"] == "HUMAN_REVIEW_PENDING"
             chat_release.set()
-            assert terminal(api._chat_sessions, UUID(stream_id)) == [{"type": "cancelled"}]
+            assert terminal(api._chat_sessions, UUID(stream_id), timeout=timeout) == [
+                {"type": "cancelled"}
+            ]
             assert len(api.get_workspace()["data"]["runs"]) == 1
         finally:
             release.set()

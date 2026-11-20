@@ -28,6 +28,7 @@ from harns.application.chat_conversations import (
 )
 from harns.application.chat_sessions import ChatSessions
 from harns.application.chat_studies import ChatStudies
+from harns.application.context_selection import ContextSelectionConfig
 from harns.application.disclosure_analysis import inspect_disclosure_reaction_analysis
 from harns.application.disclosure_requests import (
     BoundedDisclosureArtifacts,
@@ -35,6 +36,8 @@ from harns.application.disclosure_requests import (
 )
 from harns.application.disclosure_research import read_disclosure_evidence
 from harns.application.disclosures import import_disclosure
+from harns.application.fx_stock_analysis import inspect_fx_stock_analysis
+from harns.application.fx_stock_requests import FxStockRequest
 from harns.application.issuer_transcription import load_issuer_transcription
 from harns.application.lifecycle import LifecycleEvent, LifecycleService
 from harns.application.local_chat import LocalChat
@@ -43,6 +46,10 @@ from harns.application.local_runtime import ManagedLocalModel
 from harns.application.price_demo import acquire_selected_price
 from harns.application.quarantine import quarantine_snapshot
 from harns.application.research import CompletedRun
+from harns.application.research_context_catalog import (
+    ContextSelectionSource,
+    ResearchContextCatalog,
+)
 from harns.application.retained_measurements import (
     CATALOG_TOOL,
     SUMMARIES_TOOL,
@@ -67,18 +74,27 @@ from harns.application.technical_analysis import (
     start_technical_analysis,
 )
 from harns.application.technical_requests import TechnicalRequest
-from harns.application.verification import artifact_ref, read_json, require_fields, require_string
+from harns.application.verification import (
+    artifact_ref,
+    read_json,
+    require_decimal,
+    require_fields,
+    require_string,
+)
 from harns.application.weekday_analysis import inspect_weekday_analysis, start_weekday_analysis
 from harns.application.weekday_requests import WeekdayRequest
 from harns.data.bist_calendar import bist_calendar
 from harns.data.kap import MAX_BYTES as KAP_MAX_BYTES
 from harns.data.providers import ProviderError
+from harns.data.transcripts import MAX_CONTEXT_BYTES
+from harns.domain.context import ContextSource
 from harns.domain.course_cohort import CourseCohort, declared_course_members
 from harns.domain.reference import identifier
 from harns.interfaces.desktop_reports import render_scenario_report
 from harns.interfaces.weekday_report import render_weekday_report
 from harns.storage.artifacts import LocalArtifacts
 from harns.storage.errors import PublicationConflict
+from harns.storage.sqlite_context_catalog import SQLiteContextCatalog
 from harns.storage.sqlite_conversations import SQLiteConversationStore
 from harns.storage.sqlite_disclosures import SQLiteDisclosureCatalog
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
@@ -122,6 +138,13 @@ def _date(value: object) -> date:
     if result.isoformat() != text:
         raise ValueError("ISO date required")
     return result
+
+
+def _context_instant(value: object) -> datetime:
+    result = datetime.fromisoformat(require_string(value))
+    if result.utcoffset() is None:
+        raise ValueError("context timestamp requires a UTC offset")
+    return result.astimezone(UTC)
 
 
 def _error(error: Exception) -> dict[str, Any]:
@@ -181,6 +204,9 @@ class DesktopAPI:
         self._lifecycle = SQLiteLifecycleStore(database)
         self._catalog = SQLiteWorkspaceCatalog(database)
         self._disclosure_catalog = SQLiteDisclosureCatalog(database)
+        self._context_catalog = ResearchContextCatalog(
+            self._artifacts, SQLiteContextCatalog(database)
+        )
         self._calendar = bist_calendar()
         self._study_operations = StudyOperations(
             SQLiteOperationStore(database),
@@ -262,6 +288,9 @@ class DesktopAPI:
                         "disclosure-reaction",
                         disclosure.as_of,
                     )
+                elif run.policy.name == "fx_stock_analysis":
+                    fx = FxStockRequest.from_dict(config["request"])
+                    snapshots, kind, as_of = (fx.snapshot_id,), "fx-stock", fx.config.as_of
                 else:
                     continue
                 for snapshot_id in snapshots:
@@ -569,6 +598,178 @@ class DesktopAPI:
         except Exception as error:
             return _error(error)
 
+    @staticmethod
+    def _context_record(row: dict[str, Any]) -> dict[str, Any]:
+        if row["kind"] == "source_manifest":
+            return {**row, "declared_publication_at": row["source"]["declared_publication_at"]}
+        return row
+
+    def get_research_context_catalog(self, payload: object = None) -> dict[str, Any]:
+        try:
+            offset = 0 if payload is None else require_fields(payload, {"offset"})["offset"]
+            if type(offset) is not int or not 0 <= offset <= 2147483647:
+                raise ValueError("bounded context catalog offset required")
+            kinds = {
+                "macro_context": "macro_contexts",
+                "macro_bundle": "macro_bundles",
+                "context_selection": "context_selections",
+                "source_manifest": "source_manifests",
+            }
+            limit = 24
+            pages = {
+                array: self._context_catalog.list(kind, limit=limit, offset=offset)
+                for kind, array in kinds.items()
+            }
+            lists = {
+                array: [self._context_record(row) for row in page.records]
+                for array, page in pages.items()
+            }
+            macro = lists["macro_contexts"]
+            seen = {entry["reference"]["digest"] for entry in macro}
+            report_budget = 16 * 1024 * 1024
+            more_saved = any(page.has_more for page in pages.values())
+            truncated = more_saved
+            omissions = sum(page.omitted for page in pages.values())
+            for study in self._catalog.studies() if offset == 0 else ():
+                if len(macro) > limit:
+                    truncated = True
+                    break
+                if study.report.size > report_budget:
+                    truncated = True
+                    continue
+                report_budget -= study.report.size
+                with suppress(ValueError, KeyError, TypeError):
+                    report = self._report(study)
+                    if report.get("workflow") != "fx_stock_descriptive_relationship":
+                        continue
+                    ref = artifact_ref(report["macro_context"])
+                    if ref.digest not in seen:
+                        seen.add(ref.digest)
+                        macro.append(self._context_catalog.inspect("macro_context", ref))
+            return {
+                "ok": True,
+                "data": {
+                    **{name: rows[:limit] for name, rows in lists.items()},
+                    "truncated": truncated or len(macro) > limit,
+                    "omitted": omissions,
+                    "next_offset": offset + limit
+                    if more_saved and offset <= 2147483647 - limit
+                    else None,
+                },
+            }
+        except Exception as error:
+            return _error(error)
+
+    def register_research_context(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            data = require_fields(payload, {"kind", "reference"})
+            row = self._context_catalog.register(
+                require_string(data["kind"]), artifact_ref(data["reference"])
+            )
+            return {"ok": True, "data": self._context_record(row)}
+        except Exception as error:
+            return _error(error)
+
+    def import_observed_context(self, payload: object) -> dict[str, Any]:
+        try:
+            data = require_fields(payload, {"content_base64", "source", "retrieved_at"})
+            encoded = require_string(data["content_base64"])
+            if len(encoded) > 4 * ((MAX_CONTEXT_BYTES + 2) // 3):
+                raise ValueError("context file size limit")
+            source = require_fields(
+                data["source"],
+                {
+                    "kind",
+                    "source_url",
+                    "title",
+                    "declared_publication_at",
+                    "speaker",
+                    "channel",
+                    "media_duration_seconds",
+                },
+            )
+            _bounded_json(source)
+            metadata = ContextSource(
+                require_string(source["source_url"]),
+                require_string(source["kind"]),
+                require_string(source["title"]),
+                _context_instant(source["declared_publication_at"])
+                if source["declared_publication_at"] is not None
+                else None,
+                require_string(source["speaker"]) if source["speaker"] is not None else None,
+                require_string(source["channel"]) if source["channel"] is not None else None,
+                require_decimal(source["media_duration_seconds"])
+                if source["media_duration_seconds"] is not None
+                else None,
+            )
+            retrieved = (
+                _context_instant(data["retrieved_at"])
+                if data["retrieved_at"] is not None
+                else datetime.now(UTC)
+            )
+            if retrieved > datetime.now(UTC):
+                raise ValueError("local context retrieval cannot be in the future")
+            row = self._context_catalog.import_source(
+                b64decode(encoded, validate=True), metadata, retrieved
+            )
+            return {"ok": True, "data": self._context_record(row)}
+        except Exception as error:
+            return _error(error)
+
+    def select_observed_context(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            data = require_fields(
+                payload,
+                {
+                    "sources",
+                    "as_of",
+                    "terms",
+                    "max_items",
+                    "max_text_bytes",
+                    "descriptive_observed",
+                },
+            )
+            sources, terms = data["sources"], data["terms"]
+            max_items, max_bytes, observed = (
+                data["max_items"],
+                data["max_text_bytes"],
+                data["descriptive_observed"],
+            )
+            if (
+                not isinstance(sources, list)
+                or not 1 <= len(sources) <= 32
+                or not isinstance(terms, list)
+                or not 1 <= len(terms) <= 8
+                or type(max_items) is not int
+                or type(max_bytes) is not int
+                or type(observed) is not bool
+            ):
+                raise ValueError("bounded context selection required")
+            bindings = []
+            for item in sources:
+                binding = require_fields(item, {"manifest_ref", "assumed_available_at"})
+                when = binding["assumed_available_at"]
+                bindings.append(
+                    ContextSelectionSource(
+                        artifact_ref(binding["manifest_ref"]),
+                        _context_instant(when) if when is not None else None,
+                    )
+                )
+            config = ContextSelectionConfig(
+                _context_instant(data["as_of"]),
+                tuple(map(require_string, terms)),
+                max_items,
+                max_bytes,
+            )
+            row = self._context_catalog.select(
+                tuple(bindings), config, descriptive_observed=observed
+            )
+            return {"ok": True, "data": row}
+        except Exception as error:
+            return _error(error)
+
     def _report(self, source: CompletedRun) -> dict[str, Any]:
         if source.report.size > 16 * 1024 * 1024:
             raise ValueError("source report size limit")
@@ -584,6 +785,7 @@ class DesktopAPI:
             "technical_analysis": inspect_technical_analysis,
             "catchup_analysis": inspect_catchup_analysis,
             "disclosure_reaction_analysis": inspect_disclosure_reaction_analysis,
+            "fx_stock_analysis": inspect_fx_stock_analysis,
         }
         if run.policy.name in originated:
             inspect = originated[run.policy.name]
@@ -634,6 +836,8 @@ class DesktopAPI:
                 html = render_scenario_report(view, study_kind="catch-up")
             elif policy == "disclosure_reaction_analysis":
                 html = render_scenario_report(view, study_kind="disclosure-reaction")
+            elif policy == "fx_stock_analysis":
+                html = render_scenario_report(view, study_kind="fx-stock")
             else:
                 html = render_scenario_report(view)
             return {
@@ -871,6 +1075,9 @@ class DesktopAPI:
     def start_disclosure_reaction(self, payload: object) -> dict[str, Any]:
         return self._start_durable_study(payload, "disclosure-reaction")
 
+    def start_fx_stock(self, payload: object) -> dict[str, Any]:
+        return self._start_durable_study(payload, "fx-stock")
+
     def _start_durable_study(self, payload: object, kind: str) -> dict[str, Any]:
         try:
             _bounded_json(payload)
@@ -978,6 +1185,13 @@ class DesktopAPI:
                 context["result"]["horizon_summaries"] = result.get("horizon_summaries")
                 context["result"]["disclosure_count"] = len(result["disclosures"])
                 context["adjudication"] = view.get("adjudication")
+            if result.get("workflow") == "fx_stock_descriptive_relationship":
+                context["result"]["last_completed_session"] = result["last_completed_session"]
+                if isinstance(measurements, dict):
+                    context["result"]["pair_summary"] = {
+                        key: measurements[key]
+                        for key in ("pair_count", "correlation", "reason", "quadrant_counts")
+                    } | {"excluded_count": len(measurements["exclusions"])}
         return context
 
     def _resolve_chat_context(self, selection: ChatSelection) -> ResolvedChatContext:

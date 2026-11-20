@@ -21,6 +21,7 @@ from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_research import SQLiteResearchStore
 from tests.test_acquisition import Simulator, setup
 from tests.test_disclosure_research import inputs as disclosure_inputs
+from tests.test_fx_stock_research import inputs as fx_stock_inputs
 from tests.test_kap import document as kap_document
 from tests.test_technical_requests import config as technical_config
 from tests.test_weekday_research import inputs
@@ -81,6 +82,86 @@ def test_disclosure_catalog_admits_retained_inputs_and_reopens_verified_report(
     assert workspace["studies"] == [] and len(workspace["snapshots"]) == 4
 
 
+def test_fx_stock_desktop_filters_late_context_and_reopens_same_operation(tmp_path: Path) -> None:
+    _, _, snapshot, fx_ref, config = fx_stock_inputs(tmp_path / "artifacts")
+    api = DesktopAPI(tmp_path)
+    SQLiteResearchStore(tmp_path / "harns.sqlite").publish(snapshot)
+    fx = api.register_research_context({"kind": "macro_context", "reference": asdict(fx_ref)})
+    assert fx["ok"] and fx["data"]["as_of"] == config.as_of.isoformat()
+    releases = []
+    for suffix, publication, body in (
+        ("before", "2026-09-11T15:00:00+00:00", b"Rate context with stock & FX observations."),
+        (
+            "counterclaim",
+            "2026-09-11T15:30:00+00:00",
+            b"Rate context disagrees with the other source.",
+        ),
+        ("later", "2026-09-11T17:00:00+00:00", b"Rate text beyond cutoff. Never include."),
+    ):
+        payload = {
+            "content_base64": b64encode(body).decode(),
+            "retrieved_at": "2026-09-12T15:00:00+00:00",
+            "source": {
+                "kind": "news",
+                "title": f"Fixture {suffix}",
+                "source_url": f"https://example.org/{suffix}",
+                "declared_publication_at": publication,
+                "speaker": None,
+                "channel": None,
+                "media_duration_seconds": None,
+            },
+        }
+        assert api.import_observed_context(payload | {"approval_status": "approved"})["ok"] is False
+        imported = api.import_observed_context(payload)
+        assert imported["ok"] and imported["data"]["approval_status"] == "unverified"
+        releases.append(
+            {
+                "manifest_ref": imported["data"]["reference"],
+                "assumed_available_at": publication,
+            }
+        )
+    selected = api.select_observed_context(
+        {
+            "sources": releases,
+            "as_of": config.as_of.isoformat(),
+            "terms": ["rate"],
+            "max_items": 5,
+            "max_text_bytes": 4096,
+            "descriptive_observed": True,
+        }
+    )
+    assert selected["ok"] and selected["data"]["selected_count"] == 2
+    assert selected["data"]["excluded_source_count"] == 1
+    assert "Never include" not in json.dumps(api.get_research_context_catalog())
+    request = {
+        "snapshot_id": str(snapshot.snapshot_id),
+        "macro_context": asdict(fx_ref),
+        "macro_bundle": None,
+        "context_selection": selected["data"]["reference"],
+        "parameters": {
+            "start": config.start.isoformat(),
+            "as_of": config.as_of.isoformat(),
+            "currency": "USD",
+            "minimum_pairs": 2,
+            "assumed_full_close_time": "18:00:00",
+            "assumed_half_close_time": "13:00:00",
+        },
+        "descriptive": True,
+    }
+    payload = {"attempt_id": str(uuid4()), "request": request}
+    first = api.start_fx_stock(payload)
+    assert first["ok"], first
+    data = first["data"]
+    assert data["view"]["result"]["measurements"]["pair_count"] == 3
+    assert "stock &amp; FX observations" in data["report_html"]
+    assert "disagrees with the other source" in data["report_html"]
+    assert "Never include" not in data["report_html"]
+    assert "assumed_availability_after_cutoff" in data["report_html"]
+    opened = DesktopAPI(tmp_path)
+    assert opened.start_fx_stock(payload) == first
+    assert opened.get_workspace()["data"]["runs"][0]["kind"] == "fx-stock"
+
+
 def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
     api = DesktopAPI(tmp_path / "new-workspace")
     assert api.get_workspace() == {
@@ -107,6 +188,11 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
         "import_disclosure_input",
         "verify_disclosure_input",
         "retain_issuer_manifest",
+        "start_fx_stock",
+        "get_research_context_catalog",
+        "register_research_context",
+        "import_observed_context",
+        "select_observed_context",
         "get_chat_status",
         "get_client_config",
         "chat",

@@ -1,11 +1,11 @@
-"""Compose durable disclosure reaction studies from explicit local requests."""
+"""Compose durable research studies from explicit local JSON requests."""
 
 from argparse import Namespace
 from json import dumps
 from uuid import uuid4
 
 from harns.application.disclosure_analysis import inspect_disclosure_reaction_analysis
-from harns.application.disclosure_requests import DisclosureReactionRequest
+from harns.application.fx_stock_analysis import inspect_fx_stock_analysis
 from harns.application.snapshots import ArtifactStore
 from harns.application.study_operations import StudyOperations
 from harns.application.verification import read_json
@@ -17,19 +17,19 @@ from harns.storage.sqlite_research import SQLiteResearchStore
 
 
 def run_analysis(
-    arguments: Namespace, artifacts: ArtifactStore, research: SQLiteResearchStore
+    arguments: Namespace, artifacts: ArtifactStore, research: SQLiteResearchStore, *, kind: str
 ) -> int:
     if not research.path.is_file():
         raise ValueError("existing research workspace required")
     calendar = bist_calendar()
     lifecycle = SQLiteLifecycleStore(research.path)
     operation_id = None
-    if arguments.command == "analyze-disclosure-reaction":
+    if arguments.command.startswith("analyze-"):
         with arguments.request.open("rb") as source:
             document = source.read(65537)
         if len(document) > 65536:
-            raise ValueError("disclosure request file size limit")
-        request = DisclosureReactionRequest.from_dict(read_json(document))
+            raise ValueError("study request file size limit")
+        request = read_json(document)
         research.migrate()
         service = StudyOperations(
             SQLiteOperationStore(research.path),
@@ -39,19 +39,19 @@ def run_analysis(
             research,
             calendar=calendar,
         )
-        operation = service.register(
-            arguments.attempt_id or uuid4(), "disclosure-reaction", request.to_dict(), None
-        )
+        operation = service.register(arguments.attempt_id or uuid4(), kind, request, None)
         operation_id = str(operation.operation_id)
         run_id = service.execute(operation.operation_id).run_id
     else:
         run_id = arguments.run_id
-    view = inspect_disclosure_reaction_analysis(
-        run_id, artifacts, research, lifecycle, calendar=calendar
-    )
+    inspect = {
+        "disclosure-reaction": inspect_disclosure_reaction_analysis,
+        "fx-stock": inspect_fx_stock_analysis,
+    }[kind]
+    view = inspect(run_id, artifacts, research, lifecycle, calendar=calendar)
     if arguments.output is not None:
         with arguments.output.open("x", encoding="utf-8") as output:
-            output.write(render_scenario_report(view, study_kind="disclosure-reaction"))
+            output.write(render_scenario_report(view, study_kind=kind))
     print(dumps({"operation_id": operation_id, "view": view}))
     run = view["run"]
     if run["state"] == "HUMAN_REVIEW_PENDING":

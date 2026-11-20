@@ -236,13 +236,13 @@ def test_populated_sqlite_migration_one_upgrades_without_rewriting_records(tmp_p
         (1, digest),
         (2, "9df92ef264926f9dfde119f00d6873d4024a6e782b857119c3a38fc4c0d92c5c"),
     ]
-    assert [row["version"] for row in rows] == [1, 2, 3, 4, 5]
+    assert [row["version"] for row in rows] == [1, 2, 3, 4, 5, 6]
     assert [row["snapshot_id"] for row in inputs_for_run] == [str(snapshot.snapshot_id)]
     operation = candidate()
     assert SQLiteOperationStore(path).register(operation) == operation
 
 
-@pytest.mark.parametrize("workspace_version", [3, 4])
+@pytest.mark.parametrize("workspace_version", [3, 4, 5])
 def test_migration_preserves_operation_signals_and_conversation_links(
     tmp_path: Path, workspace_version: int
 ) -> None:
@@ -260,6 +260,10 @@ def test_migration_preserves_operation_signals_and_conversation_links(
         (
             "sqlite_catchup_operations.sql",
             "d844abd057bb42aaf7c378c0d289d01cd5e8effc32e89172254f8a77f276fa68",
+        ),
+        (
+            "sqlite_disclosure_operations.sql",
+            "1f51912b5552e5e07da9072768bffe42eb34e7006a1c1a3061a20e50b4a9af45",
         ),
     )
     with closing(sqlite3.connect(path)) as connection, connection:
@@ -288,7 +292,7 @@ def test_migration_preserves_operation_signals_and_conversation_links(
     ).decode()
     prior = operations.register(replace(candidate(), origin_json=origin))
     receipts = [operations.signal(prior.operation_id, "dispatch", prior.created_at)]
-    if workspace_version == 4:
+    if workspace_version >= 4:
         catchup = operations.register(
             replace(
                 candidate(),
@@ -313,6 +317,13 @@ def test_migration_preserves_operation_signals_and_conversation_links(
         receipts.insert(0, operations.signal(catchup.operation_id, "cancel", catchup.created_at))
     before = chat.open(conversation_id, 2)
     assert before["turns"][0]["operation_ids"] == [str(r.operation.operation_id) for r in receipts]
+    disclosure_ref = canonical_json(prior.to_dict()["configuration"]).decode()
+    if workspace_version == 5:
+        with connect(path, write=True) as connection:
+            connection.execute(
+                "INSERT INTO desktop_disclosure_inputs VALUES (?, ?)",
+                (prior.configuration.digest, disclosure_ref),
+            )
 
     migrate(path)
 
@@ -320,6 +331,10 @@ def test_migration_preserves_operation_signals_and_conversation_links(
     assert chat.open(conversation_id, 2) == before
     with connect(path) as connection:
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+        if workspace_version == 5:
+            assert connection.execute("SELECT ref FROM desktop_disclosure_inputs").fetchone()[
+                0
+            ] == (disclosure_ref)
         indexes = {row["name"] for row in connection.execute("PRAGMA index_list(study_operations)")}
         assert {"study_operation_order", "study_operation_chat_origin"} <= indexes
     with pytest.raises(sqlite3.IntegrityError), connect(path, write=True) as connection:

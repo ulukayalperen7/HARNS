@@ -30,6 +30,13 @@ not an automatic change to the instructor's sector taxonomy.
 
 ## Bounded missing-session requery
 
+A read-only check of all 30 retained cohort records found that each of the 21 affected
+captures contained 673 source rows, including a 2024-04-09 row with all four OHLC fields
+missing. Each normalized derivative records that row's exclusion and retains 672 usable
+rows. The other nine records retain all 673 scheduled rows. The reviewed BIST calendar
+lists April 9 as a scheduled half-day. The provider gaps alone cannot establish an
+exceptional closure or supply compatible replacement prices.
+
 Six additional latest-vintage Yahoo/yfinance queries checked ASELS, THYAO and control
 BIMAS with both 2024-04-08–2024-04-16 and 2024-04-09–2024-04-10 end-exclusive windows.
 Adjustment, repair and rounding were disabled; actions and missing rows were retained.

@@ -1,7 +1,7 @@
 import type { JsonObject, ResearchReport, Snapshot, TechnicalParameters } from "./desktop"
 import type { SelectedEvidence, StudyHandoff, StudyKind, StudyResult } from "./research-workspace"
 
-export type StudyFormMode = "new" | "technical" | "catch-up" | "disclosure-reaction" | "review"
+export type StudyFormMode = "new" | "technical" | "catch-up" | "disclosure-reaction" | "fx-stock" | "review"
 
 /** Map a conversation study handoff onto the existing study form mode selector. */
 export function studyFormModeForHandoff(handoff: StudyHandoff): "new" | "technical" {

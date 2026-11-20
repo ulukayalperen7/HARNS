@@ -2,11 +2,14 @@ import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type React
 import { ArrowRight, Check, Database, FileText, RefreshCw, ShieldCheck } from "lucide-react"
 import { CatchUpStudy } from "@/components/catch-up-study"
 import { DisclosureStudy } from "@/components/disclosure-study"
+import { FxStockStudy } from "@/components/fx-stock-study"
+import { ResearchContextSources } from "@/components/research-context-sources"
 import { LocalModelSettingsPanel } from "@/components/local-model-settings"
 import { RetainedMeasurements } from "@/components/retained-measurements"
 import { catchUpRequest, initialCatchUpDraft, type CatchUpDraft } from "@/lib/catch-up-study"
 import { disclosureStudyRequest, initialDisclosureDraft, type DisclosureDraft } from "@/lib/disclosure-study"
-import { desktopError, getDesktopBridge, onDesktopReady, technicalIndicatorDefaults, technicalTrendDefaults, unwrapDesktop, type AssetRange, type ClientConfig, type JsonObject, type JsonValue, type ResearchReport, type ScenarioKind, type Snapshot, type StoredStudy, type StudyOperationKind, type StudyOperationView, type StudyOperationRequest, type Workspace } from "@/lib/desktop"
+import { emptyResearchContextCatalog, fxStockRequest, initialFxStockDraft, retainResearchContext, type FxStockDraft } from "@/lib/fx-stock-study"
+import { desktopError, getDesktopBridge, onDesktopReady, technicalIndicatorDefaults, technicalTrendDefaults, unwrapDesktop, type AssetRange, type ClientConfig, type JsonObject, type JsonValue, type ResearchContextRecord, type ResearchReport, type ScenarioKind, type Snapshot, type StoredStudy, type StudyOperationKind, type StudyOperationView, type StudyOperationRequest, type Workspace } from "@/lib/desktop"
 
 import type { ResearchPanelProps, StudyHandoff, StudyKind } from "@/lib/research-workspace"
 import { buildStudyResult, dequeueInspection, enqueueInspection, freezeWeekdayParameters, handoffAfterResult, nextHandoffBinding, retainStudyResult, runEvidence, snapshotEvidence, shouldApplyStudyHandoff, studyFormModeForHandoff, type StudyFormMode } from "@/lib/research-handoff"
@@ -55,6 +58,14 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   const [studyMode, setStudyMode] = useState<StudyFormMode>("new")
   const [catchUp, setCatchUp] = useState(initialCatchUpDraft)
   const [disclosure, setDisclosure] = useState(initialDisclosureDraft)
+  const [fxStock, setFxStock] = useState(initialFxStockDraft)
+  const [contextCatalog, setContextCatalog] = useState(emptyResearchContextCatalog)
+  const [contextLoading, setContextLoading] = useState(false)
+  const [contextError, setContextError] = useState("")
+  const [focusContextSources, setFocusContextSources] = useState(false)
+  const registeredContext = useRef(new Map<string, ResearchContextRecord>())
+  const contextRead = useRef(false)
+  const contextLoaded = useRef(false)
   const [technical, setTechnical] = useState({ horizons: "1, 3, 5, 10", high_volume_ratio: "1.5", min_sample: "20", persistence: "3" })
   const [reviewKind, setReviewKind] = useState<ScenarioKind>("catch-up")
   const [studyId, setStudyId] = useState("")
@@ -75,6 +86,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   const technicalAttempt = useRef<string | null>(null)
   const catchUpAttempt = useRef<string | null>(null)
   const disclosureAttempt = useRef<string | null>(null)
+  const fxStockAttempt = useRef<string | null>(null)
   const reviewAttempt = useRef<string | null>(null)
   const quarantineAttempt = useRef<string | null>(null)
   const quarantineParent = useRef<string | null>(null)
@@ -129,6 +141,58 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     void refresh()
   })
   useEffect(() => { refreshHistoryOnEntry() }, [page, pending, connected])
+
+  async function refreshContext(offset?: number) {
+    if (contextRead.current) return
+    const api = getDesktopBridge()
+    if (!api?.get_research_context_catalog) {
+      setContextError("Retained research context requires the native app.")
+      return
+    }
+    contextRead.current = true; setContextLoading(true); setContextError("")
+    try {
+      const catalog = await unwrapDesktop(offset === undefined
+        ? api.get_research_context_catalog()
+        : api.get_research_context_catalog({ offset }))
+      contextLoaded.current = true
+      setContextCatalog(current => {
+        const retained = offset === undefined
+          ? [...registeredContext.current.values()]
+          : [...current.macro_contexts, ...current.macro_bundles, ...current.context_selections, ...current.source_manifests]
+        return retained.reverse().reduce(retainResearchContext, {
+          ...catalog, omitted: (catalog.omitted ?? 0) + (offset === undefined ? 0 : current.omitted ?? 0),
+        })
+      })
+    } catch (failure) {
+      setContextError(desktopError(failure))
+    } finally {
+      contextRead.current = false; setContextLoading(false)
+    }
+  }
+  const refreshContextOnEntry = useEffectEvent(() => { if (!contextLoaded.current) void refreshContext() })
+  useEffect(() => {
+    if (!connected || (page !== "sources" && (page !== "study" || studyMode !== "fx-stock"))) return
+    const frame = requestAnimationFrame(() => refreshContextOnEntry())
+    return () => cancelAnimationFrame(frame)
+  }, [connected, page, studyMode])
+
+  useEffect(() => {
+    if (page !== "sources" || !focusContextSources) return
+    const frame = requestAnimationFrame(() => {
+      document.getElementById("research-context")?.focus()
+      setFocusContextSources(false)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [focusContextSources, page])
+  function openContextSources() {
+    setFocusContextSources(true)
+    onNavigate("sources")
+  }
+
+  function rememberContext(record: ResearchContextRecord) {
+    registeredContext.current.set(record.reference.key, record)
+    setContextCatalog(current => retainResearchContext(current, record))
+  }
 
   async function perform(name: string, action: () => Promise<void>) {
     if (busy.current) return
@@ -206,7 +270,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     })
   }
   function clearStudyAttempts(submissionId: string) {
-    for (const attempt of [runAttempt, technicalAttempt, catchUpAttempt, disclosureAttempt]) {
+    for (const attempt of [runAttempt, technicalAttempt, catchUpAttempt, disclosureAttempt, fxStockAttempt]) {
       if (attempt.current === submissionId) attempt.current = null
     }
   }
@@ -281,6 +345,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   function updateTechnical(key: keyof typeof technical, value: string) { technicalAttempt.current = null; setFormError(""); setTechnical(current => ({ ...current, [key]: value })) }
   function updateCatchUp(draft: CatchUpDraft) { catchUpAttempt.current = null; setFormError(""); setCatchUp(draft) }
   function updateDisclosure(update: (draft: DisclosureDraft) => DisclosureDraft) { disclosureAttempt.current = null; setFormError(""); setDisclosure(update) }
+  function updateFxStock(draft: FxStockDraft) { fxStockAttempt.current = null; setFormError(""); setFxStock(draft) }
   function chooseStudyMode(mode: StudyFormMode) {
     handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-mode" })
     setStudyMode(mode)
@@ -375,6 +440,14 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     setFormError("")
     await originateStudy("disclosure-reaction", request, disclosureAttempt)
   }
+  async function startFxStock(event: FormEvent) {
+    event.preventDefault()
+    let request: ReturnType<typeof fxStockRequest>
+    try { request = fxStockRequest(fxStock, formSnapshots, contextCatalog) }
+    catch (failure) { setFormError(desktopError(failure)); return }
+    setFormError("")
+    await originateStudy("fx-stock", request, fxStockAttempt)
+  }
   async function reviewScenario(event: FormEvent) {
     event.preventDefault()
     const study = workspace?.studies.find(item => item.run_id === studyId && item.kind === reviewKind)
@@ -443,9 +516,11 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   const quarantineSource = workspace?.snapshots.find(item => item.snapshot_id === quarantineId)
   const studies = workspace?.studies.filter(item => item.kind === reviewKind) ?? []
   const runs = workspace?.runs.filter(run => `${run.run_id} ${run.kind ?? "weekday"} ${run.state} ${run.assessment ?? ""}`.toLowerCase().includes(filter.toLowerCase())) ?? []
+  const nextContextOffset = contextCatalog.next_offset
+  const contextMore = nextContextOffset == null ? null : <div className="form-actions"><button type="button" className="secondary-button" disabled={disabled || contextLoading} onClick={() => void refreshContext(nextContextOffset)}>Show more saved sources</button></div>
 
   return <div className="research-panel">
-    {page !== "workspace" && <div className="panel-toolbar"><button className="secondary-button" onClick={() => void refresh()} disabled={disabled}><RefreshCw size={14} aria-hidden="true" />{pending === "workspace" ? "Refreshing…" : "Refresh"}</button></div>}
+    {page !== "workspace" && <div className="panel-toolbar">{page === "sources" && <a className="text-button" href="#research-context">Research context</a>}<button className="secondary-button" onClick={() => void refresh()} disabled={disabled}><RefreshCw size={14} aria-hidden="true" />{pending === "workspace" ? "Refreshing…" : "Refresh"}</button></div>}
     {error && <div className="notice is-error" role="alert">{error}<p>Interrupted? Retry without changing the form.</p></div>}
     {notice && <div className="notice is-success" role="status"><Check size={16} aria-hidden="true" />{notice}</div>}
     {refreshWarning && <div className="notice is-warning" role="status">{refreshWarning}</div>}
@@ -460,11 +535,13 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
         {!workspace?.snapshots.length ? <Empty title="No price snapshots yet">Capture a symbol and date interval above.</Empty> : <div className="table-wrap"><table className="data-table"><thead><tr><th>Instrument / source</th><th>Retained interval</th><th>Rows</th><th>Capture status</th><th><span className="screen-reader-only">Actions</span></th></tr></thead><tbody>{workspace.snapshots.map(snapshot => <tr key={snapshot.snapshot_id}><td><strong>{snapshot.symbol}</strong><small className="source-id" title={snapshot.snapshot_id}>{shortId(snapshot.snapshot_id)} · {snapshot.provider ?? "source unspecified"}</small><details><summary>Source details</summary><dl><dt>Snapshot</dt><dd className="source-id">{snapshot.snapshot_id}</dd><dt>Captured</dt><dd>{snapshot.fetched_at ?? "Not recorded"}</dd><dt>Source</dt><dd>{snapshot.source ?? "Not recorded"}</dd>{snapshot.parent_snapshot_id && <><dt>Parent</dt><dd className="source-id">{snapshot.parent_snapshot_id}</dd></>}</dl><ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{item.code} · {item.severity}{item.session_date ? ` · ${item.session_date}` : ""}</li>)}</ul></details></td><td>{snapshot.start}<small>to {snapshot.end_exclusive} · exclusive</small></td><td>{snapshot.row_count}</td><td><span className={`status-badge ${snapshot.rejected ? "is-error" : "is-connected"}`}>{snapshot.rejected ? "Rejected" : snapshot.parent_snapshot_id ? "Derivative retained" : "Retained"}</span></td><td><button className="text-button" onClick={() => onDiscuss(snapshotEvidence(snapshot))}>Discuss</button>{snapshot.quarantine_available ? <button className="text-button" disabled={disabled} onClick={() => { setQuarantineId(snapshot.snapshot_id); setQuarantineConsent(false); if (quarantineParent.current !== snapshot.snapshot_id) { quarantineAttempt.current = null; quarantineParent.current = snapshot.snapshot_id } }}>Exclude missing OHLC rows</button> : <button className="text-button" disabled={disabled || snapshot.rejected} onClick={() => prepareStudy(snapshot)}>Use in study <ArrowRight size={14} aria-hidden="true" /></button>}</td></tr>)}</tbody></table></div>}
       </section>
       {quarantineSource && <section className="surface" aria-labelledby="quarantine-title"><h2 id="quarantine-title">Create an explicit derivative</h2><p>{quarantineSource.symbol} · {shortId(quarantineSource.snapshot_id)}. Only rows rejected for missing OHLC values are excluded. No values are filled or estimated. The original capture remains unchanged, with its warnings and provenance retained.</p><form onSubmit={quarantinePrices}><fieldset disabled={disabled}><label className="consent-field"><input type="checkbox" checked={quarantineConsent} onChange={event => setQuarantineConsent(event.target.checked)} /><span>I explicitly request a derivative excluding missing OHLC rows.<small>This does not certify historical source eligibility or remove missing-session warnings.</small></span></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => { setQuarantineId(""); setQuarantineConsent(false) }}>Cancel</button><button className="action-button" type="submit" disabled={!quarantineConsent}>Create derivative</button></div></fieldset></form></section>}
+      <ResearchContextSources catalog={contextCatalog} connected={connected} loading={contextLoading} error={contextError} onSaved={rememberContext} onRefresh={() => void refreshContext()} />
+      {contextMore}
     </>}
 
     {page === "study" && <>
 
-      <div className="mode-choice" role="group" aria-label="Study operation"><button className={studyMode === "new" ? "is-active" : ""} aria-pressed={studyMode === "new"} onClick={() => chooseStudyMode("new")}>New weekday calculation</button><button className={studyMode === "technical" ? "is-active" : ""} aria-pressed={studyMode === "technical"} onClick={() => chooseStudyMode("technical")}>New technical calculation</button><button className={studyMode === "catch-up" ? "is-active" : ""} aria-pressed={studyMode === "catch-up"} onClick={() => chooseStudyMode("catch-up")}>New catch-up calculation</button><button className={studyMode === "disclosure-reaction" ? "is-active" : ""} aria-pressed={studyMode === "disclosure-reaction"} onClick={() => chooseStudyMode("disclosure-reaction")}>New disclosure reaction</button><button className={studyMode === "review" ? "is-active" : ""} aria-pressed={studyMode === "review"} onClick={() => chooseStudyMode("review")}>Review retained calculation</button></div>
+      <div className="mode-choice" role="group" aria-label="Study operation"><button className={studyMode === "new" ? "is-active" : ""} aria-pressed={studyMode === "new"} onClick={() => chooseStudyMode("new")}>New weekday calculation</button><button className={studyMode === "technical" ? "is-active" : ""} aria-pressed={studyMode === "technical"} onClick={() => chooseStudyMode("technical")}>New technical calculation</button><button className={studyMode === "catch-up" ? "is-active" : ""} aria-pressed={studyMode === "catch-up"} onClick={() => chooseStudyMode("catch-up")}>New catch-up calculation</button><button className={studyMode === "disclosure-reaction" ? "is-active" : ""} aria-pressed={studyMode === "disclosure-reaction"} onClick={() => chooseStudyMode("disclosure-reaction")}>New disclosure reaction</button><button className={studyMode === "fx-stock" ? "is-active" : ""} aria-pressed={studyMode === "fx-stock"} onClick={() => chooseStudyMode("fx-stock")}>New FX and stock calculation</button><button className={studyMode === "review" ? "is-active" : ""} aria-pressed={studyMode === "review"} onClick={() => chooseStudyMode("review")}>Review retained calculation</button></div>
       {studyMode === "new" ? <section className="surface"><div className="section-heading"><div><h2>Weekday pattern study</h2><p>Monday–Wednesday declines → Thursday–Friday outcomes</p></div><FileText size={22} aria-hidden="true" /></div>
         <form onSubmit={startWeekday}><fieldset disabled={disabled}><Field label="Price snapshot"><select required value={snapshotId} onChange={event => { handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-source" }); selectSnapshot(event.target.value) }}><option value="">Select a retained source</option>{formSnapshots.map(snapshot => <option key={snapshot.snapshot_id} value={snapshot.snapshot_id} disabled={snapshot.rejected}>{snapshot.symbol} · {snapshot.start} — {snapshot.end_exclusive} · {shortId(snapshot.snapshot_id)}{snapshot.rejected ? " · rejected" : ""}</option>)}</select></Field>
           {!formSnapshots.some(item => !item.rejected) && <p className="notice">No accepted snapshot. <button className="text-button" type="button" onClick={() => onNavigate("sources")}>Capture a source first</button></p>}
@@ -482,7 +559,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
           <label className="consent-field"><input type="checkbox" checked={descriptive} onChange={event => { runAttempt.current = null; technicalAttempt.current = null; setDescriptive(event.target.checked) }} /><span>Allow descriptive analysis<small>Use the retained data vintage without certifying it was available at the historical cutoff. Strict quality checks still apply.</small></span></label>
           {formError && <p className="inline-error" role="alert">{formError}</p>}<div className="form-actions"><button className="action-button" type="submit" disabled={!selected || selected.rejected}>{pending === "technical" ? "Running…" : "Run technical study"}<ArrowRight size={16} aria-hidden="true" /></button></div>
         </fieldset></form>
-      </section> : studyMode === "catch-up" ? <CatchUpStudy snapshots={formSnapshots} draft={catchUp} disabled={disabled} pending={pending === "study-operation"} error={formError} onChange={updateCatchUp} onSubmit={startCatchUp} onOpenSources={() => onNavigate("sources")} /> : studyMode === "disclosure-reaction" ? <DisclosureStudy snapshots={formSnapshots} draft={disclosure} connected={connected} disabled={disabled} pending={pending === "study-operation"} error={formError} onChange={updateDisclosure} onSubmit={startDisclosure} onOpenSources={() => onNavigate("sources")} /> : <section className="surface"><div className="section-heading"><div><h2>Registered scenario review</h2></div><ShieldCheck size={22} aria-hidden="true" /></div>
+      </section> : studyMode === "catch-up" ? <CatchUpStudy snapshots={formSnapshots} draft={catchUp} disabled={disabled} pending={pending === "study-operation"} error={formError} onChange={updateCatchUp} onSubmit={startCatchUp} onOpenSources={() => onNavigate("sources")} /> : studyMode === "disclosure-reaction" ? <DisclosureStudy snapshots={formSnapshots} draft={disclosure} connected={connected} disabled={disabled} pending={pending === "study-operation"} error={formError} onChange={updateDisclosure} onSubmit={startDisclosure} onOpenSources={() => onNavigate("sources")} /> : studyMode === "fx-stock" ? <><FxStockStudy snapshots={formSnapshots} catalog={contextCatalog} draft={fxStock} disabled={disabled} pending={pending === "study-operation"} loading={contextLoading} catalogError={contextError} error={formError} onChange={updateFxStock} onRefresh={() => void refreshContext()} onSubmit={startFxStock} onOpenSources={openContextSources} />{contextMore}</> : <section className="surface"><div className="section-heading"><div><h2>Registered scenario review</h2></div><ShieldCheck size={22} aria-hidden="true" /></div>
         <form onSubmit={reviewScenario}><fieldset disabled={disabled}><Field label="Research scenario"><select value={reviewKind} onChange={event => { setReviewKind(event.target.value as ScenarioKind); chooseStudy(undefined) }}>{scenarios.map(item => <option key={item.kind} value={item.kind}>{item.title}</option>)}</select></Field><p className="field-hint">{scenarios.find(item => item.kind === reviewKind)?.detail}</p>
           <Field label="Saved calculation"><select required value={studyId} onChange={event => chooseStudy(workspace?.studies.find(item => item.run_id === event.target.value))}><option value="">Select a retained calculation</option>{studies.map(study => <option key={study.run_id} value={study.run_id}>{study.symbol} · {study.as_of} · {shortId(study.run_id)}</option>)}</select></Field>
           {!studies.length && <div className="notice">No retained {titleFor(reviewKind).toLowerCase()} calculation.</div>}
@@ -506,7 +583,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
             return <div key={id}><small className="source-id" title={id}>{role}{snapshot?.symbol ?? "Source"} · {shortId(id)}</small><button className="text-button" aria-label={"snapshot_ids" in operation.request ? `Discuss source ${snapshot?.symbol ?? shortId(id)}` : undefined} onClick={() => {
               if (snapshot) onDiscuss(snapshotEvidence(snapshot)); else setError("The source is not in the loaded snapshot list. Refresh Sources to locate it.")
             }}>Discuss source</button></div>
-          })}</td><td>{"start" in inputs ? <>{inputs.start} — {inputs.as_of}<small>Split: {inputs.split ?? "None"}</small></> : <>Cutoff {inputs.as_of}</>}<small>{operation.request.descriptive ? "Descriptive" : "Strict"}</small>{"reference" in inputs && <small>{inputs.reference === "selected_group" ? "Selected group median" : "Other peers median"} · Lag ≥ {inputs.lag_threshold}</small>}{"disclosure_refs" in operation.request && <small>{operation.request.disclosure_refs.length} disclosure(s) · {operation.request.issuer_evidence.length} issuer attachment(s)</small>}<details><summary>Exact submitted request</summary><pre>{JSON.stringify(operation.request, null, 2)}</pre><small>Submission: {operation.submission_id}</small><small>Workflow attempt: {operation.attempt_id}</small></details></td><td>{operationLabel(view)}{view.financial_receipt && <small className="source-id" title={view.financial_receipt.run_id}>Financial receipt: {shortId(view.financial_receipt.run_id)}</small>}{view.error && <small>{view.error.message}</small>}</td><td><button className="text-button" disabled={disabled} onClick={() => void reconcileOperation(view, false)}>Check status</button>{canResumeOperation(view) && <button className="text-button" disabled={disabled} onClick={() => void reconcileOperation(view, true)}>Resume study</button>}{runId && <button className="text-button" disabled={disabled} onClick={() => void inspect(runId)}>Open report</button>}</td></tr>
+          })}</td><td>{"start" in inputs ? <>{inputs.start} — {inputs.as_of}{"split" in inputs && <small>Split: {inputs.split ?? "None"}</small>}</> : <>Cutoff {inputs.as_of}</>}<small>{operation.request.descriptive ? "Descriptive" : "Strict"}</small>{"reference" in inputs && <small>{inputs.reference === "selected_group" ? "Selected group median" : "Other peers median"} · Lag ≥ {inputs.lag_threshold}</small>}{"macro_context" in operation.request && <><small>FX context: {shortId(operation.request.macro_context.digest)}</small>{operation.request.macro_bundle && <small>Macro bundle: {shortId(operation.request.macro_bundle.digest)}</small>}{operation.request.context_selection && <small>Observed claims: {shortId(operation.request.context_selection.digest)}</small>}</>}{"disclosure_refs" in operation.request && <small>{operation.request.disclosure_refs.length} disclosure(s) · {operation.request.issuer_evidence.length} issuer attachment(s)</small>}<details><summary>Exact submitted request</summary><pre>{JSON.stringify(operation.request, null, 2)}</pre><small>Submission: {operation.submission_id}</small><small>Workflow attempt: {operation.attempt_id}</small></details></td><td>{operationLabel(view)}{view.financial_receipt && <small className="source-id" title={view.financial_receipt.run_id}>Financial receipt: {shortId(view.financial_receipt.run_id)}</small>}{view.error && <small>{view.error.message}</small>}</td><td><button className="text-button" disabled={disabled} onClick={() => void reconcileOperation(view, false)}>Check status</button>{canResumeOperation(view) && <button className="text-button" disabled={disabled} onClick={() => void reconcileOperation(view, true)}>Resume study</button>}{runId && <button className="text-button" disabled={disabled} onClick={() => void inspect(runId)}>Open report</button>}</td></tr>
         })}</tbody></table></div>}
         <div className="form-actions"><button className="secondary-button" disabled={disabled || operationOffset === 0} onClick={() => void perform("workspace", async () => { await loadOperations(Math.max(0, operationOffset - 20)) })}>Previous</button><button className="secondary-button" disabled={disabled || nextOperationOffset === null} onClick={() => void perform("workspace", async () => { if (nextOperationOffset !== null) await loadOperations(nextOperationOffset) })}>Next</button></div>
       </section>
