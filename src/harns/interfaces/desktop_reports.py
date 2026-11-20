@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter
+from collections.abc import Iterable
 from decimal import Decimal
 from html import escape
 from typing import Any
@@ -75,6 +76,267 @@ def _percentage(value: object, unit: str) -> str:
     if value is None:
         return "—"
     return f"{Decimal(str(value)) * 100:.2f}{unit}"
+
+
+def _disclosure_percent(value: object, unit: str) -> str:
+    if value is None:
+        return "—"
+    converted = Decimal(str(value)) * 100
+    if 0 < abs(converted) < Decimal("0.0001"):
+        return f"{converted:.3E}{unit}"
+    return f"{converted:.4f}{unit}"
+
+
+def _table(columns: tuple[str, ...], rows: Iterable[tuple[object, ...]]) -> str:
+    parts = ["<div class='table-scroll'><table><thead><tr>"]
+    parts.extend("<th scope='col'>" + _text(label) + "</th>" for label in columns)
+    parts.append("</tr></thead><tbody>")
+    for label, *values in rows:
+        parts.extend(("<tr><th scope='row'>", _text(label), "</th>"))
+        parts.extend("<td>" + _text(value) + "</td>" for value in values)
+        parts.append("</tr>")
+    parts.append("</tbody></table></div>")
+    return "".join(parts)
+
+
+def _issuer_rows(attachments: list[dict[str, Any]]) -> Iterable[tuple[object, ...]]:
+    for item in attachments:
+        identity = item["disclosure_id"]
+        packet = item["report"]
+        if packet is None:
+            yield identity, None, "Issuer evidence", None, None, None, item["exclusion_reason"]
+            continue
+        result = packet["result"]
+        selected = [
+            record
+            for record in result["metrics"]
+            if record["name"] == "net_debt_to_ebitda"
+            or (
+                record["name"] == "issuer_ebitda_margin"
+                and record["context"]["period_basis"] == "quarter"
+            )
+        ]
+        if not any(record["name"] == "issuer_ebitda_margin" for record in selected):
+            yield (
+                identity,
+                None,
+                "Standalone-quarter EBITDA margin",
+                None,
+                None,
+                None,
+                ("Standalone-quarter inputs unavailable"),
+            )
+        if not any(record["name"] == "net_debt_to_ebitda" for record in selected):
+            yield (
+                identity,
+                None,
+                "Computed net debt / TTM EBITDA",
+                None,
+                None,
+                None,
+                ("Comparable net debt and TTM inputs unavailable"),
+            )
+        for record in [*selected, *result["reported_ratios"]]:
+            context = record["context"]
+            name = {
+                "issuer_ebitda_margin": "Standalone-quarter EBITDA margin",
+                "net_debt_to_ebitda": "Computed net debt / TTM EBITDA",
+                "reported_net_debt_to_ebitda": "Issuer-reported leverage",
+            }[record["name"]]
+            value = record["value"]
+            if value is not None:
+                value = (
+                    _disclosure_percent(value, "%")
+                    if record["name"] == "issuer_ebitda_margin"
+                    else f"{value}×"
+                )
+            basis = " · ".join(
+                str(context[key] or "Unknown")
+                for key in (
+                    "currency",
+                    "scope",
+                    "accounting_basis",
+                    "measurement_basis",
+                    "price_level_date",
+                )
+            )
+            pages = (
+                str(record["page"])
+                if "page" in record
+                else ", ".join(
+                    str(page) for page in sorted({source["page"] for source in record["inputs"]})
+                )
+            )
+            yield (
+                identity,
+                context["period_end"],
+                name,
+                value,
+                basis,
+                pages,
+                (record.get("reason") or "Descriptive source claim"),
+            )
+
+
+def _disclosure_tables(result: dict[str, Any]) -> str:
+    parameters = result["parameters"]
+    disclosures = result["disclosures"]
+    parts = [
+        "<h2>Disclosure coverage</h2><p>",
+        _text(parameters["symbol"]),
+        " compared with ",
+        _text(parameters["benchmark"]),
+        " and the median of ",
+        _text(", ".join(parameters["peers"])),
+        ".</p>",
+        "<p>The filing clock is displayed as captured. Descriptive analysis uses the selected "
+        "publication timezone and market close assumptions. Availability and revisions remain "
+        "unverified for local KAP files.</p>",
+        _table(
+            ("KAP ID", "Captured clock", "Verified publication", "Verified availability", "Source"),
+            (
+                (
+                    row["disclosure_id"],
+                    row["reported_local_time"],
+                    row["published_at"],
+                    row["known_at"],
+                    row["source_url"],
+                )
+                for row in disclosures
+            ),
+        ),
+        "<h2>Historical price reaction</h2><p>Each return compares closing prices over the same "
+        "window. Index and peer differences are in percentage points. Incomplete windows are "
+        "excluded from the summary. Price moves can reflect several overlapping events.</p>",
+    ]
+    assumptions = result.get("assumptions")
+    if assumptions is not None:
+        parts.extend(
+            (
+                "<p>Filing timezone ",
+                _text(assumptions["publication_timezone"]),
+                " · Market timezone ",
+                _text(result["assumed_market_timezone"]),
+                " · Full-day close ",
+                _text(assumptions["full_close"]),
+                " · Half-day close ",
+                _text(assumptions["half_close"]),
+                " · Price validation through ",
+                _text(result["price_validation_through"]),
+                "</p>",
+            )
+        )
+    summary = result.get("horizon_summaries")
+    measurements = result.get("measurements")
+    if summary is None or measurements is None:
+        parts.append("<p>Price-window measurements are unavailable. See quality blocks below.</p>")
+    else:
+        parts.append(
+            _table(
+                (
+                    "Sessions",
+                    "Completed",
+                    "Incomplete",
+                    "Median stock",
+                    "Median vs index",
+                    "Median vs peers",
+                    "Exclusions",
+                ),
+                (
+                    (
+                        row["horizon"],
+                        row["completed"],
+                        row["incomplete"],
+                        _disclosure_percent(row["median_stock_return"], "%"),
+                        _disclosure_percent(row["median_benchmark_difference"], " pp"),
+                        _disclosure_percent(row["median_sector_difference"], " pp"),
+                        ", ".join(f"{reason}: {count}" for reason, count in row["exclusions"]),
+                    )
+                    for row in summary
+                ),
+            )
+        )
+        parts.extend(
+            (
+                "<details><summary>Windows by disclosure</summary>",
+                _table(
+                    (
+                        "KAP ID",
+                        "Sessions",
+                        "Availability used",
+                        "Anchor close",
+                        "End close",
+                        "Stock",
+                        "Index",
+                        "Peer median",
+                        "Vs index",
+                        "Vs peers",
+                        "Exclusion",
+                    ),
+                    (
+                        (
+                            event["disclosure_id"],
+                            row["horizon"],
+                            event["availability_used_at"],
+                            event["anchor_session"],
+                            row["end_session"],
+                            _disclosure_percent(row["stock_return"], "%"),
+                            _disclosure_percent(row["benchmark_return"], "%"),
+                            _disclosure_percent(row["peer_median_return"], "%"),
+                            _disclosure_percent(row["benchmark_difference"], " pp"),
+                            _disclosure_percent(row["sector_difference"], " pp"),
+                            " · ".join(
+                                filter(
+                                    None,
+                                    (
+                                        row["reason"] or event["reason"],
+                                        ", ".join(row["missing_symbols"]),
+                                    ),
+                                )
+                            )
+                            or None,
+                        )
+                        for event in measurements["events"]
+                        for row in event["outcomes"]
+                    ),
+                ),
+                "</details>",
+            )
+        )
+    parts.append(
+        "<h2>Quarterly fundamentals</h2><p>Standalone margins, independently computed "
+        "leverage and issuer-reported ratios use the attached source definitions. "
+        "Cross-period comparisons require compatible accounting and price levels.</p>"
+    )
+    attachments = result.get("issuer_evidence", [])
+    if attachments:
+        parts.append(
+            _table(
+                (
+                    "KAP ID",
+                    "Period end",
+                    "Measure",
+                    "Value",
+                    "Currency, scope and basis",
+                    "Source pages",
+                    "Evidence status",
+                ),
+                _issuer_rows(attachments),
+            )
+        )
+        if result.get("issuer_period_changes_requested"):
+            parts.append("<details><summary>Cross-period comparability</summary>")
+            for item in attachments:
+                changes = item.get("period_changes")
+                parts.extend(("<h3>KAP ", _text(item["disclosure_id"]), "</h3>"))
+                parts.append(_values(changes["report"] if changes else None, [100]))
+            parts.append("</details>")
+    else:
+        parts.append(
+            "<p>No issuer evidence was selected. "
+            "Quarterly margin and leverage claims are unavailable.</p>"
+        )
+    return "".join(parts)
 
 
 def _catchup_tables(measurements: dict[str, Any]) -> str:
@@ -178,6 +440,8 @@ def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = Non
     title = "Retained study review" if study_kind is None else "Technical event study"
     if study_kind == "catch-up":
         title = "Sector catch-up study"
+    elif study_kind == "disclosure-reaction":
+        title = "Quarterly disclosure and price reaction"
     source_json = json.dumps(result, indent=2, ensure_ascii=False)
     transcript_json = json.dumps(view.get("transcript"), indent=2, ensure_ascii=False)
     if (
@@ -246,6 +510,8 @@ def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = Non
         )
         if isinstance(result, dict) and isinstance(result.get("measurements"), dict):
             parts.append(_catchup_tables(result["measurements"]))
+    if study_kind == "disclosure-reaction" and isinstance(result, dict):
+        parts.append(_disclosure_tables(result))
     if result is None:
         parts.append(
             "<p>No verified financial conclusion is available for this operational state.</p>"
@@ -256,7 +522,7 @@ def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = Non
             ("Pinned parameters", "parameters"),
             ("Quality blocks", "blocked_reasons"),
         )
-        if study_kind == "catch-up":
+        if study_kind in {"catch-up", "disclosure-reaction"}:
             blocks += (
                 ("Session coverage", "calendar_coverage"),
                 ("Retained sources", "source_quality"),

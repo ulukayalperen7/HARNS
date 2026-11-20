@@ -46,6 +46,8 @@ def run_command(arguments: argparse.Namespace) -> int:
                 "inspect-weekday",
                 "analyze-catch-up",
                 "inspect-catch-up",
+                "analyze-disclosure-reaction",
+                "inspect-disclosure-reaction",
                 "replay",
                 "report-package",
             }
@@ -61,6 +63,10 @@ def run_command(arguments: argparse.Namespace) -> int:
             from harns.interfaces.catchup_analysis import run_analysis as run_catchup_analysis
 
             return run_catchup_analysis(arguments, artifacts, repository)
+        if arguments.command in {"analyze-disclosure-reaction", "inspect-disclosure-reaction"}:
+            from harns.interfaces.disclosure_analysis import run_analysis as run_disclosure_analysis
+
+            return run_disclosure_analysis(arguments, artifacts, repository)
         if arguments.command in {"review-scenario", "inspect-scenario"}:
             from harns.interfaces.scenario_recipes import run_recipe
 

@@ -389,6 +389,38 @@ input/storage failure. Reuse `--attempt-id` for identical retry; changed assumpt
 inputs conflict. Existing `harns replay RUN_UUID --artifacts artifacts/research` needs
 only the report artifact and database metadata, without fetching original inputs.
 
+### Controlled disclosure studies
+
+New study → New disclosure reaction, CLI `analyze-disclosure-reaction`, and MCP
+`start_disclosure_reaction` use the same durable registration and execution service.
+Use a JSON request with these exact fields.
+
+| Field | Contract |
+|---|---|
+| `snapshot_ids` | Ordered stock, market index and two to six sector peer snapshot UUIDs. The index uses `index-points`, and the equity roles use `quote-per-share`. |
+| `disclosure_refs` | One to 64 retained KAP evidence references from a single issuer. Each reference contains `key`, `digest` and `size`. |
+| `issuer_evidence` | Optional array of `disclosure_id`, `issuer_ref`, offset-bearing `assumed_available_at`, and `manifest` artifact reference. Use `[]` for price-only analysis. |
+| `parameters` | Offset-bearing `as_of`, `assumptions`, and boolean `compare_issuer_periods`. The comparison flag requires issuer evidence. |
+| `descriptive` | Boolean. Strict requires `assumptions: null`. Descriptive requires `publication_timezone`, `full_close`, and `half_close`. |
+
+```sh
+uv run --locked harns analyze-disclosure-reaction --request selection.json \
+  --attempt-id SUBMISSION_UUID --output disclosure-reaction.html
+uv run --locked harns inspect-disclosure-reaction --run-id LIFECYCLE_UUID
+```
+
+The desktop imports rendered KAP financial HTML and catalogs verified evidence
+references. Paste an existing `import-disclosure` result or its `evidence` reference
+to add a CLI import to the desktop catalog. To attach issuer observations, paste the
+`import-issuer-metrics` manifest or its retained artifact reference. The underlying
+evidence and source attachments must be in the same workspace artifact store.
+
+The registered study always includes the 1, 5 and 20-session summary, including
+exclusion counts and separate stock/index/sector differences. Reports separate
+standalone-quarter EBITDA margin, independent leverage and issuer-reported leverage.
+Price and issuer availability limits remain visible in the report. Inspection verifies
+the replay against pinned artifacts and does not publish a new financial run.
+
 ### Optional issuer evidence
 
 Repeat this option to attach a saved `import-issuer-metrics` manifest to a selected

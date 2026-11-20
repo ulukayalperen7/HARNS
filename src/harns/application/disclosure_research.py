@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
@@ -14,7 +14,7 @@ from harns.analytics.disclosure import (
     summarize_disclosure_reactions,
 )
 from harns.application.disclosure_issuer import IssuerEvidenceBinding, assemble_issuer_evidence
-from harns.application.price_research import load_price_research
+from harns.application.price_research import PriceResearchInput, load_price_research
 from harns.application.research import CompletedRun, ResearchRepository
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
 from harns.data.kap import PARSER_VERSION, DisclosureEvidence, parse_kap_financial
@@ -57,7 +57,7 @@ def _wall_time(local: datetime, zone: ZoneInfo) -> datetime:
     return first
 
 
-def _disclosure(
+def read_disclosure_evidence(
     ref: ArtifactRef, artifacts: ArtifactStore
 ) -> tuple[DisclosureEvidence, ArtifactRef]:
     evidence = json.loads(artifacts.read(ref))
@@ -80,8 +80,18 @@ def _disclosure(
     return source, capture
 
 
-def run_disclosure_reaction(
-    attempt_id: UUID,
+@dataclass(frozen=True)
+class DisclosureResearchInput:
+    prices: tuple[PriceResearchInput, ...]
+    price_cutoff: date
+    closes: tuple[SessionClose, ...]
+    events: tuple[DisclosureEvent, ...]
+    disclosures: list[dict[str, object]]
+    attached: list[dict[str, object]]
+    blocked: tuple[str, ...]
+
+
+def prepare_disclosure_research(
     snapshot_ids: tuple[UUID, ...],
     evidence_refs: tuple[ArtifactRef, ...],
     config: DisclosureReactionConfig,
@@ -93,15 +103,14 @@ def run_disclosure_reaction(
     descriptive: bool = False,
     issuer_evidence: tuple[IssuerEvidenceBinding, ...] = (),
     compare_issuer_periods: bool = False,
-    include_summary: bool = False,
-) -> CompletedRun:
+) -> DisclosureResearchInput:
     if compare_issuer_periods and not issuer_evidence:
         raise ValueError("issuer period changes require issuer evidence bindings")
     if descriptive != (assumptions is not None):
         raise ValueError("descriptive mode and explicit clock assumptions must be paired")
     if not evidence_refs:
         raise ValueError("at least one disclosure evidence reference required")
-    sources = tuple((ref, *_disclosure(ref, artifacts)) for ref in evidence_refs)
+    sources = tuple((ref, *read_disclosure_evidence(ref, artifacts)) for ref in evidence_refs)
     if len({source.disclosure_id for _, source, _ in sources}) != len(sources):
         raise ValueError("duplicate disclosure evidence")
     if len({source.issuer_path for _, source, _ in sources}) != 1:
@@ -135,7 +144,6 @@ def run_disclosure_reaction(
         raise ValueError("select exactly the distinct configured stock, index and peer instruments")
     by_symbol = {item.symbol: item for item in snapshots}
     snapshots = tuple(by_symbol[symbol] for symbol in selected)
-    snapshot_ids = tuple(item.snapshot_id for item in snapshots)
     zone = ZoneInfo(calendar.timezone)
     assert calendar.coverage.end is not None
     if not (
@@ -210,9 +218,8 @@ def run_disclosure_reaction(
         for snapshot, item in zip(snapshots, metadata, strict=True)
     ):
         blocked.append("incompatible_stock_index_price_roles")
-    blocked = list(dict.fromkeys(blocked))
     events = []
-    disclosures = []
+    disclosures: list[dict[str, object]] = []
     for ref, source, capture in sources:
         assumed = assumed_disclosures[source.disclosure_id]
         events.append(
@@ -234,13 +241,80 @@ def run_disclosure_reaction(
                 "revision_status": source.revision_status,
             }
         )
+    return DisclosureResearchInput(
+        inputs,
+        price_cutoff,
+        closes,
+        tuple(events),
+        disclosures,
+        attached,
+        tuple(dict.fromkeys(blocked)),
+    )
+
+
+def run_disclosure_reaction(
+    attempt_id: UUID,
+    snapshot_ids: tuple[UUID, ...],
+    evidence_refs: tuple[ArtifactRef, ...],
+    config: DisclosureReactionConfig,
+    artifacts: ArtifactStore,
+    repository: ResearchRepository,
+    *,
+    calendar: MarketCalendar,
+    assumptions: ReactionAssumptions | None = None,
+    descriptive: bool = False,
+    issuer_evidence: tuple[IssuerEvidenceBinding, ...] = (),
+    compare_issuer_periods: bool = False,
+    include_summary: bool = False,
+) -> CompletedRun:
+    prepared = prepare_disclosure_research(
+        snapshot_ids,
+        evidence_refs,
+        config,
+        artifacts,
+        repository,
+        calendar=calendar,
+        assumptions=assumptions,
+        descriptive=descriptive,
+        issuer_evidence=issuer_evidence,
+        compare_issuer_periods=compare_issuer_periods,
+    )
+    return publish_prepared_disclosure_reaction(
+        attempt_id,
+        prepared,
+        config,
+        artifacts,
+        repository,
+        calendar=calendar,
+        assumptions=assumptions,
+        descriptive=descriptive,
+        compare_issuer_periods=compare_issuer_periods,
+        include_summary=include_summary,
+    )
+
+
+def publish_prepared_disclosure_reaction(
+    attempt_id: UUID,
+    prepared: DisclosureResearchInput,
+    config: DisclosureReactionConfig,
+    artifacts: ArtifactStore,
+    repository: ResearchRepository,
+    *,
+    calendar: MarketCalendar,
+    assumptions: ReactionAssumptions | None,
+    descriptive: bool,
+    compare_issuer_periods: bool,
+    include_summary: bool,
+) -> CompletedRun:
+    inputs, blocked = prepared.prices, prepared.blocked
+    snapshot_ids = tuple(item.snapshot.snapshot_id for item in inputs)
     stages = [
         "QUESTION_VALIDATED",
         "DISCLOSURES_LOADED",
         "SNAPSHOTS_LOADED",
         "DATA_QUALITY_CHECKED",
     ]
-    if issuer_evidence:
+    if prepared.attached:
         stages.insert(2, "ISSUER_EVIDENCE_CHECKED")
     if compare_issuer_periods:
         stages.insert(3, "ISSUER_PERIOD_CHANGES_CHECKED")
@@ -252,7 +326,7 @@ def run_disclosure_reaction(
         "fixed_peer_membership_and_classification_unverified",
         "no_fundamental_change_or_causal_earnings_assessment",
     ]
-    if issuer_evidence:
+    if prepared.attached:
         warnings.append("issuer_evidence_bindings_availability_and_definitions_unverified")
         warnings.append("issuer_evidence_does_not_establish_fundamental_change_or_causality")
     if not blocked:
@@ -261,8 +335,8 @@ def run_disclosure_reaction(
                 item.snapshot.symbol: {bar.session_date: bar.close for bar in item.bars}
                 for item in inputs
             },
-            closes,
-            tuple(events),
+            prepared.closes,
+            prepared.events,
             config,
             descriptive=descriptive,
         )
@@ -285,10 +359,10 @@ def run_disclosure_reaction(
         "mode": "descriptive_assumed_time_latest_vintage" if descriptive else "strict",
         "parameters": asdict(config),
         "snapshot_ids": list(map(str, snapshot_ids)),
-        "disclosures": disclosures,
+        "disclosures": prepared.disclosures,
         "assumptions": assumptions.to_dict() if assumptions is not None else None,
         "assumed_market_timezone": calendar.timezone if assumptions is not None else None,
-        "price_validation_through": price_cutoff,
+        "price_validation_through": prepared.price_cutoff,
         "calendar": {
             "calendar_id": calendar.calendar_id,
             "digest": calendar.digest,
@@ -323,9 +397,9 @@ def run_disclosure_reaction(
             "HUMAN_REVIEW": "not_implemented",
         },
     }
-    if issuer_evidence:
+    if prepared.attached:
         report["workflow_version"] = "2"
-        report["issuer_evidence"] = attached
+        report["issuer_evidence"] = prepared.attached
     if compare_issuer_periods:
         report["workflow_version"] = "3"
         report["issuer_period_changes_requested"] = True

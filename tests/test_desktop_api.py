@@ -1,7 +1,8 @@
 """The native bridge exercises stored research without network or server databases."""
 
 import json
-from dataclasses import replace
+from base64 import b64encode
+from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,8 @@ from harns.interfaces.desktop_api import DesktopAPI
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_research import SQLiteResearchStore
 from tests.test_acquisition import Simulator, setup
+from tests.test_disclosure_research import inputs as disclosure_inputs
+from tests.test_kap import document as kap_document
 from tests.test_technical_requests import config as technical_config
 from tests.test_weekday_research import inputs
 
@@ -29,6 +32,53 @@ def forbid_network_acquisition(monkeypatch: pytest.MonkeyPatch) -> None:
         raise AssertionError("unexpected market data acquisition")
 
     monkeypatch.setattr(desktop_api, "acquire_selected_price", forbidden)
+
+
+def test_disclosure_catalog_admits_retained_inputs_and_reopens_verified_report(
+    tmp_path: Path,
+) -> None:
+    _, memory, ids, refs, config, assumptions = disclosure_inputs(tmp_path / "artifacts")
+    api = DesktopAPI(tmp_path)
+    repository = SQLiteResearchStore(tmp_path / "harns.sqlite")
+    for identity in ids:
+        repository.publish(memory.get_snapshot(identity))
+    raw = b64encode(kap_document().replace(b"04.08.2026", b"07.01.2026")).decode()
+    invalid = api.import_disclosure_input({"disclosure_id": 999, "content_base64": raw})
+    assert invalid["ok"] is False
+    record = api.import_disclosure_input({"disclosure_id": 123, "content_base64": raw})["data"]
+    assert record["disclosure_id"] == 123
+    assert record["published_at"] is None
+    assert record["reported_local_time"].startswith("2026-01-07")
+    ref = {"ref": asdict(refs[0])}
+    registration = api.verify_disclosure_input(ref)
+    assert registration["ok"] and registration == api.verify_disclosure_input(ref)
+    assert len(DesktopAPI(tmp_path).get_disclosure_catalog()["data"]["records"]) == 2
+    request = {
+        "snapshot_ids": list(map(str, ids)),
+        "disclosure_refs": [ref["ref"]],
+        "issuer_evidence": [],
+        "parameters": {
+            "as_of": config.as_of.isoformat(),
+            "assumptions": assumptions.to_dict(),
+            "compare_issuer_periods": False,
+        },
+        "descriptive": True,
+    }
+    first = api.start_disclosure_reaction({"attempt_id": str(uuid4()), "request": request})
+    assert first["ok"], first
+    data = first["data"]
+    assert "Quarterly disclosure and price reaction" in data["report_html"]
+    assert "incomplete_horizon" in data["report_html"]
+    assert "Quarterly margin and leverage claims are unavailable" in data["report_html"]
+    run_id = data["view"]["run"]["run_id"]
+    reopened = DesktopAPI(tmp_path)
+    assert reopened.inspect_run(run_id)["data"]["report_html"] == data["report_html"]
+    assert reopened.get_disclosure_catalog()["data"]["bundles"][0]["request"] == request
+    assert reopened.get_workspace()["data"]["runs"][0]["kind"] == "disclosure-reaction"
+    (tmp_path / "artifacts" / data["view"]["source_run"]["report"]["key"]).unlink()
+    assert reopened.inspect_run(run_id)["ok"] is False
+    workspace = reopened.get_workspace()["data"]
+    assert workspace["studies"] == [] and len(workspace["snapshots"]) == 4
 
 
 def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
@@ -52,6 +102,11 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
         "start_weekday",
         "start_technical",
         "start_catchup",
+        "start_disclosure_reaction",
+        "get_disclosure_catalog",
+        "import_disclosure_input",
+        "verify_disclosure_input",
+        "retain_issuer_manifest",
         "get_chat_status",
         "get_client_config",
         "chat",
@@ -192,8 +247,9 @@ def patch_capture(monkeypatch: pytest.MonkeyPatch, *, rejected: bool = False) ->
             capture = super().fetch(*args, **kwargs)
             return replace(capture, payload=capture.payload.replace(b'"Open": 10', b'"Open": null'))
 
-    def acquisition(symbol: str, start: Any, end: Any, *, calendar: Any) -> Any:
+    def acquisition(symbol: str, start: Any, end: Any, *, index: bool, calendar: Any) -> Any:
         assert (symbol, start, end) == ("SYN.IS", request.start, request.end)
+        assert index is False
         calls.append(1)
         result = acquire(
             registry, request, (Prices() if rejected else Simulator(),), calendar=calendar
@@ -247,6 +303,19 @@ def test_invalid_capture_payload(tmp_path: Path, field: str, value: object) -> N
     payload: dict[str, object] = dict(capture_payload())
     payload[field] = value
     assert DesktopAPI(tmp_path).capture_prices(payload)["error"]["code"] == "invalid_request"
+
+
+def test_bist_100_uses_index_provider_role(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen = []
+
+    def unavailable(symbol: str, *args: Any, index: bool, **kwargs: Any) -> Any:
+        seen.append((symbol, index))
+        raise ProviderError("fixture unavailable")
+
+    monkeypatch.setattr(desktop_api, "acquire_selected_price", unavailable)
+    result = DesktopAPI(tmp_path).capture_prices(capture_payload() | {"symbol": "XU100.IS"})
+    assert result["error"]["code"] == "provider_error"
+    assert seen == [("XU100.IS", True)]
 
 
 def test_payload_bounds_and_non_json(tmp_path: Path) -> None:

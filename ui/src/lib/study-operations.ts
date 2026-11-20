@@ -1,7 +1,7 @@
 import type { ResearchReport, StudyOperationKind, StudyOperationOrigin, StudyOperationRequest, StudyOperationView } from "./desktop"
 
 export type StudySubmission = { submission_id: string; kind: StudyOperationKind; request: StudyOperationRequest; origin: StudyOperationOrigin | null; operation_id: string | null; attempt_id: string | null }
-export const studyOperationTitles: Record<StudyOperationKind, string> = { weekday: "Weekday", technical: "Technical", "catch-up": "Catch-up" }
+export const studyOperationTitles: Record<StudyOperationKind, string> = { weekday: "Weekday", technical: "Technical", "catch-up": "Catch-up", "disclosure-reaction": "Disclosure reaction" }
 export function operationSnapshotIds(request: StudyOperationRequest): string[] {
   return "snapshot_ids" in request ? request.snapshot_ids : [request.snapshot_id]
 }

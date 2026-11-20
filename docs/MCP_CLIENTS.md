@@ -18,8 +18,8 @@ coding-agent client has been exercised.
 
 ## Tool surface
 
-The server exposes `get_workspace`, `capture_prices`, `quarantine_prices`,
-`start_weekday`, `start_technical`, `start_catchup`, `review_scenario`, `inspect_run`,
+The server exposes `get_workspace`, `get_disclosure_catalog`, `capture_prices`, `quarantine_prices`,
+`start_weekday`, `start_technical`, `start_catchup`, `start_disclosure_reaction`, `review_scenario`, `inspect_run`,
 `get_measurement_catalog` and `get_measurement_summaries`. JSON schemas prohibit
 extra request fields, and all calls pass through
 the same strict DesktopAPI and application gates. Matching `attempt_id` and unchanged requests retain the
@@ -32,6 +32,13 @@ ordered `snapshot_ids`, explicit `descriptive`, and `parameters` containing
 and `reference` (`selected_group` or `other_peers`). It returns the verified
 lifecycle view and operation ID. The same attempt and unchanged inputs resume
 or reopen that operation. Source eligibility and candidate gates apply.
+
+`get_disclosure_catalog` reads retained KAP filing references and reusable study
+inputs. `start_disclosure_reaction` accepts an `attempt_id` and the exact
+[disclosure request](DETERMINISTIC_RESEARCH.md#controlled-disclosure-studies).
+It returns the verified lifecycle view and operation ID. Use the same attempt
+and unchanged selection to retry. File and issuer-manifest import are local desktop
+actions.
 
 Stdout carries protocol messages only. Provider diagnostics go to stderr. The official
 SDK owns transport framing and protocol negotiation; HARNS does not implement a custom

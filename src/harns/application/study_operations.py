@@ -1,13 +1,18 @@
 """Durable registration and explicit reconciliation of fixed study workflows."""
 
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID, uuid4, uuid5
 
-from harns.application import catchup_analysis
+from harns.application import catchup_analysis, disclosure_analysis
 from harns.application.catchup_requests import CatchUpRequest, prepare_catchup
+from harns.application.disclosure_requests import (
+    DisclosureReactionInput,
+    DisclosureReactionRequest,
+    prepare_disclosure_reaction,
+)
 from harns.application.lifecycle import TERMINAL, HarnessRun, LifecycleService
 from harns.application.operation_records import (
     FinancialReceiptLookup,
@@ -41,6 +46,15 @@ def _recipe(kind: str) -> StudyRecipe[Any]:
     if kind == "technical":
         return TECHNICAL_RECIPE
     raise ValueError("unsupported durable study kind")
+
+
+@dataclass(frozen=True)
+class _PinnedStudy:
+    configuration: dict[str, Any]
+    namespace: str
+    disclosure: tuple[DisclosureReactionRequest, DisclosureReactionInput, MarketCalendar] | None = (
+        None
+    )
 
 
 class StudyOperations:
@@ -104,6 +118,17 @@ class StudyOperations:
             return catchup_analysis.NAMESPACE, catchup_analysis.catchup_configuration(
                 parsed_catchup, inputs_catchup, self.calendar
             )
+        if kind == "disclosure-reaction":
+            disclosure = DisclosureReactionRequest.from_dict(request)
+            inputs_disclosure = prepare_disclosure_reaction(
+                disclosure, self.artifacts, self.research, calendar=self.calendar
+            )
+            return (
+                disclosure_analysis.NAMESPACE,
+                disclosure_analysis.disclosure_reaction_configuration(
+                    disclosure, inputs_disclosure, self.calendar
+                ),
+            )
         recipe = _recipe(kind)
         parsed = recipe.parse_request(request)
         snapshot = self.research.get_snapshot(parsed.snapshot_id)
@@ -121,39 +146,40 @@ class StudyOperations:
         inputs = recipe.prepare(parsed, self.artifacts, self.research, self.calendar)
         return recipe.namespace, study_configuration(recipe, parsed, inputs.snapshot, self.calendar)
 
-    def _pinned(
-        self, operation: StudyOperation, *, current: bool = False
-    ) -> tuple[dict[str, Any], str]:
+    def _pinned(self, operation: StudyOperation, *, current: bool = False) -> _PinnedStudy:
         envelope = require_fields(
             read_json(self._read(operation.configuration, 65536)), {"namespace", "study"}
         )
         namespace = require_string(envelope["namespace"])
         if not namespace or len(namespace) > 128:
             raise ValueError("operation namespace required")
-        catchup = operation.kind == "catch-up"
+        multiple_sources = operation.kind in {"catch-up", "disclosure-reaction"}
         config = require_fields(
             envelope["study"],
             {
                 "workflow",
                 "workflow_version",
                 "request",
-                "snapshots" if catchup else "snapshot",
+                "snapshots" if multiple_sources else "snapshot",
                 "calendar",
             },
         )
         if canonical_json(config["request"]).decode() != operation.request_json:
             raise ValueError("operation configuration request differs")
-        if catchup:
+        prepared_disclosure = None
+        if operation.kind == "catch-up":
             if namespace != catchup_analysis.NAMESPACE:
                 raise ValueError("operation namespace differs from the pinned catch-up recipe")
             _, _, pinned_calendar = catchup_analysis.read_catchup_configuration(
                 config, self.artifacts, self.research
             )
-            if current and (
-                pinned_calendar.calendar_id != self.calendar.calendar_id
-                or pinned_calendar.digest != self.calendar.digest
-            ):
-                raise ValueError("operation configuration requires its pinned recipe and calendar")
+        elif operation.kind == "disclosure-reaction":
+            if namespace != disclosure_analysis.NAMESPACE:
+                raise ValueError("operation namespace differs from the pinned disclosure recipe")
+            prepared_disclosure = disclosure_analysis.read_disclosure_reaction_configuration(
+                config, self.artifacts, self.research
+            )
+            pinned_calendar = prepared_disclosure[2]
         else:
             recipe = _recipe(operation.kind)
             if config["workflow"] != recipe.policy.name:
@@ -171,7 +197,13 @@ class StudyOperations:
                     raise ValueError(
                         "operation configuration requires its pinned recipe and calendar"
                     )
-        return config, namespace
+            return _PinnedStudy(config, namespace)
+        if current and (
+            pinned_calendar.calendar_id != self.calendar.calendar_id
+            or pinned_calendar.digest != self.calendar.digest
+        ):
+            raise ValueError("operation configuration requires its pinned recipe and calendar")
+        return _PinnedStudy(config, namespace, prepared_disclosure)
 
     def cancel(self, operation_id: UUID) -> OperationReceipt:
         receipt = self.operations.get(operation_id)
@@ -189,7 +221,7 @@ class StudyOperations:
         if receipt.signal is not None and receipt.signal.action == "cancel":
             raise ValueError("operation was cancelled before dispatch")
         operation = receipt.operation
-        self._pinned(operation, current=True)
+        pinned = self._pinned(operation, current=True)
 
         def dispatch() -> OperationReceipt:
             return self.operations.signal(
@@ -205,6 +237,17 @@ class StudyOperations:
             if self.inspect(operation_id)["status"] == "UNVERIFIED":
                 raise ValueError("retained operation could not be verified")
             return self.lifecycle.get(existing.run_id)
+        if pinned.disclosure is not None:
+            disclosure, inputs, calendar = pinned.disclosure
+            return disclosure_analysis.start_prepared_disclosure_reaction_analysis(
+                operation.attempt_id,
+                disclosure,
+                inputs,
+                self.artifacts,
+                self.research,
+                self.lifecycle,
+                calendar=calendar,
+            )
         request = read_json(operation.request_json.encode())
         if operation.kind == "catch-up":
             return catchup_analysis.start_catchup_analysis(
@@ -230,11 +273,21 @@ class StudyOperations:
         self,
         operation: StudyOperation,
         run: HarnessRun,
-        namespace: str,
-        config: dict[str, Any],
+        pinned: _PinnedStudy,
         receipt: CompletedRun,
     ) -> None:
-        attempt = uuid5(run.run_id, namespace + ":financial")
+        attempt = uuid5(run.run_id, pinned.namespace + ":financial")
+        if receipt.attempt_id != attempt:
+            raise ValueError("financial receipt differs from operation")
+        report = read_json(self._read(receipt.report, 16 * 1024 * 1024))
+        if not isinstance(report, dict) or report.get("snapshot_ids") != list(
+            map(str, receipt.snapshot_ids)
+        ):
+            raise ValueError("financial receipt report differs from operation")
+        if pinned.disclosure is not None:
+            disclosure_analysis.validate_disclosure_reaction_report(*pinned.disclosure, report)
+            return
+        config = pinned.configuration
         if operation.kind == "catch-up":
             catchup = CatchUpRequest.from_dict(config["request"])
             snapshot_ids = catchup.snapshot_ids
@@ -250,14 +303,9 @@ class StudyOperations:
                 "weekday": "weekday_pattern_event_study",
                 "technical": "technical_event_catalog_study",
             }[operation.kind]
-        if receipt.attempt_id != attempt or receipt.snapshot_ids != snapshot_ids:
-            raise ValueError("financial receipt differs from operation")
-        report = read_json(self._read(receipt.report, 16 * 1024 * 1024))
-        if not isinstance(report, dict):
-            raise ValueError("financial receipt report required")
         if (
             report.get("parameters") != parameters
-            or report.get("snapshot_ids") != list(map(str, snapshot_ids))
+            or receipt.snapshot_ids != snapshot_ids
             or report.get("mode") != ("descriptive_latest_vintage" if descriptive else "strict")
             or report.get("workflow") != workflow
             or operation.kind == "catch-up"
@@ -281,7 +329,8 @@ class StudyOperations:
             run = self.lifecycle.find_creation(operation.attempt_id)
             if run is not None:
                 result["run"] = run.to_dict()
-            config, namespace = self._pinned(operation)
+            pinned = self._pinned(operation)
+            config = pinned.configuration
             if run is not None:
                 run, _ = LifecycleService(self.artifacts, self.lifecycle).inspect(run.run_id)
                 result["run"] = run.to_dict()
@@ -295,11 +344,11 @@ class StudyOperations:
                 ):
                     raise ValueError("lifecycle differs from operation binding")
                 financial = self.receipts.find_run_attempt(
-                    uuid5(run.run_id, namespace + ":financial")
+                    uuid5(run.run_id, pinned.namespace + ":financial")
                 )
                 result["financial_receipt"] = None if financial is None else financial.to_dict()
                 if financial is not None:
-                    self._verify_financial(operation, run, namespace, config, financial)
+                    self._verify_financial(operation, run, pinned, financial)
                 if run.state == "HUMAN_REVIEW_PENDING" and financial is None:
                     raise ValueError("completed operation lacks its financial receipt")
                 result["status"] = (

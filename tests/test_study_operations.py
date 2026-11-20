@@ -1,7 +1,8 @@
 """Durable command recovery across publication and acknowledgement boundaries."""
 
+import json
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -10,20 +11,24 @@ from uuid import UUID, uuid4
 import pytest
 
 from harns.analytics.catchup import CatchUpConfig
-from harns.application import study_operations
+from harns.application import disclosure_research, study_operations
 from harns.application.catchup_requests import CatchUpRequest
+from harns.application.disclosure_analysis import inspect_disclosure_reaction_analysis
 from harns.application.lifecycle import LifecycleCommand, LifecycleService
 from harns.application.operation_records import OperationReceipt, OperationSignal, StudyOperation
 from harns.application.research import CompletedRun
+from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
 from harns.application.study_analysis import start_study_analysis
 from harns.application.study_operations import StudyOperations
 from harns.application.technical_requests import TechnicalRequest
 from harns.application.weekday_analysis import RECIPE as WEEKDAY_RECIPE
 from harns.application.weekday_requests import WeekdayRequest
 from harns.data.bist_calendar import bist_calendar
+from harns.data.kap import DisclosureEvidence
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_operations import SQLiteOperationStore
 from harns.storage.sqlite_research import SQLiteResearchStore
+from tests.test_disclosure_research import inputs as disclosure_inputs
 from tests.test_research import inputs as catchup_inputs
 from tests.test_scenario_recipes import RecipeMemory
 from tests.test_technical_requests import config as technical_config
@@ -80,6 +85,19 @@ def setup(
             CatchUpConfig(date(2026, 11, 1), date(2026, 11, 3), reference="selected_group"),
             descriptive=True,
         ).to_dict()
+    elif kind == "disclosure-reaction":
+        artifacts, research, ids, refs, config, assumptions = disclosure_inputs(tmp_path)
+        request = {
+            "snapshot_ids": list(map(str, ids)),
+            "disclosure_refs": [asdict(ref) for ref in refs],
+            "issuer_evidence": [],
+            "parameters": {
+                "as_of": config.as_of.isoformat(),
+                "assumptions": assumptions.to_dict(),
+                "compare_issuer_periods": False,
+            },
+            "descriptive": True,
+        }
     else:
         artifacts, research, snapshot, config = inputs(tmp_path)
         request = (
@@ -95,7 +113,7 @@ def setup(
     return service, operations, artifacts, research, lifecycle, request
 
 
-@pytest.mark.parametrize("kind", ["weekday", "catch-up"])
+@pytest.mark.parametrize("kind", ["weekday", "catch-up", "disclosure-reaction"])
 def test_registration_retry_lost_ack_and_cancel_before_dispatch_publish_no_study(
     tmp_path: Path, kind: str
 ) -> None:
@@ -109,8 +127,11 @@ def test_registration_retry_lost_ack_and_cancel_before_dispatch_publish_no_study
     assert not research.runs and not lifecycle.runs
     with pytest.raises(ValueError, match="conflict"):
         service.register(submission, kind, request, {**origin, "turn_id": str(uuid4())})
+    strict = {**request, "descriptive": False}
+    if kind == "disclosure-reaction":
+        strict["parameters"] = {**request["parameters"], "assumptions": None}
     with pytest.raises(ValueError, match="conflict"):
-        service.register(submission, kind, {**request, "descriptive": False}, origin)
+        service.register(submission, kind, strict, origin)
     service.cancel(record.operation_id)
     assert operations.get(record.operation_id).signal is not None
     assert service.inspect(record.operation_id)["status"] == "CANCELLED_BEFORE_DISPATCH"
@@ -147,7 +168,7 @@ def test_dispatch_crash_and_completion_before_response_reuse_server_attempt(
 
 
 @pytest.mark.parametrize("terminal", [False, True])
-@pytest.mark.parametrize("kind", ["weekday", "technical", "catch-up"])
+@pytest.mark.parametrize("kind", ["weekday", "technical", "catch-up", "disclosure-reaction"])
 def test_financial_publication_without_ack_is_visible_even_after_terminal_cancellation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, terminal: bool, kind: str
 ) -> None:
@@ -350,6 +371,91 @@ def test_catchup_wrong_financial_sources_keep_known_identity(
     assert result["status"] == "UNVERIFIED"
     assert result["run"]["run_id"] == str(run.run_id)
     assert result["financial_receipt"] == wrong.to_dict()
+
+
+def test_actual_sqlite_disclosure_reopens_and_binds_the_filing_refs(tmp_path: Path) -> None:
+    _, _, artifacts, fixtures, _, request = setup(tmp_path / "artifacts", "disclosure-reaction")
+    path = tmp_path / "harns.sqlite"
+    research = SQLiteResearchStore(path)
+    research.migrate()
+    for identity in request["snapshot_ids"]:
+        research.publish(fixtures.get_snapshot(UUID(identity)))
+
+    def reopen() -> StudyOperations:
+        repository = SQLiteResearchStore(path)
+        return StudyOperations(
+            SQLiteOperationStore(path),
+            artifacts,
+            repository,
+            SQLiteLifecycleStore(path),
+            repository,
+            calendar=bist_calendar(),
+        )
+
+    submission = uuid4()
+    operation = reopen().register(submission, "disclosure-reaction", request, None)
+    service = reopen()
+    assert service.register(submission, "disclosure-reaction", request, None) == operation
+    prepared = service.inspect(operation.operation_id)
+    assert prepared["status"] == "PREPARED"
+    assert prepared["run"] is None and prepared["financial_receipt"] is None
+    with pytest.raises(ValueError, match="conflict"):
+        changed = {**request, "disclosure_refs": [{"key": "a" * 64, "digest": "a" * 64, "size": 1}]}
+        service.register(submission, "disclosure-reaction", changed, None)
+    run = service.execute(operation.operation_id)
+    assert run.state == "HUMAN_REVIEW_PENDING"
+    assert run.creation_attempt == operation.attempt_id
+    before = service.lifecycle.history(run.run_id)
+    retained = reopen()
+    assert retained.execute(operation.operation_id) == run
+    assert retained.lifecycle.history(run.run_id) == before
+    status = retained.inspect(operation.operation_id)
+    assert status["status"] == "RETAINED"
+    assert status["financial_receipt"]["snapshot_ids"] == request["snapshot_ids"]
+
+
+def test_disclosure_receipt_with_different_filing_ref_is_unverified(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, _, artifacts, research, _, request = setup(tmp_path, "disclosure-reaction")
+    operation = service.register(uuid4(), "disclosure-reaction", request, None)
+    run = service.execute(operation.operation_id)
+    financial = next(iter(research.runs.values()))
+    report = json.loads(artifacts.read(financial.report))
+    report["disclosures"][0]["evidence"] = {"key": "a" * 64, "digest": "a" * 64, "size": 1}
+    wrong = replace(financial, report=artifacts.put(canonical_json(report)))
+    monkeypatch.setattr(service.receipts, "find_run_attempt", lambda _: wrong)
+    result = service.inspect(operation.operation_id)
+    assert result["status"] == "UNVERIFIED"
+    assert result["run"]["run_id"] == str(run.run_id)
+    assert result["financial_receipt"] == wrong.to_dict()
+
+
+def test_disclosure_dispatch_and_replay_each_prepare_filings_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, _, artifacts, research, lifecycle, request = setup(tmp_path, "disclosure-reaction")
+    operation = service.register(uuid4(), "disclosure-reaction", request, None)
+    reads: list[str] = []
+    read = disclosure_research.read_disclosure_evidence
+
+    def count(ref: ArtifactRef, store: ArtifactStore) -> tuple[DisclosureEvidence, ArtifactRef]:
+        reads.append(ref.digest)
+        return read(ref, store)
+
+    monkeypatch.setattr(disclosure_research, "read_disclosure_evidence", count)
+    expected = [ref["digest"] for ref in request["disclosure_refs"]]
+    run = service.execute(operation.operation_id)
+    assert reads == expected
+    reads.clear()
+    assert service.execute(operation.operation_id) == run
+    assert reads == expected
+    reads.clear()
+    view = inspect_disclosure_reaction_analysis(
+        run.run_id, artifacts, research, lifecycle, calendar=bist_calendar()
+    )
+    assert reads == expected
+    assert view["verification_scope"] == "reproduced_disclosure_reaction_and_lifecycle"
 
 
 @pytest.mark.parametrize("kind", ["weekday", "technical"])

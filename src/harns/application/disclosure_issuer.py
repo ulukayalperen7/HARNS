@@ -80,12 +80,26 @@ def assemble_issuer_evidence(
                 "report": None if reason else report,
             }
         )
-        if compare_periods:
-            attached[-1]["period_changes"] = None
-            if reason is None:
-                publication = publish_issuer_changes(binding.manifest, artifacts, descriptive=True)
-                attached[-1]["period_changes"] = {
-                    "publication": asdict(publication),
-                    "report": json.loads(artifacts.read(publication.report)),
-                }
-    return attached
+    return add_issuer_period_changes(attached, bindings, artifacts) if compare_periods else attached
+
+
+def add_issuer_period_changes(
+    attached: list[dict[str, object]],
+    bindings: tuple[IssuerEvidenceBinding, ...],
+    artifacts: ArtifactStore,
+) -> list[dict[str, object]]:
+    compared = []
+    for item, binding in zip(
+        attached, sorted(bindings, key=lambda item: item.disclosure_id), strict=True
+    ):
+        if item["disclosure_id"] != binding.disclosure_id:
+            raise ValueError("issuer evidence differs from the selected binding")
+        changes = None
+        if item["exclusion_reason"] is None:
+            publication = publish_issuer_changes(binding.manifest, artifacts, descriptive=True)
+            changes = {
+                "publication": asdict(publication),
+                "report": json.loads(artifacts.read(publication.report)),
+            }
+        compared.append({**item, "period_changes": changes})
+    return compared
