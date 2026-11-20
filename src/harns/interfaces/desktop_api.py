@@ -42,7 +42,11 @@ from harns.application.issuer_transcription import load_issuer_transcription
 from harns.application.lifecycle import LifecycleEvent, LifecycleService
 from harns.application.local_chat import LocalChat
 from harns.application.local_model_install import LocalModelError
-from harns.application.local_runtime import ManagedLocalModel
+from harns.application.local_runtime import (
+    ManagedLocalModel,
+    interpretation_model_profile,
+    run_interpretation_model,
+)
 from harns.application.price_demo import acquire_selected_price
 from harns.application.quarantine import quarantine_snapshot
 from harns.application.research import CompletedRun
@@ -69,6 +73,7 @@ from harns.application.scenario_recipes import (
 from harns.application.scenario_sources import read_scenario_source
 from harns.application.snapshots import ArtifactRef, canonical_json, publish_acquisition
 from harns.application.study_evidence import ClaimVerificationError, StudyEvidence
+from harns.application.study_interpretation import StudyInterpretation
 from harns.application.study_operations import StudyOperations
 from harns.application.technical_analysis import (
     inspect_technical_analysis,
@@ -102,6 +107,7 @@ from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_operations import SQLiteOperationStore
 from harns.storage.sqlite_research import SQLiteResearchStore
 from harns.storage.sqlite_study_evidence import SQLiteStudyEvidence
+from harns.storage.sqlite_study_interpretations import SQLiteStudyInterpretations
 from harns.storage.sqlite_workspace import (
     ASSET_SNAPSHOT_LIMIT,
     WORKSPACE_RUN_LIMIT,
@@ -225,6 +231,14 @@ class DesktopAPI:
             SQLiteStudyEvidence(database),
             lambda run_id: self._verified_view(run_id)[0],
         )
+        self._study_interpretation = StudyInterpretation(
+            self._study_evidence,
+            self._artifacts,
+            SQLiteStudyInterpretations(database),
+            interpretation_model_profile(),
+            run_interpretation_model,
+        )
+        self._interpretation_lock = Lock()
         self._capture_lock = Lock()
         self._mcp_command = mcp_command
         self._model_connected = False
@@ -884,6 +898,34 @@ class DesktopAPI:
                 "ok": True,
                 "data": self._study_evidence.verify(_uuid(request["run_id"]), request["proposal"]),
             }
+        except Exception as error:
+            return _error(error)
+
+    def get_study_interpretation(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            request = require_fields(payload, {"run_id"})
+            return {"ok": True, "data": self._study_interpretation.latest(_uuid(request["run_id"]))}
+        except Exception as error:
+            return _error(error)
+
+    def start_study_interpretation(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            request = require_fields(payload, {"run_id", "attempt_id"})
+            run_id, attempt_id = _uuid(request["run_id"]), _uuid(request["attempt_id"])
+            if not self._interpretation_lock.acquire(blocking=False):
+                return {
+                    "ok": False,
+                    "error": {
+                        "code": "interpretation_in_progress",
+                        "message": "A local interpretation is running. Refresh its status shortly.",
+                    },
+                }
+            try:
+                return {"ok": True, "data": self._study_interpretation.start(run_id, attempt_id)}
+            finally:
+                self._interpretation_lock.release()
         except Exception as error:
             return _error(error)
 

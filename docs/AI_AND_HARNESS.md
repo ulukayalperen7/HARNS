@@ -321,12 +321,16 @@ and lifecycle history retain their identities.
 
 ### Local FX-stock interpretation and replay
 
-The local CLI accepts an explicitly committed descriptive FX-stock bundle. It
-starts an isolated Apple Silicon MLX process and supplies the approved measurements
+The local CLI and desktop History accept an explicitly committed descriptive FX-stock
+bundle. HARNS starts an isolated Apple Silicon MLX process and supplies the approved measurements
 and required caveat indexes. The worker loads a private copy of the pinned model
 files after HARNS checks every copied file. It checks the recorded Python and
 MLX-LM versions and runs with offline settings and a fixed prompt, schema and
 generation profile.
+
+In History, open the run and commit its study evidence. **Generate local interpretation**
+starts a model attempt. The evidence panel shows the latest attempt and its saved
+outcome across app restarts. **Refresh status** checks that record without inference.
 
 ```sh
 uv run --locked harns interpret-study-evidence --run-id LIFECYCLE_UUID --attempt-id ATTEMPT_UUID

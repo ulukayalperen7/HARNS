@@ -85,6 +85,8 @@ own tool catalog.
 | `commit_study_evidence(payload)` | Exact lifecycle `run_id`; save the registered evidence for a reproduced descriptive FX-stock report. |
 | `get_study_evidence(payload)` | Exact lifecycle `run_id`; verify the saved evidence and its source, or return null when no evidence has been saved. |
 | `verify_study_claims(payload)` | Exact lifecycle `run_id` and bounded `proposal`; verify typed statements against saved evidence. |
+| `get_study_interpretation(payload)` | Exact lifecycle `run_id`. Recheck and display the latest saved interpretation attempt without inference, or return null. |
+| `start_study_interpretation(payload)` | Exact lifecycle `run_id` and `attempt_id`. Run the local model over committed FX-stock evidence and retain the checked outcome. An existing attempt replays. |
 | `start_weekday(payload)` | Exactly `attempt_id`, strict `request`; delegates controlled origination and returns verified view, report HTML and lifecycle events. |
 | `review_scenario(payload)` | Exactly `attempt_id`, `source_run_id`, `kind`, exact `as_of`, boolean `descriptive`; delegates registered retained-scenario control. |
 | `inspect_run(run_id)` | UUID of a supported lifecycle; verifies the result and actual lifecycle events without publication. |
@@ -94,7 +96,7 @@ own tool catalog.
 | `list_study_operations(payload)` | Exact offset/limit, at most50 records per metadata page, with next_offset. |
 | `cancel_study_operation(payload)` | Exact operation_id; cancels only before dispatch, never cancels dispatched financial work. |
 
-Metadata requests are bounded to 64 KiB of JSON with strict keys/types and nonzero UUIDs. Local file imports have individual file size limits. Responses use `ok/data` or sanitized `ok:false/error` envelopes. Service attributes stay private. No arbitrary SQL, shell, paths, roles, policy changes or general method dispatch are exposed. Financial methods do not invoke a model; the separate chat methods own bounded local inference. Matching attempts preserve retry semantics; changed inputs conflict. Inspection retains unsupported-state and integrity failures rather than manufacturing a successful result.
+Metadata requests are bounded to 64 KiB of JSON with strict keys/types and nonzero UUIDs. Local file imports have individual file size limits. Responses use `ok/data` or sanitized `ok:false/error` envelopes. Service attributes stay private. No arbitrary SQL, shell, paths, roles, policy changes or general method dispatch are exposed. Bounded local inference is available through chat and the separate study interpretation action. Matching attempts preserve retry semantics; changed inputs conflict. Inspection retains unsupported-state and integrity failures rather than manufacturing a successful result.
 
 See [weekday requests](WEEKDAY_ANALYSIS.md), [technical requests](TECHNICAL_ANALYSIS.md), [scenario recipes](SCENARIO_RECIPES.md), [workflow control](WORKFLOW_CONTROL.md) and [accepted desktop boundary](adr/0008-local-first-monorepo.md) for the authoritative financial and lifecycle contracts.
 

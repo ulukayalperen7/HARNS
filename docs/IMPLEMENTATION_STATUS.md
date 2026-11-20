@@ -76,10 +76,10 @@ Chat, Sources, New study, History and Settings share the same workspace.
 Local chat uses runtime SSE, incremental native-bridge delivery, Stop and completed-only model history. Actual MLX streaming and cancellation are verified; model claims remain unverified.
 History commits and reopens typed supporting and contradicting FX-stock measurements.
 The [structured claim verifier](AI_AND_HARNESS.md) checks exact values, provenance and
-required caveats against that saved evidence. The CLI generates bounded descriptive
-FX-stock interpretations through an isolated MLX worker and replays their recorded
-outcomes without inference. Free-form publication, other evidence policies, desktop
-interpretation and authenticated human review remain open.
+required caveats against that saved evidence. The CLI and History generate bounded descriptive
+FX-stock interpretations through an isolated MLX worker and replay their recorded
+outcomes without inference. Free-form publication, other evidence policies and
+authenticated human review remain open.
 
 ## Capability status
 
@@ -95,13 +95,13 @@ remaining source/model gates; it is not a second task-completion checklist.
 | 4 | Scenario completion | Stored indicators, exact frozen course peers and complete22-family causal technical catalogue implemented; historical identity bindings, integrated fundamentals/macro and four complete reports pending |
 | 5 | Statistical evaluation | Wilson/Holm primitives, technical IS/OOS censoring/nominal bounds/nonoverlap sensitivity, catch-up chronology, reproduced strategy Newey–West diagnostics and prior index trend/volatility groups implemented; other scenario inference and full market-regime validation pending |
 | 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer B, temporal C, macro D, buy-and-hold, A/index, reproduced-ledger diagnostics and fixed-capital sleeve aggregation implemented; actual C/D evidence remains blocked, E, shared portfolio risk rules and full market-regime validation pending |
-| 7 | Harness and MCP | In-process pinned tools, context admission audit, transactional lifecycle journal, five retained-scenario reviews and controlled FX-stock, disclosure reaction, catch-up, weekday and technical origination implemented. Scoped local conversational analysis and stdio MCP are available. The CLI records and replays verified structured FX-stock interpretations. Authenticated permissions and free-form AI publication remain open. |
+| 7 | Harness and MCP | In-process pinned tools, context admission audit, transactional lifecycle journal, five retained-scenario reviews and controlled FX-stock, disclosure reaction, catch-up, weekday and technical origination implemented. Scoped local conversational analysis and stdio MCP are available. The CLI and desktop History record and replay verified structured FX-stock interpretations. Authenticated permissions and free-form AI publication remain open. |
 | 8 | Review and memory | Pending: append-only human review/events and temporal/episodic/procedural evidence with replay |
 | 9 | Local LLM data/evaluation | Pending: document/time-aware splits, held-out permutations, numerical/tool/rule metrics, unchanged base-model baseline |
 | 10 | Local fine-tuning | Isolated local MLX inference runtime and pinned base weights installed; training data, measured LoRA pilot and base-versus-tuned results pending |
 | 11 | End-to-end experiments | Pending: separate strategy/model/harness comparisons, offline integration and unseen-question checks |
 | 12 | Delivery | Source-pinned four-scenario/performance stored views, coverage diagnostics and packaged data dictionary implemented; full source coverage/complete scenario claims, technical report, live demo and submission remain pending |
-| 13 | Desktop application | Bounded native bridge, weekday UI, controlled multi-source and disclosure origination, and retained FX-stock evidence in History verified. Frozen macOS arm64 DMG integrity and mounted empty-workspace startup verified. Signing, notarization, other-platform builds and verified AI explanation publication remain open. |
+| 13 | Desktop application | Bounded native bridge, weekday UI, controlled multi-source and disclosure origination, and retained FX-stock evidence and structured interpretation in History. Frozen macOS arm64 DMG integrity and mounted empty-workspace startup verified. Signing, notarization, other-platform builds and free-form AI explanation publication remain open. |
 
 ## Source and completion gates
 
