@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 import psycopg
 import pytest
 
+from harns.application import local_chat
 from harns.application.acquisition import acquire
 from harns.application.lifecycle import HarnessPolicy, HarnessRun
 from harns.application.technical_requests import TechnicalRequest
@@ -19,9 +20,16 @@ from harns.interfaces import desktop_api
 from harns.interfaces.desktop_api import DesktopAPI
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_research import SQLiteResearchStore
+from tests import test_local_chat, test_local_chat_streaming
 from tests.test_acquisition import Simulator, setup
+from tests.test_local_chat import response
+from tests.test_local_chat_streaming import chunk
 from tests.test_technical_requests import config as technical_config
 from tests.test_weekday_research import inputs
+
+# Reuse the real loopback chat fixtures without redefining them here.
+server = test_local_chat.server
+stream_server = test_local_chat_streaming.stream_server
 
 
 @pytest.fixture(autouse=True)
@@ -696,3 +704,258 @@ def test_native_chat_stream_drains_completed_result_without_research_writes(
 )
 def test_native_stream_rejects_invalid_start(tmp_path: Path, payload: object) -> None:
     assert DesktopAPI(tmp_path).start_chat_stream(payload)["ok"] is False
+
+
+def chat_request(snapshot_ids: list[str], run_ids: list[str]) -> dict[str, Any]:
+    return {
+        "runtime": "mlx",
+        "model": "local-model",
+        "messages": [{"role": "user", "content": "What are this run's limitations?"}],
+        "context": {"snapshot_ids": snapshot_ids, "run_ids": run_ids},
+    }
+
+
+def context_records(body: dict[str, Any]) -> dict[str, Any]:
+    records: dict[str, Any] = json.loads(body["messages"][1]["content"].split("\n", 1)[1])
+    return records
+
+
+def test_chat_context_resolves_actual_records_with_pinned_interval_and_cutoff(
+    tmp_path: Path, server: tuple[list[object], list[object]]
+) -> None:
+    payload = weekday_payload(tmp_path)
+    api = DesktopAPI(tmp_path)
+    started = api.start_weekday(payload)
+    assert started["ok"], started
+    view = started["data"]["view"]
+    run_id = view["run"]["run_id"]
+    snapshot_id = payload["request"]["snapshot_id"]
+    server[0].extend(
+        [{"data": [{"id": "local-model"}]}, response("Discussed its limitations")]
+    )
+    answer = api.chat(chat_request([snapshot_id], [run_id]))
+    assert answer["ok"], answer
+    data = answer["data"]
+    assert data["message"] == "Discussed its limitations"
+    assert data["context"] == {"snapshot_ids": [snapshot_id], "run_ids": [run_id]}
+    assert data["cited_run_ids"] == [run_id]
+    assert data["tool_calls"] == []
+    body: Any = server[1][1]
+    assert [message["role"] for message in body["messages"]] == ["system", "user", "user"]
+    assert body["messages"][0] == {"role": "system", "content": local_chat._SYSTEM}
+    records = context_records(body)
+    snapshot_entry = records["snapshots"][0]
+    assert snapshot_entry["snapshot_id"] == snapshot_id
+    assert snapshot_entry["status"] == "resolved"
+    assert snapshot_entry["record"] == api.get_workspace()["data"]["snapshots"][0]
+    assert snapshot_entry["record"]["start"] == "2026-01-02"
+    assert snapshot_entry["record"]["end_exclusive"] == "2026-01-24"
+    assert snapshot_entry["record"]["row_count"] > 0
+    run_entry = records["runs"][0]
+    assert run_entry["run_id"] == run_id
+    assert run_entry["status"] == "resolved"
+    assert run_entry["record"]["run"]["run_id"] == run_id
+    assert run_entry["record"]["request"] == view["request"]
+    assert run_entry["record"]["request"]["parameters"]["as_of"] == "2026-01-23"
+    summaries = view["result"]["measurements"]["summaries"]
+    assert run_entry["record"]["summary_count"] == len(summaries)
+
+
+def test_chat_context_resolves_records_beyond_the_workspace_preview(
+    tmp_path: Path, server: tuple[list[object], list[object]]
+) -> None:
+    _, memory, source, _ = inputs(tmp_path / "artifacts")
+    api = DesktopAPI(tmp_path)
+    repository = SQLiteResearchStore(tmp_path / "harns.sqlite")
+    repository.migrate()
+    now = datetime.now(UTC)
+    oldest = str(source.snapshot_id)
+    for record in memory.records.values():
+        repository.publish(record)
+    for number in range(11):
+        details = json.loads(source.details_json) | {
+            "fetched_at": (now + timedelta(seconds=number + 1)).isoformat()
+        }
+        repository.publish(
+            replace(
+                source,
+                snapshot_id=uuid4(),
+                attempt_id=uuid4(),
+                details_json=json.dumps(details),
+            )
+        )
+    started = api.start_weekday(weekday_payload(tmp_path))
+    assert started["ok"], started
+    run_id = started["data"]["view"]["run"]["run_id"]
+    lifecycle = SQLiteLifecycleStore(tmp_path / "harns.sqlite")
+    run_now = datetime.now(UTC)
+    for number in range(11):
+        lifecycle.create(
+            HarnessRun(
+                uuid4(),
+                uuid4(),
+                source.capture,
+                HarnessPolicy("weekday_analysis", "1", True, False),
+                run_now + timedelta(seconds=number + 1),
+            )
+        )
+    preview: Any = api._chat_tool("get_workspace", {})
+    assert oldest not in [item["snapshot_id"] for item in preview["snapshots"]]
+    assert run_id not in [item["run_id"] for item in preview["runs"]]
+    server[0].extend([{"data": [{"id": "local-model"}]}, response("Discussed")])
+    answer = api.chat(chat_request([oldest], [run_id]))
+    assert answer["ok"], answer
+    records = context_records(server[1][1])  # type: ignore[arg-type]
+    assert records["snapshots"][0]["status"] == "resolved"
+    assert records["snapshots"][0]["record"]["symbol"] == source.symbol
+    assert records["runs"][0]["status"] == "resolved"
+    assert records["runs"][0]["record"]["run"]["run_id"] == run_id
+    assert answer["data"]["cited_run_ids"] == [run_id]
+
+
+def test_chat_context_reports_missing_and_corrupt_selections_explicitly(
+    tmp_path: Path, server: tuple[list[object], list[object]]
+) -> None:
+    _, memory, source, _ = inputs(tmp_path / "artifacts")
+    api = DesktopAPI(tmp_path)
+    repository = SQLiteResearchStore(tmp_path / "harns.sqlite")
+    repository.migrate()
+    corrupt = replace(
+        source, snapshot_id=uuid4(), attempt_id=uuid4(), details_json="{broken json"
+    )
+    repository.publish(corrupt)
+    lifecycle = SQLiteLifecycleStore(tmp_path / "harns.sqlite")
+    unsupported = HarnessRun(
+        uuid4(),
+        uuid4(),
+        source.capture,
+        HarnessPolicy("shell", "1", True, False),
+        datetime.now(UTC),
+    )
+    lifecycle.create(unsupported)
+    missing_snapshot, missing_run = str(uuid4()), str(uuid4())
+    server[0].extend([{"data": [{"id": "local-model"}]}, response("Explained the gaps")])
+    answer = api.chat(
+        chat_request(
+            [missing_snapshot, str(corrupt.snapshot_id)],
+            [missing_run, str(unsupported.run_id)],
+        )
+    )
+    assert answer["ok"], answer
+    data = answer["data"]
+    assert data["cited_run_ids"] == []
+    assert data["context"] == {
+        "snapshot_ids": [missing_snapshot, str(corrupt.snapshot_id)],
+        "run_ids": [missing_run, str(unsupported.run_id)],
+    }
+    records = context_records(server[1][1])  # type: ignore[arg-type]
+    assert records["snapshots"][0]["status"] == "missing"
+    assert records["snapshots"][1]["status"] == "unverified"
+    assert records["snapshots"][1]["code"] == "invalid_request"
+    assert records["runs"][0]["status"] == "missing"
+    assert records["runs"][1]["status"] == "unverified"
+    assert records["runs"][1]["code"] == "invalid_request"
+
+
+def test_rejected_snapshot_is_discussable_without_study_eligibility(
+    tmp_path: Path, server: tuple[list[object], list[object]]
+) -> None:
+    from tests.test_quarantine import parent_snapshot
+
+    _, memory, rejected = parent_snapshot(tmp_path / "artifacts")
+    api = DesktopAPI(tmp_path)
+    repository = SQLiteResearchStore(tmp_path / "harns.sqlite")
+    repository.migrate()
+    for record in memory.records.values():
+        repository.publish(record)
+    server[0].extend([{"data": [{"id": "local-model"}]}, response("Diagnostics only")])
+    answer = api.chat(chat_request([str(rejected.snapshot_id)], []))
+    assert answer["ok"], answer
+    records = context_records(server[1][1])  # type: ignore[arg-type]
+    entry = records["snapshots"][0]
+    assert entry["status"] == "resolved"
+    assert entry["record"]["rejected"] is True
+    assert entry["study_eligibility"] == "rejected_snapshot_diagnostics_only"
+    body: Any = server[1][1]
+    label = body["messages"][1]["content"].split("\n", 1)[0]
+    assert "Rejected snapshots are diagnostics only" in label
+
+
+@pytest.mark.parametrize(
+    "context",
+    [
+        None,
+        {},
+        {"snapshot_ids": []},
+        {"snapshot_ids": [], "run_ids": [], "text": "client summary"},
+        {"snapshot_ids": [], "run_ids": [], "role": "system"},
+        {"snapshot_ids": [], "run_ids": [], "paths": ["/private/secret"]},
+        {"snapshot_ids": "all", "run_ids": []},
+        {"snapshot_ids": [42], "run_ids": []},
+        {"snapshot_ids": ["not-a-uuid"], "run_ids": []},
+        {"snapshot_ids": ["00000000-0000-0000-0000-000000000000"], "run_ids": []},
+        {"snapshot_ids": [str(uuid4())] * 2, "run_ids": []},
+        {"snapshot_ids": [str(uuid4()) for _ in range(3)], "run_ids": [str(uuid4()), str(uuid4())]},
+    ],
+)
+def test_bridge_rejects_malformed_selected_evidence(
+    tmp_path: Path, context: object
+) -> None:
+    request = {
+        "runtime": "mlx",
+        "model": "local-model",
+        "messages": [{"role": "user", "content": "Discuss the evidence."}],
+        "context": context,
+    }
+    assert DesktopAPI(tmp_path).chat(request)["error"]["code"] == "invalid_request"
+
+
+def test_bridge_rejects_reference_repeated_across_selection(tmp_path: Path) -> None:
+    shared = str(uuid4())
+    request = {
+        "runtime": "mlx",
+        "model": "local-model",
+        "messages": [{"role": "user", "content": "Discuss the evidence."}],
+        "context": {"snapshot_ids": [shared], "run_ids": [shared]},
+    }
+    assert DesktopAPI(tmp_path).chat(request)["error"]["code"] == "invalid_request"
+
+
+def test_streamed_chat_context_drains_with_frozen_selection(
+    tmp_path: Path, stream_server: dict[str, Any]
+) -> None:
+    from threading import Event
+    from time import monotonic
+
+    payload = weekday_payload(tmp_path)
+    api = DesktopAPI(tmp_path)
+    started = api.start_weekday(payload)
+    assert started["ok"], started
+    run_id = started["data"]["view"]["run"]["run_id"]
+    snapshot_id = payload["request"]["snapshot_id"]
+    stream_server["streams"] = [[chunk({"content": "Streamed"}, "stop"), b"data: [DONE]\n\n"]]
+    identity = str(uuid4())
+    assert api.start_chat_stream(
+        {"stream_id": identity, "request": chat_request([snapshot_id], [run_id])}
+    ) == {"ok": True, "data": {"stream_id": identity}}
+    events: list[dict[str, Any]] = []
+    deadline = monotonic() + 5
+    try:
+        while monotonic() < deadline:
+            result = api.read_chat_stream({"stream_id": identity})
+            assert result["ok"]
+            events.extend(result["data"]["events"])
+            if not result["data"]["active"]:
+                break
+            Event().wait(0.005)
+    finally:
+        api._chat_sessions.close()
+    assert events[-1]["type"] == "done"
+    result = events[-1]["result"]
+    assert result["context"] == {"snapshot_ids": [snapshot_id], "run_ids": [run_id]}
+    assert result["cited_run_ids"] == [run_id]
+    body = stream_server["bodies"][0]
+    assert [message["role"] for message in body["messages"]] == ["system", "user", "user"]
+    records = context_records(body)
+    assert records["snapshots"][0]["status"] == "resolved"
+    assert records["runs"][0]["record"]["run"]["run_id"] == run_id
