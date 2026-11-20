@@ -156,6 +156,13 @@ fieldset:disabled { opacity: .65; }
 .retained-study-interpretation p[role="status"] { color: var(--muted-foreground); font-size: 11px; }
 .retained-study-interpretation .interpretation-summary { margin-bottom: 4px; color: var(--foreground); font-size: 13px; }
 .interpretation-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.study-review-panel { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--border); }
+.study-review-entry { margin: 8px 0; display: grid; gap: 4px; font-size: 12px; }
+.study-review-entry p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.study-review-entry small { color: var(--muted-foreground); font-size: 11px; }
+.study-review-panel form { display: grid; gap: 8px; justify-items: start; margin-top: 12px; }
+.study-review-panel form label { display: grid; gap: 4px; width: min(100%, 420px); font-size: 11px; }
+.study-review-panel textarea { min-width: 0; padding: 8px; border: 1px solid var(--border); background: var(--background); color: var(--foreground); resize: vertical; }
 .source-id { display: block; margin-top: 3px; color: var(--muted-foreground); font-family: var(--font-mono); font-size: 9px; overflow-wrap: anywhere; }
 .inspector { min-width: 0; margin-top: 16px; scroll-margin-top: 16px; }
 .inspector dl, .detail-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 20px; }

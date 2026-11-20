@@ -40,8 +40,16 @@ def main(argv: list[str] | None = None) -> int:
     workspace = workspace_path(args.workspace)
     from harns.interfaces.desktop_api import DesktopAPI
 
+    authenticate = None
+    if sys.platform == "darwin" and not args.check and not args.mcp:
+        from review_auth import authenticate_review
+
+        authenticate = authenticate_review
     mcp_command = (sys.executable,) if getattr(sys, "frozen", False) else (sys.executable, str(Path(__file__).resolve()))
-    api = DesktopAPI(workspace, mcp_command=(*mcp_command, "--mcp", "--workspace", str(workspace)))
+    api = DesktopAPI(
+        workspace, mcp_command=(*mcp_command, "--mcp", "--workspace", str(workspace)),
+        authenticate_review=authenticate,
+    )
     if args.mcp:
         from mcp_server import run_server
 

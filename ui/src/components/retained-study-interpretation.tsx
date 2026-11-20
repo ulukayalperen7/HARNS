@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { StudyReviewPanel } from "@/components/study-review-panel"
 import { desktopError, getDesktopBridge, unwrapDesktop, type StoredStudyInterpretation } from "@/lib/desktop"
 
 type State = {
@@ -92,5 +93,8 @@ export function RetainedStudyInterpretation({ runId, bundleId }: { runId: string
         </dd></div>}
       </dl>
     </details>}
+    {entry && getDesktopBridge()?.get_study_reviews && <StudyReviewPanel
+      key={entry.attempt_id} runId={runId} attemptId={entry.state === "verified" ? entry.attempt_id : null}
+    />}
   </section>
 }

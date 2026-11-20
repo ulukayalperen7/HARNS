@@ -87,6 +87,8 @@ own tool catalog.
 | `verify_study_claims(payload)` | Exact lifecycle `run_id` and bounded `proposal`; verify typed statements against saved evidence. |
 | `get_study_interpretation(payload)` | Exact lifecycle `run_id`. Recheck and display the latest saved interpretation attempt without inference, or return null. |
 | `start_study_interpretation(payload)` | Exact lifecycle `run_id` and `attempt_id`. Run the local model over committed FX-stock evidence and retain the checked outcome. An existing attempt replays. |
+| `get_study_reviews(payload)` | Exact lifecycle `run_id`. Read up to 20 newest review records and availability of the native review action. |
+| `record_study_review(payload)` | Exact lifecycle, interpretation attempt, review and previous-review identities, disposition and note. The native macOS launcher supplies device authentication. Accepted records append independently of the research lifecycle. |
 | `start_weekday(payload)` | Exactly `attempt_id`, strict `request`; delegates controlled origination and returns verified view, report HTML and lifecycle events. |
 | `review_scenario(payload)` | Exactly `attempt_id`, `source_run_id`, `kind`, exact `as_of`, boolean `descriptive`; delegates registered retained-scenario control. |
 | `inspect_run(run_id)` | UUID of a supported lifecycle; verifies the result and actual lifecycle events without publication. |
