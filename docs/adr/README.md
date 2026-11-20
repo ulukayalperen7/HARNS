@@ -23,6 +23,7 @@ Supported statuses are **Proposed**, **Accepted**, **Superseded**, and **Rejecte
 | [0004](0004-separate-scenarios-strategies-and-historical-evaluation.md) | Separate scenarios, strategies and historical evaluation | Accepted |
 | [0005](0005-harns-owned-harness-and-controlled-ai-boundary.md) | HARNS-owned harness and controlled AI boundary, including external MCP | Accepted |
 | [0006](0006-immutable-research-history-and-explicit-replay.md) | Immutable research history and explicit replay | Accepted |
+| [0007](0007-local-desktop-workspaces.md) | Device-local SQLite desktop workspaces and the Python/UI boundary | Accepted |
 
 **ADR 0003 note:** The existing filename was retained to preserve links. Its content was revised during pre-implementation planning from the original local SQLite decision to the shared-storage architecture. The ADR itself records the prior decision and the reason for the revision. **Supabase is a preferred candidate, not an operationally verified or mandatory dependency.** PostgreSQL/private-storage setup, quotas, security configuration and recovery tests remain implementation work.
 

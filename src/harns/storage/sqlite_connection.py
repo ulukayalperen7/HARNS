@@ -1,0 +1,104 @@
+"""Short file-local SQLite transactions and checksum-pinned schema initialization."""
+
+import sqlite3
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
+from hashlib import sha256
+from importlib.resources import files
+from pathlib import Path
+
+
+def database_path(path: Path) -> Path:
+    if not isinstance(path, Path) or str(path) in {".", ":memory:"}:
+        raise ValueError("a persistent SQLite file path is required")
+    selected = path.expanduser().absolute()
+    if selected.is_symlink() or selected.is_dir():
+        raise ValueError("a regular SQLite database path is required")
+    return selected
+
+
+def _runtime() -> None:
+    version = sqlite3.sqlite_version_info
+    if not (
+        version >= (3, 51, 3)
+        or (3, 50, 7) <= version < (3, 51, 0)
+        or (3, 44, 6) <= version < (3, 45, 0)
+    ):
+        raise ValueError("SQLite with the WAL-reset fix is required")
+
+
+@contextmanager
+def connect(path: Path, *, write: bool = False) -> Iterator[sqlite3.Connection]:
+    _runtime()
+    selected = database_path(path)
+    mode = "rw" if write else "ro"
+    with closing(
+        sqlite3.connect(
+            selected.as_uri() + "?mode=" + mode,
+            uri=True,
+            timeout=5.0,
+            autocommit=True,
+        )
+    ) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys=ON")
+        if write:
+            connection.execute("PRAGMA synchronous=FULL")
+        connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+        try:
+            yield connection
+            connection.execute("COMMIT")
+        except BaseException:
+            if connection.in_transaction:
+                connection.execute("ROLLBACK")
+            raise
+
+
+def _statements(script: str) -> Iterator[str]:
+    statement = ""
+    for line in script.splitlines(keepends=True):
+        statement += line
+        if sqlite3.complete_statement(statement):
+            yield statement
+            statement = ""
+    if statement.strip():
+        raise ValueError("incomplete SQLite schema statement")
+
+
+def migrate(path: Path) -> None:
+    _runtime()
+    selected = database_path(path)
+    script = files("harns.storage").joinpath("sqlite.sql").read_text()
+    digest = sha256(script.encode()).hexdigest()
+    with closing(
+        sqlite3.connect(
+            selected.as_uri() + "?mode=rwc",
+            uri=True,
+            timeout=5.0,
+            autocommit=True,
+        )
+    ) as connection:
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute("PRAGMA synchronous=FULL")
+        if connection.execute("PRAGMA journal_mode=WAL").fetchone()[0] != "wal":
+            raise ValueError("local SQLite WAL mode required")
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS schema_migrations "
+                "(version INTEGER PRIMARY KEY, digest TEXT NOT NULL)"
+            )
+            existing = connection.execute(
+                "SELECT version, digest FROM schema_migrations ORDER BY version"
+            ).fetchall()
+            if existing and existing != [(1, digest)]:
+                raise ValueError("SQLite migration version or checksum mismatch")
+            if not existing:
+                for statement in _statements(script):
+                    connection.execute(statement)
+                connection.execute("INSERT INTO schema_migrations VALUES (1, ?)", (digest,))
+            connection.execute("COMMIT")
+        except BaseException:
+            if connection.in_transaction:
+                connection.execute("ROLLBACK")
+            raise

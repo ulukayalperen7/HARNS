@@ -12,10 +12,7 @@ from psycopg.types.json import Jsonb
 
 from harns.application.research import CompletedRun
 from harns.application.snapshots import SnapshotManifest
-
-
-class PublicationConflict(ValueError):
-    """An attempt or immutable identity already refers to different content."""
+from harns.storage.errors import PublicationConflict as PublicationConflict
 
 
 class PostgresResearchStore:
