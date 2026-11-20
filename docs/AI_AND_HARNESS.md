@@ -739,6 +739,20 @@ The AI/harness design is successful if:
 
 ### Closed FX episode possession replay
 
+`list-study-episodes` discovers retained FX-stock episodes using the same aware
+cutoff as individual replay:
+
+```sh
+uv run --locked harns --database /path/to/harns.sqlite list-study-episodes \
+  --as-of 2026-11-20T18:00:00+03:00 --limit 10
+```
+
+The catalog sorts candidate closures newest first, breaking timestamp ties by run
+identity. It verifies each candidate before returning its run ID, closing time,
+closure receipt, measured assessment and pinned disposition. Unavailable candidates
+are counted separately without returning their identifiers. Use `next_offset`
+with the same cutoff and limit for the next candidate page.
+
 `replay-study-episode` is a read-only local CLI view of one authenticated, closed
 FX-stock study. Supply an aware cutoff explicitly:
 

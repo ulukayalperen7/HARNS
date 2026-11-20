@@ -258,6 +258,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     episode.add_argument("--run-id", type=UUID, required=True)
     episode.add_argument("--as-of", type=datetime.fromisoformat, required=True)
     _workspace_artifacts(episode)
+    episode_list = commands.add_parser(
+        "list-study-episodes", help="List verified closed FX episodes visible at a cutoff"
+    )
+    episode_list.add_argument("--as-of", type=datetime.fromisoformat, required=True)
+    episode_list.add_argument("--limit", type=int, default=10)
+    episode_list.add_argument("--offset", type=int, default=0)
+    _workspace_artifacts(episode_list)
 
     inspect_fx = commands.add_parser(
         "inspect-fx-stock", help="Verify a retained stock and FX study"
@@ -657,7 +664,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         return 0
-    if arguments.command == "replay-study-episode":
+    if arguments.command in {"replay-study-episode", "list-study-episodes"}:
         from harns.interfaces.study_episode import run_episode
 
         return run_episode(arguments)

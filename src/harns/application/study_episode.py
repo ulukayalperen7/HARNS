@@ -28,6 +28,48 @@ def _instant(value: str) -> datetime:
     return parsed.astimezone(UTC)
 
 
+def list_study_episodes(
+    as_of: datetime,
+    candidates: Callable[[datetime, int, int], tuple[UUID, ...]],
+    replay: Callable[[UUID, datetime], dict[str, Any]],
+    *,
+    limit: int,
+    offset: int,
+) -> dict[str, Any]:
+    cutoff = _instant(as_of.isoformat())
+    if type(limit) is not int or type(offset) is not int or not 1 <= limit <= 20 or offset < 0:
+        raise ValueError("select a limit of 1 to 20 and a nonnegative offset")
+    if offset > 2**63 - 1:
+        raise ValueError("episode offset is too large")
+    window = candidates(cutoff, limit + 1, offset)
+    entries = []
+    unavailable = 0
+    for run_id in window[:limit]:
+        episode = replay(run_id, cutoff)
+        if episode["state"] != "verified":
+            if episode["reason"] != "episode_not_visible":
+                unavailable += 1
+            continue
+        entries.append(
+            {
+                "run_id": episode["run_id"],
+                "closed_at": episode["closure"]["at"],
+                "closure_receipt": episode["closure"]["receipt"],
+                "assessment": episode["study"]["run"]["assessment"],
+                "disposition": episode["closing_review"]["disposition"],
+            }
+        )
+    return {
+        "state": "listed",
+        "as_of": cutoff.isoformat(),
+        "visibility_policy": VISIBILITY_POLICY,
+        "point_in_time_eligible": False,
+        "episodes": entries,
+        "unavailable_count": unavailable,
+        "next_offset": offset + limit if len(window) > limit else None,
+    }
+
+
 def replay_study_episode(
     run_id: UUID,
     as_of: datetime,

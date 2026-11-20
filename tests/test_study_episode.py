@@ -1,7 +1,8 @@
 """Closed episodes preserve identities without exposing later local knowledge."""
 
 from dataclasses import asdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
+from json import loads
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -15,6 +16,7 @@ from harns.application.study_episode import replay_study_episode
 from harns.application.study_evidence import StudyEvidence
 from harns.application.study_interpretation import StudyInterpretation
 from harns.application.study_review import ReviewRequest, StudyReview
+from harns.interfaces.cli import main
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_research import SQLiteResearchStore
 from harns.storage.sqlite_study_evidence import SQLiteStudyEvidence
@@ -150,10 +152,6 @@ def test_naive_cutoff_rejected(tmp_path: Path) -> None:
 def test_cli_replays_existing_episode_and_requires_existing_workspace(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    import json
-
-    from harns.interfaces.cli import main
-
     parts = _closed(tmp_path)
     service, run_id, _, _, _, closed = parts
     arguments = [
@@ -168,8 +166,59 @@ def test_cli_replays_existing_episode_and_requires_existing_workspace(
         str(service.artifacts.root),
     ]
     assert main(arguments) == 0
-    assert json.loads(capsys.readouterr().out)["state"] == "verified"
+    assert loads(capsys.readouterr().out)["state"] == "verified"
     arguments[1] = str(tmp_path / "absent.sqlite")
     assert main(arguments) == 1
-    assert json.loads(capsys.readouterr().out)["state"] == "unsafe_to_answer"
+    assert loads(capsys.readouterr().out)["state"] == "unsafe_to_answer"
     assert not (tmp_path / "absent.sqlite").exists()
+
+
+def test_cli_episode_list_keeps_cutoff_ordering_and_pinned_summaries(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    first_parts = _closed(tmp_path)
+    service, first_id, _, _, _, first = first_parts
+    _, second_id, _, _, _, second = _closed(tmp_path)
+    args = ["--database", str(tmp_path / "harns.sqlite"), "list-study-episodes"]
+
+    def page(cutoff: datetime, *paging: str) -> dict[str, Any]:
+        assert (
+            main(
+                [
+                    *args,
+                    "--artifacts",
+                    str(service.artifacts.root),
+                    "--as-of",
+                    cutoff.isoformat(),
+                    *paging,
+                ]
+            )
+            == 0
+        )
+        result = loads(capsys.readouterr().out)
+        assert isinstance(result, dict)
+        return result
+
+    first_cutoff = first.last_event_at.astimezone(timezone(timedelta(hours=3)))
+    assert page(first_cutoff - timedelta(microseconds=1))["episodes"] == []
+    early_page = page(first_cutoff)
+    assert early_page["next_offset"] is None
+    [summary] = early_page["episodes"]
+    assert summary == {
+        "run_id": str(first_id),
+        "closed_at": first.last_event_at.isoformat(),
+        "assessment": "INCONCLUSIVE",
+        "disposition": "REJECT",
+        "closure_receipt": _replay(first_parts, first_cutoff)["closure"]["receipt"],
+    }
+    newest = page(second.last_event_at, "--limit", "1")
+    assert [row["run_id"] for row in newest["episodes"]] == [str(second_id)]
+    assert newest["next_offset"] == 1
+    older = page(second.last_event_at, "--limit", "1", "--offset", "1")
+    assert [row["run_id"] for row in older["episodes"]] == [str(first_id)]
+    assert older["next_offset"] is None
+
+    (service.artifacts.root / summary["closure_receipt"]["key"]).unlink()
+    unavailable = page(first_cutoff)
+    assert unavailable["episodes"] == []
+    assert unavailable["unavailable_count"] == 1

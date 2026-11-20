@@ -213,10 +213,10 @@ CLI and desktop History record bounded MLX interpretations with pinned inputs, m
 provenance, explicit rejection outcomes and replay without inference. macOS
 History records authenticated dispositions and explicit closure for this verified
 interpretation policy. A closed request for more analysis can refer the same user to
-the FX form for an explicitly changed, linked study. The episode CLI replays the
-closed study, evidence, interpretation and closing review at an explicit visibility
-cutoff. The weekday evidence CLI verifies exact IS/OOS measurements, opposing
-outcome counts and required caveats. Scenario evidence code covers bounded
+the FX form for an explicitly changed, linked study. The episode CLI lists verified
+closures and replays the closed study, evidence, interpretation and closing review
+at an explicit visibility cutoff. The weekday evidence CLI verifies exact IS/OOS
+measurements, opposing outcome counts and required caveats. Scenario evidence covers bounded
 technical summary scopes, complete descriptive catch-up records within the artifact
 limit and descriptive disclosure price reactions. Disclosure issuer attachments stay
 in the pinned source report. Fixed-capital portfolio replay can assess explicit risk
