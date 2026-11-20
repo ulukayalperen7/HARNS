@@ -2,8 +2,7 @@
 
 **Status:** T01–T09 complete. T10–T11 have controlled analysis flows and open
 historical source gates. T12 has partial evidence, review and replay coverage.
-Use the [wiki resume page](resume.md) for the next session and
-the [technical index](../README.md) for owning contracts.
+Use the [wiki index](../README.md) for owning contracts.
 
 ## Working rules
 

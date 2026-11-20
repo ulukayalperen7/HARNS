@@ -1,7 +1,6 @@
 # HARNS — Roadmap
 
-The [product checklist](product-checklist.md) owns task status. The
-[resume page](resume.md) identifies the next session's starting point.
+The [product checklist](product-checklist.md) owns task status.
 
 Owns sequencing and milestones. [VISION_SCOPE](scope.md) owns requirements; later capability ideas are not current implementation commitments.
 

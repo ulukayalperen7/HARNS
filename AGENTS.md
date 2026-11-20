@@ -8,9 +8,8 @@ Use the user's preferred language for conversation. Keep code, comments, documen
 
 Remove unnecessary context. Follow the [context quality rules](wiki/architecture/context-quality.md).
 
-Start with the [wiki](wiki/README.md) and [resume page](wiki/project/resume.md).
-Before implementing a task, read the relevant [owning documentation](wiki/README.md),
-accepted Architecture Decision Records and source. Use the
+Start with the [wiki](wiki/README.md). Before implementing a task, read the
+relevant owning documentation, accepted Architecture Decision Records and source. Use the
 [repository map](wiki/architecture/file-structure.md) to locate code and tests.
 
 Treat accepted ADRs and current documentation as the source of truth. Do not invent architectural decisions or assume planned features are implemented.
@@ -48,7 +47,7 @@ Treat accepted ADRs and current documentation as the source of truth. Do not inv
 - Do not modify unrelated documentation or reopen accepted decisions without a concrete reason.
 - Follow `wiki/project/roadmap.md` for project priorities, without treating milestones as rigid implementation dates.
 - Use `wiki/project/product-checklist.md` for the current product work and `wiki/project/implementation-status.md` for course acceptance gaps.
-- Update the owning contract when behavior changes. Update the wiki when the change affects navigation, decisions or session handoff.
+- Update the owning contract when behavior changes. Deliver session handoffs in the conversation.
 - Respect the separation between core financial development and independent LLM training.
 
 ## Before Completing a Task

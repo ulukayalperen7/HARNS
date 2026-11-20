@@ -7,7 +7,7 @@ verify implemented behavior.
 ## Where to start
 
 1. [Repository instructions](../AGENTS.md) and [session rules](CLAUDE.md).
-2. [Resume](project/resume.md) for the checkout, current gates and next task.
+2. [Product checklist](project/product-checklist.md) for work and acceptance criteria.
 3. [Context map](architecture/context-map.md) and [repository layout](architecture/file-structure.md)
    to find the owning domain and its source.
 4. [Local development](cross-cutting/development/local-development.md) for Mac setup and checks.

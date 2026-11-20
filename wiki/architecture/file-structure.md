@@ -100,7 +100,6 @@ wiki/
     implementation-status.md
     open-questions.md
     product-checklist.md
-    resume.md
     roadmap.md
     scope.md
     course/

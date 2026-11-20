@@ -8,8 +8,8 @@ Maintain small, actionable session context when code, evidence or decisions chan
 
 1. Find the subject owner in the [technical index](README.md).
 2. Update the authoritative behavior, acceptance result or decision at that owner.
-3. Update the wiki route or [resume page](project/resume.md) when the change affects
-   discovery, the next task or a material blocker.
+3. Update the owning index when navigation changes. Record durable blockers in the
+   [product checklist](project/product-checklist.md).
 4. For a new wiki page, use the [page template](_templates/PAGE.md). Add it to
    the owning context index and the [tree](architecture/file-structure.md). Add a
    context to the root index when it earns a distinct boundary.

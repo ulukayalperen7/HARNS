@@ -6,8 +6,8 @@ AI interpretation and human review over a fixed 30-stock BIST course cohort.
 
 **Start here**
 
-- [Wiki and session entry point](wiki/README.md) — project map, documentation ownership and where to resume.
-- [Current work and open gates](wiki/project/resume.md) — course readiness and the next task.
+- [Wiki](wiki/README.md) — project map and documentation ownership.
+- [Product checklist](wiki/project/product-checklist.md) — current work and acceptance criteria.
 - [Local development](wiki/cross-cutting/development/local-development.md) — Mac setup, verification and packaging.
 
 ## Run locally
