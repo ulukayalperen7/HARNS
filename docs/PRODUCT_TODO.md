@@ -196,6 +196,8 @@
 **Closes when:** a real supported client session executes the bounded research journey and cannot bypass HARNS policy. Official SDK tests alone do not close an individual client profile. Cloud-backed external clients remain separate from the offline course profile.
 **Dependencies:** T04/T05 and the existing MCP adapter; deeper scenarios follow their originators.
 
+**Partial evidence:** [Actual pi1.5.2 validation](MCP_CLIENT_VALIDATION.md) exercises GLM5.2 read/originate/retry/strict/invalid-cutoff behavior and GLM/Luna exact technical-row retrieval through code mode. Client reconnect/uncertain outcome and the other three client profiles remain open. Large direct-report truncation is a client context limitation; T06 selectors remain required.
+
 ### T16 — Five-question acceptance and installable course release
 
 - [ ] Run all five [instructor contracts](COURSE_QUESTION_CONTRACTS.md) through the app with actual pinned inputs, first scripted then base/tuned model; keep strict and descriptive outcomes distinct.
