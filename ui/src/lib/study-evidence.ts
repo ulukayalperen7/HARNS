@@ -28,6 +28,11 @@ export const studyEvidencePolicies: Record<string, StudyEvidencePolicy> = {
     followup: false,
     eligible: result => result.mode === "descriptive_latest_vintage",
   },
+  catchup_analysis: {
+    evidencePolicyId: "catchup_descriptive_measurement",
+    followup: false,
+    eligible: result => result.mode === "descriptive_latest_vintage",
+  },
   disclosure_reaction_analysis: {
     evidencePolicyId: "disclosure_reaction_descriptive_measurement",
     followup: false,

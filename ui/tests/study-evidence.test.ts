@@ -38,10 +38,11 @@ test("evidence gate follows the registered evidence policies and keeps follow-up
   assert.equal(weekday?.followup, false)
   assert.equal(studyEvidencePolicy(view("technical_analysis", "descriptive_latest_vintage"))?.evidencePolicyId, "technical_descriptive_measurement")
   assert.equal(studyEvidencePolicy(view("disclosure_reaction_analysis", "descriptive_assumed_time_latest_vintage"))?.evidencePolicyId, "disclosure_reaction_descriptive_measurement")
+  assert.equal(studyEvidencePolicy(view("catchup_analysis", "descriptive_latest_vintage"))?.evidencePolicyId, "catchup_descriptive_measurement")
   for (const blocked of [
     view("technical_analysis", "strict"),
     view("disclosure_reaction_analysis", "strict"),
-    view("catchup_analysis", "descriptive_latest_vintage"),
+    view("catchup_analysis", "strict"),
     view("constructor", "descriptive_latest_vintage"),
     view("weekday_analysis", "strict"),
     view("fx_stock_analysis", "descriptive_assumed_latest_vintage", { result: { mode: "descriptive_assumed_latest_vintage", measurements: { pair_count: 0 } } }),
