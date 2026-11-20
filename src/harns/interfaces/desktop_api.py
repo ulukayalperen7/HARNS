@@ -120,6 +120,7 @@ from harns.storage.sqlite_workspace import (
     ASSET_SNAPSHOT_LIMIT,
     WORKSPACE_RUN_LIMIT,
     MarketFilter,
+    MarketFilterError,
     SQLiteWorkspaceCatalog,
     snapshot_projection,
 )
@@ -167,6 +168,8 @@ def _context_instant(value: object) -> datetime:
 def _error(error: Exception) -> dict[str, Any]:
     if isinstance(error, AssetHistoryError):
         code, message = "invalid_asset_history", str(error)
+    elif isinstance(error, MarketFilterError):
+        code, message = "invalid_market_filter", str(error)
     elif isinstance(error, MeasurementQueryError):
         code, message = "invalid_measurement_query", str(error)
     elif isinstance(error, ClaimVerificationError):
@@ -320,7 +323,7 @@ class DesktopAPI:
     def _market_filter_name(raw: object) -> str:
         name = require_string(raw).strip()
         if not 1 <= len(name) <= 48 or not name.isprintable():
-            raise ValueError("Enter a filter name of 1 to 48 printable characters.")
+            raise MarketFilterError("Enter a filter name of 1 to 48 printable characters.")
         return name
 
     def save_market_filter(self, payload: object) -> dict[str, Any]:
@@ -329,10 +332,10 @@ class DesktopAPI:
             name = self._market_filter_name(document["name"])
             query = require_string(document["query"]).strip()
             if query and (len(query) > 80 or not query.isprintable()):
-                raise ValueError("Search filters allow up to 80 printable characters.")
+                raise MarketFilterError("Search filters allow up to 80 printable characters.")
             saved_prices, watchlist_only = document["saved_prices"], document["watchlist_only"]
             if not isinstance(saved_prices, bool) or not isinstance(watchlist_only, bool):
-                raise ValueError("Select the filters to save.")
+                raise MarketFilterError("Select the filters to save.")
             selected = MarketFilter(name, query, saved_prices, watchlist_only)
             self._catalog.save_market_filter(selected)
             return {"ok": True, "data": asdict(selected)}

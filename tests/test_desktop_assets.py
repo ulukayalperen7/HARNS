@@ -202,7 +202,9 @@ def test_market_filter_save_open_retry_and_remove_preserve_workspace_state(tmp_p
         "data": selected,
     }
     assert api.save_market_filter(selected)["ok"]
-    assert not api.save_market_filter(selected | {"watchlist_only": True})["ok"]
+    conflict = api.save_market_filter(selected | {"watchlist_only": True})
+    assert conflict["error"]["code"] == "invalid_market_filter"
+    assert "Choose a different name" in conflict["error"]["message"]
     assert not api.save_market_filter(selected | {"saved_prices": 0})["ok"]
     assert not api.save_market_filter(selected | {"name": " "})["ok"]
     assert not api.save_market_filter(selected | {"query": "x" * 81})["ok"]

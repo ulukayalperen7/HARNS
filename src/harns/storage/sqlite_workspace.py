@@ -23,6 +23,10 @@ class MarketFilter:
     watchlist_only: bool
 
 
+class MarketFilterError(ValueError):
+    """A saved filter request the user can correct."""
+
+
 def snapshot_projection(manifest: SnapshotManifest) -> dict[str, object]:
     details = json.loads(manifest.details_json)
     captured = [
@@ -112,14 +116,16 @@ class SQLiteWorkspaceCatalog:
             if retained is not None:
                 if tuple(retained) == values:
                     return
-                raise ValueError(
+                raise MarketFilterError(
                     "Choose a different name or remove the saved filter with this name."
                 )
             if (
                 connection.execute("SELECT count(*) FROM market_filters").fetchone()[0]
                 >= MARKET_FILTER_LIMIT
             ):
-                raise ValueError(f"Remove a filter before saving more than {MARKET_FILTER_LIMIT}.")
+                raise MarketFilterError(
+                    f"Remove a filter before saving more than {MARKET_FILTER_LIMIT}."
+                )
             connection.execute(
                 "INSERT INTO market_filters (name, query, saved_prices, watchlist_only) "
                 "VALUES (?, ?, ?, ?)",

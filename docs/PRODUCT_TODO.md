@@ -249,7 +249,9 @@ strategy/risk evaluation are open.
 
 ## Post-course product backlog — retained, not silently required now
 
-- [ ] Watchlists, saved deterministic screens and paper/research portfolio views with dated holdings; no broker/order execution.
+- [x] Save a workspace watchlist and reusable Markets filters for ticker/sector, price availability and watchlist membership.
+- [ ] Add research portfolio views with dated holdings and valuation from explicitly selected sources.
+- [ ] Add saved deterministic screens with source-backed financial metrics.
 - [ ] Scheduled routines and alerts after durable request/recovery, explicit triggers, source freshness and safe notification policies exist.
 - [ ] Provider/connector management and versioned research skill presets; user skills never override policy. Verify provider credentials/access/license before displaying a connected capability.
 - [ ] Bounded user-selected document/folder import and source-linked artifacts; general filesystem/browser automation needs its own permission and provenance design.
