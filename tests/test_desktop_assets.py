@@ -168,6 +168,30 @@ def test_catchup_desktop_and_cli_share_the_same_durable_operation(
     )
 
 
+def test_watchlist_persists_by_workspace_and_can_be_updated_idempotently(tmp_path: Path) -> None:
+    workspace = tmp_path / "workspace"
+    api = DesktopAPI(workspace)
+    assert api.get_asset_catalog()["data"]["watched_symbols"] == []
+    selection = {"symbol": "ASELS", "watched": True}
+    assert api.set_asset_watched(selection) == {"ok": True, "data": selection}
+    assert api.set_asset_watched(selection) == {"ok": True, "data": selection}
+    assert api.set_asset_watched(selection | {"symbol": "THYAO"})["ok"]
+    assert not api.set_asset_watched(selection | {"symbol": "EURUSD"})["ok"]
+    assert not api.set_asset_watched(selection | {"watched": 1})["ok"]
+    assert not api.set_asset_watched(selection | {"path": "elsewhere"})["ok"]
+
+    reopened = DesktopAPI(workspace)
+    catalog = reopened.get_asset_catalog()["data"]
+    assert catalog["watched_symbols"] == ["ASELS", "THYAO"]
+    assert catalog["symbols_with_prices"] == []
+    assert DesktopAPI(tmp_path / "another").get_asset_catalog()["data"]["watched_symbols"] == []
+
+    removal = selection | {"watched": False}
+    assert reopened.set_asset_watched(removal)["ok"]
+    assert reopened.set_asset_watched(removal)["ok"]
+    assert api.get_asset_catalog()["data"]["watched_symbols"] == ["THYAO"]
+
+
 def test_catalog_and_asset_sources_are_exact_bounded_and_link_saved_studies(tmp_path: Path) -> None:
     api = DesktopAPI(tmp_path)
     catalog = api.get_asset_catalog()["data"]

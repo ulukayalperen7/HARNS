@@ -85,6 +85,10 @@ verified interpretation result and the previous review in the same run. SQLite
 checks the prior review inside the write transaction and preserves each review
 when a later one supersedes it.
 
+Migration 10 adds the workspace watchlist. A toggle saves or removes one
+BIST cohort symbol in a short transaction. The watchlist is included in the
+same SQLite backup as the workspace.
+
 ## Desktop presentation
 
 The React/TypeScript interface and native launcher live under `ui/`. Python owns the

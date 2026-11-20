@@ -58,6 +58,21 @@ class SQLiteWorkspaceCatalog:
     def __init__(self, path: Path) -> None:
         self._path = database_path(path)
 
+    def watched_symbols(self) -> set[str]:
+        with connect(self._path) as connection:
+            rows = connection.execute("SELECT symbol FROM watchlist").fetchall()
+        return {str(row["symbol"]) for row in rows}
+
+    def set_watched(self, symbol: str, watched: bool) -> None:
+        with connect(self._path, write=True) as connection:
+            if watched:
+                connection.execute(
+                    "INSERT INTO watchlist VALUES (?) ON CONFLICT(symbol) DO NOTHING",
+                    (symbol,),
+                )
+            else:
+                connection.execute("DELETE FROM watchlist WHERE symbol = ?", (symbol,))
+
     def price_symbols(self, provider_symbols: tuple[str, ...]) -> set[str]:
         with connect(self._path) as connection:
             rows = connection.execute(

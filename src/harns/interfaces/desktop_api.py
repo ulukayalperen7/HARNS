@@ -284,6 +284,7 @@ class DesktopAPI:
         try:
             members = declared_course_members()
             prices = self._catalog.price_symbols(tuple(f"{member.symbol}.IS" for member in members))
+            watched = self._catalog.watched_symbols()
             return {
                 "ok": True,
                 "data": {
@@ -292,8 +293,24 @@ class DesktopAPI:
                     "symbols_with_prices": [
                         member.symbol for member in members if f"{member.symbol}.IS" in prices
                     ],
+                    "watched_symbols": [
+                        member.symbol for member in members if member.symbol in watched
+                    ],
                 },
             }
+        except Exception as error:
+            return _error(error)
+
+    def set_asset_watched(self, payload: object) -> dict[str, Any]:
+        try:
+            document = require_fields(payload, {"symbol", "watched"})
+            symbol = require_string(document["symbol"])
+            course_provider_alias(symbol)
+            watched = document["watched"]
+            if not isinstance(watched, bool):
+                raise ValueError("Watchlist selection must be a boolean.")
+            self._catalog.set_watched(symbol, watched)
+            return {"ok": True, "data": {"symbol": symbol, "watched": watched}}
         except Exception as error:
             return _error(error)
 
