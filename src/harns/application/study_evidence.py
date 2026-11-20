@@ -6,8 +6,9 @@ from hashlib import sha256
 from typing import Any, Protocol
 from uuid import UUID
 
+from harns.application import disclosure_evidence, technical_evidence, weekday_evidence
 from harns.application import evidence_verification as fx_evidence
-from harns.application import technical_evidence, weekday_evidence
+from harns.application.disclosure_analysis import POLICY as DISCLOSURE_STUDY_POLICY
 from harns.application.fx_stock_analysis import POLICY as FX_STUDY_POLICY
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
 from harns.application.technical_analysis import POLICY as TECHNICAL_STUDY_POLICY
@@ -44,6 +45,12 @@ EVIDENCE_POLICIES = {
         technical_evidence.POLICY_VERSION,
         technical_evidence.build_technical_evidence,
         technical_evidence.verify_technical_claims,
+    ),
+    DISCLOSURE_STUDY_POLICY.name: EvidencePolicy(
+        disclosure_evidence.POLICY_ID,
+        disclosure_evidence.POLICY_VERSION,
+        disclosure_evidence.build_disclosure_evidence,
+        disclosure_evidence.verify_disclosure_claims,
     ),
 }
 

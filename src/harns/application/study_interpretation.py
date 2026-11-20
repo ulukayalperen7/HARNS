@@ -6,8 +6,8 @@ from decimal import Decimal
 from typing import Any, Protocol
 from uuid import UUID
 
+from harns.application import disclosure_evidence, technical_evidence, weekday_evidence
 from harns.application import evidence_verification as fx_evidence
-from harns.application import technical_evidence, weekday_evidence
 from harns.application.local_model_install import LocalModelError
 from harns.application.local_runtime import MAX_INTERPRETATION_RESPONSE_BYTES
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
@@ -138,6 +138,75 @@ def _weekday_check(answer: dict[str, Any], bundle: dict[str, Any]) -> Outcome:
     )
 
 
+def _disclosure_approved(bundle: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "measurements": {
+            row["claim_id"]: row["value"]
+            for row in bundle["evidence"]
+            if row["unit"] == disclosure_evidence.COUNT_UNIT
+        },
+        "caveats": list(range(len(bundle["caveats"]))),
+    }
+
+
+_DISCLOSURE_SUMMARIES = {
+    "all_horizons": (
+        "Every horizon with completed windows had more windows above the benchmark "
+        "than at or below it."
+    ),
+    "some_horizons": (
+        "Some, but not all, horizons with completed windows had more windows above "
+        "the benchmark than at or below it."
+    ),
+    "no_horizon": (
+        "No horizon with completed windows had more windows above the benchmark "
+        "than at or below it."
+    ),
+    "unavailable": "No horizon has a completed disclosure reaction window.",
+}
+
+
+def _disclosure_majority(measured: dict[str, Any]) -> str:
+    considered = [h for h in disclosure_evidence.HORIZONS if measured[f"h{h}:completed"] > 0]
+    if not considered:
+        return "unavailable"
+    above = sum(
+        measured[f"h{h}:benchmark_difference:positive"]
+        > measured[f"h{h}:benchmark_difference:nonpositive"]
+        for h in considered
+    )
+    if above == len(considered):
+        return "all_horizons"
+    return "some_horizons" if above else "no_horizon"
+
+
+def _disclosure_check(answer: dict[str, Any], bundle: dict[str, Any]) -> Outcome:
+    approved = _disclosure_approved(bundle)
+    if canonical_json(answer["measurements"]) != canonical_json(approved["measurements"]):
+        return _CLAIMS_DIFFER
+    caveats = answer["caveats"]
+    if not isinstance(caveats, list) or len(caveats) != len(approved["caveats"]):
+        return _CLAIMS_DIFFER
+    if any(type(index) is not int or index != position for position, index in enumerate(caveats)):
+        return _CLAIMS_DIFFER
+    try:
+        verification = disclosure_evidence.verify_disclosure_claims(bundle, bundle)
+    except ValueError:
+        return _CLAIMS_DIFFER
+    majority = _disclosure_majority(approved["measurements"])
+    if answer["majority_above_benchmark"] != majority:
+        return "rejected", "majority_differs_from_evidence", None
+    return (
+        "verified",
+        None,
+        {
+            "majority_above_benchmark": majority,
+            "summary": _DISCLOSURE_SUMMARIES[majority],
+            "verification": verification,
+        },
+    )
+
+
 INTERPRETATION_POLICIES = {
     fx_evidence.POLICY_ID: InterpretationPolicy(
         "fx-study-direction/1",
@@ -180,6 +249,25 @@ INTERPRETATION_POLICIES = {
         "endpoint_vs_window",
         technical_evidence.approved_technical_measurements,
         technical_evidence.check_technical_interpretation,
+    ),
+    disclosure_evidence.POLICY_ID: InterpretationPolicy(
+        "disclosure-reaction-benchmark-majority/1",
+        "disclosure-reaction-interpretation/1",
+        {"temperature": 0, "max_tokens": 2048, "enable_thinking": False},
+        (
+            "Interpret only this descriptive disclosure price-reaction evidence. Return a single "
+            "JSON object with exactly three fields: majority_above_benchmark, measurements, "
+            "caveats. Copy the measurements object of integer event counts and the integer caveat "
+            "index array exactly, keeping integers as numbers. Consider only horizons N whose "
+            "hN:completed is above 0. Set majority_above_benchmark to unavailable if no horizon "
+            "is considered, all_horizons if hN:benchmark_difference:positive is greater than "
+            "hN:benchmark_difference:nonpositive for every considered horizon, no_horizon if it "
+            "is greater for none, otherwise some_horizons. Do not add other text, claims, "
+            "causes, rationale, or advice."
+        ),
+        "majority_above_benchmark",
+        _disclosure_approved,
+        _disclosure_check,
     ),
 }
 

@@ -20,6 +20,7 @@ from harns.application.disclosure_requests import (
 )
 from harns.application.disclosure_research import publish_prepared_disclosure_reaction
 from harns.application.lifecycle import (
+    REVIEW_CLOSURE_ACTOR,
     STAGES,
     TERMINAL,
     HarnessPolicy,
@@ -405,7 +406,10 @@ def _inspect_prepared(
     calendar: MarketCalendar,
 ) -> dict[str, Any]:
     retained = RetainedArtifacts(artifacts)
-    if run.state in {"FAILED", "CANCELLED"}:
+    if run.state in {"FAILED", "CANCELLED"} or (
+        run.state == "CLOSED" and events and events[-1].command.actor_id == REVIEW_CLOSURE_ACTOR
+    ):
+        # An authenticated review closure follows the completed study without altering its proof.
         events = events[:-1]
     source, result = None, None
     if len(events) >= STAGES.index("ANALYSIS_EXECUTED"):

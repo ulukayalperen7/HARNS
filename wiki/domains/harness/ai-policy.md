@@ -362,11 +362,42 @@ for either outcome definition. Return decimals and small-sample flags remain in
 the evidence. Required caveat indexes follow the combined warning lists in
 first-occurrence order.
 
+### Registered disclosure reaction evidence
+
+The same commands and desktop bridge actions commit policy
+`disclosure_reaction_descriptive_measurement:1` from a verified completed descriptive
+[disclosure reaction](../research/commands.md#controlled-disclosure-studies) lifecycle of
+any issuer. Strict or blocked runs cannot commit evidence.
+
+- Windows start at each filing's availability time, not at the reporting period end. In
+  descriptive mode that time and the session close clocks are explicit assumptions.
+- One summary-level row covers each 1, 5 and 20-session measurement: event, completed
+  and incomplete counts, every exclusion reason count, and positive and nonpositive counts
+  plus mean and median for the stock return and its differences from the benchmark and
+  the declared peer median. Nonpositive counts are `completed` minus the positive count
+  and name that derivation; other rows point to their exact report field. Each row binds
+  the financial run, report, snapshot IDs and a digest of the pinned disclosure references.
+- Positive counts support and nonpositive counts contradict the descriptive
+  positive-reaction hypothesis. Incomplete and excluded windows are censored context and
+  never count as nonpositive outcomes.
+- Required caveats are the report and measurement warnings followed by the assumed
+  publication timezone and full and half close clocks. Context keeps each filing's
+  availability basis, time and anchor session.
+- Issuer EBITDA margin and leverage are outside this price-reaction policy and recorded
+  as omitted with the reason, including when unverified issuer evidence is attached.
+  The bundle makes no causal earnings or price claim.
+
+The committed bundle is itself the exact proposal. Verification rejects any changed or
+missing row, so omitting the nonpositive side fails. Bundles above 64 KiB fail closed.
+The executed 11-filing TUPRS run produced 45 rows and a 44,541-byte bundle; each further
+filing adds about 360 bytes of request and availability context.
+
 ### Local interpretation and replay
 
 The local CLI and desktop bridge accept an explicitly committed descriptive FX-stock,
-weekday or lower-band technical bundle. Desktop History offers the FX-stock action.
-HARNS starts an isolated Apple Silicon MLX process and supplies the approved measurements and
+weekday, lower-band technical or disclosure reaction bundle. Desktop History offers
+the FX-stock action. HARNS starts an isolated Apple Silicon MLX process and supplies
+the approved measurements and
 required caveat indexes. The worker loads a private copy of the pinned model
 files after HARNS checks every copied file. It checks the recorded Python and
 MLX-LM versions and runs with offline settings and a fixed prompt, schema and
@@ -393,8 +424,16 @@ It is `unavailable` when none has a completed window, `within_window_more` when
 any completed horizon has a higher within-window positive count than endpoint
 positive count, and `equal` when every horizon with completed windows has equal
 counts. The comparison uses each horizon individually. Integers stay numbers
-and fractions stay exact strings where supplied. The published structure contains
-the verified conclusion, a bounded summary and the verification reference. Altered
+and fractions stay exact strings where supplied.
+For disclosure reactions (`disclosure-reaction-benchmark-majority/1`) the model copies
+only the integer counts, at most 48 values; means and medians stay in the committed
+bundle because exact 28-digit strings are a copying risk for a 4B model. Of the horizons
+with completed windows, `majority_above_benchmark` is `all_horizons` when each has more
+positive than nonpositive benchmark differences, `no_horizon` when none has, and
+`some_horizons` otherwise; it is `unavailable` without a completed window. The TUPRS
+request is 2,530 bytes with 27 counts and 20 caveat indexes. The published
+structure contains the verified conclusion, a bounded summary and the verification
+reference. Altered
 values, missing caveats, unsupported fields and truncated generation are retained
 as rejected outcomes. Strict source eligibility and the measured assessment remain
 as recorded.
@@ -407,8 +446,8 @@ the runtime. Repeating the same attempt ID replays that attempt. A reservation
 without an outcome remains unresolved and repeats of its ID do not dispatch it.
 Supply a known UUID when an attempt must be recoverable after interruption.
 Each attempt records its evidence policy and replays only against that policy.
-Catch-up and disclosure interpretation policies and free-form AI explanations
-remain open.
+Catch-up evidence and interpretation policies and free-form AI explanations remain
+open.
 
 ---
 
@@ -522,15 +561,17 @@ A reviewer records disposition and reason/notes separately from the measured ass
 
 In macOS History, the reviewer selects a disposition and adds a note beneath a
 verified descriptive FX-stock interpretation. The desktop bridge applies the same
-review and closure contract to verified weekday and technical interpretations. The
-native host requests device-owner authentication and records the active macOS account. Each review pins
+review and closure contract to verified weekday, technical and disclosure reaction
+interpretations. The native host requests device-owner authentication and records the
+active macOS account. Each review pins
 the exact interpretation outcome and, when present, the review it supersedes.
 Authentication cancellation leaves the review history intact. The latest 20 reviews
 are inspectable in History without authentication or inference.
 
 The review surface appends a disposition independently of the measured assessment.
-For a pending descriptive FX-stock, weekday or technical run, the reviewer can
-explicitly close the run using its latest verified review. The macOS account recorded on that review
+For a pending descriptive FX-stock, weekday, technical or disclosure reaction run, the
+reviewer can explicitly close the run using its latest verified review. The macOS account
+recorded on that review
 authenticates the closure. SQLite checks the latest review and lifecycle revision
 in the transaction that writes the closing event and updates the run header.
 The event pins a copy of the closing review. Later review notes and dispositions

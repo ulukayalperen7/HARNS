@@ -421,6 +421,11 @@ standalone-quarter EBITDA margin, independent leverage and issuer-reported lever
 Price and issuer availability limits remain visible in the report. Inspection verifies
 the replay against pinned artifacts and does not publish a new financial run.
 
+A completed descriptive study can commit
+[registered disclosure reaction evidence](../harness/ai-policy.md#registered-disclosure-reaction-evidence)
+for verified claims, local interpretation, review and closure. Issuer metrics stay
+outside that evidence.
+
 ### Optional issuer evidence
 
 Repeat this option to attach a saved `import-issuer-metrics` manifest to a selected
