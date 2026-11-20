@@ -64,9 +64,8 @@ sleeve makes the corresponding diagnostics null and retains the unavailable sour
 
 These are ex-post closing marks in source-defined normalized-price units, not certified
 historical share inventories or intraday peak exposures. Diagnostics do not alter sizing,
-fills, stops, cash allocation, costs or assessment. Shared cash/order allocation,
-execution position limits and sector caps remain unimplemented; this
-option does not complete shared portfolio-risk simulation or establish financial validity.
+fills, stops, cash allocation, costs or assessment. The diagnostics describe fixed
+sleeves and do not establish financial validity.
 No model, provider acquisition or saved-report rewrite is involved. Source integrity and
 exact reproduction remain mandatory; the existing report size bound still applies.
 
@@ -111,8 +110,54 @@ eligibility or remove data-quality blocks.
 
 The immutable report pins the supplied limits, calculation version and denominator
 rules. Changing limits requires a new attempt ID. This is an ex-post assessment of
-reproduced closing marks, without entry rejection, resizing, shared order execution,
-sector limits or intraday controls. It does not establish a shared execution risk
-manager. Regression coverage is added for limit boundaries, dated breaches,
+reproduced closing marks. Regression coverage covers limit boundaries, dated breaches,
 initial-capital drawdown, Decimal context, strict unknown evidence and retry policy
-conflicts; it has not been executed in this task.
+conflicts.
+
+## Offline shared-cash buy simulation
+
+`harns.analytics.shared_portfolio.run_shared_portfolio` exposes the version 1 Python
+simulation. It takes canonical daily `PriceBar` series keyed by 2–30 instrument UUIDs,
+an independent sorted session grid, a `DailyBacktestConfig` with stops disabled and an
+explicit `SharedOrderRiskPolicy`. The inclusive window may contain up to 10,000 sessions.
+All series must use compatible currency, timezone, adjustment basis, and share-price
+and volume units. The caller supplies each completed-close `PortfolioBuy` with its
+instrument UUID, signal date and positive integer quantity in normalized-price units.
+Each run starts flat with one cash allocation.
+
+- **Priority and conflicts.** Evaluate each close batch by ascending instrument UUID.
+  Each accepted candidate reserves its full estimated debit and one position slot
+  before the next candidate. Quantity is fixed. An existing position rejects a repeat
+  buy. Duplicate candidates for one instrument at the same close make the whole batch
+  unknown because the intended order and its effect on remaining cash are ambiguous.
+- **Admission.** Check an existing position, cash including adverse buy slippage and
+  commission, maximum open positions, then maximum single-position concentration.
+  Both limits are inclusive. Concentration is the largest close-marked position over
+  projected net equity, including residual cash after costs. The calculation includes
+  existing holdings and earlier reservations in the batch at those same closes.
+  Calculations use the fixed 28-digit Decimal convention. Subtracting a debit
+  rounds cash down if necessary to avoid creating buying power.
+- **Execution.** Try only accepted buys at the immediately following scheduled open.
+  Fill the full quantity at the slipped open plus commission if the all-in debit is
+  within that buy's reservation. A higher debit leaves the buy unfilled. Opening
+  prices determine execution only. Released cash cannot revive rejected buys from
+  the same batch. Final-close acceptances remain pending without debiting cash.
+- **Missing evidence.** A missing scheduled bar for any declared instrument makes
+  the affected batch and any pending execution at that session unknown. A missing bar
+  or ambiguous batch blocks the remaining simulation. The result retains established
+  decisions, executions and equity marks, labels later candidates
+  `portfolio_state_unavailable` and withholds final equity. Input errors such as
+  mismatched instrument IDs, incompatible units or invalid OHLC fail validation.
+
+The result includes decision statuses and reasons, available cash, estimated debit
+and projected risk values where evaluated. Separate execution records carry their own
+status and reason. Closing marks include actual cash, position count, market value
+and net equity. The limit applies to buy admission at the signal close. Prices can
+move concentration after that assessment.
+
+The first slice covers long-only buys with caller-set size, full fills at the open
+and final marking of open holdings. Sells, stops, partial fills, sector or drawdown
+order limits and continuous concentration enforcement are outside this simulation.
+The Python calculator leaves source eligibility, artifact persistence and CLI/UI
+wiring to integration. It uses supplied data offline. Fixed-sleeve aggregation,
+closing diagnostics and independent backtest reproduction keep their own contracts.
