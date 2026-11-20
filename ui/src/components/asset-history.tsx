@@ -5,6 +5,7 @@ const left = 12
 const right = 68
 const pageSize = 25
 const axisValue = new Intl.NumberFormat("en", { maximumFractionDigits: 4 })
+const headlinePrice = new Intl.NumberFormat("en", { minimumFractionDigits: 2, maximumFractionDigits: 4 })
 
 function chartNumber(value: string | null): number | null {
   if (value === null) return null
@@ -142,6 +143,10 @@ export function AssetHistoryView({ history, bands }: { history: AssetHistory; ba
   const canvas = useRef<HTMLCanvasElement>(null)
   const [cursor, setCursor] = useState<number | null>(null)
   const latest = rows.findLastIndex(row => row.close !== null)
+  const latestClose = latest < 0 ? null : chartNumber(rows[latest].close)
+  const closeLabel = latestClose !== null && latestClose >= 0.0001
+    ? headlinePrice.format(latestClose)
+    : rows[latest]?.close
   const displayed = rows[cursor ?? latest]
   const plotted = latest >= 0 || rows.some(row => row.comparison_close !== null)
   const unknownVolume = rows.filter(row => row.close !== null && row.volume === null).length
@@ -167,9 +172,9 @@ export function AssetHistoryView({ history, bands }: { history: AssetHistory; ba
 
   return <>
     <dl className="market-metadata">
-      <div><dt>Latest retained close in view</dt><dd>{latest < 0 ? "Unavailable" : <><strong>{rows[latest].close} {history.currency}</strong><time dateTime={rows[latest].date}>{rows[latest].date}</time></>}</dd></div>
+      <div><dt>Latest retained close in view</dt><dd>{latest < 0 ? "Unavailable" : <><strong>{closeLabel} {history.currency}</strong><time dateTime={rows[latest].date}>{rows[latest].date}</time></>}</dd></div>
       <div><dt>Chart cutoff</dt><dd><time dateTime={history.as_of}>{history.as_of}</time></dd></div>
-      <div><dt>Price basis</dt><dd>{history.basis.replaceAll("_", " ")}</dd></div>
+      <div><dt>Price basis</dt><dd>{history.basis === "provider-split-adjusted-dividend-exclusive-latest-vintage" ? "Split-adjusted · dividends excluded" : history.basis}</dd></div>
       <div><dt>Missing market sessions</dt><dd>{history.missing_sessions}{history.comparison && ` · ${history.comparison.symbol} ${history.comparison_missing_sessions ?? "Unavailable"}`}</dd></div>
     </dl>
     {!history.point_in_time_eligible && <p className="market-quality">Historical source eligibility is unverified.</p>}

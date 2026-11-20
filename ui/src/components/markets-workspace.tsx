@@ -16,6 +16,10 @@ type MarketActions = {
 }
 type Loaded<T> = { data: T } | { error: string }
 
+const captureTime = new Intl.DateTimeFormat("en", {
+  dateStyle: "medium", timeStyle: "short", timeZone: "UTC", hourCycle: "h23",
+})
+
 function searchText(value: string): string {
   return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replaceAll("ı", "i")
 }
@@ -121,6 +125,7 @@ function MarketAsset({ asset, assets, active, onCapture, onOpenRun, ...actions }
   const selected = snapshots.find(item => item.snapshot_id === selectedId)
     ?? snapshots.find(item => !item.rejected)
     ?? snapshots[0]
+  const capturedAt = selected?.fetched_at ? Date.parse(selected.fetched_at) : NaN
   return <>
     <header className="market-instrument-header">
       <div><h1>{asset.symbol}</h1><p>{asset.sector_label}</p></div>
@@ -143,7 +148,7 @@ function MarketAsset({ asset, assets, active, onCapture, onOpenRun, ...actions }
         </select></label>
         <div className="market-capture-date">
           <span>{selected.provider ?? "Source unspecified"}</span>
-          {selected.fetched_at && <span>Captured <time dateTime={selected.fetched_at}>{selected.fetched_at}</time></span>}
+          {Number.isFinite(capturedAt) && <span>Captured <time dateTime={selected.fetched_at ?? undefined}>{captureTime.format(capturedAt)} UTC</time></span>}
         </div>
       </div>
       {selected.rejected ? <div className="market-empty">
