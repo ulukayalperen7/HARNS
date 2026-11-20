@@ -433,6 +433,7 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
     assert {name for name in dir(api) if not name.startswith("_")} == {
         "get_workspace",
         "get_asset_catalog",
+        "get_market_screener",
         "get_research_portfolio",
         "add_research_holding",
         "value_research_holding",

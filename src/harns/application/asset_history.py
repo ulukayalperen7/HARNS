@@ -29,7 +29,7 @@ def course_provider_alias(symbol: str) -> str:
 
 
 @dataclass(frozen=True)
-class _RetainedSeries:
+class RetainedSeries:
     calendar: MarketCalendar
     calendar_origin: str
     currency: str
@@ -52,13 +52,13 @@ class _RetainedSeries:
         )
 
 
-def _retained_series(
+def read_retained_series(
     snapshot: SnapshotManifest,
     start: date,
     as_of: date,
     artifacts: ArtifactStore,
     default_calendar: MarketCalendar,
-) -> _RetainedSeries:
+) -> RetainedSeries:
     if snapshot.symbol != course_provider_alias(snapshot.symbol.removesuffix(".IS")):
         raise AssetHistoryError("Select a retained BIST equity capture for this chart.")
     if snapshot.prices is None:
@@ -122,7 +122,7 @@ def _retained_series(
         )
         if any(item.severity == "error" for item in diagnostics):
             raise AssetHistoryError("The retained bars failed the daily price quality checks.")
-    return _RetainedSeries(
+    return RetainedSeries(
         calendar,
         "retained" if pinned is not None else "installed",
         currency,
@@ -143,7 +143,7 @@ def inspect_asset_history(
     *,
     calendar: MarketCalendar,
 ) -> dict[str, object]:
-    primary = _retained_series(snapshot, start, as_of, artifacts, calendar)
+    primary = read_retained_series(snapshot, start, as_of, artifacts, calendar)
     secondary = None
     if comparison is not None:
         if (
@@ -151,7 +151,7 @@ def inspect_asset_history(
             or comparison.instrument_id == snapshot.instrument_id
         ):
             raise AssetHistoryError("Choose a different asset for the comparison.")
-        secondary = _retained_series(comparison, start, as_of, artifacts, calendar)
+        secondary = read_retained_series(comparison, start, as_of, artifacts, calendar)
         if primary.semantics != secondary.semantics:
             raise AssetHistoryError(
                 "Compare captures with matching calendars, price basis and units."
@@ -213,7 +213,7 @@ def value_retained_holding(
 ) -> tuple[PriceBar, Decimal]:
     if snapshot.symbol != course_provider_alias(symbol):
         raise AssetHistoryError("Select a retained price source for this holding's instrument.")
-    series = _retained_series(snapshot, session, session, artifacts, calendar)
+    series = read_retained_series(snapshot, session, session, artifacts, calendar)
     if series.currency != "TRY":
         raise AssetHistoryError("This holding requires a price quoted in TRY per share.")
     bar = series.bars.get(session)

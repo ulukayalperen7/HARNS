@@ -50,6 +50,7 @@ from harns.application.local_runtime import (
     interpretation_model_profile,
     run_interpretation_model,
 )
+from harns.application.market_screener import inspect_market_screener, read_screener_bounds
 from harns.application.price_demo import acquire_selected_price
 from harns.application.quarantine import quarantine_snapshot
 from harns.application.research import CompletedRun
@@ -394,6 +395,25 @@ class DesktopAPI:
                     "saved_filters": [asdict(item) for item in self._catalog.market_filters()],
                 },
             }
+        except Exception as error:
+            return _error(error)
+
+    def get_market_screener(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            args = require_fields(payload, {"session", "bounds"})
+            session = _date(args["session"])
+            bounds = read_screener_bounds(args["bounds"])
+            aliases = {member.symbol: f"{member.symbol}.IS" for member in declared_course_members()}
+            snapshots = self._catalog.screener_snapshots(tuple(aliases.values()), session)
+            rows = inspect_market_screener(
+                session,
+                bounds,
+                {symbol: snapshots.get(alias) for symbol, alias in aliases.items()},
+                self._artifacts,
+                calendar=self._calendar,
+            )
+            return {"ok": True, "data": {"session": session.isoformat(), "rows": rows}}
         except Exception as error:
             return _error(error)
 

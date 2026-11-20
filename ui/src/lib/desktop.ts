@@ -13,6 +13,25 @@ export type Asset = { symbol: string; sector_label: string }
 export type AssetCatalog = { assets: Asset[]; selection_semantics: string; symbols_with_prices: string[]; watched_symbols: string[]; saved_filters: MarketFilter[] }
 export type AssetWatch = { symbol: string; watched: boolean }
 export type MarketFilter = { name: string; query: string; saved_prices: boolean; watchlist_only: boolean }
+export type ScreenerMetric = "close" | "change_pct" | "volume"
+export type ScreenerRequest = {
+  session: string
+  bounds: Record<ScreenerMetric, { min: string | null; max: string | null }>
+}
+export type ScreenerRow = Record<ScreenerMetric, string | null> & {
+  symbol: string
+  previous_session: string | null
+  status: "available" | "no_source" | "source_unavailable" | "not_scheduled" | "missing_row"
+  source: {
+    snapshot_id: string
+    provider: string | null
+    source: string | null
+    fetched_at: string | null
+    basis: string | null
+    calendar_origin: "retained" | "installed" | null
+  } | null
+}
+export type ScreenerResult = { session: string; rows: ScreenerRow[] }
 export type AssetStudy = { run_id: string; snapshot_id: string; kind: ScenarioKind; assessment: string | null; as_of: string }
 export type AssetSources = { snapshots: Snapshot[]; studies: AssetStudy[]; snapshot_limit: number; study_scan_limit: number }
 export type AssetRange = { start: string; as_of: string }
@@ -348,6 +367,7 @@ export interface DesktopBridge {
   start_local_model(): Promise<DesktopEnvelope<ChatStatus>>
   get_workspace(): Promise<DesktopEnvelope<Workspace>>
   get_asset_catalog(): Promise<DesktopEnvelope<AssetCatalog>>
+  get_market_screener(payload: ScreenerRequest): Promise<DesktopEnvelope<ScreenerResult>>
   set_asset_watched(payload: AssetWatch): Promise<DesktopEnvelope<AssetWatch>>
   save_market_filter(payload: MarketFilter): Promise<DesktopEnvelope<MarketFilter>>
   remove_market_filter(payload: { name: string }): Promise<DesktopEnvelope<{ name: string }>>

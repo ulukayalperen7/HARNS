@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react"
 import { ArrowRight, Database, FlaskConical, MessageSquare, Search, Star } from "lucide-react"
 import { AssetHistoryView } from "@/components/asset-history"
+import { MarketScreener } from "@/components/market-screener"
 import { SavedMarketFilters } from "@/components/saved-market-filters"
 import {
   desktopError, getDesktopBridge, onDesktopReady, unwrapDesktop,
@@ -207,6 +208,7 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
         <button type="button" className="secondary-button" onClick={() => setRetry(value => value + 1)}>Retry cohort</button>
       </div>}
       {catalog && "data" in catalog && !asset && <p role="status">The BIST cohort has no instruments.</p>}
+      {assets.length > 0 && <MarketScreener visibleSymbols={new Set(filtered.map(item => item.symbol))} />}
       {asset && <MarketAsset key={asset.symbol} asset={asset} assets={assets} active={active} {...actions} />}
     </section>
   </div>

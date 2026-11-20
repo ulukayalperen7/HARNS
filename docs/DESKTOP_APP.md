@@ -45,6 +45,19 @@ from the retained capture or the installed calendar.
 Markets can save a named combination of search text, the price-availability filter
 and the watchlist filter. Select its name to apply it to the current workspace catalog.
 
+Open **Screener** in Markets, choose a session date and optionally enter inclusive
+minimums or maximums for close (TRY per share), session change (%) and volume (shares).
+The screen intersects these bounds with the current Markets directory filters. Run it
+with empty bounds to see unknowns, or set a bound to require a known value for that metric.
+Saved directory filters retain their existing fields.
+
+For each ticker, the screener chooses the newest accepted daily capture whose interval
+covers the selected date. Python verifies the retained artifacts and uses the capture's
+calendar when available. Each result identifies its snapshot and capture date. Percentage
+change uses the immediately preceding scheduled session and both closes from the same
+snapshot. A missing row, missing volume or missing previous close leaves the relevant
+values unknown. This is a descriptive read of the local workspace with no acquisition.
+
 Markets uses the declared course cohort. When the chart's calendar differs from the
 installed one, the chart keeps its retained schedule and the study shortcut is disabled.
 The study form asks for its sample split and mode.
@@ -67,6 +80,7 @@ own tool catalog.
 | Action | Contract |
 |---|---|
 | `get_asset_catalog()` | Declared cohort ticker and sector labels. |
+| `get_market_screener(payload)` | Exact ISO `session` and `bounds` for `close`, `change_pct` and `volume`, each with inclusive `min` and `max` as decimal strings or null. Returns matching cohort rows with nullable metrics and retained source provenance. |
 | `get_asset_sources(payload)` | Exact cohort symbol, bounded retained snapshot list and saved run links. |
 | `get_asset_history(payload)` | Snapshot UUID, inclusive start/cutoff, and optional comparison snapshot UUID or null. Returns scheduled rows, source details and null gaps. |
 | `get_measurement_catalog(payload)` | Verified summary selectors and report digest for a weekday or technical run. |
