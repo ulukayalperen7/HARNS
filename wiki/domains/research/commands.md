@@ -72,6 +72,11 @@ relative return. Zero returns and unavailable horizons are separate cases.
 Lag cause and candidate classification require comparable fundamental and macro
 evidence that a price-only request cannot establish.
 
+Completed descriptive runs can commit [registered catch-up evidence](../harness/ai-policy.md#registered-catch-up-measurement-evidence)
+using the lifecycle ID. The evidence retains the explicit reference and both
+outcome counts for each horizon. Verified interpretation reports the largest
+measured lag and can be reviewed and closed through the desktop bridge.
+
 Retry using the same submission UUID, source order and parameters. Read the
 verified report again with `inspect-catch-up --run-id LIFECYCLE_UUID`. The
 existing `catch-up` calculation and `replay` continue to address financial run

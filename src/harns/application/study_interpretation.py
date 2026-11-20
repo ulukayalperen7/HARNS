@@ -6,7 +6,12 @@ from decimal import Decimal
 from typing import Any, Protocol
 from uuid import UUID
 
-from harns.application import disclosure_evidence, technical_evidence, weekday_evidence
+from harns.application import (
+    catchup_evidence,
+    disclosure_evidence,
+    technical_evidence,
+    weekday_evidence,
+)
 from harns.application import evidence_verification as fx_evidence
 from harns.application.local_model_install import LocalModelError
 from harns.application.local_runtime import MAX_INTERPRETATION_RESPONSE_BYTES
@@ -207,6 +212,53 @@ def _disclosure_check(answer: dict[str, Any], bundle: dict[str, Any]) -> Outcome
     )
 
 
+def _catchup_approved(bundle: dict[str, Any]) -> dict[str, Any]:
+    period = "out_of_sample" if "split" in bundle["measurement_assumptions"] else "full_sample"
+    rows = [row for row in bundle["evidence"] if row["period"] == period]
+    # Ranking rows come first in gap order, followed by summaries in symbol order.
+    focus = list(dict.fromkeys(row["symbol"] for row in rows))[:3]
+    context = bundle["required_context"]
+    warnings = dict.fromkeys([*context["warnings"], *context["measurement_warnings"]])
+    return {
+        "measurements": {
+            row["claim_id"]: row["value"]
+            for row in rows
+            if "lookback" in row or row["symbol"] in focus
+        },
+        "caveats": list(range(len(warnings))),
+    }
+
+
+def _catchup_check(answer: dict[str, Any], bundle: dict[str, Any]) -> Outcome:
+    approved = _catchup_approved(bundle)
+    copied = {key: answer[key] for key in approved}
+    if canonical_json(copied) != canonical_json(approved):
+        return _CLAIMS_DIFFER
+    try:
+        verification = catchup_evidence.verify_catchup_claims(bundle, bundle["proposal"])
+    except ValueError:
+        return _CLAIMS_DIFFER
+    gaps = [
+        (Decimal(gap), claim.partition(":")[2].removesuffix(":gap"))
+        for claim, gap in approved["measurements"].items()
+        if claim.endswith(":gap")
+    ]
+    minimum = min(gaps, default=None)
+    symbol = minimum[1] if minimum is not None and minimum[0] < 0 else None
+    if answer["largest_lag_symbol"] != symbol:
+        return "rejected", "largest_lag_symbol_differs_from_evidence", None
+    summary = (
+        f"{symbol} had the largest measured 20-session lag against the recorded reference."
+        if symbol is not None
+        else "No negative 20-session gap was recorded in the latest ranking."
+    )
+    return (
+        "verified",
+        None,
+        {"largest_lag_symbol": symbol, "summary": summary, "verification": verification},
+    )
+
+
 INTERPRETATION_POLICIES = {
     fx_evidence.POLICY_ID: InterpretationPolicy(
         "fx-study-direction/1",
@@ -268,6 +320,24 @@ INTERPRETATION_POLICIES = {
         "majority_above_benchmark",
         _disclosure_approved,
         _disclosure_check,
+    ),
+    catchup_evidence.POLICY_ID: InterpretationPolicy(
+        "catchup-study-largest-lag/1",
+        "catchup-study-interpretation/1",
+        {"temperature": 0, "max_tokens": 2048, "enable_thinking": False},
+        (
+            "Interpret only this descriptive catch-up evidence. Return a single JSON object "
+            "with exactly three fields: largest_lag_symbol, measurements, caveats. Copy the "
+            "measurements object and the integer caveat index array exactly. Keep counts as "
+            "numbers and gap strings in double quotes, copying every digit and sign. From the "
+            "keys ending in :gap, use the symbol between the period and :gap for the most "
+            "negative gap. For equal gaps use the alphabetically first symbol. Set "
+            "largest_lag_symbol to null if no gap is negative or no gap was measured. "
+            "Do not add other text, claims, classification, or advice."
+        ),
+        "largest_lag_symbol",
+        _catchup_approved,
+        _catchup_check,
     ),
 }
 

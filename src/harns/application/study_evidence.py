@@ -6,8 +6,14 @@ from hashlib import sha256
 from typing import Any, Protocol
 from uuid import UUID
 
-from harns.application import disclosure_evidence, technical_evidence, weekday_evidence
+from harns.application import (
+    catchup_evidence,
+    disclosure_evidence,
+    technical_evidence,
+    weekday_evidence,
+)
 from harns.application import evidence_verification as fx_evidence
+from harns.application.catchup_analysis import POLICY as CATCHUP_STUDY_POLICY
 from harns.application.disclosure_analysis import POLICY as DISCLOSURE_STUDY_POLICY
 from harns.application.fx_stock_analysis import POLICY as FX_STUDY_POLICY
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
@@ -51,6 +57,12 @@ EVIDENCE_POLICIES = {
         disclosure_evidence.POLICY_VERSION,
         disclosure_evidence.build_disclosure_evidence,
         disclosure_evidence.verify_disclosure_claims,
+    ),
+    CATCHUP_STUDY_POLICY.name: EvidencePolicy(
+        catchup_evidence.POLICY_ID,
+        catchup_evidence.POLICY_VERSION,
+        catchup_evidence.build_catchup_evidence,
+        catchup_evidence.verify_catchup_claims,
     ),
 }
 

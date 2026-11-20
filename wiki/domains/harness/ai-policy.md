@@ -392,12 +392,50 @@ missing row, so omitting the nonpositive side fails. Bundles above 64 KiB fail c
 The executed 11-filing TUPRS run produced 45 rows and a 44,541-byte bundle; each further
 filing adds about 360 bytes of request and availability context.
 
+### Registered catch-up measurement evidence
+
+The same CLI and desktop bridge actions commit the registered evidence for a
+reproduced, completed descriptive catch-up analysis. The bundle pins the 20-session
+ranking gaps to the declared median reference. `selected_group` includes the target
+and `other_peers` excludes it. Each row retains its period, session lookback or
+horizon, sample count, role, financial run, report artifact, snapshots and exact
+report locator. Gaps are exact return fractions (0.01 is one percentage point).
+Each ranking row describes one observed lookback window.
+
+For each symbol and 5/10/20-session horizon, the bundle keeps completed and
+incomplete counts, closed and unclosed gaps, and positive and nonpositive relative
+returns. Outcome counts use completed windows as their sample; the availability
+counts use all selected windows. Positive relative return and full gap closure
+measure distinct outcomes. Nonclosure concerns completed selected events and
+supplies no population false-positive rate. Missing fundamental and macro evidence
+leaves candidate and temporary or structural classification unresolved.
+
+Verification binds the exact measurement map, reference and required context to
+the bundle ID. The ID covers each row's provenance, role and locator. Split reports
+retain the two periods separately when the complete summary bundle fits the 64 KiB
+commit limit. Any study over that limit retains its reproducible report. Strict and
+blocked runs cannot commit evidence. Authenticated review closure preserves read
+access to the committed bundle and interpretation.
+
+The 4B model receives the latest period's ranking gaps and six counts per horizon
+for up to three symbols. The selection follows ranking order, then symbol order
+when ranking is unavailable. Split studies use the out-of-sample period for the
+model request. This provides all six counts for each of the three retail symbols
+(57 values with a complete ranking) and caps the map at 62 values for groups of up
+to eight. The request limit is 16 KiB. The answer copies counts as JSON integers,
+gaps as exact strings and the integer indices of all report and measurement
+warnings, deduplicated in report-first order.
+
+Catch-up interpretation (`catchup-study-largest-lag/1`) requires
+`largest_lag_symbol` to be the symbol with the smallest strictly negative gap,
+breaking ties by symbol order. It is JSON `null` when no negative gap is available.
+
 ### Local interpretation and replay
 
 The local CLI and desktop bridge accept an explicitly committed descriptive FX-stock,
-weekday, lower-band technical or disclosure reaction bundle. Desktop History offers
-the FX-stock action. HARNS starts an isolated Apple Silicon MLX process and supplies
-the approved measurements and
+weekday, lower-band technical, disclosure reaction or catch-up bundle. Desktop History
+offers the action for each of them. HARNS starts an isolated Apple Silicon MLX process
+and supplies the approved measurements and
 required caveat indexes. The worker loads a private copy of the pinned model
 files after HARNS checks every copied file. It checks the recorded Python and
 MLX-LM versions and runs with offline settings and a fixed prompt, schema and
@@ -446,8 +484,7 @@ the runtime. Repeating the same attempt ID replays that attempt. A reservation
 without an outcome remains unresolved and repeats of its ID do not dispatch it.
 Supply a known UUID when an attempt must be recoverable after interruption.
 Each attempt records its evidence policy and replays only against that policy.
-Catch-up evidence and interpretation policies and free-form AI explanations remain
-open.
+Free-form AI explanations remain open.
 
 ---
 
@@ -560,18 +597,18 @@ Neither recomputation nor reinterpretation rewrites a completed run. Re-fetching
 A reviewer records disposition and reason/notes separately from the measured assessment. Human rejection cannot rewrite the assessment.
 
 In macOS History, the reviewer selects a disposition and adds a note beneath a
-verified descriptive FX-stock interpretation. The desktop bridge applies the same
-review and closure contract to verified weekday, technical and disclosure reaction
-interpretations. The native host requests device-owner authentication and records the
-active macOS account. Each review pins
+verified descriptive FX-stock interpretation. History and the desktop bridge apply the same
+review and closure contract to verified weekday, technical, disclosure reaction and
+catch-up interpretations. The native host requests device-owner authentication and
+records the active macOS account. Each review pins
 the exact interpretation outcome and, when present, the review it supersedes.
 Authentication cancellation leaves the review history intact. The latest 20 reviews
 are inspectable in History without authentication or inference.
 
 The review surface appends a disposition independently of the measured assessment.
-For a pending descriptive FX-stock, weekday, technical or disclosure reaction run, the
-reviewer can explicitly close the run using its latest verified review. The macOS account
-recorded on that review
+For a pending descriptive FX-stock, weekday, technical, disclosure reaction or catch-up
+run, the reviewer can explicitly close the run using its latest verified review. The macOS
+account recorded on that review
 authenticates the closure. SQLite checks the latest review and lifecycle revision
 in the transaction that writes the closing event and updates the run header.
 The event pins a copy of the closing review. Later review notes and dispositions
