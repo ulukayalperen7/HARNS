@@ -21,6 +21,33 @@ the original parameters, caveats and a bounded preview of retained summaries; om
 rows are not inferred. Chat history stays in the running client and is not an immutable
 approved research record.
 
+## Selected evidence and study handoff
+
+Sources and History provide Discuss actions. The conversation accepts at most four
+selected snapshot/run references through optional `context.snapshot_ids` and
+`context.run_ids`. Each submission copies the IDs and history before background work.
+Changing or clearing chips affects the next submission, not the active/completed turn.
+
+Python resolves exact repository identities, independently of catalog preview limits.
+Pinned source artifacts are size-bounded and integrity-checked. Missing or corrupt
+records remain explicit unresolved entries; rejected snapshots expose diagnostics and
+cannot originate a study. The resolved data is a labeled untrusted user-data message,
+limited to16KiB within the existing64KiB conversation budget. It grants no authority.
+
+Backend-returned run references provide local Open report actions through verified
+inspection. Model-authored Markdown does not create trusted application navigation.
+Actual read-only tool receipts are expandable and bounded. Generated explanations
+remain unverified, including when their referenced calculation is reproducible.
+
+Accepted snapshot chips open the existing weekday/technical forms. The split and
+descriptive mode require explicit input. Python revalidates source admission and
+date bounds. Saved-result cards retain the originating conversation/turn, actual run,
+submitted source/configuration and assessment; Discuss result selects that saved run
+for a follow-up. Blocked calculations stay visibly blocked. Unchanged-request retries
+retain their attempt identity while the client is mounted. Restart recovery and
+model-triggered financial writes remain separate work under the
+[product checklist](PRODUCT_TODO.md).
+
 ## Streaming and Stop
 
 The local runtime returns OpenAI-compatible Server-Sent Events (SSE). Text arrives
