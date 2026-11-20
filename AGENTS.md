@@ -32,7 +32,7 @@ Treat accepted ADRs and current documentation as the source of truth. Do not inv
 - Work incrementally within the explicitly requested scope.
 - Inspect existing code and relevant documentation before editing.
 - Prefer small, cohesive, testable changes.
-- Use feature branches for implementation work.
+- Continue on local `main` unless the user requests an isolated branch or worktree.
 - Make meaningful commits at logical checkpoints.
 - Verify locally on macOS using the [development guide](docs/DEVELOPMENT.md). Use isolated SQLite workspaces and report the checks actually executed.
 - Do not merge, push, or make destructive Git changes unless authorized by the current task.

@@ -8,7 +8,7 @@ Resume the local course and product work from a single checkpoint. Use the
 
 ## Checkout
 
-Continue in the HARNS checkout on `feature/local-research-completion`. Inspect
+Continue in the HARNS checkout on local `main`. Inspect
 `git status --short --branch` and `git log -5 --oneline` before editing.
 The latest runtime checkpoint is `2c3a2ff`. The
 [macOS verification record](../../docs/archive/development-verification.md#repository-cleanup-verification--2026-11-20)

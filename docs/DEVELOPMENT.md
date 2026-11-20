@@ -84,8 +84,8 @@ an observation. Historical eligibility requires its own evidence.
 
 ## Git and collaboration
 
-- Use feature branches and cohesive local commits. Verify on Mac. Merge, push or open a
-  pull request only with current authorization.
+- Work on local `main` with cohesive commits and verify on Mac. Use an isolated branch or
+  worktree when requested. Merge, push or open a pull request only with current authorization.
 - Keep immutable source/report artifacts beside the SQLite workspace. Share permitted
   results through an explicit export or a consistent database-and-artifact backup.
 - Keep `local_reference/`, generated artifacts, personal data, credentials and model
