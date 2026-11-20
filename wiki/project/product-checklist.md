@@ -219,7 +219,13 @@ interpretation, review and closure path through the CLI and desktop bridge; it v
 exact IS/OOS measurements, opposing outcome counts and required caveats. On the
 retained THYAO run, the local MLX model reproduced all 34 measurements and the holdout
 conclusion `not_observed` (0 of 3 completed holdout weeks), and an earlier FX
-interpretation replayed unchanged. History controls for weekday evidence are open. Scenario evidence covers bounded
+interpretation replayed unchanged. Technical (lower Bollinger), catch-up and
+disclosure reaction policies follow the same path, and History shows evidence,
+interpretation, review and closure for all five. Closed-episode listing and replay
+cover every registered policy. On the retained ASELS, BIMAS/MGROS/MAVI and TUPRS runs
+the unchanged local model copied all 67, 57 and 27 approved values exactly but was
+rejected for its conclusion: `equal` instead of `within_window_more`, the measurement
+key instead of `MAVI.IS`, and `some_horizons` instead of `no_horizon`. Scenario evidence covers bounded
 technical summary scopes, complete descriptive catch-up records within the artifact
 limit and descriptive disclosure price reactions. Disclosure issuer attachments stay
 in the pinned source report. Fixed-capital portfolio replay can assess explicit risk
