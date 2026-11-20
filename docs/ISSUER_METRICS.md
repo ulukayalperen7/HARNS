@@ -331,7 +331,10 @@ The issuer archive labels the 2026 Q1 announcement 7 May; the selected KAP page
 displays 6 May. Preserve both observations rather than substituting the archive
 label for the individual announcement clock. For 2024 nine months, the verified
 [financial filing 1353828](https://www.kap.org.tr/tr/Bildirim/1353828) establishes a
-separate financial-report identity; it does not certify presentation availability.
+separate financial-report identity. The issuer's [results archive](https://www.tupras.com.tr/tr/sonuc-aciklama)
+and [Q3 webcast PDF](https://www.tupras.com.tr/assets/uploads/yatirimci-iliskileri/sunum/tupras-3c24-telekonferas-sunumu.pdf)
+identify November 5, 2024 as the results and presentation date. The original PDF
+publication clock and revision identity remain unverified.
 
 These announcements support period-level availability claims for ten selected
 periods. None identifies the presentation's exact download URL, original bytes or

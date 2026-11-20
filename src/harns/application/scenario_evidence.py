@@ -6,34 +6,56 @@ from uuid import UUID
 
 from harns.application.catchup_analysis import inspect_catchup_analysis
 from harns.application.disclosure_analysis import inspect_disclosure_reaction_analysis
-from harns.application.technical_analysis import inspect_technical_analysis
 from harns.application.lifecycle import HarnessRun
 from harns.application.research import ResearchRepository
 from harns.application.retained_measurements import measurement_summaries
 from harns.application.scenario_recipes import ScenarioLifecycleRepository
 from harns.application.snapshots import ArtifactStore, canonical_json
 from harns.application.study_evidence import MAX_EVIDENCE_BYTES, StudyEvidenceRepository
+from harns.application.technical_analysis import inspect_technical_analysis
 from harns.application.verification import artifact_ref, retain_verified
 from harns.domain.calendar import MarketCalendar
 from harns.domain.reference import identifier
 
 POLICIES = {
-    "technical-events": ("technical_analysis", "reproduced_technical_and_lifecycle_not_source_approval", "technical_event_catalog_study", {"2"}),
-    "catch-up": ("catchup_analysis", "reproduced_catchup_and_lifecycle", "sector_catchup_price_event_study", {"5", "6"}),
-    "disclosure-reaction": ("disclosure_reaction_analysis", "reproduced_disclosure_reaction_and_lifecycle", "disclosure_price_reaction_event_study", {"1", "2", "3", "4"}),
+    "technical-events": (
+        "technical_analysis",
+        "reproduced_technical_and_lifecycle_not_source_approval",
+        "technical_event_catalog_study",
+        {"2"},
+    ),
+    "catch-up": (
+        "catchup_analysis",
+        "reproduced_catchup_and_lifecycle",
+        "sector_catchup_price_event_study",
+        {"5", "6"},
+    ),
+    "disclosure-reaction": (
+        "disclosure_reaction_analysis",
+        "reproduced_disclosure_reaction_and_lifecycle",
+        "disclosure_price_reaction_event_study",
+        {"1", "2", "3", "4"},
+    ),
 }
 
 
 def verify_scenario_claims(bundle: dict[str, Any], proposal: object) -> dict[str, Any]:
     registered = {kind.replace("-", "_") + "_complete_descriptive_record" for kind in POLICIES}
-    if not any(str(bundle.get("policy_id")).startswith(item + ":") or bundle.get("policy_id") == item for item in registered) or bundle.get("policy_version") != "1":
+    policy_id = str(bundle.get("policy_id"))
+    if not any(
+        policy_id == item or policy_id.startswith(item + ":") for item in registered
+    ) or bundle.get("policy_version") != "1":
         raise ValueError("scenario evidence policy differs")
     core = {key: value for key, value in bundle.items() if key != "bundle_id"}
     if bundle.get("bundle_id") != sha256(canonical_json(core)).hexdigest():
         raise ValueError("scenario evidence digest differs")
     if canonical_json(proposal) != canonical_json(bundle):
         raise ValueError("complete exact record including opposing evidence required")
-    return {"verified": True, "bundle_id": bundle["bundle_id"], "claim_scope": "exact_descriptive_record_only"}
+    return {
+        "verified": True,
+        "bundle_id": bundle["bundle_id"],
+        "claim_scope": "exact_descriptive_record_only",
+    }
 
 
 class ScenarioStudyEvidence:
@@ -54,7 +76,12 @@ class ScenarioStudyEvidence:
     ) -> None:
         if kind not in POLICIES:
             raise ValueError("unregistered scenario evidence policy")
-        self.filters = {"family": family, "cohort": cohort, "horizon": horizon, "period": None}
+        self.filters: dict[str, object] = {
+            "family": family,
+            "cohort": cohort,
+            "horizon": horizon,
+            "period": None,
+        }
         if kind == "technical-events":
             if not family or not cohort or type(horizon) is not int or not 1 <= horizon <= 252:
                 raise ValueError("technical evidence requires family, cohort and horizon scope")
@@ -111,7 +138,11 @@ class ScenarioStudyEvidence:
             report = {
                 **report,
                 "measurements": {
-                    **{key: value for key, value in measures.items() if key not in {"events", "summaries"}},
+                    **{
+                        key: value
+                        for key, value in measures.items()
+                        if key not in {"events", "summaries"}
+                    },
                     "summaries": selection["rows"],
                 },
             }
@@ -120,8 +151,13 @@ class ScenarioStudyEvidence:
                 "filters": self.filters,
                 "omissions": {
                     "raw_events": len(measures["events"]),
-                    "out_of_scope_summaries": selection["full_catalog_count"] - selection["matched_count"],
-                    "reason": "Scope retains every summary field and all periods for one family/cohort/horizon; event vectors remain in the source report.",
+                    "out_of_scope_summaries": (
+                        selection["full_catalog_count"] - selection["matched_count"]
+                    ),
+                    "reason": (
+                        "Scope retains every summary field and all periods for one "
+                        "family/cohort/horizon. Event vectors remain in the source report."
+                    ),
                 },
             }
         bundle = {

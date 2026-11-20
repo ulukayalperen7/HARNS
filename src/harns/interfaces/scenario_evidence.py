@@ -4,10 +4,10 @@ from argparse import Namespace
 from json import dumps
 from typing import Any
 
+from harns.application.scenario_evidence import ScenarioStudyEvidence
 from harns.application.snapshots import ArtifactStore
 from harns.application.study_evidence import MAX_EVIDENCE_BYTES
 from harns.application.verification import read_json
-from harns.application.scenario_evidence import ScenarioStudyEvidence
 from harns.data.bist_calendar import bist_calendar
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_research import SQLiteResearchStore

@@ -72,6 +72,12 @@ The 21 missing historical observations need a separately sourced, economically c
 price/adjustment basis before full-period trading paths can be complete. Do not interpolate
 or splice incomparable prices. Comparable quarterly issuer definitions/periods, complete
 disclosure coverage and original publication/vintage evidence remain unresolved.
+
+The [official April 9 exchange bulletin](BIST_BULLETIN.md#confirmed-public-source-and-coverage)
+contains complete session bars for 20 affected symbols as named and a KOZAL equity row for
+the instrument whose symbol changed to TRALT in November 2025. The offline importer
+retains the source ZIP, CSV and calendar date. Exchange session prices and provider
+split-adjusted observations need documented basis reconciliation before any replacement.
 Strict macro/news/speech admission also requires verified timing/approval evidence;
 source consistency alone does not supply it. C/D strategy gates and E admission may
 therefore remain blocked. Regime/dependence-aware inference is not established by
