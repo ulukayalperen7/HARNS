@@ -13,15 +13,16 @@ Keep the session reading path short and make each project claim traceable to its
   recorded scenario, source, model and delivery evidence.
 - Include inputs, execution scope and limitations when reporting a number. Keep
   private source payloads, credentials, weights and artifacts outside Git.
-- Keep live pages current. Use Git for superseded plans and dated verification records
-  for reproducibility evidence. Avoid parallel checklists and session transcripts.
+- Keep live pages current. Capture material verification alongside the contract or
+  course acceptance case it supports. Use Git for superseded plans and dated
+  transcripts. Avoid parallel checklists.
 - Document one subject per page. Use English, relative source links and descriptive
   file names. Update the index and the tree when page locations change.
 
 ## Source anchors
 
-[Task criteria](../../docs/PRODUCT_TODO.md), [deterministic acceptance](../../docs/DETERMINISTIC_ACCEPTANCE.md)
-and [provenance](../../docs/DATA_AND_PROVENANCE.md).
+[Task criteria](../project/product-checklist.md), [deterministic acceptance](../project/course/deterministic-acceptance.md)
+and [provenance](../domains/market-data/provenance.md).
 
 ## Verification checklist
 

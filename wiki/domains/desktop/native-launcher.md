@@ -1,0 +1,77 @@
+# Native HARNS desktop
+
+This host loads the bundled React UI in a native pywebview window. Its only Python
+bridge is `harns.interfaces.desktop_api.DesktopAPI`. Financial calculations and
+stored research remain owned by the installed HARNS core.
+
+## Develop and build
+
+From the repository root, create a dedicated desktop environment and install the
+core from the same checkout. Use the project-pinned version of uv from
+[development setup](../../cross-cutting/development/local-development.md#local-development-commands).
+
+```sh
+uv venv --python 3.13.18 ui/desktop/.venv
+uv pip install --python ui/desktop/.venv --requirements ui/desktop/requirements-macos.lock -e .
+npm --prefix ui ci
+npm --prefix ui run build
+ui/desktop/.venv/bin/python ui/desktop/app.py
+```
+
+The requirements lock is for macOS. The unpinned host requirements are in
+`ui/desktop/requirements.txt`.
+
+The default workspace is `~/Library/Application Support/HARNS` on macOS. SQLite
+research and content-addressed artifacts stay in that workspace. The webview
+uses a nonpersistent session to load the bundled UI without a retained browser cache.
+`--workspace /absolute/local/path` selects a trusted test workspace.
+
+Bundled assets are served on an ephemeral `127.0.0.1` port that is listening before
+the native window loads. Startup performs no reverse DNS lookup. The static
+server disables caching and directory listings, stays within the bundled asset
+directory, and stops when the window loop exits.
+
+Verify initialization without opening a window:
+
+```sh
+ui/desktop/.venv/bin/python ui/desktop/app.py --check --workspace /tmp/harns-desktop-check
+ui/desktop/.venv/bin/python -m unittest discover -s ui/desktop -p 'test_*.py'
+```
+
+`--check` requires the built UI and installed core, initializes the workspace, and
+prints the API's actual workspace/runtime envelope. It does not acquire prices,
+run financial analysis or connect a model.
+
+Package with the same interpreter that has the HARNS core and native dependencies:
+
+```sh
+ui/desktop/.venv/bin/python ui/desktop/build.py
+```
+
+On macOS the build also creates and verifies `HARNS-macos-arm64.dmg` (or the matching
+architecture suffix) with the app and Applications shortcut.
+
+PyInstaller outputs go only under `ui/desktop/dist` and `ui/desktop/build`. A repeated
+build replaces the generated HARNS output there. On macOS the native bundle is
+`ui/desktop/dist/HARNS.app`. A packaged startup check can be run directly:
+
+```sh
+ui/desktop/dist/HARNS.app/Contents/MacOS/HARNS --check --workspace /tmp/harns-bundle-check
+```
+
+## macOS distribution
+
+The macOS arm64 package is `ui/desktop/dist/HARNS-macos-arm64.dmg`. Open the image
+and drag `HARNS.app` onto its `Applications` shortcut. The image contains the app
+bundle and that shortcut, with no user workspace or test research included.
+
+The build runs `hdiutil verify` to check the image. Run the mounted app with
+`--check` against a distinct empty workspace with `PYTHONPATH` and `VIRTUAL_ENV`
+unset to verify local bundle startup.
+
+The build bundles the UI, HARNS package data/metadata and webview resources. It
+does not package a model, provider credentials or an existing user workspace.
+Actual provider access still needs a network connection and can fail explicitly.
+Developer signing, notarization, automatic updates and builds for other
+operating systems are outside this launcher. A successful source check does not
+establish that a packaged app launches; verify the generated bundle separately.

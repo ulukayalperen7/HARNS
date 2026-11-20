@@ -6,19 +6,22 @@ Maintain small, actionable session context when code, evidence or decisions chan
 
 ## Rules
 
-1. Find the subject owner in the [technical index](../docs/README.md).
+1. Find the subject owner in the [technical index](README.md).
 2. Update the authoritative behavior, acceptance result or decision at that owner.
 3. Update the wiki route or [resume page](project/resume.md) when the change affects
    discovery, the next task or a material blocker.
 4. For a new wiki page, use the [page template](_templates/PAGE.md). Add it to
-   the [wiki index](README.md) and [tree](architecture/file-structure.md).
-5. Record a significant accepted decision through the [existing ADR process](../docs/adr/README.md).
-   Keep a single ADR index under `docs/adr/`.
+   the owning context index and the [tree](architecture/file-structure.md). Add a
+   context to the root index when it earns a distinct boundary.
+5. Record a significant accepted decision through the [existing ADR process](decisions/INDEX.md).
+   Keep a single ADR index under `wiki/decisions/`.
+6. Keep live documentation in this wiki. Preserve superseded plans and
+   dated transcripts through Git history.
 
 ## Source anchors
 
-[Context quality](architecture/context-quality.md), [technical index](../docs/README.md)
-and [product checklist](../docs/PRODUCT_TODO.md).
+[Context quality](architecture/context-quality.md), [technical index](README.md)
+and [product checklist](project/product-checklist.md).
 
 ## Verification checklist
 

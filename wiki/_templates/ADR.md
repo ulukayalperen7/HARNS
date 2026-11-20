@@ -4,8 +4,8 @@
 
 **Decision date** — YYYY-MM-DD
 
-Draft the record under `docs/adr/` and add it to the existing ADR index when applying
-the repository's [ADR process](../../docs/adr/README.md).
+Draft the record under `wiki/decisions/` and add it to the existing ADR index when applying
+the repository's [ADR process](../decisions/INDEX.md).
 
 ## Context
 
