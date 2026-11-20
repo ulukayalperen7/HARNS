@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from harns.application.acquisition import acquire
+from harns.application.fx_stock_requests import FxStockRequest
 from harns.application.lifecycle import HarnessPolicy, HarnessRun
 from harns.application.technical_requests import TechnicalRequest
 from harns.application.weekday_requests import WeekdayRequest
@@ -162,6 +163,43 @@ def test_fx_stock_desktop_filters_late_context_and_reopens_same_operation(tmp_pa
     assert opened.get_workspace()["data"]["runs"][0]["kind"] == "fx-stock"
 
 
+def test_committed_fx_evidence_is_reproducible_and_does_not_change_the_run(tmp_path: Path) -> None:
+    _, _, snapshot, fx_ref, config = fx_stock_inputs(tmp_path / "artifacts")
+    api = DesktopAPI(tmp_path)
+    SQLiteResearchStore(tmp_path / "harns.sqlite").publish(snapshot)
+    run = api.start_fx_stock(
+        {
+            "attempt_id": str(uuid4()),
+            "request": FxStockRequest(
+                snapshot.snapshot_id, fx_ref, None, None, config, True
+            ).to_dict(),
+        }
+    )
+    assert run["ok"], run
+    run_id = run["data"]["view"]["run"]["run_id"]
+    request = {"run_id": run_id}
+    assert api.get_study_evidence(request) == {"ok": True, "data": None}
+    assert api.verify_study_claims(request | {"proposal": {}})["ok"] is False
+    assert api.commit_study_evidence(request | {"policy_id": "caller"})["ok"] is False
+    committed = api.commit_study_evidence(request)
+    assert committed["ok"], committed
+    proposal = committed["data"]["bundle"]["proposal"]
+    reopened = DesktopAPI(tmp_path)
+    assert reopened.commit_study_evidence(request) == committed
+    retained = set((tmp_path / "artifacts").iterdir())
+    assert reopened.get_study_evidence(request) == committed
+    assert reopened.verify_study_claims(request | {"proposal": proposal})["ok"]
+    tampered = proposal | {
+        "claims": [{**proposal["claims"][0], "value": "999"}, *proposal["claims"][1:]]
+    }
+    assert reopened.verify_study_claims(request | {"proposal": tampered})["ok"] is False
+    assert set((tmp_path / "artifacts").iterdir()) == retained
+    assert reopened.inspect_run(run_id)["data"]["view"] == run["data"]["view"]
+    (tmp_path / "artifacts" / committed["data"]["binding"]["evidence"]["key"]).unlink()
+    assert reopened.get_study_evidence(request)["ok"] is False
+    assert reopened.verify_study_claims(request | {"proposal": proposal})["ok"] is False
+
+
 def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
     api = DesktopAPI(tmp_path / "new-workspace")
     assert api.get_workspace() == {
@@ -193,6 +231,9 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
         "register_research_context",
         "import_observed_context",
         "select_observed_context",
+        "commit_study_evidence",
+        "get_study_evidence",
+        "verify_study_claims",
         "get_chat_status",
         "get_client_config",
         "chat",

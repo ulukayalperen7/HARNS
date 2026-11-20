@@ -10,7 +10,7 @@ HARNS uses a React/TypeScript research client in [`ui/`](../ui/README.md) and a 
 
 - **Sources:** acquire BIST equity and BIST 100 (`XU100.IS`) prices, inspect retained snapshots and diagnostics, and explicitly derive missing-OHLC exclusions from eligible rejected captures. The original stays retained. No prices are imputed and historical source eligibility is not approved.
 - **New study:** originate FX-stock, disclosure reaction, sector catch-up, weekday or full-catalogue technical studies. A registered review verifies a retained scenario calculation using its original inputs.
-- **Research history:** discover and reconcile durable study operations after restart, search saved runs and inspect their verified lifecycle events, quality/risk outcomes and source-linked report. The Measurements table reads digest-bound summary pages for weekday and technical studies. Full reports display in a sandboxed iframe.
+- **Research history:** discover and reconcile durable study operations after restart, search saved runs and inspect their verified lifecycle events, quality/risk outcomes and source-linked report. The Measurements table reads digest-bound summary pages for weekday and technical studies. A descriptive FX-stock report can save and reopen typed supporting and contradicting evidence. Full reports display in a sandboxed iframe.
 - **Settings:** see managed model installation and connection status, start the model, or consent to its pinned download on supported Apple Silicon Macs. [MCP client configuration](MCP_CLIENTS.md) is also available.
 
 One mounted controller preserves request identity and state through navigation. Forms validate dates, source bounds and costs before submission; Python validates again. Unknown write outcomes retain their attempt identity for retry. A failed list refresh cannot turn an already successful publication into a failed write.
@@ -82,6 +82,9 @@ own tool catalog.
 | `import_observed_context(payload)` | Strict source metadata, retrieval timestamp or null, and up to 2 MiB of decoded UTF-8 plaintext or WebVTT. |
 | `select_observed_context(payload)` | Pinned source manifest references, assumed availability instants, matching cutoff, query and item/text limits, and explicit observed mode. |
 | `start_fx_stock(payload)` | Exact `attempt_id` and `request`; register and execute a durable FX-stock analysis. |
+| `commit_study_evidence(payload)` | Exact lifecycle `run_id`; save the registered evidence for a reproduced descriptive FX-stock report. |
+| `get_study_evidence(payload)` | Exact lifecycle `run_id`; verify the saved evidence and its source, or return null when no evidence has been saved. |
+| `verify_study_claims(payload)` | Exact lifecycle `run_id` and bounded `proposal`; verify typed statements against saved evidence. |
 | `start_weekday(payload)` | Exactly `attempt_id`, strict `request`; delegates controlled origination and returns verified view, report HTML and lifecycle events. |
 | `review_scenario(payload)` | Exactly `attempt_id`, `source_run_id`, `kind`, exact `as_of`, boolean `descriptive`; delegates registered retained-scenario control. |
 | `inspect_run(run_id)` | UUID of a supported lifecycle; verifies the result and actual lifecycle events without publication. |

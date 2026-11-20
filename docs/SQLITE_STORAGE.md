@@ -68,6 +68,11 @@ Migration 6 admits FX-stock operations and indexes verified local macro/context 
 by kind and cutoff in `research_context_catalog`. Claims and original source objects remain
 in the artifact store. Migration 1–5 checksums are preserved.
 
+Migration 7 adds an immutable evidence reference keyed by lifecycle run and registered
+policy revision. SQLite records its first selection time. The typed bundle and its
+exact provenance live in the artifact store. Re-registering the same evidence preserves
+the first timestamp. A different reference for the same binding conflicts.
+
 ## Desktop presentation
 
 The React/TypeScript interface and native launcher live under `ui/`. Python owns the
