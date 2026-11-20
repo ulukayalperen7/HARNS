@@ -54,6 +54,11 @@ active inference and contains no transcript records. Workspace backups use the m
 SQLite database and its artifacts. See [local chat](LOCAL_CHAT.md) for turn and retention
 behavior.
 
+Migration 4 extends the durable operation kind constraint to catch-up. The
+transaction preserves existing operation and signal rows, chat origins, ordering
+indexes, foreign keys and immutability triggers. Schema files for migrations 1–3
+keep their pinned bytes and checksums.
+
 ## Desktop presentation
 
 The React/TypeScript interface and native launcher live under `ui/`. Python owns the

@@ -19,12 +19,19 @@ coding-agent client has been exercised.
 ## Tool surface
 
 The server exposes `get_workspace`, `capture_prices`, `quarantine_prices`,
-`start_weekday`, `start_technical`, `review_scenario`, `inspect_run`,
+`start_weekday`, `start_technical`, `start_catchup`, `review_scenario`, `inspect_run`,
 `get_measurement_catalog` and `get_measurement_summaries`. JSON schemas prohibit
 extra request fields, and all calls pass through
 the same strict DesktopAPI and application gates. Matching `attempt_id` and unchanged requests retain the
 same registered-handler retry semantics as desktop actions. The server exposes no shell, SQL, arbitrary
 file access, model process control, client-asserted role or human approval action.
+
+`start_catchup` accepts an `attempt_id` and a request with two to eight
+ordered `snapshot_ids`, explicit `descriptive`, and `parameters` containing
+`start`, `as_of`, `split` (a date or null), a decimal-string `lag_threshold`,
+and `reference` (`selected_group` or `other_peers`). It returns the verified
+lifecycle view and operation ID. The same attempt and unchanged inputs resume
+or reopen that operation. Source eligibility and candidate gates apply.
 
 Stdout carries protocol messages only. Provider diagnostics go to stderr. The official
 SDK owns transport framing and protocol negotiation; HARNS does not implement a custom

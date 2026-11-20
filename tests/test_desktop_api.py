@@ -51,6 +51,7 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
         "get_asset_history",
         "start_weekday",
         "start_technical",
+        "start_catchup",
         "get_chat_status",
         "get_client_config",
         "chat",

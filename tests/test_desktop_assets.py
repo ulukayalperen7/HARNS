@@ -1,5 +1,6 @@
 """Exercise retained asset browsing through the native bridge and SQLite."""
 
+import json
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -15,6 +16,7 @@ from harns.application.weekday_requests import WeekdayRequest
 from harns.data.bist_calendar import bist_calendar
 from harns.domain.calendar import MarketCalendar
 from harns.domain.prices import BASIS, PriceBar
+from harns.interfaces.cli import main
 from harns.interfaces.desktop_api import DesktopAPI
 from harns.storage.prices import encode_prices
 from harns.storage.sqlite_connection import connect
@@ -33,6 +35,7 @@ def _publish(
     embed_calendar: bool = True,
     rejected: bool = False,
     currency: str = "TRY",
+    daily_change: Decimal = Decimal(1),
 ) -> SnapshotManifest:
     schedule = calendar or bist_calendar()
     identity = uuid4()
@@ -53,7 +56,7 @@ def _publish(
         )
         for index, day in enumerate(schedule.sessions(START, END))
         if day != missing
-        for price in (Decimal("10.25") + index,)
+        for price in (Decimal("10.25") + index * daily_change,)
     )
     manifest = SnapshotManifest(
         uuid4(),
@@ -98,6 +101,71 @@ def _request(
         "as_of": end.isoformat(),
         "compare_snapshot_id": str(comparison.snapshot_id) if comparison else None,
     }
+
+
+def test_catchup_desktop_and_cli_share_the_same_durable_operation(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    api = DesktopAPI(tmp_path)
+    sources = [
+        _publish(api, symbol, daily_change=Decimal(change))
+        for symbol, change in (("BIMAS.IS", "0.01"), ("MGROS.IS", "0.2"), ("MAVI.IS", "0.5"))
+    ]
+    snapshot_ids = [str(source.snapshot_id) for source in sources]
+    cutoff = "2026-03-13"
+    attempt = str(uuid4())
+    parameters = {
+        "start": START.isoformat(),
+        "as_of": cutoff,
+        "split": None,
+        "lag_threshold": "0.05",
+        "reference": "selected_group",
+    }
+    args = {
+        "attempt_id": attempt,
+        "request": {
+            "snapshot_ids": snapshot_ids,
+            "parameters": parameters,
+            "descriptive": True,
+        },
+    }
+    result = api.start_catchup(args)
+    assert result["ok"], result
+    view = result["data"]["view"]
+    report = view["result"]
+    assert report["snapshot_ids"] == snapshot_ids
+    assert report["reference_definition"] == "explicit_group_including_target"
+    assert view["run"]["assessment"] == "INCONCLUSIVE"
+    assert len(report["measurements"]["ranking"]) == 3
+    assert "Full gap closure" in result["data"]["report_html"]
+    for symbol in ("BIMAS", "MGROS", "MAVI"):
+        rows = api.get_asset_sources({"symbol": symbol})["data"]["studies"]
+        assert rows[0]["run_id"] == view["run"]["run_id"]
+        assert rows[0]["kind"] == "catch-up"
+    assert api.get_workspace()["data"]["runs"][0]["kind"] == "catch-up"
+    cli = [
+        "--database",
+        str(tmp_path / "harns.sqlite"),
+        "analyze-catch-up",
+        "--start",
+        START.isoformat(),
+        "--as-of",
+        cutoff,
+        "--reference",
+        "selected_group",
+        "--descriptive",
+        "--attempt-id",
+        attempt,
+    ]
+    for snapshot_id in snapshot_ids:
+        cli += ["--snapshot", snapshot_id]
+    assert main(cli) == 0
+    cli_view = json.loads(capsys.readouterr().out)
+    assert cli_view == {"operation_id": result["data"]["operation_id"], "view": view}
+    assert (
+        api.get_study_operation({"operation_id": result["data"]["operation_id"]})["data"]["status"]
+        == "RETAINED"
+    )
 
 
 def test_catalog_and_asset_sources_are_exact_bounded_and_link_saved_studies(tmp_path: Path) -> None:

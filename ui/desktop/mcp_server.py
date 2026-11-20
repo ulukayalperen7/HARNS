@@ -54,12 +54,21 @@ _TECHNICAL = _schema({
         "persistence": {"type": "integer", "minimum": 2, "maximum": 252},
     }),
 })
+_CATCHUP = _schema({
+    "snapshot_ids": {"type": "array", "items": _STRING, "minItems": 2, "maxItems": 8, "uniqueItems": True},
+    "descriptive": {"type": "boolean"},
+    "parameters": _schema({
+        "start": _DATE, "as_of": _DATE, "split": {"anyOf": [_DATE, {"type": "null"}]},
+        "lag_threshold": _DECIMAL, "reference": {"enum": ["selected_group", "other_peers"]},
+    }),
+})
 _SCHEMAS = {
     "get_workspace": _schema({}),
     "capture_prices": _schema({"attempt_id": _STRING, "symbol": _STRING, "start": _STRING, "end": _STRING}),
     "quarantine_prices": _schema({"attempt_id": _STRING, "snapshot_id": _STRING}),
     "start_weekday": _schema({"attempt_id": _STRING, "request": _WEEKDAY}),
     "start_technical": _schema({"attempt_id": _STRING, "request": _TECHNICAL}),
+    "start_catchup": _schema({"attempt_id": _STRING, "request": _CATCHUP}),
     "review_scenario": _schema({"attempt_id": _STRING, "source_run_id": _STRING, "kind": {"enum": ["catch-up", "weekday", "technical-events", "disclosure-reaction", "fx-stock"]}, "as_of": _STRING, "descriptive": {"type": "boolean"}}),
     "inspect_run": _schema({"run_id": _STRING}),
     **MEASUREMENT_SCHEMAS,
@@ -70,6 +79,7 @@ _DESCRIPTIONS = {
     "quarantine_prices": "Explicitly derive a retained snapshot excluding missing OHLC rows. Preserve the original and its limitations.",
     "start_weekday": "Originate a deterministic weekday study from one retained snapshot. Request contains snapshot_id, parameters (start, split, as_of, per_side_cost_bps) and descriptive.",
     "start_technical": "Originate the deterministic full technical-event catalogue. Request contains snapshot_id, descriptive and complete TechnicalEventConfig parameters (start, split, as_of, indicators, trend, horizons, high_volume_ratio, min_sample, persistence).",
+    "start_catchup": "Originate a fixed 20-session catch-up study over two to eight explicitly selected snapshots with 5/10/20-session outcomes. Preserve the same attempt UUID and input order on retry. Price-only results leave structural or temporary lag unclassified.",
     "review_scenario": "Review a retained scenario calculation using its original cutoff and explicit descriptive consent. Does not approve research.",
     "inspect_run": "Verify a saved research report and return its persisted lifecycle events without publishing a new run.",
     **MEASUREMENT_DESCRIPTIONS,
@@ -84,6 +94,7 @@ def create_server(api: DesktopAPI) -> Server:
         "quarantine_prices": api.quarantine_prices,
         "start_weekday": api.start_weekday,
         "start_technical": api.start_technical,
+        "start_catchup": api.start_catchup,
         "review_scenario": api.review_scenario,
         "inspect_run": api.inspect_run,
         "get_measurement_catalog": api.get_measurement_catalog,

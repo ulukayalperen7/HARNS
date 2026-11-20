@@ -49,6 +49,35 @@ and 2 for an operational/input failure. A blocked research result has a run ID a
 be replayed; it is distinct from a crashed operation. Database error strings are not
 printed because they may contain connection secrets.
 
+### Controlled catch-up studies
+
+New study → New catch-up calculation and MCP `start_catchup` use the same durable
+operation as this CLI command:
+
+```sh
+uv run --locked harns --database artifacts/research/harns.sqlite analyze-catch-up \
+  --snapshot BIMAS_SNAPSHOT --snapshot MGROS_SNAPSHOT --snapshot MAVI_SNAPSHOT \
+  --start 2024-01-01 --as-of 2026-09-10 --reference selected_group --descriptive \
+  --attempt-id SUBMISSION_UUID --output catch-up.html
+```
+
+Select two to eight distinct instruments and a range inside every capture.
+The controlled study fixes a 20-session ranking, a positive median reference
+return for event selection, and 5/10/20-session horizons. The default lag threshold
+is 0.05 as a fraction, or five percentage points. `selected_group` includes the
+target in the median and `other_peers` excludes it. Report tables keep incomplete
+windows, positive relative returns and full closure of the original gap separate.
+Continued underperformance counts completed events with a strictly negative
+relative return. Zero returns and unavailable horizons are separate cases.
+Lag cause and candidate classification require comparable fundamental and macro
+evidence that a price-only request cannot establish.
+
+Retry using the same submission UUID, source order and parameters. Read the
+verified report again with `inspect-catch-up --run-id LIFECYCLE_UUID`. The
+existing `catch-up` calculation and `replay` continue to address financial run
+IDs directly. The controlled commands exit 0 for a retained inconclusive result,
+1 for a retained block or cancellation, and 2 for an operational or input error.
+
 ### Chronological catch-up evaluation
 
 Optional `--split 2026-01-01` selects source contract6/calculation4. Without it, source5

@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import type { StudyOperationView, WeekdayRequest } from "../src/lib/desktop.ts"
+import type { CatchUpRequest, StudyOperationView, WeekdayRequest } from "../src/lib/desktop.ts"
 import { createStudySubmission, acceptStudyOperation, operationReport, operationLabel, canResumeOperation, sameMountOrigin, mergeStudyOperation } from "../src/lib/study-operations.ts"
 const request: WeekdayRequest = { snapshot_id: "source", parameters: { start: "2024-01-01", split: "2024-03-01", as_of: "2024-06-01", per_side_cost_bps: "0" }, descriptive: true }
 function view(): StudyOperationView { return { operation: { operation_id: "operation", submission_id: "submission", attempt_id: "server-attempt", kind: "weekday", request: structuredClone(request), origin: null, configuration: { key: "config", digest: "digest", size: 20 }, created_at: "2026-01-01" }, signal: null, status: "PREPARED", run: null, financial_receipt: null, error: null, report: null } }
@@ -100,4 +100,25 @@ test("a paged completed receipt without loaded HTML does not claim its report is
  operation.financial_receipt={run_id:"financial",attempt_id:"derived",snapshot_ids:["source"],report:{key:"report",digest:"digest",size:20}}
  assert.match(operationLabel(operation),/human review pending/i)
  assert.doesNotMatch(operationLabel(operation),/unavailable/i)
+})
+
+test("catch-up recovery requires the exact ordered request and full financial source receipt", () => {
+ const request: CatchUpRequest = { snapshot_ids:["source-b", "source-a", "source-c"], parameters:{start:"2024-01-01",as_of:"2026-01-01",split:null,lag_threshold:"0.05",reference:"selected_group"}, descriptive:false }
+ const operation=view();operation.operation={...operation.operation,kind:"catch-up",request:structuredClone(request)}
+ const submission=createStudySubmission("submission","catch-up",request,null)
+ const prepared=acceptStudyOperation(submission,operation)
+ const reordered=structuredClone(operation);reordered.operation.request={...request,snapshot_ids:[...request.snapshot_ids].reverse()}
+ assert.throws(()=>acceptStudyOperation(prepared,reordered),/receipt does not match/i)
+ operation.status="NEEDS_RECONCILIATION"
+ operation.financial_receipt={run_id:"financial",attempt_id:"derived",snapshot_ids:[...request.snapshot_ids],report:{key:"report",digest:"digest",size:20}}
+ assert.equal(canResumeOperation(operation),true)
+ operation.run={run_id:"lifecycle",state:"HUMAN_REVIEW_PENDING",assessment:"INCONCLUSIVE"}
+ operation.report={view:{run:operation.run,result:null,analytical_state:"INVESTIGATE"},report_html:"retained",events:[]}
+ operation.status="RETAINED"
+ assert.strictEqual(operationReport(operation),operation.report)
+ for (const ids of [["source-a","source-b","source-c"],["source-b","source-a"],["source-b","source-a","another"]]) {
+  operation.financial_receipt.snapshot_ids=ids
+  assert.equal(operationReport(operation),null)
+  assert.match(operationLabel(operation),/receipt mismatch/i)
+ }
 })

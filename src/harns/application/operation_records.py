@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from typing import Any, Protocol, Self
 from uuid import UUID
 
+from harns.application.catchup_requests import CatchUpRequest
 from harns.application.research import CompletedRun
 from harns.application.snapshots import ArtifactRef, canonical_json
 from harns.application.technical_requests import TechnicalRequest
@@ -31,6 +32,8 @@ def canonical_request(kind: str, value: object) -> str:
         request = WeekdayRequest.from_dict(value).to_dict()
     elif kind == "technical":
         request = TechnicalRequest.from_dict(value).to_dict()
+    elif kind == "catch-up":
+        request = CatchUpRequest.from_dict(value).to_dict()
     else:
         raise ValueError("unsupported durable study kind")
     encoded = canonical_json(request)

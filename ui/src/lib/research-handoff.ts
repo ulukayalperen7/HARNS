@@ -1,10 +1,10 @@
 import type { JsonObject, ResearchReport, Snapshot, TechnicalParameters } from "./desktop"
 import type { SelectedEvidence, StudyHandoff, StudyKind, StudyResult } from "./research-workspace"
 
-export type StudyFormMode = "new" | "technical" | "review"
+export type StudyFormMode = "new" | "technical" | "catch-up" | "review"
 
 /** Map a conversation study handoff onto the existing study form mode selector. */
-export function studyFormModeForHandoff(handoff: StudyHandoff): Exclude<StudyFormMode, "review"> {
+export function studyFormModeForHandoff(handoff: StudyHandoff): "new" | "technical" {
   return handoff.kind === "weekday" ? "new" : "technical"
 }
 

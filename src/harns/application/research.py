@@ -5,8 +5,9 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
+from decimal import Decimal
 from hashlib import sha256
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID, uuid4
 
 from harns.analytics.catchup import (
@@ -18,10 +19,12 @@ from harns.analytics.catchup import (
 from harns.application.snapshots import (
     ArtifactRef,
     ArtifactStore,
+    SnapshotManifest,
     SnapshotRepository,
     canonical_json,
 )
 from harns.domain.calendar import CalendarCoverageError, MarketCalendar
+from harns.domain.prices import BASIS
 from harns.domain.reference import calendar_date
 from harns.storage.prices import decode_prices
 
@@ -64,35 +67,52 @@ class ResearchRepository(SnapshotRepository, Protocol):
     def get_run(self, run_id: UUID) -> CompletedRun: ...
 
 
-def run_catchup(
-    attempt_id: UUID,
-    snapshot_ids: tuple[UUID, ...],
+@dataclass(frozen=True)
+class CatchUpInput:
+    snapshots: tuple[SnapshotManifest, ...]
+    calendar_ref: ArtifactRef
+    sessions: tuple[date, ...]
+    series: dict[str, dict[date, Decimal]]
+    metadata: list[dict[str, Any]]
+    coverage: list[dict[str, object]]
+    blocked: tuple[str, ...]
+    warnings: tuple[str, ...]
+
+
+def prepare_catchup_inputs(
+    snapshots: tuple[SnapshotManifest, ...],
     config: CatchUpConfig,
     artifacts: ArtifactStore,
-    repository: ResearchRepository,
     *,
     calendar: MarketCalendar,
-    descriptive: bool = False,
-    split: date | None = None,
-) -> CompletedRun:
-    if split is not None:
-        calendar_date(split)
-        if not config.start < split <= config.as_of:
-            raise ValueError("require start < split <= as_of")
-    snapshots = tuple(repository.get_snapshot(identity) for identity in snapshot_ids)
+    descriptive: bool,
+    require_equity_semantics: bool = False,
+) -> CatchUpInput:
     if (
         len(snapshots) < 2
         or len({item.symbol for item in snapshots}) != len(snapshots)
         or len({item.instrument_id for item in snapshots}) != len(snapshots)
     ):
         raise ValueError("select at least two distinct instruments as the explicit peer group")
-    stages = ["QUESTION_VALIDATED", "SNAPSHOTS_LOADED", "DATA_QUALITY_CHECKED"]
     blocked = []
     if any(item.prices is None for item in snapshots):
         blocked.append("rejected_price_snapshot")
     if not descriptive and any(not item.point_in_time_eligible for item in snapshots):
         blocked.append("point_in_time_eligibility_unverified")
     metadata = [json.loads(item.details_json) for item in snapshots]
+    if require_equity_semantics and any(
+        item.get("dataset_type") != "daily_prices"
+        or item.get("interval") != "1d"
+        or item.get("basis") != BASIS
+        or item.get("price_unit") != "quote-per-share"
+        or not isinstance(item.get("currency"), str)
+        or not item["currency"].strip()
+        or item.get("quote_asset") != item["currency"]
+        or not isinstance(item.get("timezone"), str)
+        or not item["timezone"].strip()
+        for item in metadata
+    ):
+        raise ValueError("controlled catch-up requires canonical daily equity price semantics")
     if not calendar.coverage.contains(config.as_of):
         raise CalendarCoverageError("analysis date outside calendar coverage")
     session_start = min(config.start, *(date.fromisoformat(item["start"]) for item in metadata))
@@ -111,9 +131,9 @@ def run_catchup(
     if len(semantics) != 1:
         blocked.append("incompatible_price_semantics")
     series = {}
-    coverage = []
+    coverage: list[dict[str, object]] = []
     expected = frozenset(sessions)
-    for snapshot in snapshots:
+    for snapshot, details in zip(snapshots, metadata, strict=True):
         if snapshot.prices is None:
             coverage.append(
                 {
@@ -130,6 +150,12 @@ def run_catchup(
             bar.instrument_id != snapshot.instrument_id for bar in bars
         ):
             raise ValueError("snapshot price identity/count mismatch")
+        if require_equity_semantics and any(
+            (bar.currency, bar.basis, bar.price_unit, bar.timezone)
+            != (details["currency"], details["basis"], details["price_unit"], details["timezone"])
+            for bar in bars
+        ):
+            raise ValueError("catch-up price bars differ from their snapshot semantics")
         series[snapshot.symbol] = {bar.session_date: bar.close for bar in bars}
         if len(series[snapshot.symbol]) != len(bars):
             raise ValueError("duplicate snapshot sessions")
@@ -146,12 +172,49 @@ def run_catchup(
                 "unexpected_sessions": unexpected,
             }
         )
+    warnings: tuple[str, ...] = (
+        "exceptional_closures_unverified",
+        "session_close_and_publication_time_unverified",
+        "latest_vintage_not_point_in_time",
+        "instrument_identity_requires_source_verification",
+        "price_only_no_fundamental_or_macro_confirmation",
+        "peer_median_is_not_portfolio",
+        "historical_event_study_not_trading_backtest",
+        "fixed_peer_group_selection_limitations",
+    )
+    if any(item.get("derivation") for item in metadata):
+        warnings += ("explicit_missing_ohlc_quarantine",)
+    return CatchUpInput(
+        snapshots, calendar_ref, sessions, series, metadata, coverage, tuple(blocked), warnings
+    )
+
+
+def run_catchup(
+    attempt_id: UUID,
+    snapshot_ids: tuple[UUID, ...],
+    config: CatchUpConfig,
+    artifacts: ArtifactStore,
+    repository: ResearchRepository,
+    *,
+    calendar: MarketCalendar,
+    descriptive: bool = False,
+    split: date | None = None,
+) -> CompletedRun:
+    if split is not None:
+        calendar_date(split)
+        if not config.start < split <= config.as_of:
+            raise ValueError("require start < split <= as_of")
+    snapshots = tuple(repository.get_snapshot(identity) for identity in snapshot_ids)
+    inputs = prepare_catchup_inputs(
+        snapshots, config, artifacts, calendar=calendar, descriptive=descriptive
+    )
+    stages = ["QUESTION_VALIDATED", "SNAPSHOTS_LOADED", "DATA_QUALITY_CHECKED"]
     measurements = None
-    if not blocked:
+    if not inputs.blocked:
         measurements = asdict(
-            analyze_catchup(series, sessions, config)
+            analyze_catchup(inputs.series, inputs.sessions, config)
             if split is None
-            else analyze_catchup_partitions(series, sessions, config, split)
+            else analyze_catchup_partitions(inputs.series, inputs.sessions, config, split)
         )
         stages.extend(("ANALYSIS_EXECUTED", "HISTORICAL_EVALUATION_EXECUTED"))
     stages.extend(("EVIDENCE_ASSEMBLED", "RISK_REVIEWED", "CLOSED"))
@@ -173,29 +236,15 @@ def run_catchup(
         "calendar": {
             "calendar_id": calendar.calendar_id,
             "digest": calendar.digest,
-            "artifact": asdict(calendar_ref),
+            "artifact": asdict(inputs.calendar_ref),
         },
-        "calendar_coverage": coverage,
-        "assessment": "BLOCKED_BY_DATA_QUALITY" if blocked else "INCONCLUSIVE",
-        "analytical_state": "ANALYSIS_UNSAFE" if blocked else "INVESTIGATE",
-        "blocked_reasons": blocked,
+        "calendar_coverage": inputs.coverage,
+        "assessment": "BLOCKED_BY_DATA_QUALITY" if inputs.blocked else "INCONCLUSIVE",
+        "analytical_state": "ANALYSIS_UNSAFE" if inputs.blocked else "INVESTIGATE",
+        "blocked_reasons": inputs.blocked,
         "stages": stages,
         "measurements": measurements,
-        "warnings": [
-            "exceptional_closures_unverified",
-            "session_close_and_publication_time_unverified",
-            "latest_vintage_not_point_in_time",
-            "instrument_identity_requires_source_verification",
-            "price_only_no_fundamental_or_macro_confirmation",
-            "peer_median_is_not_portfolio",
-            "historical_event_study_not_trading_backtest",
-            "fixed_peer_group_selection_limitations",
-        ]
-        + (
-            ["explicit_missing_ohlc_quarantine"]
-            if any(item.get("derivation") for item in metadata)
-            else []
-        ),
+        "warnings": list(inputs.warnings),
         "source_quality": [
             {
                 "snapshot_id": str(snapshot.snapshot_id),
@@ -222,7 +271,7 @@ def run_catchup(
                     )
                 },
             }
-            for snapshot, detail in zip(snapshots, metadata, strict=True)
+            for snapshot, detail in zip(snapshots, inputs.metadata, strict=True)
         ],
         "skipped_stages": {
             "AI_EXPLANATION": "deterministic_slice",

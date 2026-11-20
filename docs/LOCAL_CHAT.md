@@ -59,6 +59,10 @@ available tool rounds. These tools return the same digest-bound rows used by the
 Measurements table in History. They preserve retained numbers and source limitations.
 Further pages can be requested in another turn.
 
+Catch-up reports can be selected with Discuss and inspected through the read-only
+run tool. Split reports include a bounded summary preview for each period and the
+exact reference definition. Verify full tables in History.
+
 Backend-returned run references provide local Open report actions through verified
 inspection. Model-authored Markdown does not create trusted application navigation.
 Actual tool receipts are expandable and bounded. Generated explanations

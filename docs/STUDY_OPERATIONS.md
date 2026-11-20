@@ -1,10 +1,10 @@
 # Durable study operations
 
-Weekday and technical desktop forms register a durable operation before execution.
+Catch-up, weekday and technical desktop forms register a durable operation before execution.
 The server assigns an operation UUID and a separate lifecycle creation-attempt UUID.
 A caller submission UUID deduplicates registration; changed kind, canonical request
 or origin conflicts. Origin is null or exactly conversation/turn/handoff UUIDs.
-The configuration artifact pins the actual source manifest, request, recipe
+The configuration artifact pins the ordered source manifests, request, recipe
 name/version/namespace and calendar identity/digest.
 
 ## Execution and recovery
@@ -38,21 +38,22 @@ inspectable. Reproduction still requires the retained inputs and report artifact
 - `list_study_operations`: exact offset/limit, at most50 rows; metadata and next_offset, without report HTML.
 - `cancel_study_operation`: exact operation_id; cancels only before the dispatch signal.
 
-The existing seven external MCP tools remain separate. Local chat uses a validated
+The external MCP entry point for catch-up uses the same durable operation.
+Local chat uses a validated
 per-message scope over this service; model arguments cannot supply operation identities
 or alter the pinned request. Status inspection never dispatches a calculation.
 
 History discovers operations on startup, entry and Refresh. Check status, Resume study and
 Open report remain distinct actions. Known receipts survive refresh failure; reports
-are invalidated when their lifecycle header changes. A completed report not included
-in a metadata page is not labeled unavailable. Existing conversations/cards remain
-in-memory; restart recovery does not reconstruct a transcript or attach prior origins
-to a new conversation. Configured model actions keep operation cards independently of
-text completion. Full conversation persistence remains a separate [product task](PRODUCT_TODO.md).
+are invalidated when their lifecycle header changes. Conversations link to their
+operations through the saved origin. Configured model actions keep operation cards
+independently of text completion. See [local chat](LOCAL_CHAT.md) for the transcript contract.
 
 ## Storage
 
 SQLite migration 2 adds operation tables while preserving migration 1 bytes and checksum.
+Migration 4 admits catch-up operations and preserves existing records, signals,
+foreign keys, immutable guards and chat-origin discovery.
 The migration runner validates the ordered checksum prefix and rejects missing, changed or
 unknown migrations. Calculations
 run outside metadata transactions. Keep database and immutable artifacts together using

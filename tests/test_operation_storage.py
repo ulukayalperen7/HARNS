@@ -17,6 +17,7 @@ from harns.application.research import CompletedRun
 from harns.application.snapshots import ArtifactRef, canonical_json
 from harns.storage.errors import PublicationConflict
 from harns.storage.sqlite_connection import _statements, connect, migrate
+from harns.storage.sqlite_conversations import SQLiteConversationStore
 from harns.storage.sqlite_operations import SQLiteOperationStore
 from harns.storage.sqlite_research import SQLiteResearchStore
 from tests.test_weekday_research import inputs
@@ -235,10 +236,81 @@ def test_populated_sqlite_migration_one_upgrades_without_rewriting_records(tmp_p
         (1, digest),
         (2, "9df92ef264926f9dfde119f00d6873d4024a6e782b857119c3a38fc4c0d92c5c"),
     ]
-    assert [row["version"] for row in rows] == [1, 2, 3]
+    assert [row["version"] for row in rows] == [1, 2, 3, 4]
     assert [row["snapshot_id"] for row in inputs_for_run] == [str(snapshot.snapshot_id)]
     operation = candidate()
     assert SQLiteOperationStore(path).register(operation) == operation
+
+
+def test_catchup_migration_preserves_operation_signals_and_conversation_links(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "upgrade.sqlite"
+    prefix = (
+        ("sqlite.sql", "c9001fc7ac6800040416c0b2960a73e649f58e8c37cfe2cf7e546095d4fa4b67"),
+        (
+            "sqlite_operations.sql",
+            "9df92ef264926f9dfde119f00d6873d4024a6e782b857119c3a38fc4c0d92c5c",
+        ),
+        (
+            "sqlite_conversations.sql",
+            "5f77f19608a0e254e72dd05d3fedf737b901e3af189ec8f4a1c31880f19042d9",
+        ),
+    )
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute(
+            "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, digest TEXT NOT NULL)"
+        )
+        for version, (filename, digest) in enumerate(prefix, start=1):
+            script = files("harns.storage").joinpath(filename).read_text()
+            assert sha256(script.encode()).hexdigest() == digest
+            for statement in _statements(script):
+                connection.execute(statement)
+            connection.execute("INSERT INTO schema_migrations VALUES (?, ?)", (version, digest))
+    operations = SQLiteOperationStore(path)
+    chat = SQLiteConversationStore(path)
+    conversation_id, turn_id = uuid4(), uuid4()
+    chat.create(conversation_id)
+    chat.begin(conversation_id, turn_id, "Study the selected instrument", "ollama", "fixture", None)
+    chat.finish(turn_id, "completed", answer="Study registered.")
+    origin = canonical_json(
+        {
+            "conversation_id": str(conversation_id),
+            "turn_id": str(turn_id),
+            "handoff_id": str(uuid4()),
+        }
+    ).decode()
+    prior = operations.register(replace(candidate(), origin_json=origin))
+    receipt = operations.signal(prior.operation_id, "dispatch", prior.created_at)
+    before = chat.open(conversation_id, 2)
+    assert before["turns"][0]["operation_ids"] == [str(prior.operation_id)]
+
+    migrate(path)
+
+    assert operations.get(prior.operation_id) == receipt
+    assert chat.open(conversation_id, 2) == before
+    with connect(path) as connection:
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+        indexes = {row["name"] for row in connection.execute("PRAGMA index_list(study_operations)")}
+        assert {"study_operation_order", "study_operation_chat_origin"} <= indexes
+    with pytest.raises(sqlite3.IntegrityError), connect(path, write=True) as connection:
+        unknown, at = str(uuid4()), prior.created_at.isoformat()
+        connection.execute(
+            "INSERT INTO study_operation_signals VALUES (?, ?, ?, ?)",
+            (
+                unknown,
+                "dispatch",
+                at,
+                canonical_json(
+                    {
+                        "operation_id": unknown,
+                        "action": "dispatch",
+                        "at": at,
+                    }
+                ).decode(),
+            ),
+        )
 
 
 @pytest.mark.parametrize("versions", [(2,), (1, 3), (1, 2, 3)])

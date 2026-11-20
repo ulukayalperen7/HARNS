@@ -1,6 +1,10 @@
 import type { ResearchReport, StudyOperationKind, StudyOperationOrigin, StudyOperationRequest, StudyOperationView } from "./desktop"
 
 export type StudySubmission = { submission_id: string; kind: StudyOperationKind; request: StudyOperationRequest; origin: StudyOperationOrigin | null; operation_id: string | null; attempt_id: string | null }
+export const studyOperationTitles: Record<StudyOperationKind, string> = { weekday: "Weekday", technical: "Technical", "catch-up": "Catch-up" }
+export function operationSnapshotIds(request: StudyOperationRequest): string[] {
+  return "snapshot_ids" in request ? request.snapshot_ids : [request.snapshot_id]
+}
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`
   if (value && typeof value === "object") return `{${Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(",")}}`
@@ -25,7 +29,8 @@ export function sameMountOrigin(submission: StudySubmission | null, view: StudyO
 export function operationReceiptMismatch(view: StudyOperationView): boolean {
   const receipt = view.financial_receipt
   if (view.signal && view.signal.operation_id !== view.operation.operation_id) return true
-  if (receipt && ((receipt.snapshot_ids.length !== 1 || receipt.snapshot_ids[0] !== view.operation.request.snapshot_id))) return true
+  const expected = operationSnapshotIds(view.operation.request)
+  if (receipt && (receipt.snapshot_ids.length !== expected.length || expected.some((id, index) => receipt.snapshot_ids[index] !== id))) return true
   return Boolean(view.report && (!view.run || canonical(view.run) !== canonical(view.report.view.run)))
 }
 export function operationReport(view: StudyOperationView): ResearchReport | null {

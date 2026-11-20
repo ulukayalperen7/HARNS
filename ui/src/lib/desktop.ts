@@ -52,6 +52,11 @@ export type TechnicalParameters = {
   horizons: number[]; high_volume_ratio: string; min_sample: number; persistence: number
 }
 export type TechnicalRequest = { snapshot_id: string; parameters: TechnicalParameters; descriptive: boolean }
+export type CatchUpRequest = {
+  snapshot_ids: string[]
+  parameters: { start: string; split: string | null; as_of: string; lag_threshold: string; reference: "selected_group" | "other_peers" }
+  descriptive: boolean
+}
 export const technicalIndicatorDefaults: TechnicalParameters["indicators"] = { bb_period: 20, bb_multiplier: "2", rsi_period: 14, atr_period: 10, supertrend_multiplier: "3", volume_period: 20, conversion_period: 9, base_period: 26, span_period: 52, cloud_shift: 26 }
 export const technicalTrendDefaults: TechnicalParameters["trend"] = { sma_periods: [20, 50, 200], ema_periods: [12, 26], kama_period: 10, kama_fast: 2, kama_slow: 30, macd_fast: 12, macd_slow: 26, macd_signal: 9, pivot_left: 3, pivot_right: 3 }
 export type HarnessRun = JsonObject & { run_id: string; state: string }
@@ -157,9 +162,9 @@ export function completeChatTurn(history: ChatMessage[], prompt: string, state: 
   return [...history, { role: "user", content: prompt }, { role: "assistant", content: state.result.message, tools: state.result.tool_calls.map(call => call.name), runs: state.result.cited_run_ids }]
 }
 export type ClientConfig = {transport: "stdio"; command: string; args: string[]; tools: string[]}
-export type StudyOperationKind = "weekday" | "technical"
+export type StudyOperationKind = "weekday" | "technical" | "catch-up"
 export type StudyOperationOrigin = { conversation_id: string; turn_id: string; handoff_id: string }
-export type StudyOperationRequest = WeekdayRequest | TechnicalRequest
+export type StudyOperationRequest = WeekdayRequest | TechnicalRequest | CatchUpRequest
 export type StudyOperationView = {
   operation: { operation_id: string; submission_id: string; attempt_id: string; kind: StudyOperationKind; request: StudyOperationRequest; origin: StudyOperationOrigin | null; configuration: { key: string; digest: string; size: number }; created_at: string }
   signal: { operation_id: string; action: "dispatch" | "cancel"; at: string } | null
