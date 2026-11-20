@@ -130,6 +130,30 @@ def installed_model_bytes(directory: Path, *, license_required: bool) -> int:
     return sum(asset.size for asset in assets)
 
 
+def inference_assets_digest() -> str:
+    """Identify the exact set of files available to controlled inference."""
+    manifest = [(asset.filename, asset.size, asset.digest) for asset in _MODEL[1:]]
+    return hashlib.sha256(json.dumps(manifest, separators=(",", ":")).encode()).hexdigest()
+
+
+def stage_inference_assets(source: Path, target: Path) -> None:
+    """Copy and verify the same bytes that the isolated inference process will load."""
+    target.mkdir()
+    for asset in _MODEL[1:]:
+        path = source / asset.filename
+        if path.is_symlink() or not path.is_file():
+            raise LocalModelError("A pinned inference file is missing or unsafe.")
+        digest = _asset_digest(asset)
+        remaining = asset.size
+        with path.open("rb") as content, (target / asset.filename).open("xb") as copy:
+            while remaining and (block := content.read(min(_BLOCK, remaining))):
+                digest.update(block)
+                copy.write(block)
+                remaining -= len(block)
+            if remaining or content.read(1) or digest.hexdigest() != asset.digest:
+                raise LocalModelError("A pinned inference file failed its integrity check.")
+
+
 def owned_profile(profile: Path) -> bool:
     marker = profile / _MARKER
     return (

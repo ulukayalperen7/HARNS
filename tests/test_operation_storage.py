@@ -238,7 +238,7 @@ def test_populated_sqlite_migration_one_upgrades_without_rewriting_records(tmp_p
         (1, digest),
         (2, "9df92ef264926f9dfde119f00d6873d4024a6e782b857119c3a38fc4c0d92c5c"),
     ]
-    assert [row["version"] for row in rows] == [1, 2, 3, 4, 5, 6, 7]
+    assert [row["version"] for row in rows] == [1, 2, 3, 4, 5, 6, 7, 8]
     assert [row["snapshot_id"] for row in inputs_for_run] == [str(snapshot.snapshot_id)]
     operation = candidate()
     assert SQLiteOperationStore(path).register(operation) == operation

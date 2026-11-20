@@ -8,7 +8,9 @@ import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Event, Lock, Thread
 
 from harns.application.local_model_install import (
@@ -20,11 +22,13 @@ from harns.application.local_model_install import (
     STAGING,
     LocalModelError,
     download_bytes,
+    inference_assets_digest,
     install_profile,
     installed_model_bytes,
     managed_python,
     owned_profile,
     process_environment,
+    stage_inference_assets,
     validate_runtime,
 )
 
@@ -32,6 +36,40 @@ _START_FAILURE = "The local model could not start. Check port 18080, then retry 
 _INSTALL_FAILURE = (
     "Model setup could not finish. Check your connection and free disk space, then retry."
 )
+_INTERPRETATION_FAILURE = "The isolated MLX interpretation could not finish."
+MAX_INTERPRETATION_RESPONSE_BYTES = 32768
+_INTERPRETATION_WORKER = """\
+import importlib.metadata
+import json
+import sys
+
+request = json.load(sys.stdin)
+profile = request["model"]
+python_version = ".".join(map(str, sys.version_info[:3]))
+runtime_version = importlib.metadata.version("mlx-lm")
+if (python_version, runtime_version) != (profile["python"], profile["runtime_version"]):
+    raise ValueError("Unexpected interpreter or MLX-LM version")
+
+from mlx_lm import load, stream_generate
+from mlx_lm.sample_utils import make_sampler
+
+settings = request["settings"]
+model, tokenizer = load(sys.argv[1])
+rendered = tokenizer.apply_chat_template(
+    request["messages"], tokenize=False, add_generation_prompt=True,
+    enable_thinking=settings["enable_thinking"],
+)
+prompt = tokenizer.encode(rendered, add_special_tokens=False)
+parts = []
+for chunk in stream_generate(
+    model, tokenizer, prompt, max_tokens=settings["max_tokens"],
+    sampler=make_sampler(temp=settings["temperature"]),
+):
+    parts.append(chunk.text)
+sys.stdout.write(json.dumps({
+    "text": "".join(parts), "finish_reason": chunk.finish_reason,
+}, separators=(",", ":")))
+"""
 
 
 def model_directory() -> Path:
@@ -89,6 +127,43 @@ def _installed(root: Path) -> InstalledModel:
     ):
         raise LocalModelError("The model must be in the managed model directory.")
     return InstalledModel(python, model, installed_model_bytes(model, license_required=managed))
+
+
+def interpretation_model_profile() -> dict[str, str]:
+    return {
+        "model_id": MODEL_ID,
+        "revision": MODEL_REVISION,
+        "assets_digest": inference_assets_digest(),
+        "runtime": "isolated_mlx",
+        "runtime_version": RUNTIME_VERSION,
+        "python": "3.13.18",
+        "worker_digest": sha256(_INTERPRETATION_WORKER.encode()).hexdigest(),
+    }
+
+
+def run_interpretation_model(request: bytes) -> bytes:
+    """Generate in a child process using a private copy of the verified model files."""
+    try:
+        installed = _installed(model_directory())
+        with TemporaryDirectory(prefix="harns-interpretation-") as temporary:
+            root = Path(temporary)
+            model = root / "model"
+            stage_inference_assets(installed.weights, model)
+            output = subprocess.run(
+                [str(installed.python), "-IB", "-c", _INTERPRETATION_WORKER, str(model)],
+                input=request,
+                cwd=root,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                env=process_environment(root / "cache"),
+                timeout=120,
+                check=True,
+            ).stdout
+        if not output or len(output) > MAX_INTERPRETATION_RESPONSE_BYTES:
+            raise LocalModelError(_INTERPRETATION_FAILURE)
+        return output
+    except (OSError, subprocess.SubprocessError) as error:
+        raise LocalModelError(_INTERPRETATION_FAILURE) from error
 
 
 class ManagedLocalModel:

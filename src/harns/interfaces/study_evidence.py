@@ -3,19 +3,23 @@
 from argparse import Namespace
 from json import dumps
 from typing import Any
+from uuid import uuid4
 
 from harns.application.fx_stock_analysis import inspect_fx_stock_analysis
+from harns.application.local_runtime import interpretation_model_profile, run_interpretation_model
 from harns.application.snapshots import ArtifactStore
 from harns.application.study_evidence import (
     MAX_EVIDENCE_BYTES,
     ClaimVerificationError,
     StudyEvidence,
 )
+from harns.application.study_interpretation import StudyInterpretation
 from harns.application.verification import read_json
 from harns.data.bist_calendar import bist_calendar
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_research import SQLiteResearchStore
 from harns.storage.sqlite_study_evidence import SQLiteStudyEvidence
+from harns.storage.sqlite_study_interpretations import SQLiteStudyInterpretations
 
 
 def run_evidence(
@@ -38,6 +42,22 @@ def run_evidence(
         result = service.commit(arguments.run_id)
     elif arguments.command == "inspect-study-evidence":
         result = service.get(arguments.run_id)
+    elif arguments.command in {"interpret-study-evidence", "inspect-study-interpretation"}:
+        interpretation = StudyInterpretation(
+            service,
+            artifacts,
+            SQLiteStudyInterpretations(research.path),
+            interpretation_model_profile(),
+            run_interpretation_model,
+        )
+        if arguments.command == "interpret-study-evidence":
+            research.migrate()
+            result = interpretation.start(arguments.run_id, arguments.attempt_id or uuid4())
+            print(dumps(result, sort_keys=True))
+            return 0 if result["state"] == "verified" else 1
+        result = interpretation.get(arguments.run_id, arguments.attempt_id)
+        print(dumps(result, sort_keys=True))
+        return 0 if result is not None else 1
     else:
         with arguments.proposal.open("rb") as source:
             payload = source.read(MAX_EVIDENCE_BYTES + 1)

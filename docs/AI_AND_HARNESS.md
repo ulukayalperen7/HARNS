@@ -317,9 +317,38 @@ checking the contract. Verification rejects changed claims, evidence identities,
 values, units, dates, source references, measurement locators and omitted required
 caveats or opposing evidence. Reads reproduce the financial report and compare the
 saved evidence reference with the derived bundle. The original measured assessment
-and lifecycle history retain their identities. This step validates typed statements.
-Free-form and model-generated explanation publication requires its own controlled
-runtime and model provenance record.
+and lifecycle history retain their identities.
+
+### Local FX-stock interpretation and replay
+
+The local CLI accepts an explicitly committed descriptive FX-stock bundle. It
+starts an isolated Apple Silicon MLX process and supplies the approved measurements
+and required caveat indexes. The worker loads a private copy of the pinned model
+files after HARNS checks every copied file. It checks the recorded Python and
+MLX-LM versions and runs with offline settings and a fixed prompt, schema and
+generation profile.
+
+```sh
+uv run --locked harns interpret-study-evidence --run-id LIFECYCLE_UUID --attempt-id ATTEMPT_UUID
+uv run --locked harns inspect-study-interpretation --run-id LIFECYCLE_UUID --attempt-id ATTEMPT_UUID
+```
+
+Successful verification requires each registered measurement, exact decimal
+strings, every required caveat index and a direction that agrees with the measured
+coefficient. Absent correlation yields an explicit unavailable result. The published
+structure contains the verified claims and a bounded direction summary. Altered
+values, missing caveats, unsupported fields and truncated generation are retained
+as rejected outcomes. Strict source eligibility and the measured assessment remain
+as recorded.
+
+HARNS reserves the attempt before model execution and appends one outcome. The
+request pins the evidence artifact, model revision, model-file manifest, worker,
+prompt, schema and settings. The response artifact preserves the raw worker
+envelope. Replay validates the saved response and its evidence without calling
+the runtime. Repeating the same attempt ID replays that attempt. A reservation
+without an outcome remains unresolved and repeats of its ID do not dispatch it.
+Supply a known UUID when an attempt must be recoverable after interruption.
+Authenticated review, other evidence policies and free-form AI explanations remain open.
 
 ---
 

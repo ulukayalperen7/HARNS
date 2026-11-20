@@ -16,6 +16,26 @@ import pytest
 from harns.application import local_model_install as install
 
 
+def test_inference_uses_only_hash_checked_copies_of_pinned_assets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = tmp_path / "model"
+    model.mkdir()
+    asset = install.Asset("model.safetensors", "", 7, hashlib.sha256(b"correct").hexdigest())
+    license_file = install.Asset("LICENSE", "", 0, "")
+    monkeypatch.setattr(install, "_MODEL", (license_file, asset))
+    weights = model / asset.filename
+    weights.write_bytes(b"correct")
+    (model / "adapter.safetensors").write_bytes(b"unregistered")
+    staged = tmp_path / "staged"
+    install.stage_inference_assets(model, staged)
+    assert list(staged.iterdir()) == [staged / asset.filename]
+    weights.write_bytes(b"corrupt")
+    assert (staged / asset.filename).read_bytes() == b"correct"
+    with pytest.raises(install.LocalModelError, match="integrity"):
+        install.stage_inference_assets(model, tmp_path / "rejected")
+
+
 @pytest.mark.parametrize(
     ("content", "valid"),
     [(b"correct", True), (b"wrong", False), (b"corrupt", False), (b"correct extra", False)],
