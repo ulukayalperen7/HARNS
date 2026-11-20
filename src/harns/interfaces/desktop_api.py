@@ -181,13 +181,21 @@ class DesktopAPI:
         self._local_model = ManagedLocalModel(lambda: self._chat.runtime_status({"runtime": "mlx"}))
 
     def get_asset_catalog(self) -> dict[str, Any]:
-        return {
-            "ok": True,
-            "data": {
-                "assets": [asdict(member) for member in declared_course_members()],
-                "selection_semantics": CourseCohort.selection_semantics,
-            },
-        }
+        try:
+            members = declared_course_members()
+            prices = self._catalog.price_symbols(tuple(f"{member.symbol}.IS" for member in members))
+            return {
+                "ok": True,
+                "data": {
+                    "assets": [asdict(member) for member in members],
+                    "selection_semantics": CourseCohort.selection_semantics,
+                    "symbols_with_prices": [
+                        member.symbol for member in members if f"{member.symbol}.IS" in prices
+                    ],
+                },
+            }
+        except Exception as error:
+            return _error(error)
 
     def _asset_study_links(self, identities: set[UUID]) -> list[dict[str, object]]:
         links: list[dict[str, object]] = []

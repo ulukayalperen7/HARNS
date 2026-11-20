@@ -71,8 +71,9 @@ transactional lifecycle history and the same research/inspection commands withou
 database service. The desktop direction preserves the existing React interface, with a
 Python webview shell and bounded bridge to these services. Workspace catalogs, price capture, explicit missing-OHLC derivatives, controlled weekday and technical
 origination, five registered retained-scenario reviews and verified lifecycle/report
-inspection are implemented. The interface follows Chat, Sources, New study, History
-and Settings; it contains no illustrative financial dashboards.
+inspection are implemented. Markets opens the 30-stock declared course catalog and
+charts retained sources with explicit date ranges, quality markers and links into research.
+Chat, Sources, New study, History and Settings share the same workspace.
 Local chat uses runtime SSE, incremental native-bridge delivery, Stop and completed-only model history. Actual MLX streaming and cancellation are verified; model claims remain unverified.
 The frozen macOS arm64 weekday UI workflow is verified; signed/notarized distribution and other-platform builds remain unverified.
 

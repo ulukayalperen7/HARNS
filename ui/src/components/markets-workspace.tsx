@@ -19,6 +19,12 @@ type Loaded<T> = { data: T } | { error: string }
 const captureTime = new Intl.DateTimeFormat("en", {
   dateStyle: "medium", timeStyle: "short", timeZone: "UTC", hourCycle: "h23",
 })
+const quickRanges = [
+  { label: "30 days", days: 30 },
+  { label: "90 days", days: 90 },
+  { label: "180 days", days: 180 },
+  { label: "All", days: null },
+] as const
 
 function searchText(value: string): string {
   return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replaceAll("ı", "i")
@@ -32,6 +38,14 @@ function inclusiveEnd(snapshot: Snapshot): string {
 
 function snapshotLabel(snapshot: Snapshot): string {
   return `${snapshot.start} – ${inclusiveEnd(snapshot)} · ${snapshot.snapshot_id.slice(0, 8)}${snapshot.rejected ? " · Rejected" : ""}`
+}
+
+function recentRange(available: AssetRange, days: number | null): AssetRange {
+  if (days === null) return available
+  const start = new Date(`${available.as_of}T00:00:00Z`)
+  start.setUTCDate(start.getUTCDate() - days + 1)
+  const startDate = start.toISOString().slice(0, 10)
+  return { start: startDate < available.start ? available.start : startDate, as_of: available.as_of }
 }
 
 function useSources(symbol: string, active: boolean, refresh: number): Loaded<AssetSources> | null {
@@ -58,9 +72,11 @@ function useSources(symbol: string, active: boolean, refresh: number): Loaded<As
 export function MarketsWorkspace({ active, ...actions }: { active: boolean } & MarketActions) {
   const [catalog, setCatalog] = useState<Loaded<AssetCatalog> | null>(null)
   const [query, setQuery] = useState("")
+  const [savedOnly, setSavedOnly] = useState(false)
   const [symbol, setSymbol] = useState("")
   const [retry, setRetry] = useState(0)
   useEffect(() => {
+    if (!active) return
     let live = true
     async function load() {
       try {
@@ -69,7 +85,9 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
         const data = await unwrapDesktop(api.get_asset_catalog())
         if (live) {
           setCatalog({ data })
-          setSymbol(current => data.assets.some(asset => asset.symbol === current) ? current : data.assets[0]?.symbol ?? "")
+          setSymbol(current => data.assets.some(asset => asset.symbol === current)
+            ? current
+            : data.symbols_with_prices[0] ?? data.assets[0]?.symbol ?? "")
         }
       } catch (error) {
         if (live) setCatalog({ error: desktopError(error) })
@@ -78,27 +96,39 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
     const unsubscribe = onDesktopReady(() => { void load() })
     void load()
     return () => { live = false; unsubscribe() }
-  }, [retry])
-  const assets = catalog && "data" in catalog ? catalog.data.assets : []
-  const filtered = assets.filter(asset => searchText(`${asset.symbol} ${asset.sector_label}`).includes(searchText(query.trim())))
+  }, [active, retry])
+  const data = catalog && "data" in catalog ? catalog.data : null
+  const assets = data?.assets ?? []
+  const savedSymbols = new Set(data?.symbols_with_prices)
+  const search = searchText(query.trim())
+  const filtered = assets.filter(asset => (!savedOnly || savedSymbols.has(asset.symbol))
+    && searchText(`${asset.symbol} ${asset.sector_label}`).includes(search))
   const asset = assets.find(item => item.symbol === symbol)
   return <div className="markets-workspace">
     <aside className="market-directory" aria-label="BIST instrument directory">
       <div className="market-directory-header">
         <h2>BIST instruments</h2>
-        {assets.length > 0 && <span>{assets.length} cohort instruments</span>}
+        {assets.length > 0 && <span>{assets.length} in the research cohort</span>}
       </div>
       {assets.length > 0 && <label className="market-search">
         <Search size={15} aria-hidden="true" />
         <span className="screen-reader-only">Search ticker or sector</span>
         <input type="search" placeholder="Search ticker or sector" value={query} onChange={event => setQuery(event.target.value)} />
       </label>}
+      {assets.length > 0 && <label className="market-saved-filter">
+        <input type="checkbox" checked={savedOnly} onChange={event => setSavedOnly(event.target.checked)} />
+        With saved prices <span>{savedSymbols.size}</span>
+      </label>}
       {filtered.length > 0 && <ul className="market-instruments">{filtered.map(item => <li key={item.symbol}>
         <button type="button" aria-pressed={symbol === item.symbol} onClick={() => setSymbol(item.symbol)}>
-          <strong>{item.symbol}</strong><span>{item.sector_label}</span><ChevronRight size={14} aria-hidden="true" />
+          <strong>{item.symbol}</strong>
+          <span>{item.sector_label}{savedSymbols.has(item.symbol) && <small>Saved prices</small>}</span>
+          <ChevronRight size={14} aria-hidden="true" />
         </button>
       </li>)}</ul>}
-      {assets.length > 0 && !filtered.length && <p className="market-muted" role="status">No matching instruments.</p>}
+      {assets.length > 0 && !filtered.length && <p className="market-muted" role="status">
+        {savedOnly && !savedSymbols.size ? "No prices saved yet." : "No matching instruments."}
+      </p>}
     </aside>
     <section className="market-detail" aria-label="Selected BIST instrument">
       {!catalog && <p role="status">Loading the BIST cohort…</p>}
@@ -129,7 +159,7 @@ function MarketAsset({ asset, assets, active, onCapture, onOpenRun, ...actions }
   return <>
     <header className="market-instrument-header">
       <div><h1>{asset.symbol}</h1><p>{asset.sector_label}</p></div>
-      <button type="button" className="secondary-button" onClick={() => onCapture(asset.symbol)}><Database size={14} aria-hidden="true" />Capture prices</button>
+      {selected && <button type="button" className="secondary-button" onClick={() => onCapture(asset.symbol)}><Database size={14} aria-hidden="true" />Capture prices</button>}
     </header>
     {!response && <p role="status">Loading retained sources…</p>}
     {response && "error" in response && <div className="market-empty">
@@ -140,6 +170,7 @@ function MarketAsset({ asset, assets, active, onCapture, onOpenRun, ...actions }
       <Database size={24} aria-hidden="true" />
       <h2>No retained prices for {asset.symbol}</h2>
       <p>Capture a date range to view prices and start research.</p>
+      <button type="button" className="action-button" onClick={() => onCapture(asset.symbol)}>Capture {asset.symbol} prices</button>
     </div>}
     {selected && <>
       <div className="market-source-bar">
@@ -147,7 +178,7 @@ function MarketAsset({ asset, assets, active, onCapture, onOpenRun, ...actions }
           {snapshots.map(snapshot => <option key={snapshot.snapshot_id} value={snapshot.snapshot_id}>{snapshotLabel(snapshot)}</option>)}
         </select></label>
         <div className="market-capture-date">
-          <span>{selected.provider ?? "Source unspecified"}</span>
+          <span>{selected.provider === "yahoo" ? "Yahoo Finance" : selected.provider ?? "Source unspecified"}</span>
           {Number.isFinite(capturedAt) && <span>Captured <time dateTime={selected.fetched_at ?? undefined}>{captureTime.format(capturedAt)} UTC</time></span>}
         </div>
       </div>
@@ -169,6 +200,7 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
 } & Omit<MarketActions, "onOpenRun">) {
   const initialRange = { start: snapshot.start, as_of: inclusiveEnd(snapshot) }
   const [range, setRange] = useState<AssetRange>(initialRange)
+  const [rangePreset, setRangePreset] = useState<string | null>("All")
   const [comparisonTicker, setComparisonTicker] = useState("")
   const [comparisonId, setComparisonId] = useState("")
   const [bands, setBands] = useState(false)
@@ -181,6 +213,11 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
   const compareId = comparison?.snapshot_id ?? null
   const result = reply?.request === request ? reply.result : null
   const history = result && "data" in result ? result.data : null
+  const comparisonEnd = comparison ? inclusiveEnd(comparison) : initialRange.as_of
+  const availableRange = {
+    start: comparison && comparison.start > initialRange.start ? comparison.start : initialRange.start,
+    as_of: comparisonEnd < initialRange.as_of ? comparisonEnd : initialRange.as_of,
+  }
   const dirty = request.start !== range.start || request.as_of !== range.as_of
     || request.compare_snapshot_id !== compareId || Boolean(comparisonTicker && !compareId)
   const canStudy = !!history && !dirty && history.start < history.as_of && history.study_calendar_matches && history.rows.some(row => row.close !== null)
@@ -204,18 +241,23 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
     void load()
     return () => { live = false }
   }, [active, request])
-  function selectRange(event: FormEvent) {
-    event.preventDefault()
+  function applyRange(next: AssetRange, preset: string | null = null) {
     setFormError("")
-    if (range.start > range.as_of) {
+    if (next.start > next.as_of) {
       setFormError("Choose a start on or before the cutoff.")
       return
     }
-    if (comparison && (range.start < comparison.start || range.as_of >= comparison.end_exclusive)) {
+    if (comparison && (next.start < comparison.start || next.as_of >= comparison.end_exclusive)) {
       setFormError("Keep both dates inside the comparison snapshot’s retained interval.")
       return
     }
-    setRequest({ ...range, snapshot_id: snapshot.snapshot_id, compare_snapshot_id: compareId })
+    setRange(next)
+    setRangePreset(preset)
+    setRequest({ ...next, snapshot_id: snapshot.snapshot_id, compare_snapshot_id: compareId })
+  }
+  function selectRange(event: FormEvent) {
+    event.preventDefault()
+    applyRange(range)
   }
   return <section className="market-plot-panel" aria-label="Price history">
     <form className="market-range" onSubmit={selectRange}>
@@ -230,8 +272,15 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
       {comparison && <label className="field"><span>Comparison snapshot</span><select value={compareId ?? ""} onChange={event => setComparisonId(event.target.value)}>
         {comparisons.map(item => <option key={item.snapshot_id} value={item.snapshot_id}>{snapshotLabel(item)}</option>)}
       </select></label>}
-      <button type="submit" className="secondary-button" disabled={Boolean(comparisonTicker && !compareId)}>Apply range</button>
+      <button type="submit" className="secondary-button" disabled={Boolean(comparisonTicker && !compareId) || availableRange.start > availableRange.as_of}>Apply range</button>
     </form>
+    {availableRange.start <= availableRange.as_of && <div className="market-quick-ranges" role="group" aria-label="Quick date ranges">
+      {quickRanges.map(({ label, days }) => <button key={label} type="button"
+        disabled={Boolean(comparisonTicker && !compareId)}
+        aria-pressed={!dirty && rangePreset === label}
+        onClick={() => applyRange(recentRange(availableRange, days), label)}>{label}</button>)}
+    </div>}
+    {availableRange.start > availableRange.as_of && <p role="status" className="market-muted">These captures have no overlapping dates.</p>}
     {comparisonTicker && !comparisonSources && <p role="status" className="market-muted">Loading comparison sources…</p>}
     {comparisonSources && "error" in comparisonSources && <p role="alert" className="market-error">{comparisonSources.error}</p>}
     {comparisonTicker && comparisonSources && "data" in comparisonSources && !comparison && <div className="market-comparison-empty">

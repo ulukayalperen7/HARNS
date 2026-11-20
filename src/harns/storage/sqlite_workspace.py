@@ -56,6 +56,18 @@ class SQLiteWorkspaceCatalog:
     def __init__(self, path: Path) -> None:
         self._path = database_path(path)
 
+    def price_symbols(self, provider_symbols: tuple[str, ...]) -> set[str]:
+        with connect(self._path) as connection:
+            rows = connection.execute(
+                "SELECT DISTINCT json_extract(manifest, '$.symbol') AS symbol FROM snapshots "
+                "WHERE json_extract(manifest, '$.symbol') IN (SELECT value FROM json_each(?)) "
+                "AND json_extract(json_extract(manifest, '$.details_json'), '$.dataset_type') "
+                "= 'daily_prices' AND json_extract(manifest, '$.prices') IS NOT NULL "
+                "AND json_extract(manifest, '$.row_count') > 0",
+                (json.dumps(provider_symbols),),
+            ).fetchall()
+        return {str(row["symbol"]) for row in rows}
+
     def snapshots(self, *, provider_symbol: str | None = None) -> list[dict[str, object]]:
         query = (
             "SELECT manifest FROM snapshots "
