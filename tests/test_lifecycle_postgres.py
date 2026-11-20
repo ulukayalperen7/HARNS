@@ -340,7 +340,7 @@ def test_additive_migration_preserves_existing_snapshots_and_completed_runs(tmp_
                     sql.Identifier(schema)
                 )
             ).fetchall()
-            assert rows == [(1,), (2,), (3,)]
+            assert rows == [(1,), (2,), (3,), (4,)]
     finally:
         with psycopg.connect(dsn) as connection:
             connection.execute(

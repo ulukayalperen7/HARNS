@@ -102,3 +102,11 @@ class SQLiteResearchStore:
         if row is None:
             raise KeyError("unknown research run")
         return CompletedRun.from_dict(json.loads(row["record"]))
+
+    def find_run_attempt(self, attempt_id: UUID) -> CompletedRun | None:
+        identifier(attempt_id)
+        with connect(self.path) as connection:
+            row = connection.execute(
+                "SELECT record FROM completed_runs WHERE attempt_id = ?", (str(attempt_id),)
+            ).fetchone()
+        return None if row is None else CompletedRun.from_dict(json.loads(row["record"]))

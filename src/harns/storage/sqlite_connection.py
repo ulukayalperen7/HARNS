@@ -93,8 +93,10 @@ def _enable_wal(connection: sqlite3.Connection) -> None:
 def migrate(path: Path) -> None:
     _runtime()
     selected = database_path(path)
-    script = files("harns.storage").joinpath("sqlite.sql").read_text()
-    digest = sha256(script.encode()).hexdigest()
+    migrations = []
+    for version, filename in enumerate(("sqlite.sql", "sqlite_operations.sql"), start=1):
+        script = files("harns.storage").joinpath(filename).read_text()
+        migrations.append((version, sha256(script.encode()).hexdigest(), script))
     with closing(
         sqlite3.connect(
             selected.as_uri() + "?mode=rwc",
@@ -115,12 +117,13 @@ def migrate(path: Path) -> None:
             existing = connection.execute(
                 "SELECT version, digest FROM schema_migrations ORDER BY version"
             ).fetchall()
-            if existing and existing != [(1, digest)]:
+            expected = [(version, digest) for version, digest, _ in migrations]
+            if existing != expected[: len(existing)] or len(existing) > len(expected):
                 raise ValueError("SQLite migration version or checksum mismatch")
-            if not existing:
+            for version, digest, script in migrations[len(existing) :]:
                 for statement in _statements(script):
                     connection.execute(statement)
-                connection.execute("INSERT INTO schema_migrations VALUES (1, ?)", (digest,))
+                connection.execute("INSERT INTO schema_migrations VALUES (?, ?)", (version, digest))
             connection.execute("COMMIT")
         except BaseException:
             if connection.in_transaction:
