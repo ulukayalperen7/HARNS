@@ -6,6 +6,8 @@ Use the user's preferred language for conversation. Keep code, comments, documen
 
 ## Project Context
 
+Remove unnecessary context. Follow the [context quality rules](wiki/architecture/context-quality.md).
+
 Start with the [wiki](wiki/README.md) and [resume page](wiki/project/resume.md).
 Before implementing a task, read the relevant [owning documentation](wiki/README.md),
 accepted Architecture Decision Records and source. Use the

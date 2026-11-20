@@ -6,6 +6,10 @@ Keep the session reading path short and make each project claim traceable to its
 
 ## Rules
 
+- Remove material that cannot change a decision, locate an owner, explain a constraint,
+  or verify a result. Delete duplicate or superseded context from the working tree.
+- Use system temporary directories for reproducible builds and checks. Keep retained
+  research inputs and outputs only when they are needed for verification or recovery.
 - Link facts that can be recovered directly from code, a test, a retained report or an
   owning document. Add a summary only where it helps decide what to do.
 - Separate proposals, implemented behavior, executed validation and unresolved evidence.

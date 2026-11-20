@@ -117,7 +117,8 @@ wiki/
 | --- | --- |
 | `~/Library/Application Support/HARNS/` | Daily macOS workspace. Treat the SQLite database and referenced artifacts as one backup unit |
 | `local_reference/` | Private read-only course material when available |
-| `tmp/` and separate worktrees | Isolated proofs, test workspaces, build experiments and work in progress |
+| `tmp/` | Local research proof workspaces and recovery material. Open only the evidence directly relevant to the task |
+| System temporary directory | Reproducible builds, checks and disposable workspaces |
 | `.venv/`, `ui/node_modules/`, `ui/desktop/.venv/`, `ui/dist/`, `ui/desktop/dist/` | Reproducible environments or generated builds |
 
 ## Rules
