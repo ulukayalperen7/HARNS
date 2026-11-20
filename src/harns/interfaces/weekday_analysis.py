@@ -11,7 +11,6 @@ from harns.application.research import ResearchRepository
 from harns.application.scenario_recipes import ScenarioLifecycleRepository
 from harns.application.snapshots import ArtifactStore
 from harns.data.bist_calendar import bist_calendar
-from harns.storage.lifecycle import PostgresLifecycleStore
 
 
 def _outcome(state: str | None, assessment: str | None) -> int:
@@ -40,12 +39,8 @@ def run_analysis(
     arguments: argparse.Namespace,
     artifacts: ArtifactStore,
     research: ResearchRepository,
-    dsn: str,
-    *,
-    lifecycle: ScenarioLifecycleRepository | None = None,
+    lifecycle: ScenarioLifecycleRepository,
 ) -> int:
-    if lifecycle is None:
-        lifecycle = PostgresLifecycleStore(dsn)
     calendar = bist_calendar()
     if arguments.command == "inspect-weekday":
         from harns.application.weekday_analysis import inspect_weekday_analysis

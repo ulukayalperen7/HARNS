@@ -9,7 +9,7 @@ with a Python webview shell. Application/domain modules stay independent of pres
 
 - Installable Python package, locked environment, structured logging, tests and CI.
 - In-memory instruments/universe revisions; captured price normalization/quality checks.
-- PostgreSQL immutable snapshot/run metadata, local content-addressed artifacts and replay.
+- SQLite immutable snapshot/run metadata, local content-addressed artifacts and replay.
 - Bounded BIST schedule, explicit missing-OHLC quarantine and provenance.
 - Stored catch-up, weekday and lower-Bollinger reversal pilots.
 - KAP evidence/facts/margins, disclosure reaction pilot, source-reported issuer metrics.
@@ -27,9 +27,8 @@ Bounded single-session/wider-window requeries retain the April9 gaps for two sam
 affected stocks, with a complete control; provider-versus-SDK cause remains unresolved.
 The inspected2026 partition is chronological OOS, not a certified untouched holdout.
 
-Latest local verification: 1998 tests, mypy over 281 source files and Ruff checks.
-Linux/Windows/PG CI is required on each proposed merge.
-This is implementation evidence, not certification of provider data or course completion.
+The [product checklist](PRODUCT_TODO.md) records dated verification evidence. The current
+CI suite exercises the SQLite core on Linux/Windows and builds and tests the desktop on macOS.
 
 The [deterministic acceptance boundary](DETERMINISTIC_ACCEPTANCE.md) records the executed
 five-question rehearsal, strategy/portfolio checks and remaining source/integration gates.
@@ -91,7 +90,7 @@ remaining source/model gates; it is not a second task-completion checklist.
 | 4 | Scenario completion | Stored indicators, exact frozen course peers and complete22-family causal technical catalogue implemented; historical identity bindings, integrated fundamentals/macro and four complete reports pending |
 | 5 | Statistical evaluation | Wilson/Holm primitives, technical IS/OOS censoring/nominal bounds/nonoverlap sensitivity, catch-up chronology, reproduced strategy Newey–West diagnostics and prior index trend/volatility groups implemented; other scenario inference and full market-regime validation pending |
 | 6 | Strategy backtests | Daily execution/SMA A, fixed-course-peer B, temporal C, macro D, buy-and-hold, A/index, reproduced-ledger diagnostics and fixed-capital sleeve aggregation implemented; actual C/D evidence remains blocked, E, shared portfolio risk rules and full market-regime validation pending |
-| 7 | Harness and MCP | In-process pinned tools, context admission audit and transactional versioned lifecycle journal and five registered retained-scenario recipes with semantic read-only inspection implemented; controlled weekday/technical origination, bounded local read-only conversation and stdio MCP implemented; multi-source/disclosure origination, authenticated permissions, committed evidence and verified AI explanations remain pending |
+| 7 | Harness and MCP | In-process pinned tools, context admission audit and transactional versioned lifecycle journal and five registered retained-scenario recipes with semantic read-only inspection implemented; controlled weekday/technical origination, scoped local conversational analysis with durable receipts and stdio MCP implemented; multi-source/disclosure origination, authenticated permissions, committed evidence and verified AI explanations remain pending |
 | 8 | Review and memory | Pending: append-only human review/events and temporal/episodic/procedural evidence with replay |
 | 9 | Local LLM data/evaluation | Pending: document/time-aware splits, held-out permutations, numerical/tool/rule metrics, unchanged base-model baseline |
 | 10 | Local fine-tuning | Isolated local MLX inference runtime and pinned base weights installed; training data, measured LoRA pilot and base-versus-tuned results pending |

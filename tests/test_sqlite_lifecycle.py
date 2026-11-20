@@ -18,6 +18,7 @@ from harns.application.lifecycle import (
     LifecycleService,
     next_run,
 )
+from harns.application.snapshots import canonical_json
 from harns.storage.artifacts import LocalArtifacts
 from harns.storage.sqlite_connection import connect, migrate
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
@@ -149,6 +150,22 @@ def test_header_without_corresponding_event_is_rejected(tmp_path: Path) -> None:
             (json.dumps(forged.to_dict()), str(run.run_id)),
         )
     assert service.history(run.run_id) == ()
+
+
+def test_database_rejects_pinned_policy_mutation_during_transition(tmp_path: Path) -> None:
+    service, run = setup(tmp_path)
+    forged = replace(
+        next_run(run, command(service, run)), policy=replace(run.policy, require_ai=True)
+    )
+    with (
+        pytest.raises(sqlite3.IntegrityError, match="identity or revision"),
+        connect(_repository(service).path, write=True) as connection,
+    ):
+        connection.execute(
+            "UPDATE harness_sessions SET record = ? WHERE run_id = ?",
+            (canonical_json(forged.to_dict()).decode(), str(run.run_id)),
+        )
+    assert service.repository.get(run.run_id) == run
 
 
 def test_creation_and_transition_attempt_namespaces_cannot_overlap(tmp_path: Path) -> None:

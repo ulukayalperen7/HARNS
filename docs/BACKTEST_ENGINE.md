@@ -87,8 +87,7 @@ sizing; XU100 comparison requires a separate aligned price-return calculation.
 The workflow pins source fingerprint/prices, configuration artifact, calendar, strategy/
 engine versions and eight strategy responsibilities. Every period retains its quality
 gates, signals, full fills/trades/equity and incomplete reasons. CLI stdout exposes bounded
-metrics and run refs. Retained retry/replay performs no provider/model calls. PostgreSQL
-configuration uses HARNS_DATABASE_URL. Strict unverified sources block measurements; any
+metrics and run refs. Retained retry/replay performs no provider/model calls. Use the same SQLite workspace and artifact directory as the inputs. Strict unverified sources block measurements; any
 blocked/incomplete partition gives ANALYSIS_UNSAFE. Complete descriptive evaluations remain
 INVESTIGATE and preserve source/time/corporate-action/tradability limitations.
 

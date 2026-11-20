@@ -39,7 +39,7 @@
 - [x] Share selected evidence between Chat, Sources and History; freeze its bounded IDs and cutoff per submitted turn. Changes/clearing affect the next turn only; the current reply/receipts retain their original context. Bound context together with the conversation request.
 - [x] Send explicit source/run IDs through a bounded validated context contract. Python resolves the records; never trust a client-provided textual summary as evidence.
 
-**Files:** HARNS-UI `src/App.tsx`, `src/components/chat-panel.tsx`, `src/components/local-research.tsx`, `src/lib/desktop.ts`; core `interfaces/desktop_api.py` and conversation request validation as required by the explicit context contract.
+**Files:** `ui/src/App.tsx`, `ui/src/components/chat-panel.tsx`, `ui/src/components/local-research.tsx`, `ui/src/lib/desktop.ts`; core `interfaces/desktop_api.py` and conversation request validation as required by the explicit context contract.
 **Closes when:** selecting a real saved run and asking “what are its limitations?” retrieves that exact run without copying a UUID. Clearing removes the explicit selection from the next turn without rewriting completed history. A rejected snapshot can be discussed for diagnostics but cannot be used to originate a study. Verify changing/clearing selection during a stream, navigation, missing records and aggregate context/request limits.
 **Dependencies:** T00.
 
@@ -59,7 +59,7 @@
 - [x] Return a real saved-result card bound to the originating conversation/turn, exact submitted snapshot/parameters and returned run ID, with “Open report” and “Discuss result”.
 - [x] Make “New calculation” and “Review retained calculation” visibly distinct; unavailable origination actions remain unavailable.
 
-**Files:** HARNS-UI controller/research/chat components and typed state; existing core weekday/technical requests remain the financial authority.
+**Files:** `ui/` controller/research/chat components and typed state; existing core weekday/technical requests remain the financial authority.
 **Closes when:** source selection -> chat -> weekday/technical form -> actual saved run -> report -> follow-up succeeds. Python revalidates source eligibility and source.start <= start < split <= as_of < source.end_exclusive. Selection never silently supplies a split or descriptive mode. Verify duplicate submit/unchanged-request retry and lost acknowledgement within the mounted app, navigation during execution, cancelled forms, changed inputs, blocked/failed saved runs and failed refresh. A blocked saved run is not presented as a successful calculation. Restart recovery belongs to T04; this handoff is not autonomous model execution.
 **Dependencies:** T01,T02. **First product checkpoint:** demonstrate this complete native journey before expanding scope.
 
@@ -75,7 +75,7 @@
 - [x] Resolve retries and uncertain outcomes from authoritative publication/lifecycle receipts, including app restart.
 - [x] Stop generation prevents further action dispatch. An already-dispatched financial handler finishes/reconciles through its existing lifecycle, including any independently recorded lifecycle cancellation; it is not killed or rolled back by stopping text. Show its authoritative running/retained status. A separate “Cancel study” capability needs its own permission/lifecycle contract. Prevent concurrent/changed requests from reusing an identity.
 
-**Files:** core application request/recovery service, existing lifecycle/research storage ports and SQLite/PostgreSQL adapters where the durable binding belongs; desktop bridge and adversarial tests. Specify its minimal storage contract before editing schemas.
+**Files:** core application request/recovery service, existing lifecycle/research storage ports and SQLite adapter for the durable binding; desktop bridge and adversarial tests. Specify its minimal storage contract before editing schemas.
 **Closes when:** test Stop before dispatch (no study), during calculation before publication, financial commit before lifecycle acknowledgement, and lifecycle completion before chat acknowledgement. Interruption/restart/retry preserves one result and any existing terminal state. Never report “nothing ran” solely because generation stopped. Changed parameters conflict; a stopped generation cannot hide/duplicate a committed study. A client role or tool-call ID cannot authorize execution.
 **Dependencies:** T03. Gate for all model-triggered financial writes.
 

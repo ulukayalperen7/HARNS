@@ -4,6 +4,9 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
+
+from platformdirs import user_data_path
 
 
 class ConfigurationError(ValueError):
@@ -21,6 +24,11 @@ class LogLevel(StrEnum):
 @dataclass(frozen=True, slots=True)
 class Settings:
     log_level: LogLevel = LogLevel.INFO
+
+
+def default_workspace() -> Path:
+    """Locate the device-local HARNS workspace without creating it."""
+    return user_data_path("HARNS", appauthor=False)
 
 
 def load_settings(environ: Mapping[str, str] | None = None) -> Settings:

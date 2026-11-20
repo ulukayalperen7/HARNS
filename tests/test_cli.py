@@ -114,23 +114,10 @@ def test_import_does_not_read_settings_or_configure_logging(tmp_path: Path) -> N
     assert result.stdout == result.stderr == ""
 
 
-def test_storage_cli_requires_explicit_connection_without_leaking_it(
-    run_cli: RunCli,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delenv("HARNS_DATABASE_URL", raising=False)
-    result = run_cli("storage-init")
-    assert result.returncode == 2
-    assert json.loads(result.stdout)["error"] == "missing HARNS_DATABASE_URL"
-    assert "Traceback" not in result.stderr
-
-
 def test_storage_cli_sanitizes_database_failures(
     run_cli: RunCli,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("HARNS_DATABASE_URL", "private-secret-invalid-connection")
-    result = run_cli("storage-init")
+    result = run_cli("--database", "private-secret/missing/database.sqlite", "storage-init")
     assert result.returncode == 2
     assert "private-secret" not in result.stdout + result.stderr
     assert json.loads(result.stdout)["error"] == "storage_operation_failed"
@@ -144,9 +131,7 @@ def test_research_help_does_not_require_database(run_cli: RunCli) -> None:
 
 def test_calendar_command_is_offline_and_database_independent(
     run_cli: RunCli,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("HARNS_DATABASE_URL", "unusable-private-connection")
     result = run_cli("calendar", "--start", "2024-04-08", "--end", "2024-04-16")
     assert result.returncode == 0
     document = json.loads(result.stdout)
@@ -196,14 +181,11 @@ def test_reversal_help_is_offline_and_describes_pinned_inputs(run_cli: RunCli) -
     assert "--horizons" in result.stdout and "--min-sample" in result.stdout
 
 
-def test_local_kap_import_is_offline_and_preserves_source(
-    run_cli: RunCli, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_local_kap_import_is_offline_and_preserves_source(run_cli: RunCli, tmp_path: Path) -> None:
     from harns.application.snapshots import ArtifactRef
     from harns.storage.artifacts import LocalArtifacts
     from tests.test_kap import document
 
-    monkeypatch.setenv("HARNS_DATABASE_URL", "unusable-private-connection")
     source = tmp_path / "synthetic.html"
     source.write_bytes(document())
     target = tmp_path / "artifacts"
@@ -229,11 +211,10 @@ def test_local_kap_import_is_offline_and_preserves_source(
     assert "Traceback" not in failed.stderr
 
 
-def test_reversal_storage_failure_is_sanitized(
-    run_cli: RunCli, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("HARNS_DATABASE_URL", "private-secret-invalid-connection")
+def test_reversal_storage_failure_is_sanitized(run_cli: RunCli) -> None:
     result = run_cli(
+        "--database",
+        "private-secret/missing/database.sqlite",
         "reversal",
         "--snapshot",
         "00000000-0000-0000-0000-000000000001",
@@ -249,11 +230,10 @@ def test_reversal_storage_failure_is_sanitized(
     assert json.loads(result.stdout)["error"] == "storage_operation_failed"
 
 
-def test_weekday_database_failure_is_sanitized(
-    run_cli: RunCli, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("HARNS_DATABASE_URL", "private-secret-invalid-connection")
+def test_weekday_database_failure_is_sanitized(run_cli: RunCli) -> None:
     result = run_cli(
+        "--database",
+        "private-secret/missing/database.sqlite",
         "weekday",
         "--snapshot",
         "00000000-0000-0000-0000-000000000001",

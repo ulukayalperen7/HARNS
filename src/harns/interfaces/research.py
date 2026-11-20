@@ -1,12 +1,9 @@
-"""Local composition for explicitly configured research persistence commands."""
+"""Compose research commands with the local SQLite workspace."""
 
 import argparse
 import json
-import os
 import sqlite3
 from uuid import uuid4
-
-import psycopg
 
 from harns.analytics.catchup import CatchUpConfig
 from harns.analytics.reversal import ReversalConfig
@@ -17,66 +14,55 @@ from harns.application.research import replay_run, run_catchup
 from harns.application.reversal_research import run_reversal
 from harns.application.snapshots import publish_acquisition
 from harns.application.weekday_research import run_weekday
+from harns.config import default_workspace
 from harns.data.bist_calendar import bist_calendar
 from harns.storage.artifacts import LocalArtifacts
-from harns.storage.postgres import PostgresResearchStore
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_research import SQLiteResearchStore
 
 
 def run_command(arguments: argparse.Namespace) -> int:
-    dsn = os.environ.get("HARNS_DATABASE_URL")
-    database = getattr(arguments, "database", None)
-    if database is None and not dsn:
-        print(json.dumps({"error": "missing HARNS_DATABASE_URL"}))
-        return 2
     try:
-        repository = (
-            SQLiteResearchStore(database)
-            if database is not None
-            else PostgresResearchStore(dsn or "")
-        )
+        selected = arguments.database
+        database = default_workspace() / "harns.sqlite" if selected is None else selected
+        repository = SQLiteResearchStore(database)
         if arguments.command == "storage-init":
+            if selected is None:
+                database.parent.mkdir(parents=True, exist_ok=True)
             repository.migrate()
-            print(
-                json.dumps(
-                    {"status": "initialized", "backend": "sqlite"}
-                    if database is not None
-                    else {"status": "initialized", "schema": "harns"}
-                )
-            )
+            print(json.dumps({"status": "initialized", "backend": "sqlite"}))
             return 0
+        if arguments.command == "capture" and not repository.path.is_file():
+            raise sqlite3.OperationalError("local workspace has not been initialized")
+        artifact_path = arguments.artifacts
+        if artifact_path is None:
+            artifact_path = database.expanduser().absolute().parent / "artifacts"
         if (
             arguments.command
-            in {"harness-history", "inspect-scenario", "analyze-weekday", "inspect-weekday"}
-            and not arguments.artifacts.is_dir()
+            in {
+                "harness-history",
+                "inspect-scenario",
+                "analyze-weekday",
+                "inspect-weekday",
+                "replay",
+                "report-package",
+            }
+            and not artifact_path.is_dir()
         ):
-            raise ValueError("existing lifecycle artifact directory required")
-        artifacts = LocalArtifacts(arguments.artifacts)
+            raise ValueError("existing artifact directory required")
+        artifacts = LocalArtifacts(artifact_path)
         if arguments.command in {"analyze-weekday", "inspect-weekday"}:
             from harns.interfaces.weekday_analysis import run_analysis
 
-            if database is not None:
-                return run_analysis(
-                    arguments, artifacts, repository, "", lifecycle=SQLiteLifecycleStore(database)
-                )
-            return run_analysis(arguments, artifacts, repository, dsn or "")
+            return run_analysis(arguments, artifacts, repository, SQLiteLifecycleStore(database))
         if arguments.command in {"review-scenario", "inspect-scenario"}:
             from harns.interfaces.scenario_recipes import run_recipe
 
-            if database is not None:
-                return run_recipe(
-                    arguments, artifacts, repository, "", lifecycle=SQLiteLifecycleStore(database)
-                )
-            return run_recipe(arguments, artifacts, repository, dsn or "")
+            return run_recipe(arguments, artifacts, repository, SQLiteLifecycleStore(database))
         if arguments.command == "harness-history":
             from harns.interfaces.lifecycle import run_history
 
-            if database is not None:
-                return run_history(
-                    arguments, artifacts, "", lifecycle=SQLiteLifecycleStore(database)
-                )
-            return run_history(arguments, artifacts, dsn or "")
+            return run_history(arguments, artifacts, SQLiteLifecycleStore(database))
         if arguments.command == "report-package":
             from harns.interfaces.report_package import run_package
 
@@ -287,7 +273,7 @@ def run_command(arguments: argparse.Namespace) -> int:
         report = replay_run(run.run_id, artifacts, repository)
         print(json.dumps({"run_id": str(run.run_id), "report": report}))
         return 1 if report["analytical_state"] == "ANALYSIS_UNSAFE" else 0
-    except (ValueError, KeyError, OSError, sqlite3.Error, psycopg.Error) as error:
-        # Database/SDK exception strings can include connection credentials or source text.
+    except (ValueError, KeyError, OSError, sqlite3.Error) as error:
+        # Exception strings can include local paths or source text.
         print(json.dumps({"error": "storage_operation_failed", "category": type(error).__name__}))
         return 2

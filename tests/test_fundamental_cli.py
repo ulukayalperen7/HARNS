@@ -7,42 +7,8 @@ from uuid import uuid4
 
 import pytest
 
-from harns.interfaces.cli import main
 from harns.interfaces.fundamental import run_fundamental
 from tests.test_fundamental_research import fixture
-
-
-def test_fundamental_command_requires_database(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.delenv("HARNS_DATABASE_URL", raising=False)
-    assert (
-        main(
-            [
-                "backtest-fundamental",
-                "--source-run",
-                str(uuid4()),
-                "--issuer-ref",
-                "issuer",
-                "--scope",
-                "consolidated",
-                "--currency",
-                "TRY",
-                "--margin-period-basis",
-                "annual",
-                "--minimum-margin-change",
-                ".02",
-                "--maximum-leverage-change",
-                "0",
-                "--max-statement-age-days",
-                "180",
-                "--artifacts",
-                str(tmp_path),
-            ]
-        )
-        == 2
-    )
-    assert json.loads(capsys.readouterr().out) == {"error": "missing HARNS_DATABASE_URL"}
 
 
 @pytest.mark.parametrize("descriptive", [True, False])

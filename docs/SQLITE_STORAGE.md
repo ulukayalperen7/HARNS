@@ -1,10 +1,10 @@
 # Local desktop storage
 
-SQLite is the default storage direction for a device-local desktop workspace. It uses
-the same immutable snapshot/result and lifecycle ports as the shared PostgreSQL profile.
-Financial calculations, artifacts and report contracts remain independent of the backend.
+SQLite stores research metadata for the local desktop and CLI. Immutable captures,
+Parquet and reports live in the workspace artifact directory. Both entry points use
+the platform-local HARNS workspace by default.
 
-The CLI selects a local file explicitly:
+Use an explicit file to isolate CLI research:
 
 ```sh
 harns --database /private/workspace/harns.sqlite storage-init
@@ -15,11 +15,11 @@ harns --database /private/workspace/harns.sqlite analyze-weekday \
   --output /private/workspace/report.html
 ```
 
-The parent folder must exist. Initialization is explicit; reading an absent database
-does not create it. `--database` overrides the PostgreSQL environment selection. The
-same selection supports capture/publication, deterministic research and controlled
-review/history commands. Existing PostgreSQL workspaces are not automatically copied
-or synchronized into the local file.
+Create the parent folder before initializing an explicit file. `storage-init` creates
+the default workspace directory when needed. Reading an absent database leaves it absent.
+`--database` selects the file for capture, research and history commands. The
+default artifact directory sits beside that file. Use `--artifacts` for a separate
+directory that holds the referenced files.
 
 ## Transaction and integrity boundaries
 
@@ -45,12 +45,12 @@ when backing up. Use SQLite backup mechanisms rather than copying a live databas
 Ordered migration2 adds immutable study-operation bindings and dispatch/cancel signals.
 Migration1 bytes and checksum remain pinned. Existing databases upgrade atomically;
 unknown, missing or changed migration prefixes are rejected. See
-[operation recovery](STUDY_OPERATIONS.md) for the shared SQLite/PostgreSQL contract.
+[operation recovery](STUDY_OPERATIONS.md) for the operation contract.
 
 ## Desktop presentation
 
-The existing React/TypeScript interface is kept in the separate HARNS-UI project. Python
-owns financial services and SQLite. The [native desktop application](DESKTOP_APP.md)
+The React/TypeScript interface and native launcher live under `ui/`. Python owns the
+financial services and SQLite. The [native desktop application](DESKTOP_APP.md)
 exposes bounded financial services and durable operation recovery. The desktop document
 owns the current verified interface, local-model and distribution capabilities and limits.
 
@@ -62,12 +62,6 @@ artifact I/O and calculation cost determine observed speed; no universal speedup
 claimed. Measure actual origination/reproduction with identical retained inputs and
 separate it from UI responsiveness or future model inference.
 
-An executed THYAO check over retained inputs compares five fresh weekday requests plus
-exact inspection per backend on one development Mac. Median elapsed time was about54ms
-for SQLite and175ms for local PostgreSQL; every financial report had the same digest.
-The first SQLite sample was slower than its median. This small sequential check is
-execution evidence, not a general throughput or UI/model-latency benchmark.
-
-See [ADR0007](adr/0007-local-desktop-workspaces.md),
+See [ADR 0008](adr/0008-local-first-monorepo.md),
 [SQLite application uses](https://www.sqlite.org/whentouse.html) and
 [WAL behavior and corrected runtimes](https://www.sqlite.org/wal.html).

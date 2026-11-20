@@ -62,7 +62,7 @@ uv run --locked harns technical-events --snapshot SNAPSHOT_UUID \
   --min-sample 20 --descriptive --artifacts /private/research/artifacts
 ```
 
-Uses HARNS_DATABASE_URL and shared snapshot/calendar/price/volume quality gates. Strict
+Uses the local SQLite workspace and the snapshot/calendar/price/volume quality gates. Strict
 mode blocks unverified historical inputs. Explicit descriptive mode retains assumptions,
 false point-in-time eligibility and INCONCLUSIVE assessment. Reports pin configuration,
 indicator/calculation versions, calendar and input snapshot. Repeated identical attempt

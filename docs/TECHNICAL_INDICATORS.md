@@ -42,7 +42,7 @@ uv run --locked harns indicators --snapshot SNAPSHOT_UUID \
   --artifacts /private/references/research-artifacts
 ```
 
-PostgreSQL configuration uses HARNS_DATABASE_URL. No provider/network/model call occurs.
+Use the same SQLite workspace and artifact directory as the snapshot. No provider/network/model call occurs.
 The CLI uses default indicator configurations; the typed application API accepts explicit
 configurations. It emits run/report refs, count and latest requested OHLC/trend point only.
 The full report retains both requested series, source quality/diagnostics, immutable

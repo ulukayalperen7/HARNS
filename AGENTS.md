@@ -15,6 +15,7 @@ Treat accepted ADRs and current documentation as the source of truth. Do not inv
 ## Engineering Principles
 
 - Follow the established Python modular monolith architecture.
+- Keep the core, React UI and desktop launcher in this repository. The local SQLite workspace and its immutable artifacts stay outside Git.
 - Apply SOLID, separation of concerns, and design patterns pragmatically. Avoid overengineering.
 - Keep financial calculations deterministic, testable, and independent of LLM reasoning.
 - Use provider adapters with explicit validation, provenance, and controlled fallback.
@@ -43,6 +44,7 @@ Treat accepted ADRs and current documentation as the source of truth. Do not inv
 - Never commit secrets, credentials, private datasets, model weights, or generated artifacts.
 - Do not modify unrelated documentation or reopen accepted decisions without a concrete reason.
 - Follow `docs/ROADMAP.md` for project priorities, without treating milestones as rigid implementation dates.
+- Use `docs/PRODUCT_TODO.md` for the current product work and `docs/IMPLEMENTATION_STATUS.md` for course acceptance gaps.
 - Respect the separation between core financial development and independent LLM training.
 
 ## Before Completing a Task

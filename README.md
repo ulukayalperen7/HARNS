@@ -6,7 +6,7 @@ HARNS is a modular, evidence-driven financial research and decision-support syst
 
 HARNS is **not** a black-box BUY/SELL generator or an automated trading bot. It combines deterministic financial analysis, historical evaluation, traceable evidence, controlled AI interpretation, human review, and reproducible research history.
 
-**Current status:** Phases 1–3 provide the application foundation, in-memory instrument/universe history and daily acquisition. Local deterministic research adds PostgreSQL snapshot/run metadata, immutable source/Parquet artifacts, price-only catch-up, weekday and lower-band technical event studies with stored-report replay. Strict historical research remains blocked by unverified source/time/adjustment semantics; explicit descriptive mode reports those limitations. Shared artifact hosting, complete scenarios, strategy backtests and AI remain implementation work. See [commands and limits](docs/DETERMINISTIC_RESEARCH.md).
+**Current status:** HARNS is a local research application with SQLite workspaces, immutable source and report artifacts, deterministic studies and backtests, and bounded local conversation. Strict historical research remains blocked by unverified source timing and adjustment semantics. See [course implementation status](docs/IMPLEMENTATION_STATUS.md) and the [product checklist](docs/PRODUCT_TODO.md).
 
 An [offline KAP evidence importer](docs/DISCLOSURE_EVIDENCE.md) archives local rendered
 financial-disclosure HTML, raw table cells, bounded source-reported monetary
@@ -31,11 +31,10 @@ local [official FX import/context](docs/MACRO_CONTEXT.md) and [statistical primi
 extend the deterministic core. [News and speech source claims](docs/CONTEXT_INGESTION.md)
 have bounded local ingestion with explicit unverified approval. See the [current execution queue](docs/IMPLEMENTATION_STATUS.md).
 
-[Local SQLite workspaces](docs/SQLITE_STORAGE.md) run the same deterministic research and
-controlled weekday/report commands without a separate database service. Select a local
-file with `harns --database /path/to/harns.sqlite ...`; initialize it with `storage-init`.
-The [native desktop application](docs/DESKTOP_APP.md) uses the existing HARNS-UI project
-and a bounded Python bridge for price capture, explicit missing-OHLC derivatives,
+The CLI and desktop share a [local SQLite workspace](docs/SQLITE_STORAGE.md) by default.
+Use `harns --database /path/to/harns.sqlite ...` for an isolated file and initialize it with
+`storage-init`. The [native desktop application](docs/DESKTOP_APP.md) lives under [`ui/`](ui/README.md)
+and uses a bounded Python bridge for price capture, explicit missing-OHLC derivatives,
 controlled weekday and technical studies, five registered retained-scenario reviews and verified
 lifecycle/report inspection. Local conversation uses a bounded loopback model adapter; [MCP tools](docs/MCP_CLIENTS.md) share the same financial controls. Model adaptation/evaluation and signed/notarized distribution remain open.
 
@@ -172,14 +171,13 @@ These are **architecture choices and candidates**, not claims that the services 
 | Area | Planned direction |
 |---|---|
 | Application | Python modular monolith with inward dependencies and provider-independent domain contracts |
-| Shared metadata | **PostgreSQL** for manifests, research runs, evidence references, reviews, and audit history |
-| Artifact persistence | **Private object storage** for permitted source captures and immutable data/model-related artifacts; **Parquet** for analytical/time-series datasets |
-| Managed storage candidate | **Supabase** PostgreSQL + private storage, subject to access, free-tier, capacity, and backup checks; adapters must remain replaceable |
+| Workspace metadata | **SQLite** for manifests, research runs, lifecycle events and operation bindings |
+| Artifact persistence | Private local content-addressed files for permitted captures and reports, with **Parquet** for analytical/time-series datasets |
 | Financial computation | Deterministic Python analytics and scenario/event-study logic; **vectorbt** is a bounded strategy-simulation candidate, conditional on licensing, compatibility and validation |
 | Financial context | KAP and other permitted sources, Yahoo/yfinance price-history candidate, official macro sources, selected news/speech; actual coverage and usage rights must be verified |
 | AI | Replaceable `LLMProvider` interface, versioned structured outputs, harness-controlled access, and evidence verification |
 | Course LLM | **Qwen3-4B-Instruct candidate** for documented LoRA/QLoRA fine-tuning; **BIST-Financial-Qwen-7B** remains an alternative pending suitability checks |
-| Shared model access | Authenticated remote inference preferred if feasible for both contributors; deployment and GPU availability are not assumed |
+| Model access | Local inference for the offline course profile |
 | External AI integration | MCP as an approved application adapter, not the internal communication mechanism |
 
 **Model adaptation is different from live-data access:** fine-tuning teaches bounded financial-language and evidence-assessment behavior; retrieval and deterministic tools provide current, source-traceable facts. Model-only base-versus-tuned evaluation is separate from tool/harness experiments. Predictive ML signals are optional future work, not a substitute for the course's generative LLM requirement.
@@ -211,7 +209,7 @@ Instructor PDFs, slides, and reference scripts are kept locally under `local_ref
 
 ## Current Development Status
 
-HARNS has implemented **Phases 1–3** and a bounded local snapshot/catch-up/replay path. The broader M1 research slice remains incomplete: official sessions, verified historical data semantics, shared storage and full scenario evidence are still required. The user-supplied course deadline is **November 30, 2026 at 23:59**. See [research operations](docs/DETERMINISTIC_RESEARCH.md) and [roadmap](docs/ROADMAP.md).
+HARNS has implemented **Phases 1–3** and a bounded local snapshot/catch-up/replay path. The broader M1 research slice remains incomplete: official sessions, verified historical data semantics and full scenario evidence are still required. The user-supplied course deadline is **November 30, 2026 at 23:59**. See [research operations](docs/DETERMINISTIC_RESEARCH.md) and [roadmap](docs/ROADMAP.md).
 
 The planned order is documented in [ROADMAP](docs/ROADMAP.md): start with a reproducible deterministic research slice, progress through the four course scenarios and their historical evaluation, and integrate the harness/MCP/demo. **LLM data preparation, baseline evaluation, and fine-tuning should run in parallel** rather than wait until all deterministic modules are complete.
 

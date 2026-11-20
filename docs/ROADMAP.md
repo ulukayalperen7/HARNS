@@ -11,7 +11,7 @@ execution order and the subsequent desktop target.
 
 Use the reconciled documentation and accepted [ADR records](adr/README.md) as the implementation baseline. Resolve the relevant [OPEN_QUESTIONS](OPEN_QUESTIONS.md#course-mvp) before dependent work and obtain implementation approval before starting application code. Documentation reconciliation does not imply that the planned infrastructure or model is already deployed.
 
-Accepted implementation direction: Python modular monolith; provider-independent canonical data; deterministic research; shared PostgreSQL metadata and private immutable raw/Parquet artifacts; HARNS-owned harness, evidence, review and replay; and a replaceable LLM endpoint. Supabase is the preferred managed-storage option, contingent on free-tier capacity, access control and backup feasibility. [ADR 0003](adr/0003-local-storage-and-immutable-dataset-publication.md) already records this storage direction; no replacement ADR is required.
+Accepted implementation direction: Python modular monolith and React desktop in one repository, provider-independent data, deterministic research, device-local SQLite metadata and immutable artifacts, and a HARNS-owned harness. [ADR 0008](adr/0008-local-first-monorepo.md) owns the workspace and repository decision.
 
 The **group-developed LLM** is in course scope based on the user-reported announcement under [course-source alignment](VISION_SCOPE.md#course-reference-alignment). The planned compliance path is fine-tuning an open-weight model for financial interpretation and evaluating it against its unchanged base model. This is distinct from optional future numerical prediction models.
 
@@ -39,26 +39,26 @@ This is a price/sector baseline, not completion of the full fundamental/macro/co
 Work in this dependency order:
 
 1. **Phase 1 — Project Foundation (implemented 2026-11-16):** installable `src/harns` package, locked Python/development environment, environment-based configuration, JSON logging, CLI smoke check, offline tests and CI checks. See [development setup and verification](DEVELOPMENT.md#local-development-commands). Shared-service credentials are deferred until the corresponding integration; this phase needs none.
-2. **Reference/time/storage foundation:** Phase 2 instrument IDs, dated aliases, system/custom universe revisions and frozen selections are implemented in memory (2026-11-17). Verified cohort bindings/sector versions, bar/session policy, PostgreSQL persistence, private artifact-store contracts and durable immutable snapshot publication remain. Test interrupted uploads and concurrent metadata access during persistence work without assuming distributed transactions.
+2. **Reference/time/storage foundation:** Phase 2 instrument IDs, dated aliases, system/custom universe revisions and frozen selections are implemented in memory (2026-11-17). Verified cohort bindings/sector versions, and full bar/session policy remain. SQLite metadata and immutable snapshot publication are implemented.
 3. **Market-data acquisition:** verify permitted Yahoo/yfinance access for historical BIST data, then implement source capture, normalization, validation and immutable published daily data plus XU100 benchmark. Begin with a declared subset of the instructor cohort containing usable peer groups.
 4. **Minimal research prerequisites:** returns/relative performance, event detection contract, isolated forward-outcome evaluation, benchmark alignment, overlap/OOS/sample reporting, evidence IDs and basic quality/research gates.
 5. **One scenario end-to-end:** frozen question/parameters -> snapshot inputs -> eligible sector peers -> lag events -> historical relative-return measurements -> supporting/contradicting evidence -> report and stored run metadata.
 
 Do not build every technical indicator before this scenario. A trading simulation or AI explanation is not required for the first slice.
 
-**Current implementation boundary:** Local PostgreSQL persistence and immutable snapshot/report storage are implemented. Remaining Phase 4/M1 work includes shared deployment, authoritative reference integration and the research-readiness gates in DATA_AND_PROVENANCE. The current queue prioritizes completing deterministic scenario inputs/evaluation before local model work.
+**Current implementation boundary:** Local SQLite persistence and immutable snapshot/report storage are implemented. Remaining Phase 4/M1 work includes authoritative reference integration and the research-readiness gates in DATA_AND_PROVENANCE. The current queue prioritizes completing deterministic scenario inputs/evaluation before local model work.
 
 ### M1 acceptance
 
 The local implementation in [DETERMINISTIC_RESEARCH](DETERMINISTIC_RESEARCH.md) supplies
-PostgreSQL snapshot/completed-run metadata, immutable local source/Parquet/report artifacts,
+SQLite snapshot/completed-run metadata, immutable local source/Parquet/report artifacts,
 explicit strict-data blocks, descriptive price-only catch-up measurements and replay.
 It does not complete Phase 4 or M1. Scheduled BIST dates/half-days for 2024–2026 have a
 pinned annual-notice reference, used independently of provider labels. Explicit missing-OHLC
 quarantine supports descriptive valid-window research with immutable parent/exclusion
 lineage; it does not repair upstream gaps or grant historical eligibility. Next: establish
 permitted complete source data, exceptional closures, session-end/adjustment and identity semantics, then finish
-shared storage/reference integration and the complete
+durable reference integration and the complete
 scenario evidence/evaluation requirements below.
 
 - Published inputs reload without refetching the provider; view replay shows the original artifacts when accessible. Cached/exported copies enable offline inspection, while inaccessible remote artifacts produce an explicit failure.
@@ -66,7 +66,7 @@ scenario evidence/evaluation requirements below.
 - Later bars cannot change an earlier event's detection.
 - Return and benchmark calculations agree with small independently specified examples.
 - Missing data, uncertain adjustment treatment and insufficient peers produce visible exclusions/blocked or inconclusive outcomes.
-- PostgreSQL/remote-artifact publication, retry and integrity checks prevent incomplete inputs appearing valid; use isolated test resources.
+- SQLite and local artifact publication, retry and integrity checks prevent incomplete inputs appearing valid; use isolated test resources.
 - Refetch produces a new snapshot; the old run retains its original references.
 - Fixed-cohort and historical-coverage limitations appear in the report.
 
@@ -82,7 +82,7 @@ Only start each dependent part after its input contracts and prerequisites are v
 | M5 — Controlled harness and course integration | Existing deterministic use cases and minimal gates plus the M-LLM model artifact; expand evidence selection/verification, independent state axes and append-only run events. Integrate a model-independent gateway for both base and group-tuned versions, with pinned model IDs, original-input/output capture, review and replay. Expose approved operations through MCP; add only the necessary demo interface | Invalid calls/stage skips blocked; factual AI claims verified; model identity and failures are recorded; review cannot change measured assessment; replay guarantees demonstrated |
 | M6 — Course completion and experiments | Complete M1–M5 and M-LLM; report **two separate comparisons**: base versus fine-tuned model on held-out tasks, and isolated harness experiments A–E on fixed inputs. Document limitations, training provenance, AI-assisted development and source permissions | Deliverables below, training/evaluation evidence, reproducibility/safety comparisons and classroom demonstration |
 
-These milestones group work, not large single changes. Minimal evidence, data gates and run metadata begin in M1; M5 expands them rather than retrofitting correctness after research is finished. The full course uses the instructor's 30-stock cohort with recorded coverage/exclusions, not only the initial subset. The shared database and artifact store are infrastructure choices, not a multi-user SaaS commitment.
+These milestones group work, not large single changes. Minimal evidence, data gates and run metadata begin in M1; M5 expands them rather than retrofitting correctness after research is finished. The full course uses the instructor's 30-stock cohort with recorded coverage/exclusions, not only the initial subset. The course workspace is device-local.
 
 Scenario 2 has a bounded pure calculation core and stored single-snapshot CLI workflow
 for Wednesday-selected Mon–Wed declines, Thu–Fri outcomes and separate
@@ -133,7 +133,7 @@ This is an unordered capability backlog. Start a capability only when usage and 
 
 Market additions supply providers, mappings, capabilities and market policies. Portfolio/account state stays outside research/backtest state. Real execution has no current implementation plan and requires a separate deliberate scope/security decision.
 
-Shared PostgreSQL and private object storage are part of the near-term collaboration direction; this does not imply microservices, Kafka, a production SaaS deployment, a complex agent framework or a vector database. No OpenBB/FinRobot/TradingAgents dependency is required by the roadmap.
+Hosted collaboration remains a separate product decision.
 
 ## Roadmap Maintenance
 

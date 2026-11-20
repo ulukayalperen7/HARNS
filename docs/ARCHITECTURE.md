@@ -1,6 +1,6 @@
 # HARNS — Architecture
 
-**Status:** Phases 1–3 and a bounded local PostgreSQL/artifact/catch-up slice implemented; full research readiness pending
+**Status:** Phases 1–3 and a bounded local SQLite/artifact/catch-up slice implemented; full research readiness pending
 
 Owns module boundaries and dependency direction. [DOMAIN_MODEL](DOMAIN_MODEL.md#canonical-terminology) owns terminology; [DEVELOPMENT](DEVELOPMENT.md#documentation-ownership) identifies all document owners.
 
@@ -28,7 +28,7 @@ This means:
 - high cohesion,
 - no microservices in the initial system.
 
-The goal is to keep the system simple enough to develop and debug while preserving strong boundaries so that parts can later be replaced, scaled, or exposed independently. A remote PostgreSQL database, private artifact storage, and a remote model inference endpoint are **external infrastructure dependencies**, not reasons to split the HARNS application into microservices. Each contributor can run the same application locally against controlled shared development resources. A shared hosted backend can be added only when a real deployment requirement justifies it.
+The goal is to keep the system simple enough to develop and debug while preserving strong boundaries so that parts can later be replaced, scaled, or exposed independently. The CLI and native desktop use one device-local workspace. A hosted backend is a separate deployment decision.
 
 HARNS should follow a **Ports and Adapters / Hexagonal** direction where practical.
 
@@ -80,16 +80,20 @@ User / external AI client
 
 This is a responsibility overview, not a second state-machine specification. [Harness policy](AI_AND_HARNESS.md#5-harness-state-machine) owns optional stages, failures and transitions.
 
-Initial collaboration/deployment topology:
+Local application topology:
 
 ```text
-Contributor A (HARNS local app) ---\
-                                   +--> Shared PostgreSQL metadata
-Contributor B (HARNS local app) ---/           +--> Private artifact storage
-                                   +--> Authenticated remote LLM inference
+React desktop / CLI / approved MCP calls
+                   |
+             Python application
+                   |
+     SQLite metadata + immutable files
+                   |
+           Local model adapter
 ```
 
-Each contributor's application uses approved credentials and the same schema/model versions. Shared database access is **not** permission for the browser or LLM to query the database directly. A later hosted application API may mediate all user access. Training is an offline pipeline that publishes versioned model artifacts, not an internal service that research scenarios call.
+The application mediates file, database and model access. Training is an offline
+pipeline that produces versioned model artifacts independently of research runs.
 
 The authoritative [data flow](DATA_AND_PROVENANCE.md#3-data-flow) is:
 
@@ -104,7 +108,7 @@ External Source
   -> Analytics / Scenario / Backtest / Evidence
 ```
 
-Raw/source captures precede normalization. Shared PostgreSQL stores metadata, manifests, runs and review records; private object storage holds immutable raw/source captures and versioned Parquet analytical artifacts. Publication records refer to finalized artifacts, not partially uploaded files.
+Raw/source captures precede normalization. SQLite stores metadata, manifests and runs. The workspace artifact directory holds immutable raw captures and versioned Parquet files. Publication records refer to finalized artifacts, not partially uploaded files.
 
 ---
 
@@ -129,7 +133,7 @@ The implementation contains startup configuration/logging and a thin CLI at `src
 | application/harness | Use-case orchestration, run lifecycle, permissions, gates and agent invocation | Financial formulas |
 | evidence | Evidence assembly/selection and structured claim-verification policy | Inventing facts or controlling external acquisition |
 | context | Disclosure/news/transcript ingestion, source-aware retrieval (including RAG) and extraction with provenance | Treating source instructions as harness instructions or unsupported commentary as fact |
-| storage/infrastructure | PostgreSQL repository adapters, private artifact-store access, provider/LLM SDK implementations | Owning domain policy |
+| storage/infrastructure | SQLite repositories, content-addressed artifact access, provider/LLM SDK implementations | Owning domain policy |
 | interfaces | Thin CLI/UI/MCP/API adapters over approved use cases | Duplicated financial logic or bypassing gates |
 
 Domain evidence entities belong to core/domain; evidence assembly and verification services are invoked by the harness. Context extraction may request an approved LLM operation through the harness; deterministic scenarios never invoke models. Offline model training/evaluation is a separate workflow that publishes identified checkpoints or adapters; the runtime harness consumes a configured model endpoint through a port, not through training code.
@@ -142,11 +146,11 @@ Ports belong to the stable consuming layer: dataset access to the research/appli
 
 The executable price research slice uses `application/snapshots.py` and
 `application/research.py` for publication/run contracts and ordered use cases;
-`storage/` implements PostgreSQL metadata, Parquet serialization and local immutable
+`storage/` implements SQLite metadata, Parquet serialization and local immutable
 artifacts. `analytics/catchup.py` is pure computation. `interfaces/research.py` composes
 the adapters for CLI operations. Its stored completed reports are not an implementation
 of the full mutable harness lifecycle or human-review system. Reference registry/universe
-persistence and shared artifact hosting remain pending. Operational details are in
+persistence remains pending. Operational details are in
 [DETERMINISTIC_RESEARCH](DETERMINISTIC_RESEARCH.md).
 
 `domain/calendar.py` owns bounded immutable scheduled-session semantics;
@@ -162,7 +166,7 @@ gaps and exposes quarantine provenance. Historical eligibility remains blocked.
 
 `application/weekday_research.py` composes single-series weekday research over one pinned
 snapshot and an independent calendar. It reuses `CompletedRun`, repository/artifact ports,
-PostgreSQL tables and stored replay. `analytics/weekday.py` owns selection/statistics;
+SQLite tables and stored replay. `analytics/weekday.py` owns selection/statistics;
 the use case owns quality gates, safe source evidence and publication. CLI composition
 adds no provider/model calls and cannot grant strict historical eligibility.
 
@@ -381,33 +385,26 @@ Unsafe internal functions should not be exposed directly.
 
 ## 16. Storage Boundary
 
-The [device-local desktop profile](SQLITE_STORAGE.md) uses SQLite metadata and the same
-immutable artifact/repository ports. [ADR0007](adr/0007-local-desktop-workspaces.md) governs
-this independent workspace; the shared PostgreSQL profile below serves collaboration.
-Local research/lifecycle adapters preserve transactional attempts and immutable history.
-Desktop UI/native packaging is a separate boundary and does not own financial policy.
+[ADR 0008](adr/0008-local-first-monorepo.md) defines local SQLite workspaces for the
+CLI and desktop. SQLite holds immutable manifests and results, lifecycle events and
+durable operation bindings. Content-addressed local files hold raw captures, Parquet
+and reports. Test fixtures use isolated workspace files.
 
-The selected **collaborative storage direction** replaces the previous local-only implementation plan:
+Finalize and verify artifacts before committing metadata. Artifact publication and
+the SQLite transaction are separate, so an interruption can leave an unreferenced
+file. Published records must always resolve to their exact verified files. Back up
+the database and artifacts together. See [SQLite storage](SQLITE_STORAGE.md) for
+workspace paths, integrity controls and backup guidance.
 
-- **Shared PostgreSQL** for canonical instrument/universe metadata, dataset manifests, research runs, evidence references, human reviews, model/run versions and audit information.
-- **Private object storage** for immutable raw/source captures, Parquet market and analytical datasets, reports, and appropriately protected model artifacts.
-- **Local development support** using an isolated PostgreSQL instance or test database; do not make analytics depend on one managed vendor.
-
-Supabase PostgreSQL with private storage is the preferred low-cost managed option, **subject to account/free-tier capacity, security and backup feasibility checks**. PostgreSQL and artifact-store contracts are the architectural choice; Supabase is an adapter/deployment preference, not a dependency of domain code. Large market data should not be embedded into ordinary metadata rows merely because the database is remote.
-
-Publish a dataset snapshot only after its source captures and analytical artifacts are finalized and validated. Write content to versioned/object-specific paths, verify integrity and then commit the manifest and run metadata transactionally in PostgreSQL. PostgreSQL and object storage do not share a distributed transaction: failed or orphaned uploads require explicit recovery/cleanup, while published snapshots must remain immutable. Concurrent contributors must not overwrite each other's published versions.
-
-A query engine such as DuckDB may later be used to query Parquet efficiently, but it should not become a required domain dependency. Store training datasets and model checkpoints outside Git; database rows hold manifests and references, not large weights.
-
-Storage access must go through repository/artifact interfaces rather than leaking database-specific models into the application core. Keep service credentials server-side; do not permit the UI, an external MCP caller, or an LLM to bypass approved application access.
-
-**Accepted decision:** [ADR 0003](adr/0003-local-storage-and-immutable-dataset-publication.md) already records shared PostgreSQL, private artifact storage and Parquet. Its filename is retained for stable links; no replacement ADR is required. Storage implementation remains unverified.
+Storage access stays behind repository and artifact interfaces. The UI, MCP clients
+and the model access only approved application operations. The UI and native launch
+code live under `ui/` in the same checkout.
 
 ---
 
 ## 17. Memory Model
 
-[AI_AND_HARNESS](AI_AND_HARNESS.md#17-memory) owns temporal, episodic and procedural memory and their historical visibility. These map to versioned market data, PostgreSQL run/review records and versioned policies; no separate memory platform is required. Shared storage allows both contributors to inspect the same committed history, but user identity and permissions remain explicit.
+[AI_AND_HARNESS](AI_AND_HARNESS.md#17-memory) owns temporal, episodic and procedural memory and their historical visibility. These map to versioned market data, local run/review records and versioned policies. Any exchange of research history uses an explicit export or workspace backup.
 
 ---
 
@@ -546,7 +543,7 @@ The following are intentionally unresolved or deferred:
 - Fintables subscription feasibility and optional licensed data coverage,
 - autonomous monitoring and alert scheduling.
 
-These must not be accidentally introduced as hidden assumptions. PostgreSQL plus private object storage and remote-capable LLM inference are **current collaboration directions**, not deferred migration ideas. Their operational feasibility and implementation still require verification.
+Hosted collaboration requires a separate deployment and storage decision.
 
 See [OPEN_QUESTIONS](OPEN_QUESTIONS.md).
 

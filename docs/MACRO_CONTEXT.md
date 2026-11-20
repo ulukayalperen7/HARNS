@@ -236,7 +236,7 @@ uv run --locked harns fx-stock-relationship --snapshot SNAPSHOT_UUID \
 
 The reference file contains exactly key, digest and size for an existing macro report;
 the CLI reads at most4 KiB plus a sentinel. All source objects must be present in the same
-artifact store. PostgreSQL configuration uses HARNS_DATABASE_URL. Clock values above are
+artifact store. Use the SQLite workspace that contains the inputs. Clock values above are
 explicit assumptions, not certified exchange publication times. No network/model call
 occurs during this command. CLI stdout contains run/report refs, pair/exclusion counts,
 means, correlation/reason and quadrants; full paired observations remain in the artifact.

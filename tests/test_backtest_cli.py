@@ -38,14 +38,6 @@ def arguments(root: Path) -> list[str]:
     ]
 
 
-def test_backtest_cli_requires_database_configuration(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.delenv("HARNS_DATABASE_URL", raising=False)
-    assert main(arguments(tmp_path)) == 2
-    assert json.loads(capsys.readouterr().out) == {"error": "missing HARNS_DATABASE_URL"}
-
-
 @pytest.mark.parametrize("value", ["private_cost_payload", "NaN"])
 def test_backtest_cli_invalid_cost_is_sanitized(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], value: str

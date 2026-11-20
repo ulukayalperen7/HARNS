@@ -9,31 +9,9 @@ from uuid import uuid4
 
 import pytest
 
-from harns.interfaces.cli import main
 from harns.interfaces.index import run_comparison
 from harns.storage.prices import decode_prices, encode_prices
 from tests.test_index_research import fixture
-
-
-def test_index_cli_requires_database_configuration(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.delenv("HARNS_DATABASE_URL", raising=False)
-    assert (
-        main(
-            [
-                "index-comparison",
-                "--source-run",
-                str(uuid4()),
-                "--index-snapshot",
-                str(uuid4()),
-                "--artifacts",
-                str(tmp_path),
-            ]
-        )
-        == 2
-    )
-    assert json.loads(capsys.readouterr().out) == {"error": "missing HARNS_DATABASE_URL"}
 
 
 @pytest.mark.parametrize("descriptive", [False, True])

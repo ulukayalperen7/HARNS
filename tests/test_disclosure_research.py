@@ -363,8 +363,7 @@ def test_cli_stores_descriptive_run_and_safely_rejects_missing_assumptions(
             }
         )
     )
-    monkeypatch.setenv("HARNS_DATABASE_URL", "not-printed-secret")
-    monkeypatch.setattr(composition, "PostgresResearchStore", lambda _: r)
+    monkeypatch.setattr(composition, "SQLiteResearchStore", lambda _: r)
     args = [
         "disclosure-reaction",
         "--stock-snapshot",

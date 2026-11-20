@@ -1,0 +1,78 @@
+"""Native HARNS host for the bundled local research interface."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import sys
+
+from assets_server import serve_assets
+
+
+def asset_path() -> Path:
+    """Select only the UI distributed with this launcher."""
+    if getattr(sys, "frozen", False):
+        return Path(sys._MEIPASS) / "ui" / "index.html"
+    return Path(__file__).resolve().parents[1] / "dist" / "index.html"
+
+
+def workspace_path(override: Path | None) -> Path:
+    if override is not None:
+        return override.expanduser().resolve()
+    from harns.config import default_workspace
+
+    return default_workspace()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="HARNS local desktop research")
+    parser.add_argument("--workspace", type=Path, help="Trusted local workspace override")
+    parser.add_argument("--check", action="store_true", help="Check startup without a window")
+    parser.add_argument("--mcp", action="store_true", help="Serve HARNS tools over MCP stdio")
+    args = parser.parse_args(argv)
+
+    assets = asset_path()
+    if not args.mcp and not assets.is_file():
+        print("HARNS bundled UI is missing. Build the UI before launching.", file=sys.stderr)
+        return 1
+
+    workspace = workspace_path(args.workspace)
+    from harns.interfaces.desktop_api import DesktopAPI
+
+    mcp_command = (sys.executable,) if getattr(sys, "frozen", False) else (sys.executable, str(Path(__file__).resolve()))
+    api = DesktopAPI(workspace, mcp_command=(*mcp_command, "--mcp", "--workspace", str(workspace)))
+    if args.mcp:
+        from mcp_server import run_server
+
+        run_server(api)
+        return 0
+    if args.check:
+        status = api.get_workspace()
+        print(json.dumps({"assets": str(assets), "workspace": str(workspace), **status}))
+        return 0 if status.get("ok") is True else 1
+
+    import webview
+
+    import atexit
+
+    atexit.register(api._local_model.stop)
+    try:
+        with serve_assets(assets) as url:
+            webview.create_window(
+                "HARNS",
+                url=url,
+                js_api=api,
+                width=1440,
+                height=960,
+                min_size=(1100, 720),
+                frameless=False,
+            )
+            webview.start(http_server=False, private_mode=True)
+    finally:
+        api._chat_sessions.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

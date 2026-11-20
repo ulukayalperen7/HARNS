@@ -1,8 +1,6 @@
-"""Real SQLite/PostgreSQL durable operation identity and signal arbitration."""
+"""Real SQLite durable operation identity and signal arbitration."""
 
-import os
 import sqlite3
-from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import replace
@@ -12,23 +10,16 @@ from importlib.resources import files
 from pathlib import Path
 from uuid import UUID, uuid4
 
-import psycopg
 import pytest
-from psycopg import sql
 
 from harns.application.operation_records import StudyOperation
 from harns.application.research import CompletedRun
 from harns.application.snapshots import ArtifactRef, canonical_json
 from harns.storage.errors import PublicationConflict
-from harns.storage.postgres import PostgresResearchStore
-from harns.storage.postgres_operations import PostgresOperationStore
 from harns.storage.sqlite_connection import _statements, connect, migrate
 from harns.storage.sqlite_operations import SQLiteOperationStore
 from harns.storage.sqlite_research import SQLiteResearchStore
 from tests.test_weekday_research import inputs
-
-OperationStore = SQLiteOperationStore | PostgresOperationStore
-ResearchStore = SQLiteResearchStore | PostgresResearchStore
 
 
 def candidate() -> StudyOperation:
@@ -54,35 +45,16 @@ def candidate() -> StudyOperation:
     )
 
 
-@pytest.fixture(params=["sqlite", "postgres"])
-def stores(
-    request: pytest.FixtureRequest, tmp_path: Path
-) -> Iterator[tuple[OperationStore, ResearchStore]]:
-    if request.param == "sqlite":
-        path = tmp_path / "operations.sqlite"
-        research = SQLiteResearchStore(path)
-        research.migrate()
-        operation = SQLiteOperationStore(path)
-        operation.migrate()
-        yield operation, research
-        return
-    dsn = os.environ.get("HARNS_TEST_DATABASE_URL")
-    if not dsn:
-        pytest.skip("set HARNS_TEST_DATABASE_URL for PostgreSQL operation checks")
-    schema = "test_" + uuid4().hex
-    postgres = PostgresResearchStore(dsn, schema=schema)
-    postgres.migrate()
-    operation_pg = PostgresOperationStore(dsn, schema=schema)
-    operation_pg.migrate()
-    try:
-        yield operation_pg, postgres
-    finally:
-        with psycopg.connect(dsn) as connection:
-            connection.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
+@pytest.fixture
+def stores(tmp_path: Path) -> tuple[SQLiteOperationStore, SQLiteResearchStore]:
+    path = tmp_path / "operations.sqlite"
+    research = SQLiteResearchStore(path)
+    research.migrate()
+    return SQLiteOperationStore(path), research
 
 
 def test_register_reopen_and_exact_binding_conflict(
-    stores: tuple[OperationStore, ResearchStore],
+    stores: tuple[SQLiteOperationStore, SQLiteResearchStore],
 ) -> None:
     store, _ = stores
     first = candidate()
@@ -108,16 +80,13 @@ def test_register_reopen_and_exact_binding_conflict(
     ):
         with pytest.raises(PublicationConflict):
             store.register(changed)
-    if isinstance(store, SQLiteOperationStore):
-        reopened: OperationStore = SQLiteOperationStore(store.path)
-    else:
-        reopened = PostgresOperationStore(store.dsn, schema=store.schema)
+    reopened = SQLiteOperationStore(store.path)
     assert reopened.get(first.operation_id).operation == first
     assert reopened.get(first.operation_id).signal is None
 
 
 def test_concurrent_registration_keeps_one_server_identity(
-    stores: tuple[OperationStore, ResearchStore],
+    stores: tuple[SQLiteOperationStore, SQLiteResearchStore],
 ) -> None:
     store, _ = stores
     first = candidate()
@@ -133,7 +102,9 @@ def test_concurrent_registration_keeps_one_server_identity(
     assert len(store.list_page(0, 51)) == 1
 
 
-def test_signal_race_has_one_durable_winner(stores: tuple[OperationStore, ResearchStore]) -> None:
+def test_signal_race_has_one_durable_winner(
+    stores: tuple[SQLiteOperationStore, SQLiteResearchStore],
+) -> None:
     store, _ = stores
     operation = store.register(candidate())
     at = operation.created_at + timedelta(seconds=1)
@@ -165,7 +136,7 @@ def test_signal_race_has_one_durable_winner(stores: tuple[OperationStore, Resear
 
 
 def test_unknown_ids_invalid_signals_and_page_bounds(
-    stores: tuple[OperationStore, ResearchStore],
+    stores: tuple[SQLiteOperationStore, SQLiteResearchStore],
 ) -> None:
     store, _ = stores
     with pytest.raises(KeyError):
@@ -188,7 +159,9 @@ def test_unknown_ids_invalid_signals_and_page_bounds(
     assert store.get(operation.operation_id).signal is None
 
 
-def test_pages_are_stable_and_bounded(stores: tuple[OperationStore, ResearchStore]) -> None:
+def test_pages_are_stable_and_bounded(
+    stores: tuple[SQLiteOperationStore, SQLiteResearchStore],
+) -> None:
     store, _ = stores
     base = candidate()
     operations = [
@@ -202,34 +175,23 @@ def test_pages_are_stable_and_bounded(stores: tuple[OperationStore, ResearchStor
 
 
 def test_operation_and_signal_sql_mutations_are_rejected(
-    stores: tuple[OperationStore, ResearchStore],
+    stores: tuple[SQLiteOperationStore, SQLiteResearchStore],
 ) -> None:
     store, _ = stores
     operation = store.register(candidate())
     store.signal(operation.operation_id, "dispatch", datetime.now(UTC))
     for table in ("study_operations", "study_operation_signals"):
         for command in ("UPDATE {table} SET operation_id = operation_id", "DELETE FROM {table}"):
-            if isinstance(store, SQLiteOperationStore):
-                with (
-                    pytest.raises(sqlite3.IntegrityError),
-                    connect(store.path, write=True) as connection,
-                ):
-                    connection.execute(command.format(table=table))
-            else:
-                with (
-                    pytest.raises(psycopg.errors.RaiseException),
-                    psycopg.connect(store.dsn) as connection_pg,
-                ):
-                    connection_pg.execute(
-                        sql.SQL(command.format(table="{}.{}")).format(
-                            sql.Identifier(store.schema), sql.Identifier(table)
-                        )
-                    )
+            with (
+                pytest.raises(sqlite3.IntegrityError),
+                connect(store.path, write=True) as connection,
+            ):
+                connection.execute(command.format(table=table))
     assert store.get(operation.operation_id).operation == operation
 
 
 def test_financial_receipt_lookup_by_attempt(
-    stores: tuple[OperationStore, ResearchStore], tmp_path: Path
+    stores: tuple[SQLiteOperationStore, SQLiteResearchStore], tmp_path: Path
 ) -> None:
     _, research = stores
     artifacts, _, snapshot, _ = inputs(tmp_path / "artifacts")
@@ -255,16 +217,25 @@ def test_populated_sqlite_migration_one_upgrades_without_rewriting_records(tmp_p
             connection.execute(statement)
         connection.execute("INSERT INTO schema_migrations VALUES (1, ?)", (digest,))
     research = SQLiteResearchStore(path)
-    _, _, snapshot, _ = inputs(tmp_path / "artifacts")
+    artifacts, _, snapshot, _ = inputs(tmp_path / "artifacts")
     research.publish(snapshot)
+    completed = CompletedRun(uuid4(), uuid4(), (snapshot.snapshot_id,), artifacts.put(b"{}"))
+    research.save_run(completed)
     migrate(path)
     assert research.get_snapshot(snapshot.snapshot_id) == snapshot
+    assert research.get_run(completed.run_id) == completed
     with connect(path) as connection:
         rows = connection.execute(
             "SELECT version,digest FROM schema_migrations ORDER BY version"
         ).fetchall()
-    assert [(row["version"], row["digest"]) for row in rows][0] == (1, digest)
-    assert [row["version"] for row in rows] == [1, 2]
+        inputs_for_run = connection.execute(
+            "SELECT snapshot_id FROM run_inputs WHERE run_id = ?", (str(completed.run_id),)
+        ).fetchall()
+    assert [(row["version"], row["digest"]) for row in rows] == [
+        (1, digest),
+        (2, "9df92ef264926f9dfde119f00d6873d4024a6e782b857119c3a38fc4c0d92c5c"),
+    ]
+    assert [row["snapshot_id"] for row in inputs_for_run] == [str(snapshot.snapshot_id)]
     operation = candidate()
     assert SQLiteOperationStore(path).register(operation) == operation
 
@@ -290,31 +261,17 @@ def test_nonprefix_sqlite_versions_reject_before_schema_changes(
 
 @pytest.mark.parametrize("change", ["gap", "future", "checksum"])
 def test_invalid_migration_history_preserves_registered_operation(
-    stores: tuple[OperationStore, ResearchStore], change: str
+    stores: tuple[SQLiteOperationStore, SQLiteResearchStore], change: str
 ) -> None:
     store, _ = stores
     operation = store.register(candidate())
-    if isinstance(store, SQLiteOperationStore):
-        with connect(store.path, write=True) as connection:
-            if change == "gap":
-                connection.execute("DELETE FROM schema_migrations WHERE version = 1")
-            elif change == "future":
-                connection.execute("INSERT INTO schema_migrations VALUES (9, 'future')")
-            else:
-                connection.execute(
-                    "UPDATE schema_migrations SET digest = 'invalid' WHERE version = 2"
-                )
-    else:
-        with psycopg.connect(store.dsn) as connection_pg:
-            table = sql.SQL("{}.schema_migrations").format(sql.Identifier(store.schema))
-            if change == "gap":
-                connection_pg.execute(sql.SQL("DELETE FROM {} WHERE version = 1").format(table))
-            elif change == "future":
-                connection_pg.execute(sql.SQL("INSERT INTO {} VALUES (9, 'future')").format(table))
-            else:
-                connection_pg.execute(
-                    sql.SQL("UPDATE {} SET digest = 'invalid' WHERE version = 2").format(table)
-                )
+    with connect(store.path, write=True) as connection:
+        if change == "gap":
+            connection.execute("DELETE FROM schema_migrations WHERE version = 1")
+        elif change == "future":
+            connection.execute("INSERT INTO schema_migrations VALUES (9, 'future')")
+        else:
+            connection.execute("UPDATE schema_migrations SET digest = 'invalid' WHERE version = 2")
     with pytest.raises(ValueError, match="version|checksum"):
         store.migrate()
     assert store.get(operation.operation_id).operation == operation

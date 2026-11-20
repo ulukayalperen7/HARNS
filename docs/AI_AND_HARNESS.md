@@ -121,7 +121,7 @@ Each transition checks allowed prior state, actor, required artifacts, applicabl
 - **Optional stages:** only the run-type policy can allow a skip. Agent convenience is not a reason to skip a required backtest, quality gate or verification.
 - **Closure:** completed artifacts and assessment are immutable. Subsequent review/history is append-only, and changed analysis creates a child run.
 
-Append-only `RunEvent` records contain actor, prior/new lifecycle state, time, attempt and artifact/gate references. Commit the event and corresponding lifecycle update atomically in the metadata database. The planned shared deployment uses PostgreSQL; local development must preserve the same transactional behavior. No full event-sourcing system is required.
+Append-only `RunEvent` records contain actor, prior/new lifecycle state, time, attempt and artifact/gate references. Commit the event and corresponding lifecycle update atomically in the metadata database. SQLite commits these changes in one workspace transaction. No full event-sourcing system is required.
 
 ---
 
@@ -378,7 +378,7 @@ Examples:
 - evidence rules,
 - tool permissions.
 
-These types should not be collapsed into one generic "memory" blob. They map to versioned data, append-only run records and versioned policies; no separate memory infrastructure is required. Shared metadata can reside in the planned remote PostgreSQL database, with large immutable inputs/outputs stored in private artifact storage; a remote model endpoint is not a memory store.
+These types should not be collapsed into one generic "memory" blob. They map to versioned data, append-only run records and versioned policies; no separate memory infrastructure is required. The local workspace stores metadata and references to immutable input/output files.
 
 Historical reasoning must not retrieve later outcome evaluations, reviews or episodes as if they were known at T. Apply [visibility policy](DATA_AND_PROVENANCE.md#15-time-semantics) to retrieved facts and record the policy/version used. A modern reinterpretation is labeled separately under replay semantics.
 

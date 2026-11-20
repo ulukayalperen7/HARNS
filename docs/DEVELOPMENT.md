@@ -1,5 +1,9 @@
 # HARNS — Development
 
+Start with [local development commands](#local-development-commands) and the
+[desktop setup](../ui/desktop/README.md). Dated verification sections record
+the environment and results of each milestone.
+
 ## Course question reference verification — 2026-11-19
 
 The five question contracts pin calculation meanings separately from evidence completeness.
@@ -155,7 +159,7 @@ HARNS is intended to be a long-lived project, so development practices should op
 
 ## 3. Current Development Phase
 
-Phases 1–3 implement the Python foundation, canonical instrument registry, versioned universe operations and daily price acquisition. Persistence, financial analytics and the LLM training/runtime pipeline remain future work. Accepted ADRs and conceptual module boundaries are unchanged.
+The core and desktop share this checkout and a device-local SQLite workspace. [Course implementation status](IMPLEMENTATION_STATUS.md) tracks research readiness and [the product checklist](PRODUCT_TODO.md) tracks the desktop work.
 
 ### Local Development Commands
 
@@ -216,7 +220,7 @@ uv run --locked mypy
 uv build
 ```
 
-`uv run --locked ruff format src tests` applies formatting. Tests use pytest's importlib mode and exercise the installed package, including subprocess checks from a temporary directory. mypy uses strict checking for source and tests. The CI workflow runs these checks on Windows and Linux, then smoke-tests the built wheel in an isolated runtime environment. GitHub Actions status is separate from local verification.
+`uv run --locked ruff format src tests` applies formatting. Tests use pytest's importlib mode and exercise the installed package, including subprocess checks from a temporary directory. mypy uses strict checking for source and tests. CI runs the core checks and isolated wheel smoke tests on Windows and Linux. The macOS job builds the frontend and exercises the desktop host and MCP transport. See the [desktop development setup](../ui/desktop/README.md).
 
 `uv build` creates an sdist and a wheel under ignored `dist/`, building the wheel from the sdist. The package includes only the application; the sdist additionally includes tests, the lockfile and Python declaration. Local references, credentials, datasets and generated artifacts are not distribution inputs. Install a wheel into a separate environment with `uv pip install --python <environment-python> <wheel-path>`, then run its `harns smoke` entry point. For a runtime-only checkout installation, use `uv sync --locked --no-dev`.
 
@@ -320,10 +324,10 @@ Assignments can change. Important modules must be reviewed by both contributors;
 **Shared development environment:**
 
 - Use Git branches and pull requests for source code, migrations and documentation.
-- The selected storage direction is shared PostgreSQL plus **private** artifact storage for immutable captures and Parquet. Supabase is a preferred managed option, conditional on free-tier, permissions and backup feasibility; the domain must not depend on Supabase APIs.
-- Use one authenticated **remote inference endpoint** for the pinned course fine-tuned model when available. Each contributor runs the HARNS application locally and calls the same model version; local inference remains a fallback. Remote hosting is a deployment choice, not a requirement to change the financial core.
+- Use device-local SQLite and immutable workspace files. Share permitted research through explicit exports or verified workspace backups.
+- Record the model revision for evaluated runs and use the local runtime for the course profile.
 - Share immutable snapshot IDs and run metadata rather than absolute paths on one contributor's PC. Do not share a single unrestricted database login or edit published artifacts in place.
-- Keep isolated local/test PostgreSQL environments for migrations and fast tests. Never use the shared development database as the target of destructive automated tests.
+- Exercise migrations and transactions on isolated SQLite files. Do not run integration tests against a daily workspace.
 
 A central browser-accessible HARNS backend is not required for initial collaboration. If introduced later, it must mediate auth and approved application operations.
 
@@ -371,7 +375,7 @@ Significant changes should be merged through a pull request (PR). A PR should ex
 - documentation or migration updates,
 - known limitations and rollback/recovery considerations when applicable.
 
-Cross-boundary changes (schema, storage, model gateway, shared provider contract) require review by the other contributor. Where relevant, link to the accepted/superseding ADR or tracked open question. For remote storage changes, verify the migration against a non-production PostgreSQL database before applying it to shared development.
+Cross-boundary changes (schema, storage, model gateway, shared provider contract) require review by the other contributor. Where relevant, link to the accepted/superseding ADR or tracked open question. Verify storage changes against an isolated workspace, including a copy of the schema level being upgraded.
 
 ---
 
@@ -420,7 +424,7 @@ Actual existing examples include:
 0005-harns-owned-harness-and-controlled-ai-boundary.md
 ```
 
-[ADR 0003](adr/0003-local-storage-and-immutable-dataset-publication.md) already records the accepted **shared PostgreSQL + private artifact storage + Parquet** direction and explains its pre-implementation revision from SQLite. Preserve that decision and its filename; no additional storage ADR is required for this reconciliation.
+[ADR 0008](adr/0008-local-first-monorepo.md) defines the device-local SQLite workspace and monorepo.
 
 ---
 
@@ -436,7 +440,7 @@ Do not silently resolve open questions inside code. Use short, actionable questi
 
 Examples that still need feasibility or policy checks:
 
-- free-tier capacity, authentication and backup/restore for shared PostgreSQL and private artifacts,
+- backup and restore of a workspace database with its referenced artifacts,
 - actual remote GPU inference availability/cost and model serving format,
 - final course model after baseline tests (Qwen3-4B candidate; BIST-Financial-Qwen-7B alternative),
 - dataset provenance/license and independent test-set suitability,
@@ -462,7 +466,7 @@ A typical implementation change should satisfy:
 - architecture boundaries remain valid,
 - no hidden provider or BIST-specific dependency leaked into the core,
 - financial assumptions are explicit,
-- shared PostgreSQL migrations and artifact references are safe when touched,
+- SQLite migrations and artifact references are safe when touched,
 - model versions, data rights and held-out evaluation are documented when model work is involved,
 - artifacts and tests are reproducible without leaking secrets.
 
@@ -507,7 +511,7 @@ Reviewers should ask:
 
 ### Shared Infrastructure and Model Evaluation
 
-- Are PostgreSQL migrations reversible or documented, and do concurrent writes remain safe?
+- Are SQLite migrations reversible or documented, and do concurrent writes remain safe?
 - Is the snapshot manifest published only after its private artifacts are finalized?
 - Does the model call use a pinned, authorized endpoint/version and fail visibly rather than silently switching models?
 - Are training/validation/test sets separated by source document and, where relevant, time?
@@ -663,7 +667,7 @@ For:
 - scenario -> backtest -> evidence,
 - harness state transitions,
 - replay,
-- PostgreSQL migration and database transactions on an isolated test database,
+- SQLite migrations and transactions on an isolated workspace,
 - upload/finalize/manifest publication using an isolated artifact-store fixture,
 - remote model gateway behavior using a local mock endpoint.
 
@@ -706,7 +710,7 @@ HARNS should explicitly test for:
 - sufficient sample-size enforcement,
 - stored view replay versus deterministic recomputation guarantees,
 - post-generation evidence/value/unit/period verification,
-- snapshot publication interruption/retry behavior across **PostgreSQL and private object storage** (no distributed transaction assumption),
+- snapshot publication interruption/retry behavior across artifact finalization and the SQLite transaction,
 - concurrent run/publication idempotency and immutable object keys,
 - independent lifecycle, research assessment and human review,
 - confirmation-time events, overlapping outcomes and OOS boundary leakage.
@@ -721,7 +725,7 @@ Do not make every test depend on live internet access.
 
 Provider integration tests may use controlled snapshots. Model adapters should use mock outputs for routine tests; training runs and live endpoint tests belong in separately marked experiments.
 
-Do not make fast CI tests depend on shared Supabase resources, credentials, a GPU service or external model uptime. Use isolated PostgreSQL/test storage and pinned test fixtures.
+Use isolated SQLite workspaces and pinned fixtures in CI. Keep live-provider and model checks explicit.
 
 This reduces flaky tests and improves reproducibility.
 
@@ -763,7 +767,7 @@ Use a reproducible Python environment on both contributors' machines and CI. Pre
 
 Keep application, notebook/research, and model-training dependencies organized so GPU tooling does not become a mandatory installation for the HARNS web/CLI runtime. If training requires a remote GPU runtime, record Python/CUDA/library versions and package constraints with the experiment.
 
-Document first-time setup, tests, model endpoint configuration and isolated PostgreSQL migration commands once selected. Do not manually install undocumented dependencies into the repository workflow.
+Document first-time setup, tests, model endpoint configuration and isolated SQLite workspace commands. Do not manually install undocumented dependencies into the repository workflow.
 
 ---
 
@@ -773,8 +777,7 @@ Externalize deployment/runtime settings; do not encode environment-specific valu
 
 Examples:
 
-- PostgreSQL connection URL and safe connection limits,
-- private object-storage endpoint/bucket/prefix and access credentials,
+- workspace database and artifact directory for isolated runs,
 - provider API credentials and access policies,
 - remote LLM endpoint, model/adapter identifier and generation configuration,
 - locally selected development/test model fallback (explicit, never silent during evaluated runs),
@@ -882,8 +885,8 @@ Use third-party code only with suitable license compliance and attribution. **Do
 
 Framework choices should follow actual module requirements.
 
-- PostgreSQL is the chosen collaborative metadata database. Schema migrations are **required** and version-controlled; the exact migration library is selected during implementation, not deferred as a future capability.
-- Private object storage and remote inference are selected infrastructure directions. Supabase is the preferred managed deployment option subject to feasibility; the application must remain provider-independent.
+- SQLite holds metadata for the local workspace with ordered, checksum-pinned SQL migrations.
+- Immutable files live in the workspace artifact directory. Model training and inference keep their own runtime and storage boundaries.
 - `vectorbt` remains conditional on licensing, compatibility and the validation in [backtest implementation](RESEARCH_AND_BACKTESTING.md#backtest-implementation). Pure deterministic event studies can be implemented with pandas; both need independent verification and point-in-time controls.
 - For the course LLM, prefer an open-weight model with recorded supervised fine-tuning and offline evaluation. Model-training libraries are separate from runtime analysis dependencies.
 - LangGraph, CrewAI, AutoGen, Google ADK, complex scheduling/message-bus infrastructure and a full production UI remain deferred unless concrete requirements justify them.
@@ -908,11 +911,11 @@ Do not silently reuse the same schema version for incompatible structures.
 
 ## 31. Security Review
 
-Before merging code touching credentials, external URLs, file downloads, remote PostgreSQL or private storage, model execution, AI tool calls, user-provided documents or future broker integration, perform an explicit security review.
+Before merging code touching credentials, external URLs, file downloads, local workspace persistence or private storage, model execution, AI tool calls, user-provided documents or future broker integration, perform an explicit security review.
 
 Checks include least-privilege database roles, transport encryption, private object access, credential rotation/revocation, prompt-injection boundaries, file/URL handling, safe logging and unauthorized cross-user/run access. Frontend clients and AI agents must not receive unrestricted service credentials; model endpoints must authenticate callers and enforce resource limits.
 
-No real broker execution belongs in the course implementation. Do not expose destructive admin/database operations through MCP. Maintain a documented recovery/backup procedure for shared artifacts and test it on non-production data.
+No real broker execution belongs in the course implementation. Do not expose destructive admin/database operations through MCP. Maintain a documented recovery/backup procedure for the workspace database and artifacts and test it on non-production data.
 
 ---
 
@@ -923,7 +926,7 @@ Update documentation when architecture, storage, model-development scope, a prov
 For cross-cutting changes, explicitly check the relationships among:
 
 - `ARCHITECTURE.md` — ownership and dependencies;
-- `DATA_AND_PROVENANCE.md` — shared PostgreSQL, artifact publication and data rights;
+- `DATA_AND_PROVENANCE.md` — SQLite metadata, artifact publication and data rights;
 - `AI_AND_HARNESS.md` — LLM endpoint, evidence, gates and replay;
 - `DOMAIN_MODEL.md` — canonical entities and status terms;
 - `ROADMAP.md` and `OPEN_QUESTIONS.md` — implementation order and unresolved feasibility;

@@ -12,9 +12,7 @@ from tests.test_cbrt import bulletin
 def test_import_command_preserves_fx_units_without_database(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("HARNS_DATABASE_URL", "unused-private-connection")
     source = tmp_path / "private-fx.xml"
     source.write_bytes(bulletin())
     args = [

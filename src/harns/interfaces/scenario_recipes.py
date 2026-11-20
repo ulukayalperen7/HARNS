@@ -15,19 +15,14 @@ from harns.application.scenario_recipes import (
 )
 from harns.application.snapshots import ArtifactStore
 from harns.data.bist_calendar import bist_calendar
-from harns.storage.lifecycle import PostgresLifecycleStore
 
 
 def run_recipe(
     arguments: argparse.Namespace,
     artifacts: ArtifactStore,
     research: ResearchRepository,
-    dsn: str,
-    *,
-    lifecycle: ScenarioLifecycleRepository | None = None,
+    lifecycle: ScenarioLifecycleRepository,
 ) -> int:
-    if lifecycle is None:
-        lifecycle = PostgresLifecycleStore(dsn)
     if arguments.command == "inspect-scenario":
         report = inspect_scenario_review(
             arguments.run_id, artifacts, research, lifecycle, calendar=bist_calendar()

@@ -1,0 +1,72 @@
+"""Startup contract tests without a GUI or installed HARNS core."""
+
+import contextlib
+import importlib.util
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+from types import ModuleType, SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+
+SPEC = importlib.util.spec_from_file_location("desktop_app", Path(__file__).with_name("app.py"))
+app = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(app)
+
+
+class StartupTests(unittest.TestCase):
+    def test_asset_location_is_bundled_or_development_only(self):
+        with patch.object(sys, "frozen", False, create=True):
+            self.assertEqual(app.asset_path(), Path(app.__file__).resolve().parents[1] / "dist/index.html")
+        with patch.object(sys, "frozen", True, create=True), patch.object(sys, "_MEIPASS", "/bundle", create=True):
+            self.assertEqual(app.asset_path(), Path("/bundle/ui/index.html"))
+
+    def test_missing_ui_does_not_initialize_workspace(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = Path(temporary) / "research"
+            with patch.object(app, "asset_path", return_value=Path(temporary) / "missing.html"):
+                with contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(app.main(["--check", "--workspace", str(workspace)]), 1)
+            self.assertFalse(workspace.exists())
+
+    def test_gui_uses_nonpersistent_webview(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            assets = Path(temporary) / "index.html"
+            assets.write_text("<html></html>")
+            workspace = Path(temporary) / "workspace"
+            module = ModuleType("harns.interfaces.desktop_api")
+            closed = []
+            module.DesktopAPI = lambda *args, **kwargs: SimpleNamespace(_local_model=SimpleNamespace(stop=lambda: None), _chat_sessions=SimpleNamespace(close=lambda: closed.append(True)))
+            webview = ModuleType("webview")
+            starts = []
+            windows = []
+            webview.create_window = lambda *args, **kwargs: windows.append(kwargs)
+            webview.start = lambda **kwargs: starts.append(kwargs)
+            with patch.object(app, "asset_path", return_value=assets), patch.object(app, "serve_assets", return_value=contextlib.nullcontext("http://127.0.0.1:12345/index.html")), patch.dict(sys.modules, {"harns.interfaces.desktop_api": module, "webview": webview}):
+                self.assertEqual(app.main(["--workspace", str(workspace)]), 0)
+            self.assertEqual(starts, [{"http_server": False, "private_mode": True}])
+            self.assertEqual(windows[0]["url"], "http://127.0.0.1:12345/index.html")
+            self.assertEqual(closed, [True])
+
+    def test_check_returns_actual_api_status_without_gui_import(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            assets = Path(temporary) / "index.html"
+            assets.write_text("<html></html>")
+            workspace = Path(temporary) / "workspace"
+            result = {"ok": True, "data": {"snapshots": [], "runs": [], "runtime": {"local": True, "model_connected": False}}}
+            module = ModuleType("harns.interfaces.desktop_api")
+            calls = []
+            module.DesktopAPI = lambda path, **kwargs: (calls.append(path), SimpleNamespace(get_workspace=lambda: result))[1]
+            output = io.StringIO()
+            with patch.object(app, "asset_path", return_value=assets), patch.dict(sys.modules, {"harns.interfaces.desktop_api": module, "webview": None}):
+                with contextlib.redirect_stdout(output):
+                    self.assertEqual(app.main(["--check", "--workspace", str(workspace)]), 0)
+            self.assertEqual(calls, [workspace.resolve()])
+            self.assertEqual(json.loads(output.getvalue()), {"assets": str(assets), "workspace": str(workspace.resolve()), **result})
+
+
+if __name__ == "__main__":
+    unittest.main()
