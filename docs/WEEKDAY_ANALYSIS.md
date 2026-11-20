@@ -73,3 +73,34 @@ a browser. This verifies the local execution path, not full-course readiness.
 
 Other scenarios, new data acquisition, desktop interaction, the local-model loop and
 external coding-agent connections remain separate deliverables.
+
+## Registered descriptive evidence
+
+`select-weekday-evidence --run-id HARNESS_RUN_UUID --artifacts PRIVATE_ARTIFACT_DIRECTORY`
+commits policy `weekday_descriptive_measurement:1` to the existing local workspace.
+`inspect-weekday-evidence` with the same arguments independently reloads and
+reproduces the saved study before checking the committed artifact. Both require a
+completed, unblocked descriptive weekday lifecycle. No symbol-specific rules apply.
+
+The policy retains every summary measurement in both IS/OOS periods, including
+positive/nonpositive endpoints, full-pattern matches/failures, cost sensitivity,
+unconditional baselines and incomplete counts. Each row binds to the financial
+report digest, snapshot IDs, retained calendar and exact JSON locator. Nonzero
+positive endpoints and full-pattern matches are supporting observations; nonzero
+nonpositive endpoints and full-pattern failures are contradicting observations.
+Other fields and zero counts remain context. Endpoint positivity alone does not
+establish successive positive Thursday and Friday closes.
+
+Export the returned `bundle.proposal` JSON to a local file and run
+`verify-weekday-claims --run-id HARNESS_RUN_UUID --proposal LOCAL_JSON_FILE
+--artifacts PRIVATE_ARTIFACT_DIRECTORY`. Verification requires the exact registered
+measurements, roles, opposing categories, source bindings, cutoff, warnings,
+exclusions and source-quality context. Exit codes are 0 for verified/available,
+1 for a rejected proposal or absent binding, and 2 for invalid/blocked inputs or
+storage errors. Use the global `--database` argument to select an isolated workspace.
+
+The Python API is `WeekdayStudyEvidence`; it uses the policy-keyed evidence store
+without modifying financial reports or lifecycle state. Selection and exact-claim
+verification do not certify source timing, statistical stability, adequacy, human
+approval or an AI explanation. Local model interpretation and review/closure for
+this additional policy remain separate work.

@@ -260,6 +260,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     inspect_fx.add_argument("--run-id", type=UUID, required=True)
     inspect_fx.add_argument("--output", type=Path)
     _workspace_artifacts(inspect_fx)
+    for command in ("select-weekday-evidence", "inspect-weekday-evidence", "verify-weekday-claims"):
+        evidence = commands.add_parser(command, help="Select or verify retained weekday evidence")
+        evidence.add_argument("--run-id", type=UUID, required=True)
+        if command == "verify-weekday-claims":
+            evidence.add_argument("--proposal", type=Path, required=True)
+        _workspace_artifacts(evidence)
     for command, help_text in (
         ("commit-study-evidence", "Commit the registered evidence for a verified study"),
         ("inspect-study-evidence", "Verify and display committed study evidence"),
@@ -616,6 +622,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "inspect-disclosure-reaction",
         "analyze-fx-stock",
         "inspect-fx-stock",
+        "select-weekday-evidence",
+        "inspect-weekday-evidence",
+        "verify-weekday-claims",
         "commit-study-evidence",
         "inspect-study-evidence",
         "verify-study-claims",

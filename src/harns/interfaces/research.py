@@ -50,6 +50,9 @@ def run_command(arguments: argparse.Namespace) -> int:
                 "inspect-disclosure-reaction",
                 "analyze-fx-stock",
                 "inspect-fx-stock",
+                "select-weekday-evidence",
+                "inspect-weekday-evidence",
+                "verify-weekday-claims",
                 "commit-study-evidence",
                 "inspect-study-evidence",
                 "verify-study-claims",
@@ -84,6 +87,14 @@ def run_command(arguments: argparse.Namespace) -> int:
             from harns.interfaces.scenario_recipes import run_recipe
 
             return run_recipe(arguments, artifacts, repository, SQLiteLifecycleStore(database))
+        if arguments.command in {
+            "select-weekday-evidence",
+            "inspect-weekday-evidence",
+            "verify-weekday-claims",
+        }:
+            from harns.interfaces.weekday_evidence import run_weekday_evidence
+
+            return run_weekday_evidence(arguments, artifacts, repository)
         if arguments.command in {
             "commit-study-evidence",
             "inspect-study-evidence",
