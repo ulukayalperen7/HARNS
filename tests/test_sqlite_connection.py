@@ -2,11 +2,108 @@
 
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from harns.storage import sqlite_connection
 from harns.storage.sqlite_connection import connect, migrate
+
+
+@pytest.mark.parametrize("code", [sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, 261, 262])
+def test_wal_initialization_retries_transient_lock(
+    code: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    attempts = 0
+
+    class BusyOnce(sqlite3.Connection):
+        def execute(self, sql: str, parameters: Any = (), /) -> sqlite3.Cursor:
+            nonlocal attempts
+            if sql == "PRAGMA journal_mode=WAL":
+                attempts += 1
+                if attempts == 1:
+                    error = sqlite3.OperationalError("database is locked")
+                    error.sqlite_errorcode = code
+                    raise error
+            return super().execute(sql, parameters)
+
+    original_connect = sqlite3.connect
+    monkeypatch.setattr(
+        sqlite3,
+        "connect",
+        lambda *args, **kwargs: original_connect(*args, factory=BusyOnce, **kwargs),
+    )
+    path = tmp_path / "harns.sqlite"
+    migrate(path)
+    with connect(path) as connection:
+        assert connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 1
+
+
+@pytest.mark.parametrize(
+    ("statement", "code"),
+    [
+        ("PRAGMA journal_mode=WAL", sqlite3.SQLITE_IOERR),
+        ("PRAGMA journal_mode=WAL", None),
+        ("BEGIN IMMEDIATE", sqlite3.SQLITE_BUSY),
+    ],
+)
+def test_initialization_does_not_retry_other_errors(
+    statement: str, code: int | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    error = sqlite3.OperationalError("initialization failed")
+    if code is not None:
+        error.sqlite_errorcode = code
+    failed = False
+
+    class FailsOnce(sqlite3.Connection):
+        def execute(self, sql: str, parameters: Any = (), /) -> sqlite3.Cursor:
+            nonlocal failed
+            if sql == statement and not failed:
+                failed = True
+                raise error
+            return super().execute(sql, parameters)
+
+    original_connect = sqlite3.connect
+    monkeypatch.setattr(
+        sqlite3,
+        "connect",
+        lambda *args, **kwargs: original_connect(*args, factory=FailsOnce, **kwargs),
+    )
+    with pytest.raises(sqlite3.OperationalError) as caught:
+        migrate(tmp_path / "harns.sqlite")
+    assert caught.value is error
+
+
+def test_wal_lock_wait_expires_without_starting_schema(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    error = sqlite3.OperationalError("database is locked")
+    error.sqlite_errorcode = sqlite3.SQLITE_BUSY
+    clock = iter([0.0, 0.0, 5.0])
+    monkeypatch.setattr(sqlite_connection, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(sqlite_connection, "sleep", lambda _: None)
+
+    class AlwaysBusy(sqlite3.Connection):
+        def execute(self, sql: str, parameters: Any = (), /) -> sqlite3.Cursor:
+            if sql == "PRAGMA journal_mode=WAL":
+                raise error
+            return super().execute(sql, parameters)
+
+    original_connect = sqlite3.connect
+    monkeypatch.setattr(
+        sqlite3,
+        "connect",
+        lambda *args, **kwargs: original_connect(*args, factory=AlwaysBusy, **kwargs),
+    )
+    path = tmp_path / "harns.sqlite"
+    with pytest.raises(sqlite3.OperationalError) as caught:
+        migrate(path)
+    assert caught.value is error
+    with closing(original_connect(path)) as connection:
+        assert connection.execute("SELECT name FROM sqlite_master").fetchall() == []
 
 
 def test_schema_reopens_with_foreign_keys_and_wal(tmp_path: Path) -> None:

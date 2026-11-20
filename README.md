@@ -34,8 +34,10 @@ have bounded local ingestion with explicit unverified approval. See the [current
 [Local SQLite workspaces](docs/SQLITE_STORAGE.md) run the same deterministic research and
 controlled weekday/report commands without a separate database service. Select a local
 file with `harns --database /path/to/harns.sqlite ...`; initialize it with `storage-init`.
-The desktop presentation uses the existing HARNS-UI project; native packaging/UI bridge
-delivery remains separate from these working storage and command interfaces.
+The [native desktop application](docs/DESKTOP_APP.md) uses the existing HARNS-UI project
+and a bounded Python bridge for price capture, controlled weekday studies and stored
+inspection. Its frozen macOS arm64 UI workflow is verified; model integration, live native
+provider capture and signed/notarized distribution remain open.
 
 ## Run the Foundation
 
@@ -198,6 +200,7 @@ The Markdown files under [`docs/`](docs/) are the source of truth for their resp
 - [HARNS-owned harness and external-client design](docs/HARNS_HARNESS.md)
 - [Model training and evaluation](docs/MODEL_TRAINING_AND_EVALUATION.md)
 - [Development and collaboration](docs/DEVELOPMENT.md)
+- [Native desktop application and verification](docs/DESKTOP_APP.md)
 - [Implementation roadmap](docs/ROADMAP.md)
 - [Open questions](docs/OPEN_QUESTIONS.md)
 - [Architecture Decision Records (ADRs)](docs/adr/README.md)
