@@ -11,9 +11,9 @@ from harns.application.chat_sessions import ChatSessions
 from harns.application.local_chat import LocalChat
 
 
-def terminal(sessions: ChatSessions, identity: Any) -> list[dict[str, Any]]:
+def terminal(sessions: ChatSessions, identity: Any, *, timeout: float = 2) -> list[dict[str, Any]]:
     events: list[dict[str, Any]] = []
-    deadline = monotonic() + 2
+    deadline = monotonic() + timeout
     while monotonic() < deadline:
         batch = sessions.read(identity)
         events.extend(batch["events"])
