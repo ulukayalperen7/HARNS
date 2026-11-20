@@ -256,7 +256,8 @@ portfolio risk enforcement and remaining statistical evaluations are open.
 ## Post-course product backlog — retained, not silently required now
 
 - [x] Save a workspace watchlist and reusable Markets filters for ticker/sector, price availability and watchlist membership.
-- [ ] Add research portfolio views with dated holdings and valuation from explicitly selected sources.
+- [x] Record dated, manually entered BIST holdings in a local research portfolio.
+- [ ] Value research holdings using explicitly selected, compatible sources.
 - [ ] Add saved deterministic screens with source-backed financial metrics.
 - [ ] Scheduled routines and alerts after durable request/recovery, explicit triggers, source freshness and safe notification policies exist.
 - [ ] Provider/connector management and versioned research skill presets; user skills never override policy. Verify provider credentials/access/license before displaying a connected capability.
