@@ -40,6 +40,7 @@ def _finite_decimal(value: str) -> Decimal:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="harns", description="HARNS research platform")
     parser.add_argument("--version", action="version", version=f"%(prog)s {version('harns')}")
+    parser.add_argument("--database", type=Path, help="Use a local SQLite database file")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser(
         "smoke", help="Validate local application startup without external services"
@@ -167,7 +168,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     calendar = commands.add_parser("calendar", help="Inspect scheduled BIST sessions for 2024–2026")
     calendar.add_argument("--start", type=date.fromisoformat, required=True)
     calendar.add_argument("--end", type=date.fromisoformat, required=True)
-    commands.add_parser("storage-init", help="Initialize versioned PostgreSQL research metadata")
+    commands.add_parser("storage-init", help="Initialize the selected research metadata database")
     capture = commands.add_parser("capture", help="Persist a selected daily price acquisition")
     capture.add_argument("symbol")
     capture.add_argument("--start", type=date.fromisoformat, required=True)

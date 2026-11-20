@@ -381,6 +381,12 @@ Unsafe internal functions should not be exposed directly.
 
 ## 16. Storage Boundary
 
+The [device-local desktop profile](SQLITE_STORAGE.md) uses SQLite metadata and the same
+immutable artifact/repository ports. [ADR0007](adr/0007-local-desktop-workspaces.md) governs
+this independent workspace; the shared PostgreSQL profile below serves collaboration.
+Local research/lifecycle adapters preserve transactional attempts and immutable history.
+Desktop UI/native packaging is a separate boundary and does not own financial policy.
+
 The selected **collaborative storage direction** replaces the previous local-only implementation plan:
 
 - **Shared PostgreSQL** for canonical instrument/universe metadata, dataset manifests, research runs, evidence references, human reviews, model/run versions and audit information.

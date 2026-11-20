@@ -3,13 +3,21 @@
 import argparse
 import json
 
-from harns.application.lifecycle import LifecycleService
+from harns.application.lifecycle import LifecycleRepository, LifecycleService
 from harns.application.snapshots import ArtifactStore
 from harns.storage.lifecycle import PostgresLifecycleStore
 
 
-def run_history(arguments: argparse.Namespace, artifacts: ArtifactStore, dsn: str) -> int:
-    service = LifecycleService(artifacts, PostgresLifecycleStore(dsn))
+def run_history(
+    arguments: argparse.Namespace,
+    artifacts: ArtifactStore,
+    dsn: str,
+    *,
+    lifecycle: LifecycleRepository | None = None,
+) -> int:
+    service = LifecycleService(
+        artifacts, lifecycle if lifecycle is not None else PostgresLifecycleStore(dsn)
+    )
     run, events = service.inspect(arguments.run_id)
     print(
         json.dumps(

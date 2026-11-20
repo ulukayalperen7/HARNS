@@ -27,7 +27,7 @@ Bounded single-session/wider-window requeries retain the April9 gaps for two sam
 affected stocks, with a complete control; provider-versus-SDK cause remains unresolved.
 The inspected2026 partition is chronological OOS, not a certified untouched holdout.
 
-Latest local verification: 1782 tests with isolated PostgreSQL; Linux/Windows/PG CI
+Latest local verification: 1830 tests with SQLite and isolated PostgreSQL; Linux/Windows/PG CI
 is required on each proposed merge.
 This is implementation evidence, not certification of provider data or course completion.
 
@@ -65,6 +65,11 @@ recipes, evidence/review, the local-model loop and external coding-agent clients
 training remains separate. Deterministic source coverage and acceptance gates persist.
 External source approval, historical vintages and comparability cannot be inferred to make
 reports pass. Desktop delivery remains subsequent work.
+
+[Local SQLite storage](SQLITE_STORAGE.md) supports immutable snapshot/result publication,
+transactional lifecycle history and the same research/inspection commands without a
+database service. The desktop direction preserves the existing React interface, with a
+Python webview shell and bounded bridge to these services; native UI delivery is pending.
 
 ## Execution queue
 

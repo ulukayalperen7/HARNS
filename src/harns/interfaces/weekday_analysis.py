@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from harns.analytics.weekday import WeekdayConfig
 from harns.application.research import ResearchRepository
+from harns.application.scenario_recipes import ScenarioLifecycleRepository
 from harns.application.snapshots import ArtifactStore
 from harns.data.bist_calendar import bist_calendar
 from harns.storage.lifecycle import PostgresLifecycleStore
@@ -40,8 +41,11 @@ def run_analysis(
     artifacts: ArtifactStore,
     research: ResearchRepository,
     dsn: str,
+    *,
+    lifecycle: ScenarioLifecycleRepository | None = None,
 ) -> int:
-    lifecycle = PostgresLifecycleStore(dsn)
+    if lifecycle is None:
+        lifecycle = PostgresLifecycleStore(dsn)
     calendar = bist_calendar()
     if arguments.command == "inspect-weekday":
         from harns.application.weekday_analysis import inspect_weekday_analysis

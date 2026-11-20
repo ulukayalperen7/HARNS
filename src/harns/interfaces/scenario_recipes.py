@@ -8,6 +8,7 @@ from uuid import uuid4
 from harns.application.research import ResearchRepository
 from harns.application.scenario_recipes import (
     DAILY_SCENARIOS,
+    ScenarioLifecycleRepository,
     ScenarioRequest,
     inspect_scenario_review,
     review_scenario,
@@ -18,9 +19,15 @@ from harns.storage.lifecycle import PostgresLifecycleStore
 
 
 def run_recipe(
-    arguments: argparse.Namespace, artifacts: ArtifactStore, research: ResearchRepository, dsn: str
+    arguments: argparse.Namespace,
+    artifacts: ArtifactStore,
+    research: ResearchRepository,
+    dsn: str,
+    *,
+    lifecycle: ScenarioLifecycleRepository | None = None,
 ) -> int:
-    lifecycle = PostgresLifecycleStore(dsn)
+    if lifecycle is None:
+        lifecycle = PostgresLifecycleStore(dsn)
     if arguments.command == "inspect-scenario":
         report = inspect_scenario_review(
             arguments.run_id, artifacts, research, lifecycle, calendar=bist_calendar()

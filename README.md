@@ -31,6 +31,12 @@ local [official FX import/context](docs/MACRO_CONTEXT.md) and [statistical primi
 extend the deterministic core. [News and speech source claims](docs/CONTEXT_INGESTION.md)
 have bounded local ingestion with explicit unverified approval. See the [current execution queue](docs/IMPLEMENTATION_STATUS.md).
 
+[Local SQLite workspaces](docs/SQLITE_STORAGE.md) run the same deterministic research and
+controlled weekday/report commands without a separate database service. Select a local
+file with `harns --database /path/to/harns.sqlite ...`; initialize it with `storage-init`.
+The desktop presentation uses the existing HARNS-UI project; native packaging/UI bridge
+delivery remains separate from these working storage and command interfaces.
+
 ## Run the Foundation
 
 From the repository root, with Python available to bootstrap the pinned development tool:
