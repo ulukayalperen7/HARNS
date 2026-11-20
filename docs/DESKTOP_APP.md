@@ -4,7 +4,7 @@ HARNS uses a React/TypeScript research client in HARNS-UI and a Python pywebview
 
 ## Working application surface
 
-- **Chat:** local model conversation with bounded read-only workspace/run tools. Responses remain separate from verified research. See [local chat](LOCAL_CHAT.md).
+- **Chat:** selected source/run context, local report citations, bounded read-only tools and saved study cards. Accepted sources open the weekday/technical forms; the model does not originate financial writes. Responses remain separate from verified research. See [local chat](LOCAL_CHAT.md).
 
 - **Sources:** acquire actual BIST equity prices, inspect retained snapshots and diagnostics, and explicitly derive missing-OHLC exclusions from eligible rejected captures. The original stays retained. No prices are imputed and historical source eligibility is not approved.
 - **New study:** originate a controlled weekday or full-catalogue technical request from a usable retained snapshot, or run a registered review of an existing catch-up, weekday, technical-events, disclosure-reaction or FX-stock calculation. A retained review verifies the original calculation; it does not originate a new one.

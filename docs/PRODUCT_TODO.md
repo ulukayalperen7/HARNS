@@ -1,0 +1,212 @@
+# HARNS Product TODO — Implementation Plan
+
+> **For agentic workers:** Implement approved work packets using superpowers:executing-plans or superpowers:subagent-driven-development. Keep this checklist current; do not start multiple independent product milestones at once.
+
+**Status:** Packet1 / T01–T03 complete with native acceptance evidence. Later packets retain their dependency and source/evaluation gates.
+**Goal:** A local research assistant that turns a question into controlled, reproducible financial research with an inspectable result.
+**Architecture:** Reuse the deterministic application services and native bridge. Connect the existing evidence/forms/results journey first, then add durable controlled conversational actions. External MCP shares the same financial authority.
+**Tech stack:** Python, SQLite, React/TypeScript, pywebview, MLX/Ollama, official MCP SDK.
+**Spec:** [Product research workspace](superpowers/specs/2026-11-20-product-research-workspace-design.md).
+
+## Working rules
+
+- `[x]` means the stated acceptance evidence exists. A backend handler, passing unit tests or a visible button alone does not close a product milestone.
+- Work on one product packet at a time. Parallel agents may implement independent parts of that packet with explicit file ownership.
+- Every packet records changed files, meaningful checks, actual snapshot/run IDs where relevant, limitations and commit/PR. Unknown external evidence stays an open gate, not a fabricated success.
+- Keep this file as the execution checklist. [Implementation status](IMPLEMENTATION_STATUS.md) is the capability inventory; [roadmap](ROADMAP.md) and accepted ADRs own scope/architecture.
+- Financial controls, dates, quality and explicit assumptions stay in HARNS. No unrestricted SQL, shell, approval or broker tools.
+- The course profile remains fully local. Training and verified AI explanations are separate deliverables from installing an unchanged base model.
+
+## Review focus
+
+- A reply interrupted after publication must recover the saved operation without duplicate calculation.
+- Context selection/clearing/navigation/restart must not silently change source, cutoff or request parameters.
+- Dataset preview limits must not masquerade as complete counts or missing comparison groups.
+- Model prose, user skills, uploaded documents and tool results cannot alter mandatory financial policy.
+- Attractive charts, provider responses and replicated calculations cannot certify historical eligibility or accounting comparability.
+
+## Baseline — retained, not rebuilt
+
+- [x] **T00 — Inspect supplied references and current implementation.**48local references accessible and inspected (44images/4HTML), plus the attached two-tool HARNS screenshot. Reference families and limits are mapped in the spec; raw material stays outside Git.
+- [x] Native desktop, Gated H app resources, compact navigation, source capture/inspection, SQLite history and controlled weekday/technical forms exist.
+- [x] Local MLX base model, streaming, Stop, interrupted-history exclusion and separate seven-tool MCP adapter exist. PR54 records1998core tests,10desktop tests,8frontend tests and native streaming/Stop evidence. These are baseline results, not tests rerun for this planning task.
+
+## Packet 1 — Make the current research journey usable
+
+### T01 — Select evidence in conversation
+
+- [x] Add “Discuss” to actual source/run rows and removable snapshot/run context chips beside the composer.
+- [x] Share selected evidence between Chat, Sources and History; freeze its bounded IDs and cutoff per submitted turn. Changes/clearing affect the next turn only; the current reply/receipts retain their original context. Bound context together with the conversation request.
+- [x] Send explicit source/run IDs through a bounded validated context contract. Python resolves the records; never trust a client-provided textual summary as evidence.
+
+**Files:** HARNS-UI `src/App.tsx`, `src/components/chat-panel.tsx`, `src/components/local-research.tsx`, `src/lib/desktop.ts`; core `interfaces/desktop_api.py` and conversation request validation as required by the explicit context contract.
+**Closes when:** selecting a real saved run and asking “what are its limitations?” retrieves that exact run without copying a UUID. Clearing removes the explicit selection from the next turn without rewriting completed history. A rejected snapshot can be discussed for diagnostics but cannot be used to originate a study. Verify changing/clearing selection during a stream, navigation, missing records and aggregate context/request limits.
+**Dependencies:** T00.
+
+### T02 — Open citations and results from chat
+
+- [x] Render actual cited run IDs as local “Open report” actions outside model-generated Markdown.
+- [x] Show bounded expandable tool receipts and an evidence/result panel, preserving the conversation and stream.
+- [x] Display source, cutoff, calculation assessment and explanation status separately.
+
+**Files:** same UI controller/components and typed bridge; reuse core `inspect_run` and sandboxed report rendering.
+**Closes when:** a citation from returned metadata opens the exact retained report/lifecycle through inspect_run without publication. Invalid IDs or inspection errors preserve completed history and the active stream; failed/stopped prompt/partial pairs stay excluded. Model-authored Markdown URLs cannot impersonate trusted report actions.
+**Dependencies:** T01.
+
+### T03 — Complete a study from the conversation workspace
+
+- [x] Open the existing validated weekday/technical form with selected evidence and explicit dates/mode; keep its authoritative submission handler and attempt ID.
+- [x] Return a real saved-result card bound to the originating conversation/turn, exact submitted snapshot/parameters and returned run ID, with “Open report” and “Discuss result”.
+- [x] Make “New calculation” and “Review retained calculation” visibly distinct; unavailable origination actions remain unavailable.
+
+**Files:** HARNS-UI controller/research/chat components and typed state; existing core weekday/technical requests remain the financial authority.
+**Closes when:** source selection -> chat -> weekday/technical form -> actual saved run -> report -> follow-up succeeds. Python revalidates source eligibility and source.start <= start < split <= as_of < source.end_exclusive. Selection never silently supplies a split or descriptive mode. Verify duplicate submit/unchanged-request retry and lost acknowledgement within the mounted app, navigation during execution, cancelled forms, changed inputs, blocked/failed saved runs and failed refresh. A blocked saved run is not presented as a successful calculation. Restart recovery belongs to T04; this handoff is not autonomous model execution.
+**Dependencies:** T01,T02. **First product checkpoint:** demonstrate this complete native journey before expanding scope.
+
+**Acceptance evidence (2026-11-20):** 2044 core tests with SQLite/PostgreSQL,39 frontend tests and10 desktop-host/MCP tests passed; build, lint (three existing component-export warnings), Ruff and mypy passed. Native execution used snapshot `067fc246-ecae-4a55-b4c1-017db451d2e6`, explicit2026-01-01 split and2026-09-10 cutoff. Weekday run `39e2a793-de6b-4fd5-96e2-a2e6413c51ba` and descriptive technical run `7b45cf34-5f12-4ac9-95a7-93b7d0a83a30` retained INCONCLUSIVE/HUMAN_REVIEW_PENDING outcomes; strict technical run `2881eaa7-a42d-4063-a710-fb20c533aa71` retained BLOCKED_BY_DATA_QUALITY and a visibly blocked card. Verified context clearing during streaming, rejected-source study controls, canonical report navigation, actual result follow-up and new-conversation card isolation. Regression tests cover nested submission mutation, failed copying, corrupt artifacts, beyond-preview selection, context limits, retry identity and late completion/newer handoff. The final packaged app completed a technical-run follow-up after compact metadata selection; measurement rows require explicit inspection. DMG checksum/startup and packaged official-SDK MCP discovery/read/rejection checks passed. UI commit `0a6ac3c`; core implementation is on `feature/research-workspace`. Generated proof and packages stay outside Git.
+
+**Limits:** Base-model text remains unverified and can hallucinate issuer names; source eligibility is not established by these descriptive studies. Conversations/cards are in-memory and financial actions remain explicit forms. Restart recovery, model-triggered financial writes, model training and signed/notarized distribution remain open.
+
+## Packet 2 — Let chat originate controlled research
+
+### T04 — Durable research requests and recovery
+
+- [ ] Persist a server-owned request/attempt binding to canonical source IDs, parameters, recipe and conversation turn; keep it separate from transient stream/model-call IDs.
+- [ ] Resolve retries and uncertain outcomes from authoritative publication/lifecycle receipts, including app restart.
+- [ ] Stop generation prevents further action dispatch. An already-dispatched financial handler finishes/reconciles through its existing lifecycle, including any independently recorded lifecycle cancellation; it is not killed or rolled back by stopping text. Show its authoritative running/retained status. A separate “Cancel study” capability needs its own permission/lifecycle contract. Prevent concurrent/changed requests from reusing an identity.
+
+**Files:** core application request/recovery service, existing lifecycle/research storage ports and SQLite/PostgreSQL adapters where the durable binding belongs; desktop bridge and adversarial tests. Specify its minimal storage contract before editing schemas.
+**Closes when:** test Stop before dispatch (no study), during calculation before publication, financial commit before lifecycle acknowledgement, and lifecycle completion before chat acknowledgement. Interruption/restart/retry preserves one result and any existing terminal state. Never report “nothing ran” solely because generation stopped. Changed parameters conflict; a stopped generation cannot hide/duplicate a committed study. A client role or tool-call ID cannot authorize execution.
+**Dependencies:** T03. Gate for all model-triggered financial writes.
+
+### T05 — Weekday and technical tools in the local harness
+
+- [ ] Expose narrow typed scenario actions through the HARNS application dispatcher; the same handlers serve UI and MCP where appropriate.
+- [ ] Resolve missing inputs visibly; use application-owned versioned presets for verbose indicator settings. Keep mandatory dependencies fixed in code.
+- [ ] Add an actual capability catalog: name, purpose, availability/prerequisites and read/acquire/calculate scope. The model receives only the relevant allowed subset.
+
+**Reuse:** `WeekdayRequest`, `TechnicalRequest`, `start_weekday_analysis`, `start_technical_analysis`, `study_analysis.py`; update local-chat advertisement/validation/dispatch consistently. Do not route the internal model through its external MCP server.
+**Closes when:** scripted calls first, then the unchanged local model, create an actual study from a natural-language question; strict blocks remain blocked and explicit descriptive results remain inconclusive. Correct schema, cutoff, source, Stop/recovery and injection tests pass. The app/model catalog describes actual callable tools, not a desired tool count.
+**Dependencies:** T04.
+
+### T06 — Retrieve the exact evidence needed for an answer
+
+- [ ] Add bounded typed selectors/pages for original measurements by event family, cohort, period and horizon; preserve source/artifact references and full-catalog counts.
+- [ ] Connect selected measurements to result tables/charts and explanation input; keep arithmetic in Python.
+
+**Reuse:** verified source/run inspection and retained technical/weekday reports. Do not infer omitted rows from the first12-summary preview.
+**Closes when:** ASELS1/3/5/10-session requested cohorts and THYAOIS/OOS comparisons can all be retrieved by the model and opened by the user. Unknown/warm-up/incomplete outcomes remain explicit; unsupported selectors/limits fail.
+**Dependencies:** T05.
+
+## Packet 3 — Asset-centered financial workspace
+
+### T07 — Real asset page, history, charts and comparisons
+
+- [ ] Add instrument search/selection for the declared cohort and a compact asset view with source-backed OHLCV/volume, date range, research cutoff and quality markers.
+- [ ] Overlay implemented indicators from deterministic results; show aligned comparison tables/charts and saved scenario-result cards.
+- [ ] Apply the Gated H consistently and support readable system light/dark appearance with semantic status colors; avoid explanatory page banners and fabricated dashboard data.
+
+**Reuse:** canonical instrument/universe services, retained snapshots and analytics. Any new chart library needs compatibility/license checks; timestamps, units and adjusted-price semantics come from the source contract.
+**Closes when:** the user opens THYAO/ASELS, selects a retained date range, inspects a real chart and starts/discusses a study on that same pinned source. Empty/stale/rejected/gapped data is visible; graphs do not bridge unavailable research windows or use later bars.
+**Dependencies:** T03,T06. Use screenshots as interaction references, not copied financial content.
+
+### T08 — Persist conversation and local model settings
+
+- [ ] Save/reopen/rename local conversations with selected evidence and actual result references, separate from immutable research and future research memory.
+- [ ] Persist only completed model-history pairs; stopped/failed attempts retain truthful UI status without entering future prompt history as completed answers.
+- [ ] Show installed model, size/revision, connection/start state and offline readiness; make first-run installation/download a bounded host action with clear progress and failure recovery.
+
+**Closes when:** restart retains the right conversation/source links and a new conversation is independent; model start/download failure does not fabricate connection or completed work. No mandatory cloud sign-in, secrets in transcripts or untrusted executable/model paths.
+**Dependencies:** T04 for durable research links. Define storage/retention and installation contracts before implementation.
+
+## Packet 4 — Complete the required research capabilities
+
+### T09 — Controlled multi-source catch-up origination
+
+- [ ] Wrap the existing catch-up calculator in an explicit multi-snapshot lifecycle request and expose it through the shared controlled surfaces.
+- [ ] Support the instructor's selected-group median separately from target-excluded peers,20-session ranking and5/10/20-session outcomes/false-positive limitations.
+- [ ] Require actual comparable fundamental/macro evidence before structural/temporary lag adjudication or a candidate label.
+
+**Reuse:** `application/research.py::run_catchup`; do not force multiple inputs into the single-snapshot study contract.
+**Closes when:** BIMAS/MGROS/MAVI produces a reproducible new run and report with complete/incomplete counts, chosen reference and conditional conclusions. Full gap closure and positive relative return are not conflated.
+**Dependencies:** T04–T06; source/evidence gates in T10/T11.
+
+### T10 — Quarterly fundamentals and disclosure reaction
+
+- [ ] Build controlled origination over retained disclosure/issuer/index/peer inputs; expose supported imports/catalog selection in the desktop.
+- [ ] Resolve standalone-quarter EBITDA margin, net debt/TTM EBITDA, units, inflation basis and accounting compatibility with source definitions.
+- [ ] Use actual publication/availability clocks and1/5/20-session stock/index/sector differences; exclude actual incomplete windows.
+
+**Reuse:** disclosure/issuer importers and `run_disclosure_reaction`; existing retained review is not origination.
+**Closes when:** the requested TUPRS disclosures are enumerated with coverage/exclusions, traceable definitions and reproduced outcomes. Missing/comparability-unsafe evidence blocks the relevant claims. No invented quarterly facts or causal earnings-price conclusion.
+**Dependencies:** T04,T06; authoritative source access and compatibility are explicit external gates.
+
+### T11 — FX, macro, news and approved speech context
+
+- [ ] Add controlled FX-stock origination and discoverable retained macro/context inputs with matching cutoff and availability clocks.
+- [ ] Connect permitted news/transcript imports as dated source claims; preserve approval state, original references and contradictions.
+- [ ] Diagnose30-stock missing sessions, identity/adjustment history, exceptional closures and provider coverage. Test any additional provider's actual access/license/semantics before admitting it.
+
+**Reuse:** `run_fx_stock_relationship`, existing macro/context admission and source importers. No approved video list is currently supplied.
+**Closes when:** EREGL/FX question retrieves aligned actual evidence, reports pairing/missingness/assumptions and refuses advice/target prices; later releases are excluded. A genuine speech/news example retains its approval limitations. Strict source readiness is not declared while external evidence remains unresolved.
+**Dependencies:** T04,T06. Code completion and external source approval are separate states.
+
+### T12 — Evidence verification, review, memory and remaining evaluation
+
+- [ ] Commit typed supporting/contradicting evidence and deterministically verify numerical/provenance claims before accepting an AI explanation.
+- [ ] Add authenticated, append-only human review and temporal/episodic/procedural memory with replay. Conversation persistence is not this memory.
+- [ ] Complete required strategyE/context, shared portfolio-risk and scenario/statistical evaluation gaps; keep strategyA–E and harnessA–E experiments separate.
+
+**Closes when:** modified numbers, omitted contradictions, stage skips, forged roles and stale/future context are rejected; measured assessment cannot be overwritten by review; replay preserves source/result/model/policy identity. Remaining strategy/risk gaps have real acceptance evidence or explicitly recorded external blocks.
+**Dependencies:** T09–T11 and existing owning contracts in `AI_AND_HARNESS.md`/research policy. Split this packet into focused implementation plans before coding.
+
+## Packet 5 — Group model and external-client delivery
+
+### T13 — Training data, baseline and held-out evaluation
+
+- [ ] Build scenario-derived question -> allowed call -> tool evidence -> grounded answer examples with licenses/provenance and negative/unsafe cases.
+- [ ] Freeze document/time/instrument-aware splits, unseen paraphrases/word-order permutations and genuinely held-out test questions before training.
+- [ ] Record unchanged-base numerical hallucination, invalid calls, unsupported conclusions, cutoff/rule violations, evidence completeness and repeatability.
+
+**Closes when:** the dataset manifest/counts/splits and actual baseline results are reproducible; no near-duplicate train/test leakage, screenshot values as truth or invented tool outputs presented as real evidence.
+**Dependencies:** supported deterministic contracts and T05/T06; final coverage follows T09–T12. This is a separately scoped model work packet.
+
+### T14 — Local MLX fine-tuning and model comparison
+
+- [ ] Run an isolated pinned LoRA pilot on permitted weights and the frozen training split; record settings, hardware, durations and artifacts outside Git.
+- [ ] Compare base/tuned versions on the untouched evaluation set and reordered/unseen questions, including regressions and known limits.
+- [ ] Load the actual group-tuned artifact into the same controlled local runtime and verify offline operation.
+
+**Closes when:** real training logs, adapter identity, dataset counts and base-versus-tuned metrics exist and can be demonstrated. A downloaded base model or synthetic result is not completion.
+**Dependencies:** T13 and feasible local hardware/model compatibility.
+
+### T15 — Actual coding-agent client profiles
+
+- [ ] Configure/test Claude Code, Codex, OpenCode and pi incrementally against the shared HARNS MCP authority, pinning actual client versions.
+- [ ] Verify discovery, source inspection, controlled invocation, reconnect/uncertain outcome and invalid-call behavior from each client.
+
+**Closes when:** a real supported client session executes the bounded research journey and cannot bypass HARNS policy. Official SDK tests alone do not close an individual client profile. Cloud-backed external clients remain separate from the offline course profile.
+**Dependencies:** T04/T05 and the existing MCP adapter; deeper scenarios follow their originators.
+
+### T16 — Five-question acceptance and installable course release
+
+- [ ] Run all five [instructor contracts](COURSE_QUESTION_CONTRACTS.md) through the app with actual pinned inputs, first scripted then base/tuned model; keep strict and descriptive outcomes distinct.
+- [ ] Vary stocks/sectors/dates and question ordering; verify cutoff, incomplete horizons, source citations, no unsupported numbers/advice and reproducibility.
+- [ ] Prepare required four-scenario reports, model/strategy/harness comparisons, reproducibility instructions, limitations and live offline demonstration.
+- [ ] Verify clean-machine model setup, backup/restore and final DMG; finish Developer ID signing/notarization and separately verify any other-platform packages before promising them.
+
+**Closes when:** the complete acceptance matrix has inspectable outcomes and all required course gates are satisfied or an explicit course scope/source decision is recorded. Passing tests or an installer alone does not establish course completion.
+**Dependencies:** T09–T15 for the corresponding claims; run rehearsal early and repeat only when relevant changes require it.
+
+## Post-course product backlog — retained, not silently required now
+
+- [ ] Watchlists, saved deterministic screens and paper/research portfolio views with dated holdings; no broker/order execution.
+- [ ] Scheduled routines and alerts after durable request/recovery, explicit triggers, source freshness and safe notification policies exist.
+- [ ] Provider/connector management and versioned research skill presets; user skills never override policy. Verify provider credentials/access/license before displaying a connected capability.
+- [ ] Bounded user-selected document/folder import and source-linked artifacts; general filesystem/browser automation needs its own permission and provenance design.
+- [ ] US equities, crypto, ETFs/funds, ownership/earnings/social data and richer asset coverage after provider-specific contracts are verified. No prediction-market trading or generated price targets in the course profile.
+- [ ] Optional cloud/hybrid research, collaboration/account synchronization and an app/preset gallery as separate product decisions; offline local use stays available.
+
+## Next closure
+
+Design the minimal durable request contract in **T04** next, then expand conversational authority in T05. Packet1 provides the verified native form-handoff journey. Do not label T01–T03 as autonomous model execution or close later source/model/course gates on their behalf.

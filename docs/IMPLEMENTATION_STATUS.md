@@ -77,7 +77,11 @@ and Settings; it contains no illustrative financial dashboards.
 Local chat uses runtime SSE, incremental native-bridge delivery, Stop and completed-only model history. Actual MLX streaming and cancellation are verified; model claims remain unverified.
 The frozen macOS arm64 weekday UI workflow is verified; signed/notarized distribution and other-platform builds remain unverified.
 
-## Execution queue
+## Capability status
+
+The proposed ordered product work packets and acceptance checkboxes are in
+[Product TODO](PRODUCT_TODO.md). The table below records implementation coverage and
+remaining source/model gates; it is not a second task-completion checklist.
 
 | Order | Deliverable | State / acceptance |
 |---|---|---|

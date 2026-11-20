@@ -1,6 +1,7 @@
 """One bounded in-memory local conversation generation for the native client."""
 
 import json
+from copy import deepcopy
 from threading import Lock, Thread
 from typing import Any
 from uuid import UUID
@@ -27,6 +28,7 @@ class ChatSessions:
         with self._lock:
             if self._active:
                 raise ValueError("A local model stream is already active.")
+            submitted = deepcopy(payload)
             self._identity = identity
             self._events = []
             self._size = 0
@@ -36,7 +38,7 @@ class ChatSessions:
             self._cancellation = cancellation
             self._worker = Thread(
                 target=self._generate,
-                args=(payload, cancellation),
+                args=(submitted, cancellation),
                 daemon=True,
                 name="harns-chat",
             )

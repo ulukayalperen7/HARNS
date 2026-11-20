@@ -8,6 +8,7 @@ from threading import Lock
 from typing import Any
 from uuid import UUID
 
+from harns.application.chat_context import ChatSelection, ResolvedChatContext
 from harns.application.chat_sessions import ChatSessions
 from harns.application.lifecycle import LifecycleService
 from harns.application.local_chat import LocalChat
@@ -122,7 +123,7 @@ class DesktopAPI:
         self._capture_lock = Lock()
         self._mcp_command = mcp_command
         self._model_connected = False
-        self._chat = LocalChat(self._chat_tool)
+        self._chat = LocalChat(self._chat_tool, self._resolve_chat_context)
         self._chat_sessions = ChatSessions(self._chat)
         self._local_model = ManagedLocalModel(lambda: self._chat.runtime_status({"runtime": "mlx"}))
 
@@ -291,12 +292,25 @@ class DesktopAPI:
         except Exception as error:
             return _error(error)
 
+    def _require_study_source(self, snapshot_id: UUID, start: date, as_of: date) -> None:
+        snapshot = self._research.get_snapshot(snapshot_id)
+        if snapshot.prices is None:
+            raise ValueError("Rejected sources cannot originate a study.")
+        if len(snapshot.details_json.encode()) > 65536:
+            raise ValueError("Source metadata exceeded its size limit.")
+        details = json.loads(snapshot.details_json)
+        if not _date(details["start"]) <= start <= as_of < _date(details["end_exclusive"]):
+            raise ValueError("Study dates must remain within the retained source interval.")
+
     def start_weekday(self, payload: object) -> dict[str, Any]:
         try:
             _bounded_json(payload)
             document = require_fields(payload, {"attempt_id", "request"})
             attempt = _uuid(document["attempt_id"])
             request = WeekdayRequest.from_dict(document["request"])
+            self._require_study_source(
+                request.snapshot_id, request.config.start, request.config.as_of
+            )
             run = start_weekday_analysis(
                 attempt,
                 request,
@@ -356,6 +370,9 @@ class DesktopAPI:
             _bounded_json(payload)
             document = require_fields(payload, {"attempt_id", "request"})
             request = TechnicalRequest.from_dict(document["request"])
+            self._require_study_source(
+                request.snapshot_id, request.config.start, request.config.as_of
+            )
             run = start_technical_analysis(
                 _uuid(document["attempt_id"]),
                 request,
@@ -379,41 +396,7 @@ class DesktopAPI:
             raise ValueError("The requested research record could not be verified.")
         data = response["data"]
         if name == "inspect_run":
-            view = data["view"]
-            result = view.get("result")
-            context = {
-                key: view.get(key)
-                for key in (
-                    "run",
-                    "request",
-                    "source_run",
-                    "analytical_state",
-                    "point_in_time_eligible",
-                    "verification_scope",
-                )
-            }
-            if isinstance(result, dict):
-                context["result"] = {
-                    key: result.get(key)
-                    for key in (
-                        "workflow",
-                        "symbol",
-                        "mode",
-                        "parameters",
-                        "assessment",
-                        "analytical_state",
-                        "blocked_reasons",
-                        "warnings",
-                    )
-                }
-                measurements = result.get("measurements")
-                if isinstance(measurements, dict):
-                    summaries = measurements.get("summaries")
-                    if isinstance(summaries, list):
-                        context["summary_preview"] = summaries[:12]
-                        context["summary_count"] = len(summaries)
-                        context["summary_preview_limit"] = 12
-            return context
+            return self._chat_run_projection(data)
         return {
             "loaded_counts": {
                 "price_snapshots": len(data["snapshots"]),
@@ -424,6 +407,110 @@ class DesktopAPI:
             "runs": data["runs"][:10],
             "studies": data["studies"][:10],
             "catalog_preview_limit": 10,
+        }
+
+    def _chat_run_projection(
+        self, data: dict[str, Any], *, summary_limit: int = 12
+    ) -> dict[str, Any]:
+        view = data["view"]
+        result = view.get("result")
+        context = {
+            key: view.get(key)
+            for key in (
+                "run",
+                "request",
+                "source_run",
+                "analytical_state",
+                "point_in_time_eligible",
+                "verification_scope",
+            )
+        }
+        if isinstance(result, dict):
+            context["result"] = {
+                key: result.get(key)
+                for key in (
+                    "workflow",
+                    "symbol",
+                    "mode",
+                    "parameters",
+                    "assessment",
+                    "analytical_state",
+                    "blocked_reasons",
+                    "warnings",
+                )
+            }
+            measurements = result.get("measurements")
+            if isinstance(measurements, dict):
+                summaries = measurements.get("summaries")
+                if isinstance(summaries, list):
+                    context["summary_preview"] = summaries[:summary_limit]
+                    context["summary_count"] = len(summaries)
+                    context["summary_preview_limit"] = summary_limit
+        return context
+
+    def _resolve_chat_context(self, selection: ChatSelection) -> ResolvedChatContext:
+        """Resolve selected evidence by repository identity, never a catalog preview."""
+        snapshots = [self._snapshot_entry(snapshot_id) for snapshot_id in selection.snapshot_ids]
+        runs: list[dict[str, Any]] = []
+        verified: list[str] = []
+        for run_id in selection.run_ids:
+            entry = self._run_entry(run_id)
+            runs.append(entry)
+            if entry["status"] == "resolved":
+                verified.append(run_id)
+        return ResolvedChatContext(
+            selection, {"snapshots": snapshots, "runs": runs}, tuple(verified)
+        )
+
+    def _snapshot_entry(self, snapshot_id: str) -> dict[str, Any]:
+        try:
+            record = self._research.get_snapshot(UUID(snapshot_id))
+            if len(record.details_json.encode()) > 65536:
+                raise ValueError("Source metadata exceeded its size limit.")
+            for artifact in (record.capture, record.prices):
+                if artifact is not None:
+                    if artifact.size > 16 * 1024 * 1024:
+                        raise ValueError("Source artifact exceeded its size limit.")
+                    self._artifacts.read(artifact)
+            projection = snapshot_projection(record)
+        except KeyError:
+            return {
+                "snapshot_id": snapshot_id,
+                "status": "missing",
+                "message": "The snapshot is not present in the local workspace.",
+            }
+        except Exception as error:
+            failure = _error(error)["error"]
+            return {
+                "snapshot_id": snapshot_id,
+                "status": "unverified",
+                "code": failure["code"],
+                "message": failure["message"],
+            }
+        entry: dict[str, Any] = {
+            "snapshot_id": snapshot_id,
+            "status": "resolved",
+            "record": projection,
+        }
+        if record.prices is None:
+            # A rejected snapshot stays discussable for diagnostics without study eligibility.
+            entry["study_eligibility"] = "rejected_snapshot_diagnostics_only"
+        return entry
+
+    def _run_entry(self, run_id: str) -> dict[str, Any]:
+        response = self.inspect_run(run_id)
+        if response["ok"]:
+            return {
+                "run_id": run_id,
+                "status": "resolved",
+                "record": self._chat_run_projection(response["data"], summary_limit=0),
+            }
+        failure = response["error"]
+        return {
+            "run_id": run_id,
+            "status": "missing" if failure["code"] == "not_found" else "unverified",
+            "code": failure["code"],
+            "message": failure["message"],
         }
 
     def get_chat_status(self, payload: object) -> dict[str, Any]:
