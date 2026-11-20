@@ -21,6 +21,11 @@ blocked result; explicitly descriptive outputs remain INCONCLUSIVE / INVESTIGATE
 Normal progression stops at HUMAN_REVIEW_PENDING. AI/claims stages are explicitly skipped;
 candidate references are not committed evidence or authenticated human approval.
 
+The [registered technical evidence policy](../../harness/ai-policy.md#registered-technical-measurement-evidence)
+can commit and interpret the full-period lower Bollinger touch summaries for a
+verified descriptive run with the four course horizons. The desktop bridge supports
+review and closure after verified interpretation and can replay the retained evidence.
+
 `inspect_technical_analysis` reproduces the original financial result and matches every
 recorded proof against the pinned recipe without publication. Desktop `inspect_run`
 also returns the actual lifecycle events and a sandboxed report. The shared runtime

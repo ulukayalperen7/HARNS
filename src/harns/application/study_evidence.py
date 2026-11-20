@@ -7,9 +7,10 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from harns.application import evidence_verification as fx_evidence
-from harns.application import weekday_evidence
+from harns.application import technical_evidence, weekday_evidence
 from harns.application.fx_stock_analysis import POLICY as FX_STUDY_POLICY
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
+from harns.application.technical_analysis import POLICY as TECHNICAL_STUDY_POLICY
 from harns.application.verification import artifact_ref, retain_verified
 from harns.application.weekday_analysis import POLICY as WEEKDAY_STUDY_POLICY
 from harns.domain.reference import identifier
@@ -37,6 +38,12 @@ EVIDENCE_POLICIES = {
         weekday_evidence.POLICY_VERSION,
         weekday_evidence.build_weekday_evidence,
         weekday_evidence.verify_weekday_claims,
+    ),
+    TECHNICAL_STUDY_POLICY.name: EvidencePolicy(
+        technical_evidence.POLICY_ID,
+        technical_evidence.POLICY_VERSION,
+        technical_evidence.build_technical_evidence,
+        technical_evidence.verify_technical_claims,
     ),
 }
 

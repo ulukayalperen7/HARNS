@@ -330,11 +330,43 @@ Verification requires the complete committed bundle. Strict blocked weekday runs
 commit evidence. A review closure keeps the run reproducible, so its evidence and
 interpretation remain readable after closing.
 
+### Registered technical measurement evidence
+
+The shared CLI and desktop bridge actions commit the lower Bollinger touch evidence
+from a reproduced descriptive technical study. The template selects completed-session
+lows at or below the calculated lower band for any instrument. It requires the
+1/3/5/10-session horizons and keeps the full-period all-events, high-volume,
+confirmed RSI trough with high volume, and bearish Supertrend below the displayed
+cloud cohorts. Other configured horizons, split summaries and event records remain
+available in the bound report.
+
+Each cohort and horizon retains its exact summary, including positive endpoint
+counts, return statistics, completed and incomplete windows with unavailable-outcome
+reasons, unknown conditions and the small-sample flag. Supporting rows record
+positive within-window counts. Contradicting rows record nonpositive endpoints.
+Rows retain zero counts, the completed-window denominator, financial run and snapshot
+IDs, the report reference and an exact JSON Pointer. The bundle also pins the
+indicator settings, unavailable-feature day counts covering warm-up, and report
+and measurement warnings. The event records retain RSI pivot and confirmation
+timing. Strict or blocked runs cannot commit this evidence.
+
+The claim proposal binds the whole bundle by digest and requires every evidence
+ID, the exact approved counts and the warning indexes. The compact proposal avoids
+duplicating report summaries and provenance in the 64 KiB evidence artifact.
+The interpretation supplies 67 integers to keep exact copying practical for the
+4B local model and fit the 16 KiB request limit. It sends completed, incomplete,
+positive within-window and positive endpoint counts per cohort and horizon, plus
+one unknown-condition count per conditioned cohort since that count is horizon
+independent. Completed minus the corresponding positive count gives the failures
+for either outcome definition. Return decimals and small-sample flags remain in
+the evidence. Required caveat indexes follow the combined warning lists in
+first-occurrence order.
+
 ### Local interpretation and replay
 
-The local CLI and desktop bridge accept an explicitly committed descriptive FX-stock
-or weekday bundle; desktop History offers the FX-stock action. HARNS starts an
-isolated Apple Silicon MLX process and supplies the approved measurements and
+The local CLI and desktop bridge accept an explicitly committed descriptive FX-stock,
+weekday or lower-band technical bundle. Desktop History offers the FX-stock action.
+HARNS starts an isolated Apple Silicon MLX process and supplies the approved measurements and
 required caveat indexes. The worker loads a private copy of the pinned model
 files after HARNS checks every copied file. It checks the recorded Python and
 MLX-LM versions and runs with offline settings and a fixed prompt, schema and
@@ -355,8 +387,14 @@ measurements. For FX-stock the direction agrees with the measured coefficient, a
 absent correlation yields an explicit unavailable result. For weekday studies
 (`weekday-study-holdout/1`) `holdout_pattern` is `unavailable` without a completed
 holdout week, `observed` when a holdout week matched the full pattern and
-`not_observed` otherwise; integers stay numbers and fractions stay exact strings. The published
-structure contains the verified claims and a bounded direction summary. Altered
+`not_observed` otherwise. For technical studies (`technical-study-endpoint-vs-window/1`),
+`endpoint_vs_window` uses the all-events cohort across the four course horizons.
+It is `unavailable` when none has a completed window, `within_window_more` when
+any completed horizon has a higher within-window positive count than endpoint
+positive count, and `equal` when every horizon with completed windows has equal
+counts. The comparison uses each horizon individually. Integers stay numbers
+and fractions stay exact strings where supplied. The published structure contains
+the verified conclusion, a bounded summary and the verification reference. Altered
 values, missing caveats, unsupported fields and truncated generation are retained
 as rejected outcomes. Strict source eligibility and the measured assessment remain
 as recorded.
@@ -369,7 +407,7 @@ the runtime. Repeating the same attempt ID replays that attempt. A reservation
 without an outcome remains unresolved and repeats of its ID do not dispatch it.
 Supply a known UUID when an attempt must be recoverable after interruption.
 Each attempt records its evidence policy and replays only against that policy.
-Technical, catch-up and disclosure evidence policies and free-form AI explanations
+Catch-up and disclosure interpretation policies and free-form AI explanations
 remain open.
 
 ---
@@ -484,15 +522,15 @@ A reviewer records disposition and reason/notes separately from the measured ass
 
 In macOS History, the reviewer selects a disposition and adds a note beneath a
 verified descriptive FX-stock interpretation. The desktop bridge applies the same
-review and closure contract to verified weekday interpretations. The native host requests device-owner
-authentication for that action and records the active macOS account. Each review pins
+review and closure contract to verified weekday and technical interpretations. The
+native host requests device-owner authentication and records the active macOS account. Each review pins
 the exact interpretation outcome and, when present, the review it supersedes.
 Authentication cancellation leaves the review history intact. The latest 20 reviews
 are inspectable in History without authentication or inference.
 
 The review surface appends a disposition independently of the measured assessment.
-For a pending descriptive FX-stock or weekday run, the reviewer can then explicitly
-close the run using its latest verified review. The macOS account recorded on that review
+For a pending descriptive FX-stock, weekday or technical run, the reviewer can
+explicitly close the run using its latest verified review. The macOS account recorded on that review
 authenticates the closure. SQLite checks the latest review and lifecycle revision
 in the transaction that writes the closing event and updates the run header.
 The event pins a copy of the closing review. Later review notes and dispositions

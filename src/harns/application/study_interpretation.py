@@ -7,7 +7,7 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from harns.application import evidence_verification as fx_evidence
-from harns.application import weekday_evidence
+from harns.application import technical_evidence, weekday_evidence
 from harns.application.local_model_install import LocalModelError
 from harns.application.local_runtime import MAX_INTERPRETATION_RESPONSE_BYTES
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
@@ -171,6 +171,15 @@ INTERPRETATION_POLICIES = {
         "holdout_pattern",
         _weekday_approved,
         _weekday_check,
+    ),
+    technical_evidence.POLICY_ID: InterpretationPolicy(
+        "technical-study-endpoint-vs-window/1",
+        "technical-study-interpretation/1",
+        {"temperature": 0, "max_tokens": 2048, "enable_thinking": False},
+        technical_evidence.SYSTEM_PROMPT,
+        "endpoint_vs_window",
+        technical_evidence.approved_technical_measurements,
+        technical_evidence.check_technical_interpretation,
     ),
 }
 
