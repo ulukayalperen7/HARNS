@@ -489,7 +489,16 @@ an independent run. Unchanged inputs, other closing dispositions, substituted
 review identities and damaged parent evidence fail closed. Later appended reviews
 do not replace the closing review pinned by the child. Preparation uses the
 closing review's retained authorization and does not record a new disposition;
-external tools receive no additional permission. History form integration remains open.
+external tools receive no additional permission.
+
+History offers the linked follow-up referral for the exact closing review when it
+is present in the bounded review history. The referral opens the existing FX form
+with no retained source, start, close-clock or pair-threshold selection; the user
+explicitly selects the child inputs. Its parent run/review remains visible, and
+cancelling the link or choosing another study mode clears the referral. The normal
+immutable submission, dispatch and History recovery controls retain the parent
+closure references. Stored operation details expose those references alongside
+the child request. Referrals do not load parent defaults or widen source eligibility.
 
 Initial concepts are `ACCEPT`, `REJECT` and `REQUEST_MORE_ANALYSIS`; the final vocabulary and optional modify/ignore actions remain in [OPEN_QUESTIONS](OPEN_QUESTIONS.md#course-mvp). "Modify" must not mean editing measured historical results.
 
