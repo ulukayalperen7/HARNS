@@ -1,0 +1,42 @@
+name: Windows desktop package
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build
+        required: true
+        default: v0.1.0
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+        with:
+          version: "0.13.8"
+      - name: Build the desktop app and verify the extracted distribution
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          uv venv --python 3.13.18 ui/desktop/.venv
+          $python = ".\ui\desktop\.venv\Scripts\python.exe"
+          uv pip install --python $python -r ui/desktop/requirements-windows.lock -e .
+          npm --prefix ui ci
+          npm --prefix ui run build
+          & $python ui/desktop/build.py
+          tar -a -cf HARNS-windows-x64.zip -C ui/desktop/dist HARNS
+          $unpacked = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/unpacked"
+          tar -xf HARNS-windows-x64.zip -C $unpacked.FullName
+          $check = & "$unpacked/HARNS/HARNS.exe" --check --workspace "$env:RUNNER_TEMP/check"
+          if (-not ($check | ConvertFrom-Json).ok) { throw "Packaged startup check failed" }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-package
+          path: HARNS-windows-x64.zip
+          if-no-files-found: error
