@@ -1,0 +1,103 @@
+# HARNS course delivery report
+
+HARNS answers bounded BIST research questions from retained prices, disclosures
+and macro observations. Its Python calculators produce the financial values.
+SQLite retains study identities, workflow transitions and review records. The
+local model interprets selected evidence. A deterministic verifier checks the
+answer before publication. The declared research cohort has 30 stocks. Each
+report identifies the smaller set of instruments and dates it actually used.
+[Question definitions](question-contracts.md) · [Data dictionary](../../domains/market-data/data-dictionary.md)
+
+## Four scenario reports
+
+The private `t16/reports/descriptive/README.md` and `t16/reports/strict/README.md`
+index the readable reports and exact source JSON. Each directory contains 21 files,
+including the four A–D strategy performance views. Source reproduction preceded
+export. Repeating the export from a separate SQLite backup and artifact copy gave
+identical files. [Package contents and manifest hashes](../../domains/research/report-packages.md#t16-course-exports)
+
+| Report | Descriptive observation through 10 September 2026 |
+|---|---|
+| Retail catch-up | MAVI had the largest measured 20-session lag against the selected BIMAS/MGROS/MAVI median. Its mean subsequent five-session relative return changed sign when individual calendar quarters were omitted. |
+| THYAO weekday pattern | The full pattern occurred in 5 of 18 completed selected research weeks and 0 of 3 chronological holdout weeks. |
+| ASELS lower-band touches | Of 34 complete five-session windows, 30 had a positive close during the window and 24 had a positive fifth-session endpoint. |
+| TUPRS disclosure reactions | Eleven statements yielded 33 complete windows at horizons of one, five and 20 sessions. The mean index-relative return at one and five sessions changed sign across quarter omissions. |
+
+All four strict reports withheld financial measurements. A fifth question used
+660 paired EREGL/USD returns and had a descriptive Pearson correlation of −0.1471.
+These selected and sometimes overlapping observations limit inference.
+[Five-question rehearsal](deterministic-acceptance.md) · [Quarter sensitivity](../../domains/research/evaluation/statistics.md#course-scenario-sensitivity)
+
+## Strategy comparison
+
+The EREGL comparison spans 1 January 2024 through 10 September 2026. Each full
+ledger starts with TRY 100,000. Available strategy and benchmark returns include
+executed costs. The inspected 2026 partition is chronological. Exploration and
+repeated inspection preclude a claim of an untouched trading holdout.
+
+| Strategy | Inputs or gate | Full-window descriptive return |
+|---|---|---:|
+| Buy and hold | Same target and execution conventions | +88.48% |
+| A | SMA crossover | +24.09% |
+| B | A with sector-relative admission | −13.63% |
+| C | B with issuer margin and leverage changes | Unavailable. Three B entries lacked the required issuer evidence. |
+| D | C with dated FX, rates and inflation conditions | Unavailable. The required C ledger was withheld. |
+| E | Context provenance and admission | Unavailable. The project selected two Fed items for descriptive source inspection. |
+
+The 18 September 2024 FOMC statement supports descriptive context. Its
+press-conference captions lack verified first availability. The course scope
+excludes historical E trades and strict claims about original vintages.
+9 April 2024 remains a scheduled half-day with 21 missing observations.
+Each affected window preserves its exclusion. No historical E return enters
+a ranking. [Source decision](data-readiness.md#project-decision-for-the-course-delivery) · [Strategy evidence](../../domains/research/evaluation/market-regimes.md#equity-activity-and-price-direction)
+
+## Harness comparison
+
+One EREGL episode held the base model and seven required numeric fields fixed.
+A received the question parameters and matched 0/7 fields. B received the
+controlled tool result and matched 1/7. C also saw lifecycle state and matched
+1/7. B and C got the correlation direction right. With the selected evidence
+and quality gate, D matched 7/7 and all caveats. E replayed the authenticated
+closure for the same verified interpretation. Its stored answer matched D's
+fresh response, and the human disposition was `REQUEST_MORE_ANALYSIS`. The
+gate rejected a changed pair count. The experiment selected tool operations
+in advance. [Harness A–E protocol and results](../../domains/harness/harness-comparison.md)
+
+## Model adaptation
+
+The group pilot trained a QLoRA adapter on the pinned Apache-2.0
+`Qwen/Qwen3.5-4B` base with 160 training, 40 validation and 85 held-out rows.
+Kaggle ran 100 updates on a Tesla T4. The paired CUDA exact-answer count rose
+from 16/85 to 56/85. Required evidence calls rose from 25/50 to 50/50.
+Two FX cutoff refusals regressed. The controller withheld evidence on unauthorized
+reads. The 85 rows include correlated variants from ten test studies.
+
+A separate offline macOS MLX comparison replayed five retained production
+interpretation requests with their original prompt bytes. Base and tuned each
+passed 2/5. Both passed FX. Tuning gained the technical case and lost the weekday
+case. Neither passed catch-up or disclosure. These five interpretations measure a
+different task and sample from the CUDA held-out comparison.
+[Model, data, checkpoint and training commands](../../domains/harness/model-training-and-evaluation.md#reproduce-the-kaggle-qlora-pilot)
+
+## Reproduce and inspect
+
+1. Install the locked environment and select a private workspace with the pinned
+   SQLite database, referenced artifacts and exported selection indices. [Local setup](../../cross-cutting/development/local-development.md)
+2. Run `python experiments/t16/reports.py CALIBRATION_WORKSPACE REPORTS_DIRECTORY OUTPUT_DIRECTORY`.
+   Read both package manifests, including each source run, digest, cutoff,
+   assessment and excluded observations.
+3. Reproduce quarter and regime checks using `experiments/t12/evaluate.py` with
+   the private `t12/evaluation/selection.json` run IDs and cutoffs. Reproduce the
+   fixed-base trial using `experiments/t16/harness.py` and its closed FX episode.
+4. Use the [frozen model evaluation](../../domains/harness/model-training-and-evaluation.md#reproduce-the-t13-pilot),
+   [real external-client sessions](../../domains/harness/mcp-client-validation.md)
+   and [desktop acceptance record](desktop-acceptance.md) for inference, client
+   recovery, packaging, restoration and platform-specific execution evidence.
+
+The project used AI-assisted software development and technical writing.
+Upstream data come from the providers named in each source manifest. Qwen supplied
+the base weights, and the project produced the adapter. The native model provided
+candidate interpretations. The human disposition in this report comes from its
+recorded review. Private source materials and model weights remain outside Git.
+Additional platform or release claims require the corresponding executed
+acceptance record.
