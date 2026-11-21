@@ -52,11 +52,10 @@ granting authority beyond the application handlers.
 
 Tests exercise the actual SDK subprocess client, discovery, valid empty-workspace
 reads, malformed nested requests, unknown tools and attempted authority injection.
-Actual pi1.5.2 sessions with GLM5.2 and GPT5.6 Luna additionally verify discovery,
-inspection, selected numeric fidelity and the documented GLM origination/retry/quality
-cases. See [external-client evidence and reproduction](mcp-client-validation.md).
-These checks do not certify Claude Code, Codex or OpenCode profiles, client reconnect
-behavior, every scenario or the final offline system.
+Pinned Claude Code, Codex CLI, OpenCode and pi profiles each exercised discovery,
+source inspection, invalid-call rejection and recovery of a committed weekday call
+after losing its acknowledgement. The pi retained-data exercise also checked selected
+numeric fidelity. See [client evidence and reproduction](mcp-client-validation.md).
 External coding agents may use cloud models; that is distinct from the course's local,
 offline model profile. Do not treat an external agent's narrative as a verified HARNS
 report merely because it invoked an MCP tool.

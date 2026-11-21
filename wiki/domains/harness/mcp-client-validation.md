@@ -1,11 +1,11 @@
 # External-client acceptance evidence
 
-Date:2026-11-20. This is a bounded integration check of the retained weekday/technical
+The 2026-11-20 retained-data exercise is a bounded integration check of the retained weekday/technical
 slice, not certification of the full course system, financial source eligibility or
 model quality. No production calculation, provider, schema or policy change is required
 by the observed results.
 
-## Tested surfaces
+## Retained-data exercise
 
 - Frozen macOS arm64 HARNS package built from core PR57, companion UI623ecba.
 - Official Python MCP SDK2.3.0 subprocess client as the direct control.
@@ -100,7 +100,7 @@ Model-written scripts can still select the wrong fields or draw unsupported conc
 Official pi behavior is documented in the installed1.5.2 `docs/mcp.md` and `docs/codemode.md`;
 configuration and exposure must be rechecked when the actual client version changes.
 
-## Failure attribution and remaining gates
+## Failure attribution
 
 Record these separately: request intent and exact arguments; advertised tool schema;
 transport outcome; application envelope; retained publication; client context truncation;
@@ -108,9 +108,56 @@ model selection/filtering; final claims. Do not label an intended validation rej
 missing client registration, incomplete context or wrong model call as a calculator bug.
 A direct SDK replay of the same request separates most of these cases.
 
-T06 remains open: application-owned bounded selectors/pages must expose exact measurement
-rows, catalog counts and provenance without requiring a client script or multi-megabyte
-model input. This evidence supports that scope; it does not close it. The local model's
-short-turn performance and unverified explanations remain separate from external GLM
-behavior. Claude Code, Codex and OpenCode client profiles, client reconnect/uncertain-call
-recovery, complete scenario origination and final offline course acceptance remain open.
+The weekday and technical selectors bound the model-visible result for row-level questions.
+The complete report remains available for verified inspection.
+
+## T15 client profiles and recovery
+
+On 2026-11-21 four coding-agent CLIs used their actual provider models and the checkout's
+HARNS MCP subprocess on macOS. Each profile had its own synthetic price snapshot, fresh
+SQLite workspace and caller-generated attempt ID. No provider acquisition was needed.
+
+| Client | Model | Discovery | Source read and invalid date | Lost acknowledgement and recovery |
+|---|---|---:|---|---|
+| Claude Code 2.1.329 | claude-haiku-5-5 | 14 tools | Passed | One financial result and one lifecycle run |
+| Codex CLI 0.171.0 | gpt-5.6-luna | 14 tools | Passed | One financial result and one lifecycle run |
+| OpenCode 2.3.2 | openai/gpt-5.6-luna | 14 tools | Passed | One financial result and one lifecycle run |
+| pi 1.6.0 | openai-codex/gpt-5.6-luna | 14 tools | Passed | One financial result and one lifecycle run |
+
+Each model read the workspace and submitted a date outside the retained source. HARNS
+returned `invalid_request`. The model then submitted the valid weekday request. A
+stdio relay waited for the actual successful response, recorded its lifecycle UUID
+and closed the transport before forwarding that response. A fresh CLI session
+rediscovered the server and retried with the saved attempt ID and exact request.
+The runner compared the retry UUID to the discarded response, checked a successful
+`inspect_run` of that UUID, and counted persisted lifecycle and financial results
+in SQLite. A new client session and an explicit retry are part of this recovery
+procedure. The experiment does not measure automatic reconnection within a live chat.
+
+### Reproduce
+
+Install the exact CLI versions above, sign in using the appropriate provider profiles
+and install the checkout development dependencies plus the desktop MCP requirements.
+From the repository root, supply a fresh private output directory for each client.
+
+```sh
+root=$(mktemp -d)
+for client in claude codex opencode pi
+do
+  .venv/bin/python -m experiments.t15.client_profile "$client" "$root/$client" || exit 1
+done
+```
+
+The runner checks the installed version before calling the provider. It writes the
+synthetic inputs, protocol trace, model stdout/stderr and checked summary outside Git.
+The default MCP interpreter is `ui/desktop/.venv/bin/python`. Use `--server-python` for
+another environment with the same HARNS and MCP dependencies. The relay applies only
+during acceptance. For everyday use, configure the HARNS server directly.
+
+Claude Code takes an explicit strict MCP configuration. Codex accepts per-run stdio
+settings. pi uses an isolated profile with direct MCP tool exposure. For OpenCode
+2.3.2 the profile uses `mcp.servers.harns`, a local command array and native tool
+exposure. The runner sets both the subprocess working directory and `PWD` to the
+isolated profile directory. OpenCode's noninteractive command resolves the session
+location from `PWD`. [OpenCode MCP configuration](https://opencode.ai/docs/mcp-servers/)
+and [version-pinned CLI source](https://github.com/anomalyco/opencode/blob/v2.3.2/packages/cli/src/run/run.ts).
