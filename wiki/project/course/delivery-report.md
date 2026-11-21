@@ -117,8 +117,17 @@ executed study bound its input evidence to a 5% maximum drawdown limit. A reache
 stayed within it. The server generated the explanation from the verified ledger
 and reproduced it after reconnect. Across three connections, 25 real MCP calls
 tested the financial reads, ordering and refusals. Discovery returned 32 tools. The journal
-pins 15 ordered stages and their evidence. The personal decision for this strategy study
-is pending. Device-owner authentication binds a review to that exact explanation.
+pins 15 ordered stages and their evidence. Codex completed the delegated technical review of study
+`90edd04b-e2b8-409e-9994-43a146b984cf` and accepted its numerical explanation
+for descriptive classroom use. Starting from the saved decisions and original
+exchange bulletins, the review independently recomputed 27 fills, including
+commission and slippage, and 95 daily valuations. All five reported returns,
+drawdowns and risk decisions matched. Each of the 19 bulletins included TUPRS,
+PETKM and SASA in BIST 100. Identical B–E trades provide no evidence of an
+incremental benefit from C–E. The packet includes the executable check and a
+machine-readable decision bound to the explanation digest. The presenter delegated
+this review and did not issue a device-authenticated personal disposition.
+
 [Public tools, review contract and replay](../../domains/harness/mcp-tools.md#course-mcp-and-state-machine-coverage)
 
 ## Harness comparison
