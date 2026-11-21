@@ -12,7 +12,7 @@ The [independent review against the assignment brief](brief-review.md) maps all 
 
 ## Four scenario reports
 
-The private `t16/reports/descriptive/README.md` and `t16/reports/strict/README.md`
+The private `t16/course-delivery/final-reports/descriptive/README.md` and `t16/course-delivery/final-reports/strict/README.md`
 index the readable reports and exact source JSON. Each directory contains 21 files,
 including the four A–D strategy performance views. Source reproduction preceded
 export. Repeating the export from a separate SQLite backup and artifact copy gave
@@ -30,6 +30,21 @@ All four strict reports withheld financial measurements. A fifth question used
 These selected and sometimes overlapping observations limit inference.
 [Five-question rehearsal](deterministic-acceptance.md) · [Quarter sensitivity](../../domains/research/evaluation/statistics.md#course-scenario-sensitivity)
 
+### Robustness of the four scenarios
+
+The six eligible sector pairs produced 44 chronological holdout lag signals with a
+20-session lookback. At the 20-session endpoint, 18 targets beat their peers, 21
+continued to lag and five lacked a complete outcome. For TUPRS, eight of eleven
+filings supported a same-quarter year-over-year net-margin comparison. The only
+filing combining a rising margin with a falling prior stock price underperformed
+XU100 by 5.00 percentage points over five sessions. One release cannot establish a
+general relationship. [Event definitions and complete tables](../../domains/research/evaluation/sector-filings.md)
+
+For ASELS lower-band events, two of three fifth-session closes rose in each of
+the two holdout volatility groups. THYAO recorded no complete weekday pattern
+in three holdout weeks. Neither weekday study had a selected high-volatility
+week. [Regime comparisons and sample sizes](../../domains/research/evaluation/statistics.md)
+
 ## Strategy comparison
 
 The EREGL comparison spans 1 January 2024 through 10 September 2026. Each full
@@ -46,9 +61,17 @@ repeated inspection preclude a claim of an untouched trading holdout.
 | D | C with dated FX, rates and inflation conditions | Unavailable. The required C ledger was withheld. |
 | E | Context provenance and admission | Unavailable. The project selected two Fed items for descriptive source inspection. |
 
+Over the full EREGL window, XU100 returned +90.84% gross. Strategy A returned
++24.09% net of its execution costs, a difference of −66.75 percentage points.
+The index comparison uses its published level. A direct investment in the index
+with the strategy's fees was not simulated. [Benchmark method and windows](cohort-and-index.md)
+
 The 18 September 2024 FOMC statement supports descriptive context. Its
 press-conference captions lack verified first availability. The course scope
 excludes historical E trades and strict claims about original vintages.
+The [macro and contextual report](macro-context-report.md) verifies an excerpt of
+the official audio against the Fed rate table and records why it cannot support a
+historical trade.
 9 April 2024 remains a scheduled half-day with 21 missing observations.
 Each affected window preserves its exclusion. No historical E return enters
 a ranking. [Source decision](data-readiness.md#project-decision-for-the-course-delivery) · [Strategy evidence](../../domains/research/evaluation/market-regimes.md#equity-activity-and-price-direction)
@@ -56,8 +79,9 @@ a ranking. [Source decision](data-readiness.md#project-decision-for-the-course-d
 ## Harness comparison
 
 One EREGL episode held the base model and seven required numeric fields fixed.
-A received the question parameters and matched 0/7 fields. B received the
-controlled tool result and matched 1/7. C also saw lifecycle state and matched
+A received the question parameters and 673 scheduled stock and FX level rows
+as text, including missing observations. It matched 0/7 fields. B received the
+controlled MCP tool result and matched 1/7. C also saw lifecycle state and matched
 1/7. B and C got the correlation direction right. With the selected evidence
 and quality gate, D matched 7/7 and all caveats. E replayed the authenticated
 closure for the same verified interpretation. Its stored answer matched D's
@@ -96,6 +120,28 @@ be }. Do not use Markdown code fences or surrounding prose.” All five raw
 answers passed the same controller. This follow-up reused the five cases after
 inspecting the first failure and measures interpretation of supplied evidence.
 Private receipts are under `t16/haiku-paired-tvgjowwq` and `t16/haiku-json-l64784jz`.
+
+## Classroom demonstration
+
+1. Open **History** in the restored calibration workspace and inspect the THYAO
+   weekday report. Show the five complete research patterns, then the zero in
+   three holdout weeks. Explain how a week qualifies before discussing frequency.
+2. Open the ASELS technical report. Contrast 30 price rises at any point during
+   the five-session window with 24 rises at its endpoint across the same 34 windows.
+3. Show the retail and filing reports beside the event tables above. Inspect a
+   censored sector outcome and explain why three TUPRS filings lack a comparable
+   standalone quarter.
+4. Open the strict report package alongside its descriptive counterpart. Show the
+   source-eligibility decision, then the missing issuer inputs in the strategy
+   table. A blocked ledger has no measured return.
+5. Open the private harness summary and closing receipt. Show the changed-count
+   rejection and the recorded human request for more analysis. The course model
+   results above cover a separate five-question and held-out evaluation.
+
+The [native rehearsal instructions](../../../experiments/acceptance/forms.md)
+launch all five forms against an isolated restored database and check every visible
+report against its reopened copy. Classroom delivery and formal submission require
+a record from the presenters.
 
 ## Reproduce and inspect
 
