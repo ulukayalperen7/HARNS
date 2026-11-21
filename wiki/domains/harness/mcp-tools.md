@@ -82,3 +82,56 @@ The response includes the lifecycle and financial run IDs, snapshot IDs and summ
 counts. A quality block has its own status and reasons. An invalid combination or
 changed digest returns an error. Opening measurements does not grant approval or
 create a calculation. Native chat's pinned actions and durable receipts remain local.
+
+## Course MCP and state-machine coverage
+
+Sections 22 and 23 of the engineering economics assignment specify an MCP surface
+and a sequence of states. The desktop server advertises the same 14 tools at
+discovery for every client session. The application controls the order of
+internal recipe steps and validates each tool call. The public tool list does
+not vary by lifecycle stage.
+
+| Requested operation | Available entry point and scope |
+|---|---|
+| Equity and index history | `capture_prices` acquires supported workspace instruments. Retained index comparison is available from the core CLI. Dedicated equity/index history query tools are absent. |
+| Indicators, reversals, support and resistance | `start_technical` runs a configured technical event study. Independent indicator and level queries are absent from MCP. |
+| Sector ranking and weekday tests | `start_catchup` compares selected peers; `start_weekday` measures the registered weekday pattern. |
+| Fundamentals and changes | `get_disclosure_catalog` lists evidence for `start_disclosure_reaction`. Retained filing metrics and changes have core CLI entry points. |
+| Macro, news and speech | `get_research_context_catalog` supplies retained context references. `start_fx_stock` can attach approved context. News retrieval and speech feature extraction have no dedicated public MCP tools. |
+| Backtest and decision log | A–D backtests and portfolio risk run through the core CLI. MCP has no general backtest entry point. |
+| Data quality and committed evidence | Quality checks run inside the scenario recipes. Catalog, summary and inspection calls expose verified results; the CLI supplies explicit evidence selection and commitment. |
+
+The [registered scenario recipes](scenario-recipes.md) bind quality, analysis,
+evidence and risk review to retained source records. Their historical-evaluation
+stage checks a retained event study, with an explicit skip for FX association.
+The single recipe described in §23 would also need strategy preview, executable
+backtesting, portfolio risk and explanation bound to the same run before human
+review and closure. Those transitions are absent from the public MCP workflow.
+
+### Retained portfolio execution check
+
+The public CLI command below reproduces two retained strategy A performance runs
+and executes the shared-cash simulation. Use the private evaluation workspace
+whose SQLite file and adjacent artifact store contain the source runs.
+
+```sh
+harns --database "$WORKSPACE/harns.sqlite" strategy-portfolio \
+  --source-run 79ef9e99-626b-4503-b086-d45c03d78824 \
+  --source-run 242c3a23-0746-4977-b06e-bae714d71434 \
+  --shared-order-quantity 4 --shared-max-positions 1 --shared-partial-fills \
+  --max-closing-positions 1 --descriptive
+```
+
+On BIMAS and CCOLA, the full shared account produced 673 equity marks, 29 order
+decisions and 16 execution records. On 22 April 2024 an accepted four-unit order
+filled three units at the next scheduled open on 24 April; the stored reason is
+`reservation_limited`. The shared account stayed within its one-position limit.
+The separately evaluated fixed sleeves breached the one-position closing policy,
+producing `BLOCKED_BY_RISK_POLICY`. The run ID is
+`b30e234b-0664-4e44-b058-020771387426`.
+
+Repeating with ASELS and AKBNK yielded `BLOCKED_BY_DATA_QUALITY` because execution
+sessions were missing. The complete OOS partition still records 172 marks, eight
+decisions and five executions. The run ID is `d31518b5-f407-4915-b90a-b62893d8a1bb`.
+Both reports replay in the isolated `t12/evaluation/regime-workspace` with
+`harns --database "$WORKSPACE/harns.sqlite" replay RUN_ID`.
