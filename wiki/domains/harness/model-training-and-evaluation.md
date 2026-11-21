@@ -184,6 +184,8 @@ python experiments/t14/local_robustness.py "$mlx_adapter" "$native_base_run" "$h
 
 The synthetic benchmark has 85 frozen pilot prompts plus 50 control/challenge pairs covering ten new underlying studies. A pair changes Turkish phrasing and JSON field order together. The separate MLX probe reverses a research question and an advice request for each of five study types. It preserves the model's actual preceding answer and checks the next action. The additional order holdout uses independently worded questions and synthetic 2034 scopes. These probes measure inference context sensitivity. They do not estimate variance across training seeds.
 
+The [wording checkpoint](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/turkish-wording) completed 127 updates on 253 examples. Held-out exact answers rose from 56/85 to 61/85. Controls fell from 45/50 to 40/50, challenge prompts rose from 42/50 to 43/50, and paired success fell from 40/50 to 37/50. Native input replay fell from 3/5 to 2/5. Neither the pilot nor this checkpoint routed any of the five held-out research questions correctly after an advice request, although each routed all five correctly when asked first. This checkpoint is an experimental artifact.
+
 ## 1. Purpose and Course Requirement
 
 Based on the user-reported **October 27, 2026** announcement, a group-developed, fine-tuned LLM is required course scope; [course-source alignment](../../project/scope.md#course-reference-alignment) records that the original announcement remains unavailable for verification. HARNS proposes to adapt an existing open-weight instruction model through **supervised fine-tuning (SFT)** with **LoRA/QLoRA**, then demonstrate its specific contribution with reproducible training artifacts and held-out tests.

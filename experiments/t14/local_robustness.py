@@ -21,7 +21,6 @@ from harns.application.study_interpretation import _verified_response
 from harns.application.verification import artifact_ref
 from harns.interfaces.desktop_api import DesktopAPI
 
-
 ORDER_HOLDOUT = {
     "weekday": "Örneklemde iki yükselişin birbirini izlediği hafta var mıydı?",
     "technical": "Dokunuştan sonra beş gün içindeki yükselişle son günün sonucunu karşılaştır.",
