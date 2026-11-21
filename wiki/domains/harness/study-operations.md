@@ -35,7 +35,11 @@ inspectable. Reproduction still requires the retained inputs and report artifact
 - `prepare_study_operation`: exact submission_id, kind, request and origin; returns the saved binding without dispatch.
 - `execute_study_operation`: exact operation_id; executes/reconciles that binding.
 - `get_study_operation`: exact operation_id; reads status and an integrity-checked lifecycle report where available.
-- `list_study_operations`: exact offset/limit, at most50 rows; metadata and next_offset, without report HTML.
+- `list_study_operations`: exact offset/limit, at most 50 rows with `metadata_only` and `next_offset`.
+  Discovery reads stored operation, lifecycle and financial receipt headers. For a lifecycle
+  row it reads the bounded registration envelope to locate the financial attempt. Check status
+  verifies the pinned inputs, event history and financial evidence on demand. Refresh preserves
+  a known verification failure until an explicit status check succeeds.
 - `cancel_study_operation`: exact operation_id; cancels only before the dispatch signal.
 
 The external MCP entry points for FX-stock, catch-up and disclosure reaction use the same durable operation service.
@@ -48,6 +52,12 @@ Open report remain distinct actions. Known receipts survive refresh failure; rep
 are invalidated when their lifecycle header changes. Conversations link to their
 operations through the saved origin. Configured model actions keep operation cards
 independently of text completion. See [local chat](local-chat.md) for the transcript contract.
+
+On macOS, the five-operation T12 follow-up acceptance workspace produced a median
+list latency of 5.6 ms across three paired calls (offset 0, limit 20). Inspecting
+every operation took 3.076 s on the same inputs. Both paths returned matching
+operation metadata and financial references. This measurement covers the native
+bridge call, excluding rendering and application startup.
 
 ## Storage
 

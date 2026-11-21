@@ -319,6 +319,7 @@ export type StudyFollowupOrigin = { follow_up: { parent_run_id: string; parent_r
 export type StudyOperationOrigin = { conversation_id: string; turn_id: string; handoff_id: string } | StudyFollowupOrigin
 export type StudyOperationRequest = WeekdayRequest | TechnicalRequest | CatchUpRequest | DisclosureReactionRequest | FxStockRequest
 export type StudyOperationView = {
+  metadata_only?: boolean
   operation: { operation_id: string; submission_id: string; attempt_id: string; kind: StudyOperationKind; request: StudyOperationRequest; origin: StudyOperationOrigin | null; configuration: { key: string; digest: string; size: number }; created_at: string }
   signal: { operation_id: string; action: "dispatch" | "cancel"; at: string } | null
   status: "PREPARED" | "CANCELLED_BEFORE_DISPATCH" | "NEEDS_RECONCILIATION" | "RETAINED" | "UNVERIFIED"

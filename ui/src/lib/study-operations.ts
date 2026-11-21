@@ -55,6 +55,10 @@ export function mergeStudyOperation(prior: StudyOperationView | undefined, next:
   if (!prior || prior.operation.operation_id !== next.operation.operation_id) return next
   const sameIdentity = prior.operation.attempt_id === next.operation.attempt_id && canonical(prior.operation.request) === canonical(next.operation.request)
   if (!sameIdentity) return next
+  if (next.metadata_only && prior.status === "UNVERIFIED" && next.status !== "UNVERIFIED") {
+    return { ...next, status: prior.status, error: prior.error,
+      financial_receipt: next.financial_receipt ?? prior.financial_receipt, report: null }
+  }
   const retainedReport = prior.report && next.run && canonical(prior.report.view.run) === canonical(next.run) ? prior.report : null
   return { ...next, financial_receipt: next.financial_receipt ?? prior.financial_receipt,
     report: next.report ?? (next.status === "RETAINED" && !operationReceiptMismatch(next) ? retainedReport : null) }

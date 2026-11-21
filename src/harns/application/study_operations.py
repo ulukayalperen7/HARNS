@@ -405,7 +405,9 @@ class StudyOperations:
 
     def inspect(self, operation_id: UUID) -> dict[str, Any]:
         identifier(operation_id)
-        receipt = self.operations.get(operation_id)
+        return self._view(self.operations.get(operation_id), verify=True)
+
+    def _view(self, receipt: OperationReceipt, *, verify: bool) -> dict[str, Any]:
         operation = receipt.operation
         result: dict[str, Any] = {
             "operation": operation.to_dict(),
@@ -415,29 +417,43 @@ class StudyOperations:
             "financial_receipt": None,
             "error": None,
         }
+        if not verify:
+            result["metadata_only"] = True
         try:
             run = self.lifecycle.find_creation(operation.attempt_id)
             if run is not None:
                 result["run"] = run.to_dict()
-            pinned = self._pinned(operation)
-            config = pinned.configuration
+            pinned = self._pinned(operation) if verify else None
             if run is not None:
-                run, _ = LifecycleService(self.artifacts, self.lifecycle).inspect(run.run_id)
-                result["run"] = run.to_dict()
+                if pinned is not None:
+                    run, _ = LifecycleService(self.artifacts, self.lifecycle).inspect(run.run_id)
+                    result["run"] = run.to_dict()
+                    config = pinned.configuration
+                    if (
+                        self._read(run.configuration, 65536) != canonical_json(config)
+                        or run.policy.name != config["workflow"]
+                        or run.policy.version != config["workflow_version"]
+                    ):
+                        raise ValueError("lifecycle configuration differs from operation binding")
+                    namespace = pinned.namespace
+                else:
+                    # The small registration envelope pins the financial attempt namespace.
+                    envelope = require_fields(
+                        read_json(self._read(operation.configuration, 65536)),
+                        {"namespace", "study"},
+                    )
+                    namespace = require_string(envelope["namespace"])
                 if (
                     run.creation_attempt != operation.attempt_id
-                    or self._read(run.configuration, 65536) != canonical_json(config)
-                    or run.policy.name != config["workflow"]
-                    or run.policy.version != config["workflow_version"]
                     or receipt.signal is None
                     or receipt.signal.action != "dispatch"
                 ):
                     raise ValueError("lifecycle differs from operation binding")
                 financial = self.receipts.find_run_attempt(
-                    uuid5(run.run_id, pinned.namespace + ":financial")
+                    uuid5(run.run_id, namespace + ":financial")
                 )
                 result["financial_receipt"] = None if financial is None else financial.to_dict()
-                if financial is not None:
+                if financial is not None and pinned is not None:
                     self._verify_financial(operation, run, pinned, financial)
                 if run.state == "HUMAN_REVIEW_PENDING" and financial is None:
                     raise ValueError("completed operation lacks its financial receipt")
@@ -471,6 +487,6 @@ class StudyOperations:
             raise ValueError("bounded operation page required")
         rows = self.operations.list_page(offset, limit + 1)
         return {
-            "operations": [self.inspect(row.operation.operation_id) for row in rows[:limit]],
+            "operations": [self._view(row, verify=False) for row in rows[:limit]],
             "next_offset": offset + limit if len(rows) > limit else None,
         }
