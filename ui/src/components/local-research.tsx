@@ -19,13 +19,8 @@ import { buildStudyResult, dequeueInspection, enqueueInspection, freezeWeekdayPa
 
 import { acceptStudyOperation, canResumeOperation, createStudySubmission, mergeStudyOperation, operationLabel, operationReceiptMismatch, operationReport, operationSnapshotIds, sameMountOrigin, studyOperationTitles, type StudySubmission } from "@/lib/study-operations"
 
-const scenarios: { kind: ScenarioKind; title: string; detail: string }[] = [
-  { kind: "catch-up", title: "Sector catch-up", detail: "Relative lag and historical catch-up outcomes" },
-  { kind: "weekday", title: "Weekday patterns", detail: "Calendar sequences and out-of-sample evaluation" },
-  { kind: "technical-events", title: "Technical reversals", detail: "Retained indicator events and forward windows" },
-  { kind: "disclosure-reaction", title: "Disclosure reactions", detail: "Published fundamentals and subsequent price reactions" },
-  { kind: "fx-stock", title: "FX and stock context", detail: "Retained currency and stock association" },
-]
+import { scenarios, studyOptions } from "@/lib/page-guide"
+
 function titleFor(kind: string | null) { return scenarios.find(item => item.kind === kind)?.title ?? "Weekday study" }
 function label(value: string) { return value.replaceAll("_", " ").toLowerCase() }
 function shortId(value: string) { return value.slice(0, 8) }
@@ -532,7 +527,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   const nextContextOffset = contextCatalog.next_offset
   const contextMore = nextContextOffset == null ? null : <div className="form-actions"><button type="button" className="secondary-button" disabled={disabled || contextLoading} onClick={() => void refreshContext(nextContextOffset)}>Show more saved sources</button></div>
 
-  return <div className={page === "workspace" ? "research-panel workspace-settings" : "research-panel"}>
+  return <div className={page === "workspace" ? "workspace-page research-panel workspace-settings" : "workspace-page research-panel"}>
     {page !== "workspace" && <div className="panel-toolbar">{page === "sources" && <nav className="source-links" aria-label="Source sections"><a href="#source-library">Saved prices</a><a href="#source-capture">Capture prices</a><a href="#research-context">Research context</a></nav>}<button className="secondary-button" onClick={() => void refresh()} disabled={disabled}><RefreshCw size={14} aria-hidden="true" />{pending === "workspace" ? "Refreshing…" : "Refresh"}</button></div>}
     {error && <div className="notice is-error" role="alert">{error}<p>Interrupted? Retry without changing the form.</p></div>}
     {notice && <div className="notice is-success" role="status"><Check size={16} aria-hidden="true" />{notice}</div>}
@@ -554,7 +549,8 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
 
     {page === "study" && <>
 
-      <div className="mode-choice study-picker" role="group" aria-label="Study operation"><button className={studyMode === "new" ? "is-active" : ""} aria-pressed={studyMode === "new"} onClick={() => chooseStudyMode("new")}>New weekday calculation</button><button className={studyMode === "technical" ? "is-active" : ""} aria-pressed={studyMode === "technical"} onClick={() => chooseStudyMode("technical")}>New technical calculation</button><button className={studyMode === "catch-up" ? "is-active" : ""} aria-pressed={studyMode === "catch-up"} onClick={() => chooseStudyMode("catch-up")}>New catch-up calculation</button><button className={studyMode === "disclosure-reaction" ? "is-active" : ""} aria-pressed={studyMode === "disclosure-reaction"} onClick={() => chooseStudyMode("disclosure-reaction")}>New disclosure reaction</button><button className={studyMode === "fx-stock" ? "is-active" : ""} aria-pressed={studyMode === "fx-stock"} onClick={() => chooseStudyMode("fx-stock")}>New FX and stock calculation</button><button className={studyMode === "review" ? "is-active" : ""} aria-pressed={studyMode === "review"} onClick={() => chooseStudyMode("review")}>Review retained calculation</button></div>
+      <div className="mode-choice study-picker" role="group" aria-label="Study operation">{studyOptions.map(({mode, action}) =>
+        <button key={mode} type="button" className={studyMode === mode ? "is-active" : ""} aria-pressed={studyMode === mode} onClick={() => chooseStudyMode(mode)}>{action}</button>)}</div>
       {studyMode === "new" ? <section className="surface"><div className="section-heading"><div><h2>Weekday pattern study</h2><p>Monday–Wednesday declines → Thursday–Friday outcomes</p></div><FileText size={22} aria-hidden="true" /></div>
         <form onSubmit={startWeekday}><fieldset disabled={disabled}><Field label="Price snapshot"><select required value={snapshotId} onChange={event => { handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-source" }); selectSnapshot(event.target.value) }}><option value="">Select a retained source</option>{formSnapshots.map(snapshot => <option key={snapshot.snapshot_id} value={snapshot.snapshot_id} disabled={snapshot.rejected}>{snapshot.symbol} · {snapshot.start} — {snapshot.end_exclusive} · {shortId(snapshot.snapshot_id)}{snapshot.rejected ? " · rejected" : ""}</option>)}</select></Field>
           {!formSnapshots.some(item => !item.rejected) && <p className="notice">No accepted snapshot. <button className="text-button" type="button" onClick={() => onNavigate("sources")}>Capture a source first</button></p>}
@@ -587,6 +583,23 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
       <section className="surface"><div className="section-heading"><div><h2>Research runs</h2></div><Field label="Filter loaded runs"><input type="search" placeholder="Scenario, state or run ID" value={filter} onChange={event => setFilter(event.target.value)} /></Field></div>
         {!workspace?.runs.length ? <Empty title="No research runs yet">Saved studies and reviews appear here.</Empty> : !runs.length ? <div className="empty-state"><h3>No matching loaded runs</h3><p>Change the filter to search the currently loaded records.</p></div> : <div className="table-wrap"><table className="data-table"><thead><tr><th>Research</th><th>Created</th><th>Harness state</th><th>Assessment</th><th><span className="screen-reader-only">Actions</span></th></tr></thead><tbody>{runs.map(run => <tr key={run.run_id} aria-selected={report?.view.run.run_id === run.run_id}><td><strong>{titleFor(run.kind)}</strong><small className="source-id" title={run.run_id}>{shortId(run.run_id)} · {run.policy}</small></td><td><time dateTime={run.created_at}>{run.created_at.replace("T", " ").slice(0, 19)} UTC</time></td><td><span className="status-badge">{label(run.state)}</span></td><td>{run.assessment ? label(run.assessment) : "Not assessed"}</td><td><button className="text-button" onClick={() => onDiscuss(runEvidence(run.run_id, titleFor(run.kind)))}>Discuss</button><button className="text-button" disabled={disabled} onClick={() => void inspect(run.run_id)} aria-label={`Inspect run ${run.run_id}`}>Inspect <ArrowRight size={14} aria-hidden="true" /></button></td></tr>)}</tbody></table></div>}
       </section>
+      {report && <RunInspector report={report} reference={inspector} followupDisabled={disabled} onFollowup={origin => {
+        if (busy.current) return
+        handoffBinding.current = null
+        fxStockAttempt.current = null
+        setFollowup(structuredClone(origin))
+        setFxStock({ ...initialFxStockDraft, minimumPairs: "" })
+        setStudyMode("fx-stock")
+        setFormError("")
+        onNavigate("study")
+      }} onDiscuss={() => onDiscuss(runEvidence(report.view.run.run_id, "Research run"))} onClosed={closed => {
+        const id = closed.view.run.run_id
+        setReport(current => current?.view.run.run_id === id ? closed : current)
+        setWorkspace(current => current && {
+          ...current, runs: current.runs.map(run => run.run_id === id ? { ...run, state: closed.view.run.state } : run),
+        })
+      }} />}
+
       <section className="surface"><div className="section-heading"><h2>Study operations</h2><span className="chat-status">Dispatch records may need reconciliation after restart.</span></div>
         {pendingRegistrations.map(submission => <div className="notice is-warning" key={submission.submission_id}><span>Registration acknowledgement unavailable · submission {submission.submission_id}</span><button className="text-button" disabled={disabled} onClick={() => void originateStudy(submission.kind, submission.request, { current: submission.submission_id })}>Recover submission</button></div>)}
         {!operations.length ? <p>No operations loaded.</p> : <div className="table-wrap"><table className="data-table"><thead><tr><th>Operation / source</th><th>Saved inputs</th><th>Outcome</th><th>Recovery</th></tr></thead><tbody>{operations.map(view => {
@@ -604,22 +617,6 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
         <div className="form-actions"><button className="secondary-button" disabled={disabled || operationOffset === 0} onClick={() => void perform("workspace", async () => { await loadOperations(Math.max(0, operationOffset - 20)) })}>Previous</button><button className="secondary-button" disabled={disabled || nextOperationOffset === null} onClick={() => void perform("workspace", async () => { if (nextOperationOffset !== null) await loadOperations(nextOperationOffset) })}>Next</button></div>
       </section>
 
-      {report && <RunInspector report={report} reference={inspector} followupDisabled={disabled} onFollowup={origin => {
-        if (busy.current) return
-        handoffBinding.current = null
-        fxStockAttempt.current = null
-        setFollowup(structuredClone(origin))
-        setFxStock({ ...initialFxStockDraft, minimumPairs: "" })
-        setStudyMode("fx-stock")
-        setFormError("")
-        onNavigate("study")
-      }} onDiscuss={() => onDiscuss(runEvidence(report.view.run.run_id, "Research run"))} onClosed={closed => {
-        const id = closed.view.run.run_id
-        setReport(current => current?.view.run.run_id === id ? closed : current)
-        setWorkspace(current => current && {
-          ...current, runs: current.runs.map(run => run.run_id === id ? { ...run, state: closed.view.run.state } : run),
-        })
-      }} />}
     </>}
 
     {page === "workspace" && <>

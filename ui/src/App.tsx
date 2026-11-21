@@ -10,7 +10,8 @@ import { snapshotEvidence } from "@/lib/research-handoff"
 import type { AssetRange, Snapshot, WorkspacePage } from "@/lib/desktop"
 import type { AssetAction, SelectedEvidence, StudyHandoff, StudyResult } from "@/lib/research-workspace"
 
-type Page = "portfolio" | "markets" | "chat" | WorkspacePage
+import { PageGuide } from "@/components/page-guide"
+import type { Page } from "@/lib/page-guide"
 const navigation = [
   { id: "markets", label: "Markets", icon: ChartNoAxesCombined },
   { id: "portfolio", label: "Portfolio", icon: BriefcaseBusiness },
@@ -38,6 +39,7 @@ function App() {
   useEffect(() => { content.current?.scrollTo({ top: 0 }) }, [page])
   useEffect(() => {
     const closeMenu = (event: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return
       if ((event.metaKey || event.ctrlKey) && !event.altKey) {
         if (event.key === ".") {
           event.preventDefault()
@@ -106,6 +108,7 @@ function App() {
         <button ref={menuToggle} type="button" className="research-menu-toggle" onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="workspace-sidebar" aria-label={menuOpen ? "Close navigation" : "Open navigation"}>{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
         {!sidebarOpen && <button type="button" className="sidebar-toggle" aria-label="Open main menu" title="Open main menu" aria-expanded={false} aria-controls="workspace-sidebar" onClick={() => setSidebarOpen(true)}><PanelLeftOpen size={17} aria-hidden="true" /></button>}
         <div className="research-breadcrumb"><strong>{active.label}</strong></div>
+        <PageGuide key={page} page={page} label={active.label} />
 
       </header>
       <main id="research-content" ref={content} tabIndex={-1} className="research-content">

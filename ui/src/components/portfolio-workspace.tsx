@@ -73,8 +73,8 @@ export function PortfolioWorkspace({ active }: { active: boolean }) {
     } catch (failure) { setError(desktopError(failure)) }
     finally { setBusy(false) }
   }
-  return <section className="portfolio-workspace" aria-labelledby="portfolio-title">
-    <header className="portfolio-heading"><div><h1 id="portfolio-title">Holdings</h1><p>Record shares and value them against saved prices.</p></div>
+  return <section className="workspace-page portfolio-workspace" aria-labelledby="portfolio-title">
+    <header className="workspace-heading"><div><h1 id="portfolio-title">Holdings</h1><p>Record shares and value them against saved prices.</p></div>
       {ready && holdings.length > 0 && !adding && <button type="button" className="action-button" onClick={() => setAdding(true)}><Plus size={15} />Add holding</button>}</header>
     {notice && <p role="status">{notice}</p>}
     {error && <div role="alert" className="market-error">{error} <button type="button" className="text-button" disabled={busy} onClick={() => { setError(""); void refresh().catch(failure => setError(desktopError(failure))) }}>Reload holdings</button></div>}

@@ -24,6 +24,8 @@ Validate dates and costs before submission while Python remains authoritative. B
 
 Use semantic tables, visible keyboard focus, labelled inputs and announced errors/status. Long identifiers wrap or expose their complete value. Navigation and tables remain usable at narrow widths. Reports render in an empty-sandbox iframe. No financial calculations execute in the UI.
 
+The shared toolbar opens an offline Turkish guide for the active page. Keep visible control names in the guide so readers can find the corresponding action. Study creation and history share the study glossary. The modal preserves the underlying form and returns focus to its trigger when dismissed.
+
 ## Capability language
 
 Retained scenario review verifies an existing calculation. Strict and descriptive modes remain distinct. Show quality diagnostics, missing source-time evidence and unavailable historical eligibility. History shows committed evidence, verified local interpretation and device-authenticated review and closure for runs with a registered evidence policy (FX-stock, weekday, technical, disclosure reaction and catch-up). Local chat uses an explicitly selected model and labels unverified text separately from research evidence.

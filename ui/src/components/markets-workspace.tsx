@@ -169,8 +169,8 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
     }
   }
 
-  return <div className="finance-workspace">
-    <header className="finance-heading"><h1>Market overview</h1>
+  return <div className="workspace-page finance-workspace">
+    <header className="workspace-heading"><h1>Market overview</h1>
       {assets.length > 0 && <label className="market-search">
         <Search size={15} aria-hidden="true" />
         <span className="screen-reader-only">Search ticker or sector</span>
@@ -409,11 +409,11 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
         <label className="market-overlay"><input type="checkbox" checked={bands} onChange={event => setBands(event.target.checked)} />Bollinger bands</label>
       </div>
       {dirty && <p role="status" className="market-muted">Apply the selected range and sources to update the chart.</p>}
+      <AssetHistoryView key={`${history.snapshot.snapshot_id}:${history.comparison?.snapshot_id ?? ""}:${history.start}:${history.as_of}`} history={history} bands={bands} />
       <div className="market-research-actions">
         <button type="button" className="secondary-button" onClick={() => onDiscuss(history.snapshot)} disabled={dirty}><MessageSquare size={14} aria-hidden="true" />Discuss source</button>
         <button type="button" className="action-button" onClick={() => onStudy(history.snapshot, { start: history.start, as_of: history.as_of })} disabled={!canStudy}><FlaskConical size={14} aria-hidden="true" />New study</button>
       </div>
-      <AssetHistoryView key={`${history.snapshot.snapshot_id}:${history.comparison?.snapshot_id ?? ""}:${history.start}:${history.as_of}`} history={history} bands={bands} />
       <form className="market-question" onSubmit={event => {
         event.preventDefault()
         if (dirty || !question.trim()) return

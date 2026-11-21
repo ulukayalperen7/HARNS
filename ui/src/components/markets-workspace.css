@@ -42,7 +42,7 @@
 .market-instrument-select span { color: var(--muted-foreground); font-size: 11px; overflow-wrap: anywhere; }
 .market-instrument-select small { display: block; margin-top: 1px; color: var(--primary); font-size: 10px; }
 .market-instrument-select:hover, .market-watch:hover { background: var(--muted); }
-.market-instrument-select[aria-pressed="true"] { background: var(--selected); box-shadow: inset 2px 0 var(--primary); }
+.market-instrument-select[aria-pressed="true"] { background: var(--selected);  }
 .market-instruments button:focus-visible { outline-offset: -3px; }
 .market-instrument-select[aria-pressed="true"] strong { color: var(--primary); }
 .market-watch { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 6px; color: var(--muted-foreground); }
@@ -89,8 +89,8 @@
 .market-overlay input { accent-color: var(--primary); }
 .market-metadata { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin: 8px 0; }
 .market-metadata > div { min-width: 0; }
-.market-metadata dt { color: var(--muted-foreground); font-size: 10px; }
-.market-metadata dd { display: grid; gap: 1px; margin: 2px 0 0; overflow-wrap: anywhere; font-size: 11px; }
+.market-metadata dt { color: var(--muted-foreground); font-size: 12px; }
+.market-metadata dd { display: grid; gap: 1px; margin: 4px 0 0; overflow-wrap: anywhere; font-size: 13px; }
 .market-metadata dd strong { font: 680 clamp(19px, 3vw, 24px)/1.2 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: -.025em; }
 .market-metadata time { color: var(--muted-foreground); font: 10px var(--font-mono); }
 .market-quality { width: fit-content; margin: 10px 0; color: var(--warning); font-size: 11px; }
@@ -154,10 +154,8 @@
 .market-chart-options > summary { cursor: pointer; color: var(--muted-foreground); font-size: 12px; }
 .market-chart-options[open] > summary { margin-bottom: 10px; }
 
-.finance-workspace { max-width: 1500px; margin: auto; padding: 16px clamp(14px,2vw,32px) 24px; }
-.finance-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-.finance-heading h1 { font-size: 19px; letter-spacing: -.025em; font-weight: 600; }
-.finance-heading .market-search { width: min(330px,100%); margin: 0; }
+.finance-workspace { max-width: 1500px; }
+.workspace-heading .market-search { width: min(330px,100%); margin: 0; }
 .finance-workspace > .market-directory-filters { margin: 13px 0 16px; gap: 14px; border-bottom: 1px solid var(--border); }
 .finance-workspace > .market-directory-filters button { border-radius: 0; padding: 9px 2px; border-bottom: 2px solid transparent; }
 .finance-workspace > .market-directory-filters button[aria-pressed="true"] { background: transparent; border-bottom-color: var(--foreground); }
