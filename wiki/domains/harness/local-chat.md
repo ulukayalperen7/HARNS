@@ -160,3 +160,17 @@ desktop download. See the official [MLX-LM project](https://github.com/ml-explor
 and [model repository](https://huggingface.co/mlx-community/Qwen3.5-4B-4bit) for runtime
 and model details. Model adaptation/evaluation remains governed by
 [model training](model-training-and-evaluation.md).
+
+### Empty-profile macOS installation check
+
+On 21 November 2026 the managed installer started in an empty temporary profile
+on the existing macOS 27.2 arm64 development machine. It downloaded the pinned
+Python distribution, 38 runtime wheels, license and model assets over HTTPS:
+3,168,004,961 bytes in total. Installation and independent verification of all
+11 model/license asset digests took 383.4 seconds. The published profile passed
+the readiness check and the MLX-LM 0.32.2 server CLI help check with networking
+denied. A second installer call reused the verified profile with zero download
+events. The temporary profile was removed after verification. The private receipt
+is `t16/macos/profile-install.json`. This exercise covers fresh profile installation
+and runtime availability on the existing host. [Native inference and release acceptance](../../project/course/desktop-acceptance.md)
+tracks the separate generation and packaging checks.
