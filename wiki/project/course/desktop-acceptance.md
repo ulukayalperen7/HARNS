@@ -13,8 +13,10 @@ The runner takes a SQLite backup, copies the artifacts, restores both to a secon
 directory, checks database integrity and foreign keys and verifies the SHA-256
 of every restored artifact against its content-addressed name. On macOS the course
 calibration workspace restored 60 snapshots, 498 research runs and 2,493 artifacts.
-All five retained model attempts reopened. Models and external client credentials
-have separate installation requirements.
+All five retained model attempts reopened. An [empty-profile installation](../../domains/harness/local-chat.md#empty-profile-macos-installation-check)
+downloaded and verified the pinned Python runtime, wheels and model assets on the
+existing Mac in 383.41 seconds. The second invocation required no downloads.
+The restored research database and the model installation were tested separately.
 
 ## Same-prompt offline comparison
 
@@ -59,6 +61,29 @@ group, disclosure peer order and research dates. All five variant reports matche
 their reopened copies. The 8 May 2026 disclosure cutoff excluded three outcomes
 from a later filing and two incomplete horizons. All five excluded observations
 retained null returns and benchmark differences.
+
+## Native base and course adapter
+
+Each arm used an independent copy of the same five native form runs. History
+committed each evidence bundle and generated a new interpretation through the
+selected local worker. Every pair matched on run identity, evidence reference
+and request bytes after removing model provenance. The native result panel and
+reopened attempt bind the model, evidence and result to that run.
+
+| Current desktop question | Base | Course adapter |
+|---|---|---|
+| Lower-band positive closes | Rejected, endpoint versus window | Verified |
+| Largest retail lag | Verified | Verified |
+| Weekday holdout pattern | Verified | Rejected, holdout pattern |
+| Quarterly disclosure reaction | Rejected, majority relative to benchmark | Rejected, majority relative to benchmark |
+| FX/stock correlation direction | Verified | Verified |
+
+Both models passed three of five. The ticker-format example in the current
+catch-up prompt is present in both arms. This was a seen-case rehearsal with
+a changed prompt and generated run identities. It does not measure unseen
+accuracy or isolate the effect of that prompt edit. Base is the default study
+model. Select the adapter explicitly for comparison. The [native runner](../../../experiments/t16/forms.md)
+records rejected attempts as well as verified interpretations.
 
 ## Output challenges
 

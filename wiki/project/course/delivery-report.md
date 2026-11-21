@@ -76,7 +76,11 @@ A separate offline macOS MLX comparison replayed five retained production
 interpretation requests with their original prompt bytes. Base and tuned each
 passed 2/5. Both passed FX. Tuning gained the technical case and lost the weekday
 case. Neither passed catch-up or disclosure. These five interpretations measure a
-different task and sample from the CUDA held-out comparison.
+different task and sample from the CUDA held-out comparison. In the native app
+with the current prompts and five new study runs, both models passed 3/5. Both
+passed the catch-up and FX questions. The base also passed weekday, and the
+adapter also passed technical. Both disclosure interpretations were rejected.
+[Native paired results](desktop-acceptance.md#native-base-and-course-adapter)
 [Model, data, checkpoint and training commands](../../domains/harness/model-training-and-evaluation.md#reproduce-the-kaggle-qlora-pilot)
 
 ## Reproduce and inspect

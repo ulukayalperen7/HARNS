@@ -282,10 +282,11 @@ reconnection after a lost response. Each retry resolved to one original run.
 
 ### T16 — Five-question acceptance and installable course release
 
-- [ ] Run all five [instructor contracts](course/question-contracts.md) through the app with actual pinned inputs, first scripted then base/tuned model; keep strict and descriptive outcomes distinct.
-- [ ] Vary stocks/sectors/dates and question ordering; verify cutoff, incomplete horizons, source citations, no unsupported numbers/advice and reproducibility.
-- [ ] Prepare required four-scenario reports, model/strategy/harness comparisons, reproducibility instructions, limitations and live offline demonstration.
-- [ ] Verify clean-machine model setup, backup/restore and the final macOS DMG. Finish Developer ID signing and notarization.
+- [x] Run all five [instructor contracts](course/question-contracts.md) through the app with actual pinned inputs, first scripted then base/tuned model; keep strict and descriptive outcomes distinct.
+- [x] Vary stocks/sectors/dates and question ordering; verify cutoff, incomplete horizons, source citations, no unsupported numbers/advice and reproducibility.
+- [x] Prepare four scenario reports, separate model/strategy/harness comparisons, reproduction instructions and limitations. Exercise the native offline model demonstration. See the [technical report](course/delivery-report.md).
+- [x] Verify real model download into an empty macOS profile, research backup/restore, DMG integrity and mounted startup on an empty workspace.
+- [ ] Exercise macOS setup on a clean machine and finish Developer ID Application signing and notarization.
 - [ ] Install the packaged desktop app on a clean Windows machine, load the base model and trained adapter locally, and complete the five study questions offline. Record the Windows version, hardware, runtime and results.
 
 **Partial evidence:** On an isolated copy of the retained workspace, the desktop
