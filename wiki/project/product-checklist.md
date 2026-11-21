@@ -61,7 +61,7 @@ Use the [wiki index](../README.md) for owning contracts.
 
 **Acceptance evidence:** Native verification exercised a selected source through the form, saved study, retained report and chat follow-up.
 
-**Limits:** Base-model text remains unverified and can hallucinate issuer names. These descriptive studies do not establish historical source eligibility. Forms and per-message study settings supply explicit financial inputs. Model training and signed/notarized distribution remain open.
+**Limits:** Base-model text remains unverified and can hallucinate issuer names. These descriptive studies do not establish historical source eligibility. Forms and per-message study settings supply explicit financial inputs. The course adapter has completed training. Developer ID signing and notarization remain open.
 
 ## Packet 2 — Let chat originate controlled research
 
@@ -91,7 +91,7 @@ Use the [wiki index](../README.md) for owning contracts.
 
 **Acceptance evidence:** Native local-model verification exercised scoped weekday and technical actions, a strict quality block and retained results after Stop.
 
-**Limits:** This is one user-configured action per message; missing financial settings are not inferred from prose. Local model text remains unverified: native testing observed issuer-name hallucination and a long reply could fail its token budget after the study was safely retained. Verified explanations, fine-tuning and signed/notarized delivery remain open.
+**Limits:** This is one user-configured action per message; missing financial settings are not inferred from prose. Local model text remains unverified: native testing observed issuer-name hallucination and a long reply could fail its token budget after the study was safely retained. In the five paired native studies, the controller accepted three interpretations from each model. See the [course delivery report](course/delivery-report.md).
 
 ### T06 — Retrieve the exact evidence needed for an answer
 
