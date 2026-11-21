@@ -8,6 +8,8 @@ answer before publication. The declared research cohort has 30 stocks. Each
 report identifies the smaller set of instruments and dates it actually used.
 [Question definitions](question-contracts.md) · [Data dictionary](../../domains/market-data/data-dictionary.md)
 
+The [independent review against the assignment brief](brief-review.md) maps all 13 final deliverables to the available evidence and remaining gaps.
+
 ## Four scenario reports
 
 The private `t16/reports/descriptive/README.md` and `t16/reports/strict/README.md`

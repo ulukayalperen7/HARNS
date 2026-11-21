@@ -9,6 +9,7 @@ evidence needed for the offline CSE-481 delivery.
 
 | Page | Owns |
 | --- | --- |
+| [Assignment brief review](brief-review.md) | Section 36 deliverables, verified evidence and remaining gaps |
 | [Cohort and index](cohort-and-index.md) | Fixed BIST research universe, sector map and benchmark requirements |
 | [Data readiness](data-readiness.md) | Executed cohort coverage checks and remaining source gaps |
 | [Instructor questions](question-contracts.md) | Parameters, measurement definitions and acceptance boundaries for the five questions |
