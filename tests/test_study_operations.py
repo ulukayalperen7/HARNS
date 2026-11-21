@@ -1,6 +1,7 @@
 """Durable command recovery across publication and acknowledgement boundaries."""
 
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
 from datetime import UTC, date, datetime
@@ -310,7 +311,7 @@ def test_actual_sqlite_reopen_preserves_registration_and_completion(
             assert ref == original.configuration
             return read(ref)
 
-        read = artifacts.read
+        read: Callable[[ArtifactRef], bytes] = artifacts.read
         patch.setattr(artifacts, "read", read_envelope)
         listed = final.list_page(0, 50)["operations"]
     assert listed == [{**retained, "metadata_only": True}]

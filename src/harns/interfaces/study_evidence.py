@@ -1,10 +1,15 @@
 """Compose verified study evidence operations in the local CLI workspace."""
 
+import sys
 from argparse import Namespace
+from collections.abc import Callable
+from functools import partial
 from json import dumps
+from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
+from harns.application import windows_study_runtime as windows
 from harns.application.local_runtime import interpretation_model_profile, run_interpretation_model
 from harns.application.snapshots import ArtifactStore
 from harns.application.study_evidence import (
@@ -20,6 +25,42 @@ from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_research import SQLiteResearchStore
 from harns.storage.sqlite_study_evidence import SQLiteStudyEvidence
 from harns.storage.sqlite_study_interpretations import SQLiteStudyInterpretations
+
+
+def local_study_interpretation(
+    evidence: StudyEvidence,
+    artifacts: ArtifactStore,
+    database: Path,
+    *,
+    runtime: Path | None = None,
+    adapter: Path | None = None,
+    mlx_generate: Callable[..., bytes] = run_interpretation_model,
+) -> StudyInterpretation:
+    adapted = adapter is not None
+    if sys.platform == "win32":
+        profile = windows.interpretation_model_profile(adapted=adapted)
+        root = runtime if runtime is not None else database.parent / "runtime" / "windows-study"
+        generate: Callable[[bytes], bytes] = partial(
+            windows.run_interpretation_model, runtime=root, adapter=adapter
+        )
+    else:
+        if runtime is not None:
+            raise ValueError("An explicit study runtime directory requires Windows x64.")
+        profile = interpretation_model_profile(adapted=adapted)
+        generate = mlx_generate if adapter is None else partial(mlx_generate, adapter=adapter)
+    profiles = tuple(
+        make_profile(adapted=use_adapter)
+        for make_profile in (interpretation_model_profile, windows.interpretation_model_profile)
+        for use_adapter in (False, True)
+    )
+    return StudyInterpretation(
+        evidence,
+        artifacts,
+        SQLiteStudyInterpretations(database),
+        profile,
+        generate,
+        replay_profiles=profiles,
+    )
 
 
 def run_evidence(
@@ -41,13 +82,7 @@ def run_evidence(
     elif arguments.command == "inspect-study-evidence":
         result = service.get(arguments.run_id)
     elif arguments.command in {"interpret-study-evidence", "inspect-study-interpretation"}:
-        interpretation = StudyInterpretation(
-            service,
-            artifacts,
-            SQLiteStudyInterpretations(research.path),
-            interpretation_model_profile(),
-            run_interpretation_model,
-        )
+        interpretation = local_study_interpretation(service, artifacts, research.path)
         if arguments.command == "interpret-study-evidence":
             research.migrate()
             result = interpretation.start(arguments.run_id, arguments.attempt_id or uuid4())

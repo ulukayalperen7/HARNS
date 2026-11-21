@@ -93,6 +93,8 @@ export function RetainedStudyInterpretation({ runId, bundleId, closingReviewId, 
         <div><dt>Attempt</dt><dd className="source-id">{entry.attempt_id}</dd></div>
         <div><dt>Started</dt><dd><time dateTime={entry.created_at}>{entry.created_at}</time></dd></div>
         <div><dt>Model</dt><dd className="source-id">{entry.model.model_id}</dd></div>
+        <div><dt>Study model</dt><dd>{entry.model.adapter_sha256 ? "Course adapter" : "Base"}</dd></div>
+        {entry.model.adapter_sha256 && <div><dt>Adapter SHA-256</dt><dd className="source-id">{entry.model.adapter_sha256}</dd></div>}
         <div><dt>Revision</dt><dd className="source-id">{entry.model.revision}</dd></div>
         <div><dt>Request SHA-256</dt><dd className="source-id">{entry.request.digest}</dd></div>
         {entry.state === "verified" && entry.interpretation.verification.claims && <div><dt>Checked evidence</dt><dd>

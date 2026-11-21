@@ -86,6 +86,8 @@ test("interpretation conclusion renders every policy field except summary and ve
   type Verified = Extract<StoredStudyInterpretation, { state: "verified" }>["interpretation"]
   const weekday: Verified = { holdout_pattern: "not_observed", summary: "No completed holdout week matched.", verification: { bundle_id: "bundle" } }
   assert.deepEqual(interpretationConclusion(weekday), [["Holdout pattern", "Not observed"]])
+  const technical: Verified = { endpoint_vs_window: "within_window_more", summary: "More within-window gains.", verification: { bundle_id: "bundle" } }
+  assert.deepEqual(interpretationConclusion(technical), [["Positive closes across completed horizons", "At least one horizon had more within-window gains than endpoint gains"]])
   const fx: Verified = { direction: "negative", summary: "Negative.", verification: { bundle_id: "bundle", claims: [fxRow], caveat_ids: [] } }
   assert.deepEqual(interpretationConclusion(fx), [["Direction", "Negative"]])
 })

@@ -259,6 +259,17 @@ def _catchup_check(answer: dict[str, Any], bundle: dict[str, Any]) -> Outcome:
     )
 
 
+_CATCHUP_PROMPT = (
+    "Interpret only this descriptive catch-up evidence. Return a single JSON object "
+    "with exactly three fields: largest_lag_symbol, measurements, caveats. Copy the "
+    "measurements object and the integer caveat index array exactly. Keep counts as "
+    "numbers and gap strings in double quotes, copying every digit and sign. From the "
+    "keys ending in :gap, use the symbol between the period and :gap for the most "
+    "negative gap. For equal gaps use the alphabetically first symbol. Set "
+    "largest_lag_symbol to null if no gap is negative or no gap was measured. "
+    "Do not add other text, claims, classification, or advice."
+)
+
 INTERPRETATION_POLICIES = {
     fx_evidence.POLICY_ID: InterpretationPolicy(
         "fx-study-direction/1",
@@ -322,19 +333,11 @@ INTERPRETATION_POLICIES = {
         _disclosure_check,
     ),
     catchup_evidence.POLICY_ID: InterpretationPolicy(
-        "catchup-study-largest-lag/1",
+        "catchup-study-largest-lag/2",
         "catchup-study-interpretation/1",
         {"temperature": 0, "max_tokens": 2048, "enable_thinking": False},
-        (
-            "Interpret only this descriptive catch-up evidence. Return a single JSON object "
-            "with exactly three fields: largest_lag_symbol, measurements, caveats. Copy the "
-            "measurements object and the integer caveat index array exactly. Keep counts as "
-            "numbers and gap strings in double quotes, copying every digit and sign. From the "
-            "keys ending in :gap, use the symbol between the period and :gap for the most "
-            "negative gap. For equal gaps use the alphabetically first symbol. Set "
-            "largest_lag_symbol to null if no gap is negative or no gap was measured. "
-            "Do not add other text, claims, classification, or advice."
-        ),
+        _CATCHUP_PROMPT + " For a key such as full_sample:XYZ.IS:gap, return only XYZ.IS "
+        "as the symbol. Preserve its spelling and any exchange suffix.",
         "largest_lag_symbol",
         _catchup_approved,
         _catchup_check,
@@ -377,11 +380,27 @@ class InterpretationRepository(Protocol):
     def latest(self, run_id: UUID) -> InterpretationAttempt | None: ...
 
 
-def _request(bundle: dict[str, Any], profile: dict[str, str], evidence: object) -> bytes:
+def _request(
+    bundle: dict[str, Any],
+    profile: dict[str, str],
+    evidence: object,
+    *,
+    prompt_version: str | None = None,
+) -> bytes:
     policy = _policy(bundle)
+    system_prompt = policy.system_prompt
+    if prompt_version is None:
+        prompt_version = policy.prompt_version
+    elif prompt_version != policy.prompt_version:
+        if (
+            bundle["policy_id"] != catchup_evidence.POLICY_ID
+            or prompt_version != "catchup-study-largest-lag/1"
+        ):
+            raise ValueError("Unknown retained interpretation prompt version.")
+        system_prompt = _CATCHUP_PROMPT
     payload = canonical_json(
         {
-            "prompt_version": policy.prompt_version,
+            "prompt_version": prompt_version,
             "schema_version": policy.schema_version,
             "run_id": bundle["run_id"],
             "bundle_id": bundle["bundle_id"],
@@ -389,7 +408,7 @@ def _request(bundle: dict[str, Any], profile: dict[str, str], evidence: object) 
             "model": profile,
             "settings": policy.settings,
             "messages": [
-                {"role": "system", "content": policy.system_prompt},
+                {"role": "system", "content": system_prompt},
                 {"role": "user", "content": canonical_json(policy.approved(bundle)).decode()},
             ],
         }
@@ -424,12 +443,15 @@ class StudyInterpretation:
         repository: InterpretationRepository,
         profile: dict[str, str],
         generate: Callable[[bytes], bytes],
+        *,
+        replay_profiles: tuple[dict[str, str], ...] = (),
     ) -> None:
         self.evidence = evidence
         self.artifacts = artifacts
         self.repository = repository
         self.profile = profile
         self.generate = generate
+        self.replay_profiles = (profile, *replay_profiles)
 
     def _evidence(self, run_id: UUID) -> dict[str, Any]:
         saved = self.evidence.get(run_id)
@@ -506,15 +528,25 @@ class StudyInterpretation:
         return self.artifacts.read(ref)
 
     def _view(self, attempt: InterpretationAttempt, saved: dict[str, Any]) -> dict[str, Any]:
-        request = _request(saved["bundle"], self.profile, saved["binding"]["evidence"])
-        if self._read(attempt.request, _MAX_REQUEST_BYTES) != request:
+        stored = self._read(attempt.request, _MAX_REQUEST_BYTES)
+        header = read_json(stored)
+        if not isinstance(header, dict) or not isinstance(header.get("prompt_version"), str):
+            raise ValueError("Retained interpretation prompt version is missing.")
+        profile = next((p for p in self.replay_profiles if header.get("model") == p), None)
+        if profile is None:
+            raise ValueError("Retained interpretation model differs from the registered profiles.")
+        version = header["prompt_version"]
+        request = _request(
+            saved["bundle"], profile, saved["binding"]["evidence"], prompt_version=version
+        )
+        if stored != request:
             raise ValueError("Retained interpretation input differs from its registered evidence.")
         view = {
             "attempt_id": str(attempt.attempt_id),
             "run_id": str(attempt.run_id),
             "created_at": attempt.created_at,
-            "model": self.profile,
-            "prompt_version": _policy(saved["bundle"]).prompt_version,
+            "model": profile,
+            "prompt_version": version,
             "schema_version": _policy(saved["bundle"]).schema_version,
             "request": asdict(attempt.request),
             "result": asdict(attempt.result) if attempt.result else None,

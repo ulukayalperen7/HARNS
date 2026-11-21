@@ -111,6 +111,14 @@ export function sourceReferenceEntries(refs: StudyEvidenceRow["source_refs"]): [
 type VerifiedInterpretation = Extract<StoredStudyInterpretation, { state: "verified" }>["interpretation"]
 
 export function interpretationConclusion(interpretation: VerifiedInterpretation): [string, string][] {
+  if (typeof interpretation.endpoint_vs_window === "string") {
+    const labels: Record<string, string> = {
+      within_window_more: "At least one horizon had more within-window gains than endpoint gains",
+      equal: "Equal counts of within-window and endpoint gains",
+      unavailable: "No completed windows",
+    }
+    return [["Positive closes across completed horizons", labels[interpretation.endpoint_vs_window] ?? readableId(interpretation.endpoint_vs_window)]]
+  }
   return Object.entries(interpretation).filter(([key]) => key !== "summary" && key !== "verification")
     .map(([key, value]) => [readableId(key), typeof value === "string" ? readableId(value) : JSON.stringify(value)])
 }

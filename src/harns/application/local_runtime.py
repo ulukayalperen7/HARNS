@@ -38,7 +38,11 @@ _INSTALL_FAILURE = (
 )
 _INTERPRETATION_FAILURE = "The isolated MLX interpretation could not finish."
 MAX_INTERPRETATION_RESPONSE_BYTES = 32768
-_INTERPRETATION_WORKER = """\
+COURSE_ADAPTER_FILES = {
+    "adapters.safetensors": "f2b63e60a8076c9f88950f6533b19fddce78c762e6315ef6b99438958dbda2a2",
+    "adapter_config.json": "12f4dd3eec31bb4771e522ada9ef59fb657137d8b6700d3faced2f045f3ad6f4",
+}
+_INTERPRETATION_TEMPLATE = """\
 import importlib.metadata
 import json
 import sys
@@ -54,7 +58,7 @@ from mlx_lm import load, stream_generate
 from mlx_lm.sample_utils import make_sampler
 
 settings = request["settings"]
-model, tokenizer = load(sys.argv[1])
+model, tokenizer = load(sys.argv[1]ADAPTER_ARGUMENT)
 rendered = tokenizer.apply_chat_template(
     request["messages"], tokenize=False, add_generation_prompt=True,
     enable_thinking=settings["enable_thinking"],
@@ -129,28 +133,65 @@ def _installed(root: Path) -> InstalledModel:
     return InstalledModel(python, model, installed_model_bytes(model, license_required=managed))
 
 
-def interpretation_model_profile() -> dict[str, str]:
-    return {
+def _interpretation_worker(adapted: bool) -> str:
+    argument = ", adapter_path=sys.argv[2]" if adapted else ""
+    return _INTERPRETATION_TEMPLATE.replace("ADAPTER_ARGUMENT", argument)
+
+
+def interpretation_model_profile(*, adapted: bool = False) -> dict[str, str]:
+    profile = {
         "model_id": MODEL_ID,
         "revision": MODEL_REVISION,
         "assets_digest": inference_assets_digest(),
         "runtime": "isolated_mlx",
         "runtime_version": RUNTIME_VERSION,
         "python": "3.13.18",
-        "worker_digest": sha256(_INTERPRETATION_WORKER.encode()).hexdigest(),
+        "worker_digest": sha256(_interpretation_worker(adapted).encode()).hexdigest(),
     }
 
+    if adapted:
+        profile["adapter_sha256"] = COURSE_ADAPTER_FILES["adapters.safetensors"]
+        profile["adapter_config_sha256"] = COURSE_ADAPTER_FILES["adapter_config.json"]
+    return profile
 
-def run_interpretation_model(request: bytes) -> bytes:
+
+def _stage_course_adapter(source: Path, target: Path) -> None:
+    target.mkdir()
+    for name, digest in COURSE_ADAPTER_FILES.items():
+        path = source / name
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 32 * 1024 * 1024:
+            raise LocalModelError("The selected course adapter is missing or invalid.")
+        with path.open("rb") as stream:
+            payload = stream.read(32 * 1024 * 1024 + 1)
+        if sha256(payload).hexdigest() != digest:
+            raise LocalModelError("The selected adapter differs from the verified course weights.")
+        (target / name).write_bytes(payload)
+
+
+def run_interpretation_model(request: bytes, *, adapter: Path | None = None) -> bytes:
     """Generate in a child process using a private copy of the verified model files."""
     try:
         installed = _installed(model_directory())
         with TemporaryDirectory(prefix="harns-interpretation-") as temporary:
             root = Path(temporary)
             model = root / "model"
+            if adapter is not None:
+                _stage_course_adapter(adapter, root / "adapter")
             stage_inference_assets(installed.weights, model)
+            command = [
+                "/usr/bin/sandbox-exec",
+                "-p",
+                "(version 1)(allow default)(deny network*)",
+                str(installed.python),
+                "-IB",
+                "-c",
+                _interpretation_worker(adapter is not None),
+                str(model),
+            ]
+            if adapter is not None:
+                command.append(str(root / "adapter"))
             output = subprocess.run(
-                [str(installed.python), "-IB", "-c", _INTERPRETATION_WORKER, str(model)],
+                command,
                 input=request,
                 cwd=root,
                 stdout=subprocess.PIPE,

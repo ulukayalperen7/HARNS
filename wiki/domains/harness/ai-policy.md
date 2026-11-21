@@ -426,7 +426,9 @@ to eight. The request limit is 16 KiB. The answer copies counts as JSON integers
 gaps as exact strings and the integer indices of all report and measurement
 warnings, deduplicated in report-first order.
 
-Catch-up interpretation (`catchup-study-largest-lag/1`) requires
+Catch-up interpretation (`catchup-study-largest-lag/2`) illustrates extracting the exact
+symbol and exchange suffix from a measurement key. Replay binds the original
+prompt version and bytes of each recorded attempt. The controller requires
 `largest_lag_symbol` to be the symbol with the smallest strictly negative gap,
 breaking ties by symbol order. It is JSON `null` when no negative gap is available.
 
@@ -796,6 +798,8 @@ Duration, call counts, retries and available token/cost metadata support the cou
 ---
 
 ## 28. Course Harness Experiments
+
+The [fixed-base EREGL pilot](harness-comparison.md) records the executed A–E comparison and its limitations.
 
 The full course includes experiments comparing these progressively controlled systems (project specification §30):
 

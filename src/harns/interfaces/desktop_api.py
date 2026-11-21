@@ -47,7 +47,6 @@ from harns.application.local_chat import LocalChat
 from harns.application.local_model_install import LocalModelError
 from harns.application.local_runtime import (
     ManagedLocalModel,
-    interpretation_model_profile,
     run_interpretation_model,
 )
 from harns.application.market_screener import inspect_market_screener, read_screener_bounds
@@ -78,7 +77,6 @@ from harns.application.scenario_sources import read_scenario_source
 from harns.application.snapshots import ArtifactRef, canonical_json, publish_acquisition
 from harns.application.study_errors import StudyModeMismatchError
 from harns.application.study_evidence import ClaimVerificationError, StudyEvidence
-from harns.application.study_interpretation import StudyInterpretation
 from harns.application.study_operations import StudyOperations
 from harns.application.study_review import (
     ReviewAuthenticationError,
@@ -108,6 +106,7 @@ from harns.domain.context import ContextSource
 from harns.domain.course_cohort import CourseCohort, declared_course_members
 from harns.domain.reference import identifier
 from harns.interfaces.desktop_reports import render_scenario_report
+from harns.interfaces.study_evidence import local_study_interpretation
 from harns.interfaces.weekday_report import render_weekday_report
 from harns.storage.artifacts import LocalArtifacts
 from harns.storage.errors import PublicationConflict
@@ -119,7 +118,6 @@ from harns.storage.sqlite_operations import SQLiteOperationStore
 from harns.storage.sqlite_portfolio import ResearchHolding, SQLiteResearchPortfolio
 from harns.storage.sqlite_research import SQLiteResearchStore
 from harns.storage.sqlite_study_evidence import SQLiteStudyEvidence
-from harns.storage.sqlite_study_interpretations import SQLiteStudyInterpretations
 from harns.storage.sqlite_study_reviews import SQLiteStudyReviews
 from harns.storage.sqlite_workspace import (
     ASSET_SNAPSHOT_LIMIT,
@@ -232,6 +230,8 @@ class DesktopAPI:
         workspace: Path,
         *,
         mcp_command: tuple[str, ...] | None = None,
+        study_adapter: Path | None = None,
+        study_runtime: Path | None = None,
         authenticate_review: Callable[[str], str | None] | None = None,
     ) -> None:
         self._workspace = workspace.resolve()
@@ -261,12 +261,13 @@ class DesktopAPI:
             SQLiteStudyEvidence(database),
             lambda run_id: self._verified_view(run_id)[0],
         )
-        self._study_interpretation = StudyInterpretation(
+        self._study_interpretation = local_study_interpretation(
             self._study_evidence,
             self._artifacts,
-            SQLiteStudyInterpretations(database),
-            interpretation_model_profile(),
-            run_interpretation_model,
+            database,
+            runtime=study_runtime,
+            adapter=study_adapter,
+            mlx_generate=run_interpretation_model,
         )
         self._interpretation_lock = Lock()
         self._study_review = StudyReview(

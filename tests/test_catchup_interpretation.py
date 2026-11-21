@@ -5,6 +5,7 @@ from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
 
@@ -72,6 +73,8 @@ def test_catchup_interpretation_review_and_closure(
     assert result["interpretation"]["largest_lag_symbol"] == "MAVI"
     assert result["request"]["size"] <= 16384
     request = (tmp_path / "artifacts" / result["request"]["digest"]).read_bytes()
+    assert json.loads(request)["prompt_version"] == "catchup-study-largest-lag/2"
+    assert "return only XYZ.IS" in json.loads(request)["messages"][0]["content"]
     answer = _valid_reply(request)
     assert len(answer["measurements"]) == 57
     assert answer["measurements"]["full_sample:MAVI:gap"] == "-0.1"
@@ -243,3 +246,52 @@ def test_strict_catchup_run_has_no_evidence_or_interpretation(
     assert api.commit_study_evidence(scope)["error"]["code"] == "invalid_request"
     started = api.start_study_interpretation(scope | {"attempt_id": str(uuid4())})
     assert started["error"]["code"] == "invalid_request"
+
+
+def test_desktop_reopens_both_model_profiles_with_their_own_provenance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api, scope, _ = _catchup_run(tmp_path, monkeypatch, lambda raw: _response(_valid_reply(raw)))
+    assert api.commit_study_evidence(scope)["ok"]
+    base_attempt = scope | {"attempt_id": str(uuid4())}
+    base = api.start_study_interpretation(base_attempt)["data"]
+    adapter = tmp_path / "selected"
+
+    def adapted(raw: bytes, *, adapter: Path) -> bytes:
+        assert adapter == tmp_path / "selected"
+        assert json.loads(raw)["model"]["adapter_sha256"]
+        return _response(_valid_reply(raw))
+
+    monkeypatch.setattr(desktop_api, "run_interpretation_model", adapted)
+    tuned_api = DesktopAPI(tmp_path, study_adapter=adapter)
+    assert tuned_api.get_study_interpretation(scope)["data"] == base
+    tuned = tuned_api.start_study_interpretation(scope | {"attempt_id": str(uuid4())})["data"]
+    assert tuned["state"] == "verified"
+    assert tuned["model"]["worker_digest"] != base["model"]["worker_digest"]
+    assert api.get_study_interpretation(scope)["data"] == tuned
+    assert tuned_api.start_study_interpretation(base_attempt)["data"] == base
+
+
+def test_windows_desktop_selects_offline_cpu_worker_and_replays_on_mac(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import harns.application.windows_study_runtime as windows_runtime
+    from harns.interfaces import study_evidence as composition
+
+    api, scope, _ = _catchup_run(tmp_path, monkeypatch, lambda raw: _response(_valid_reply(raw)))
+    assert api.commit_study_evidence(scope)["ok"]
+    runtime = tmp_path / "cpu"
+    adapter = tmp_path / "peft"
+
+    def generate(raw: bytes, **paths: Path) -> bytes:
+        assert paths == {"runtime": runtime, "adapter": adapter}
+        assert json.loads(raw)["model"]["runtime"] == "windows_transformers_cpu_fp32"
+        return _response(_valid_reply(raw))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(composition, "sys", SimpleNamespace(platform="win32"))
+        patch.setattr(windows_runtime, "run_interpretation_model", generate)
+        windows_api = DesktopAPI(tmp_path, study_runtime=runtime, study_adapter=adapter)
+        result = windows_api.start_study_interpretation(scope | {"attempt_id": str(uuid4())})
+        assert result["ok"] and result["data"]["state"] == "verified"
+    assert api.get_study_interpretation(scope)["data"] == result["data"]
