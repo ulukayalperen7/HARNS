@@ -76,6 +76,7 @@ window.submitStudyForm = async function(kind, request) {
   } else if (kind === "fx-stock") {
     await field("Equity price snapshot", request.snapshot_id)
     await field("Allow descriptive analysis", request.descriptive)
+    await click("Refresh context")
     await field("FX context report", request.macro_context.key)
     if (request.macro_bundle) await field("Macro bundle", request.macro_bundle.key)
     if (request.context_selection) await field("Observed claims", request.context_selection.key)

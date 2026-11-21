@@ -85,6 +85,15 @@ accuracy or isolate the effect of that prompt edit. Base is the default study
 model. Select the adapter explicitly for comparison. The [native runner](../../../experiments/acceptance/forms.md)
 records rejected attempts as well as verified interpretations.
 
+### Classroom rehearsal on 21 November 2026
+
+The production Mac window submitted all five forms in sequence on a fresh copy of
+the calibration workspace. The driver refreshed the retained FX catalog before
+selecting the registered source. A separate desktop API instance reopened all
+five reports with matching rendered bytes and source identities. Each analytical
+assessment was `INCONCLUSIVE`. The receipts are in
+`t16/classroom-Cg56K9/rehearsal/forms.json` in the private workspace.
+
 ## Output challenges
 
 `experiments/acceptance/output_checks.py RESTORED_WORKSPACE NEW_JSON` exercises five

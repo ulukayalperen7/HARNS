@@ -153,7 +153,7 @@ def run_native(source: Path, output: Path, *, variant: bool) -> None:
                 + ").then(() => {window.formResult = 'submitted'},"
                 + "err => {window.formResult = {error:String(err)}})"
             )
-            end = time.monotonic() + 210
+            end = time.monotonic() + 600
             while time.monotonic() < end:
                 progress = window.evaluate_js("window.formResult")
                 if isinstance(progress, dict):
