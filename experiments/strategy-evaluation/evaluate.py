@@ -11,10 +11,16 @@ from typing import Any
 from uuid import UUID
 
 from harns.analytics.arithmetic import financial_arithmetic
+from harns.analytics.market_regimes import (
+    MarketCondition,
+    MarketRegimeConfig,
+    classify_market_conditions,
+)
 from harns.application.performance_verification import load_performance, performance_returns
-from harns.application.price_research import read_snapshot_bars
+from harns.application.price_research import load_price_research, read_snapshot_bars
 from harns.application.scenario_sources import SCENARIO_KINDS, reproduce_scenario_source
 from harns.application.snapshots import canonical_json
+from harns.application.verification import RetainedArtifacts
 from harns.data.bist_calendar import bist_calendar
 from harns.domain.prices import PriceBar
 from harns.storage.artifacts import LocalArtifacts
@@ -204,9 +210,120 @@ def strategy_sensitivity(
     }
 
 
-def evaluate(
-    workspace: Path, run_id: UUID, kind: str, descriptive: bool, cutoff: str | None
+def event_regimes(
+    kind: str, report: dict[str, Any], conditions: dict[date, MarketCondition]
 ) -> dict[str, Any]:
+    split = date.fromisoformat(report["parameters"]["split"])
+    buckets: dict[tuple[str, str, str], list[tuple[bool | None, Decimal | None]]] = defaultdict(
+        list
+    )
+    for event in report["measurements"]["events"]:
+        day = date.fromisoformat(event["detected_on"])
+        period = "in_sample" if day < split else "out_of_sample"
+        condition = conditions.get(day)
+        trend = condition.trend if condition else None
+        volatility = condition.volatility if condition else None
+        labels = ("trend:" + (trend or "unknown"), "volatility:" + (volatility or "unknown"))
+        outcomes = []
+        if kind == "weekday":
+            value = event["gross_return"]
+            outcomes.append(
+                (
+                    "weekday",
+                    event["full_pattern_match"],
+                    Decimal(value) if value is not None else None,
+                )
+            )
+        else:
+            for outcome in event["outcomes"]:
+                value = outcome["directional_return"]
+                if (
+                    period == "in_sample"
+                    and outcome["end_on"]
+                    and date.fromisoformat(outcome["end_on"]) >= split
+                ):
+                    value = None
+                effect = Decimal(value) if value is not None else None
+                outcomes.append(
+                    (
+                        f"{event['family']}:h{outcome['horizon']}",
+                        effect > 0 if effect is not None else None,
+                        effect,
+                    )
+                )
+        for metric, success, effect in outcomes:
+            for label in labels:
+                buckets[period, metric, label].append((success, effect))
+
+    output: dict[str, Any] = {}
+    for (period, metric, label), rows in sorted(buckets.items()):
+        values = [v for _, v in rows if v is not None]
+        completed = sum(success is not None for success, _ in rows)
+        positives = sum(success is True for success, _ in rows)
+        output.setdefault(period, {}).setdefault(metric, {})[label] = {
+            "events": len(rows),
+            "completed": completed,
+            "successes": positives,
+            "success_rate": Decimal(positives) / completed if completed else None,
+            "mean_return": average(values),
+            "median_return": median(values) if values else None,
+        }
+    return output
+
+
+def index_comparison(
+    kind: str,
+    report: dict[str, Any],
+    snapshot_id: UUID,
+    store: LocalArtifacts,
+    repo: SQLiteResearchStore,
+    descriptive: bool,
+) -> dict[str, Any]:
+    calendar = bist_calendar()
+    as_of = date.fromisoformat(report["parameters"]["as_of"])
+    index = load_price_research(
+        snapshot_id,
+        date.fromisoformat(report["parameters"]["start"]),
+        as_of,
+        RetainedArtifacts(store),
+        repo,
+        calendar=calendar,
+        descriptive=descriptive,
+    )
+    if (
+        index.snapshot.symbol != "XU100.IS"
+        or index.source_quality["price_unit"] != "index-points"
+        or any(bar.volume_unit != "provider-index-activity" for bar in index.bars)
+    ):
+        raise ValueError("XU100.IS index snapshot with index units required")
+    config = MarketRegimeConfig(20, Decimal(".05"), Decimal(".30"))
+    groups = None
+    if report["measurements"] is not None and not index.blocked:
+        conditions = classify_market_conditions(
+            {bar.session_date: bar.close for bar in index.bars}, index.sessions, as_of, config
+        )
+        groups = event_regimes(kind, report, {condition.day: condition for condition in conditions})
+    return {
+        "index_snapshot": str(snapshot_id),
+        "index_blocks": index.blocked,
+        "lookback": config.lookback,
+        "trend_band": config.trend_band,
+        "high_volatility": config.high_volatility,
+        "sessions_per_year": config.sessions_per_year,
+        "groups": groups,
+    }
+
+
+def evaluate(
+    workspace: Path,
+    run_id: UUID,
+    kind: str,
+    descriptive: bool,
+    cutoff: str | None,
+    index_snapshot: UUID | None = None,
+) -> dict[str, Any]:
+    if index_snapshot is not None and kind not in ("weekday", "technical-events"):
+        raise ValueError("event regime comparison requires a weekday or technical-events run")
     store = LocalArtifacts(workspace / "artifacts", create=False)
     repo = SQLiteResearchStore(workspace / "harns.sqlite")
     with financial_arithmetic():
@@ -224,13 +341,18 @@ def evaluate(
         source, report = reproduce_scenario_source(
             kind, run_id, as_of, descriptive, store, repo, calendar=bist_calendar()
         )
-        return {
+        result = {
             "source": source.to_dict(),
             "kind": kind,
             "mode": report["mode"],
             "source_blocks": report["blocked_reasons"],
             "sensitivity": scenario_sensitivity(kind, report),
         }
+        if index_snapshot is not None:
+            result["market_regimes"] = index_comparison(
+                kind, report, index_snapshot, store, repo, descriptive
+            )
+        return result
 
 
 if __name__ == "__main__":
@@ -239,10 +361,18 @@ if __name__ == "__main__":
     parser.add_argument("kind", choices=(*SCENARIO_KINDS, "performance"))
     parser.add_argument("run_id", type=UUID)
     parser.add_argument("--cutoff")
+    parser.add_argument("--index-snapshot", type=UUID)
     parser.add_argument("--descriptive", action="store_true")
     args = parser.parse_args()
     print(
         canonical_json(
-            evaluate(args.workspace, args.run_id, args.kind, args.descriptive, args.cutoff)
+            evaluate(
+                args.workspace,
+                args.run_id,
+                args.kind,
+                args.descriptive,
+                args.cutoff,
+                args.index_snapshot,
+            )
         ).decode()
     )

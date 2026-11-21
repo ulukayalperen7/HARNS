@@ -23,8 +23,8 @@ integration remain separate work. No strong financial label follows from an inte
 The [technical event catalogue](../events/technical-events.md#outcomes-and-samples) integrates nominal
 Wilson references, explicit sample split/censoring and a nonoverlapping-window sensitivity
 with counts and mean effects. Neither its full nor reduced sample is certified independent.
-It generates no p-values or significance/stability claims. Other scenario statistics and
-dependence-aware/regime evaluation remain implementation work.
+It generates no p-values or significance/stability claims. The XU100 breakdown below
+keeps separate counts for each observed market condition.
 
 Optional chronological catch-up evaluation reports nominal Wilson references separately
 for positive relative return and full gap closure in each period, using completed selected
@@ -76,3 +76,47 @@ The private run selection and canonical results are retained under
 `t12/evaluation/` in the workspace. Each entry in `selection.json` pins a kind, run UUID,
 mode and cutoff. Results use decimal strings. The [stock-condition
 experiment](market-regimes.md#equity-activity-and-price-direction) uses the same runner.
+
+## Weekday and technical outcomes by XU100 regime
+
+Add `--index-snapshot 3fcdb06d-436e-4c3e-8e86-aa8f9136e038` to the experiment
+command for a weekday or technical-events source. The runner reproduces the study
+and checks the index snapshot against the BIST calendar, price semantics and source
+eligibility. The [market conditions](market-regimes.md) use 20 prior session returns,
+a ±5% trend band and a 30% annualized volatility threshold. The index window ends
+before the event's detection session. Trend and volatility are separate breakdowns
+of the same events. Missing index history has its own bucket. An absent bucket
+means zero selected events.
+
+The output reports selected and complete counts, successes, success rate and
+the mean and median of completed returns within each period. Weekday success requires
+both Thursday and Friday to rise. Its return is the gross Wednesday-to-Friday close
+change. Technical success requires a positive direction-adjusted endpoint at the
+declared horizon. An in-sample technical endpoint crossing the split is incomplete.
+The original study retains its interim-bounce measurement separately.
+
+Both studies were executed for THYAO (airlines) and ASELS (technology/defense)
+through 10 September 2026, with 1 January 2026 as the chronological split.
+Counts below are successes / completed events. The technical rows select the
+fifth-session endpoint following a lower Bollinger touch.
+
+| Study and period | Rising | Falling | Range | Trend unknown | High volatility | Normal volatility | Volatility unknown |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| THYAO weekday, research | 1/5 | 0/3 | 4/9 | 0/1 | — | 5/17 | 0/1 |
+| THYAO weekday, OOS | 0/2 | — | 0/1 | — | — | 0/3 | — |
+| ASELS weekday, research | — | — | 3/4 | — | — | 3/4 | — |
+| ASELS weekday, OOS | 1/2 | — | 0/2 | — | — | 1/4 | — |
+| ASELS technical, research | 2/3 | 7/8 | 11/17 | — | — | 20/28 | — |
+| ASELS technical, OOS | — | 0/1 | 4/5 | — | 2/3 | 2/3 | — |
+| THYAO technical, research | 1/1 | 6/11 | 22/34 | 1/1 | 2/3 | 27/43 | 1/1 |
+| THYAO technical, OOS | — | 3/4 | 4/8 | — | — | 7/12 | — |
+
+Neither weekday stock recorded a selected high-volatility week. ASELS technical
+OOS had only three completed outcomes per volatility group. These samples cannot
+establish performance stability. The strict primary runs withheld all measurements
+under the historical-eligibility gate.
+
+The private `t12/evaluation/` directory contains the four primary and two secondary
+regime outputs. The primary run IDs are in `selection.json`. For the second stock
+in each study, the corresponding `secondary-*-run.json` records the CLI parameters,
+source snapshots and new run IDs from the isolated `regime-workspace`.

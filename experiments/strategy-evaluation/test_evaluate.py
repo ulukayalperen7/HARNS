@@ -5,7 +5,7 @@ from uuid import UUID
 
 from harns.domain.prices import PriceBar
 
-from .evaluate import prior_stock_conditions, scenario_sensitivity
+from .evaluate import event_regimes, prior_stock_conditions, scenario_sensitivity
 
 
 def test_prior_conditions_use_only_completed_sessions_and_preserve_volume_gaps():
@@ -61,3 +61,46 @@ def test_quarter_deletion_retains_empty_sample_and_respects_period():
     }
     assert result["in_sample:full_pattern_rate"]["all"] == {"n": 0, "value": None}
     assert scenario_sensitivity("weekday", {"measurements": None}) is None
+
+
+def test_market_regime_censors_endpoint_across_split_and_keeps_unknown_groups():
+    report = {
+        "parameters": {"split": "2026-01-01"},
+        "measurements": {
+            "events": [
+                {
+                    "detected_on": "2025-12-29",
+                    "family": "support_touch",
+                    "outcomes": [
+                        {"horizon": 1, "directional_return": "0.1", "end_on": "2025-12-30"},
+                        {"horizon": 5, "directional_return": "0.2", "end_on": "2026-01-05"},
+                    ],
+                }
+            ]
+        },
+    }
+    groups = event_regimes("technical-events", report, {})["in_sample"]
+    assert groups["support_touch:h1"]["trend:unknown"]["mean_return"] == Decimal(".1")
+    assert groups["support_touch:h5"]["volatility:unknown"] == {
+        "events": 1,
+        "completed": 0,
+        "successes": 0,
+        "success_rate": None,
+        "mean_return": None,
+        "median_return": None,
+    }
+
+
+def test_weekday_regime_counts_the_full_pattern_and_preserves_incomplete_weeks():
+    report = {
+        "parameters": {"split": "2026-01-01"},
+        "measurements": {
+            "events": [
+                {"detected_on": "2026-01-07", "gross_return": "0.03", "full_pattern_match": False},
+                {"detected_on": "2026-01-14", "gross_return": None, "full_pattern_match": None},
+            ]
+        },
+    }
+    group = event_regimes("weekday", report, {})["out_of_sample"]["weekday"]["trend:unknown"]
+    assert (group["events"], group["completed"], group["successes"]) == (2, 1, 0)
+    assert group["median_return"] == Decimal(".03")
