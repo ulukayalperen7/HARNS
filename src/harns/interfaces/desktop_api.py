@@ -7,6 +7,7 @@ from collections.abc import Callable
 from contextlib import ExitStack, suppress
 from dataclasses import asdict
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
 from threading import Lock
 from typing import Any
@@ -16,6 +17,7 @@ from harns.application.asset_history import (
     AssetHistoryError,
     course_provider_alias,
     inspect_asset_history,
+    value_retained_holding,
 )
 from harns.application.catchup_analysis import inspect_catchup_analysis
 from harns.application.catchup_requests import CatchUpRequest
@@ -45,9 +47,9 @@ from harns.application.local_chat import LocalChat
 from harns.application.local_model_install import LocalModelError
 from harns.application.local_runtime import (
     ManagedLocalModel,
-    interpretation_model_profile,
     run_interpretation_model,
 )
+from harns.application.market_screener import inspect_market_screener, read_screener_bounds
 from harns.application.price_demo import acquire_selected_price
 from harns.application.quarantine import quarantine_snapshot
 from harns.application.research import CompletedRun
@@ -73,8 +75,8 @@ from harns.application.scenario_recipes import (
 )
 from harns.application.scenario_sources import read_scenario_source
 from harns.application.snapshots import ArtifactRef, canonical_json, publish_acquisition
+from harns.application.study_errors import StudyModeMismatchError
 from harns.application.study_evidence import ClaimVerificationError, StudyEvidence
-from harns.application.study_interpretation import StudyInterpretation
 from harns.application.study_operations import StudyOperations
 from harns.application.study_review import (
     ReviewAuthenticationError,
@@ -104,6 +106,7 @@ from harns.domain.context import ContextSource
 from harns.domain.course_cohort import CourseCohort, declared_course_members
 from harns.domain.reference import identifier
 from harns.interfaces.desktop_reports import render_scenario_report
+from harns.interfaces.study_evidence import local_study_interpretation
 from harns.interfaces.weekday_report import render_weekday_report
 from harns.storage.artifacts import LocalArtifacts
 from harns.storage.errors import PublicationConflict
@@ -115,7 +118,6 @@ from harns.storage.sqlite_operations import SQLiteOperationStore
 from harns.storage.sqlite_portfolio import ResearchHolding, SQLiteResearchPortfolio
 from harns.storage.sqlite_research import SQLiteResearchStore
 from harns.storage.sqlite_study_evidence import SQLiteStudyEvidence
-from harns.storage.sqlite_study_interpretations import SQLiteStudyInterpretations
 from harns.storage.sqlite_study_reviews import SQLiteStudyReviews
 from harns.storage.sqlite_workspace import (
     ASSET_SNAPSHOT_LIMIT,
@@ -179,6 +181,8 @@ def _error(error: Exception) -> dict[str, Any]:
         code, message = "review_authentication_required", str(error)
     elif isinstance(error, ReviewHistoryConflict):
         code, message = "review_history_conflict", str(error)
+    elif isinstance(error, StudyModeMismatchError):
+        code, message = "study_mode_mismatch", str(error)
     elif isinstance(error, PublicationConflict) or (
         isinstance(error, ValueError) and "conflict" in str(error)
     ):
@@ -226,6 +230,9 @@ class DesktopAPI:
         workspace: Path,
         *,
         mcp_command: tuple[str, ...] | None = None,
+        mcp_tools: tuple[str, ...] | None = None,
+        study_adapter: Path | None = None,
+        study_runtime: Path | None = None,
         authenticate_review: Callable[[str], str | None] | None = None,
     ) -> None:
         self._workspace = workspace.resolve()
@@ -255,12 +262,13 @@ class DesktopAPI:
             SQLiteStudyEvidence(database),
             lambda run_id: self._verified_view(run_id)[0],
         )
-        self._study_interpretation = StudyInterpretation(
+        self._study_interpretation = local_study_interpretation(
             self._study_evidence,
             self._artifacts,
-            SQLiteStudyInterpretations(database),
-            interpretation_model_profile(),
-            run_interpretation_model,
+            database,
+            runtime=study_runtime,
+            adapter=study_adapter,
+            mlx_generate=run_interpretation_model,
         )
         self._interpretation_lock = Lock()
         self._study_review = StudyReview(
@@ -272,6 +280,7 @@ class DesktopAPI:
         )
         self._review_lock = Lock()
         self._capture_lock = Lock()
+        self._mcp_tools = mcp_tools
         self._mcp_command = mcp_command
         self._model_connected = False
         self._chat = LocalChat(
@@ -324,6 +333,55 @@ class DesktopAPI:
         except Exception as error:
             return _error(error)
 
+    def value_research_holding(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            data = require_fields(
+                payload, {"holding_id", "snapshot_id", "session", "assume_share_basis"}
+            )
+            if data["assume_share_basis"] is not True:
+                raise AssetHistoryError(
+                    "Confirm the holding uses the source's adjusted share basis."
+                )
+            holding_id = str(_uuid(data["holding_id"]))
+            holding = next(
+                (item for item in self._portfolio.holdings() if item.holding_id == holding_id), None
+            )
+            if holding is None:
+                raise KeyError("holding unavailable")
+            session = _date(data["session"])
+            if session < _date(holding.acquired_on):
+                raise AssetHistoryError(
+                    "Choose a session on or after the holding's acquisition date."
+                )
+            snapshot_id = _uuid(data["snapshot_id"])
+            snapshot = self._research.get_snapshot(snapshot_id)
+            if snapshot.snapshot_id != snapshot_id:
+                raise ValueError("portfolio snapshot identity mismatch")
+            bar, value = value_retained_holding(
+                snapshot,
+                holding.symbol,
+                Decimal(holding.quantity),
+                session,
+                self._artifacts,
+                calendar=self._calendar,
+            )
+            return {
+                "ok": True,
+                "data": {
+                    "holding_id": holding_id,
+                    "quantity": holding.quantity,
+                    "snapshot_id": str(snapshot_id),
+                    "session": session.isoformat(),
+                    "close_try": str(bar.close),
+                    "value_try": str(value),
+                    "basis": bar.basis,
+                    "point_in_time_eligible": False,
+                },
+            }
+        except Exception as error:
+            return _error(error)
+
     def get_asset_catalog(self) -> dict[str, Any]:
         try:
             members = declared_course_members()
@@ -343,6 +401,25 @@ class DesktopAPI:
                     "saved_filters": [asdict(item) for item in self._catalog.market_filters()],
                 },
             }
+        except Exception as error:
+            return _error(error)
+
+    def get_market_screener(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            args = require_fields(payload, {"session", "bounds"})
+            session = _date(args["session"])
+            bounds = read_screener_bounds(args["bounds"])
+            aliases = {member.symbol: f"{member.symbol}.IS" for member in declared_course_members()}
+            snapshots = self._catalog.screener_snapshots(tuple(aliases.values()), session)
+            rows = inspect_market_screener(
+                session,
+                bounds,
+                {symbol: snapshots.get(alias) for symbol, alias in aliases.items()},
+                self._artifacts,
+                calendar=self._calendar,
+            )
+            return {"ok": True, "data": {"session": session.isoformat(), "rows": rows}}
         except Exception as error:
             return _error(error)
 
@@ -1724,7 +1801,9 @@ class DesktopAPI:
                 "transport": "stdio",
                 "command": self._mcp_command[0],
                 "args": list(self._mcp_command[1:]),
-                "tools": [
+                "tools": list(self._mcp_tools)
+                if self._mcp_tools is not None
+                else [
                     "get_workspace",
                     "capture_prices",
                     "quarantine_prices",

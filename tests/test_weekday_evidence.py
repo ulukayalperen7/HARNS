@@ -9,7 +9,9 @@ from uuid import UUID, uuid4
 import pytest
 
 from harns.application.snapshots import canonical_json
-from harns.application.weekday_evidence import WeekdayStudyEvidence, build_weekday_evidence
+from harns.application.study_evidence import StudyEvidence
+from harns.application.weekday_analysis import inspect_weekday_analysis
+from harns.application.weekday_evidence import build_weekday_evidence
 from harns.data.bist_calendar import bist_calendar
 from harns.interfaces.cli import main
 from harns.interfaces.desktop_api import DesktopAPI
@@ -20,20 +22,20 @@ from harns.storage.sqlite_study_evidence import SQLiteStudyEvidence
 from tests.test_desktop_api import weekday_payload
 
 
-def setup(
-    tmp_path: Path, descriptive: bool = True
-) -> tuple[WeekdayStudyEvidence, UUID, dict[str, Any]]:
+def setup(tmp_path: Path, descriptive: bool = True) -> tuple[StudyEvidence, UUID, dict[str, Any]]:
     payload = weekday_payload(tmp_path)
     payload["request"]["descriptive"] = descriptive
     api = DesktopAPI(tmp_path)
     view = api.start_weekday(payload)["data"]["view"]
     database = tmp_path / "harns.sqlite"
-    service = WeekdayStudyEvidence(
-        LocalArtifacts(tmp_path / "artifacts"),
+    artifacts, research = LocalArtifacts(tmp_path / "artifacts"), SQLiteResearchStore(database)
+    lifecycle, calendar = SQLiteLifecycleStore(database), bist_calendar()
+    service = StudyEvidence(
+        artifacts,
         SQLiteStudyEvidence(database),
-        SQLiteResearchStore(database),
-        SQLiteLifecycleStore(database),
-        calendar=bist_calendar(),
+        lambda run_id: inspect_weekday_analysis(
+            run_id, artifacts, research, lifecycle, calendar=calendar
+        ),
     )
     return service, UUID(view["run"]["run_id"]), view
 
@@ -98,7 +100,9 @@ def test_blocked_and_uncommitted_runs_cannot_verify(tmp_path: Path) -> None:
     assert service.get(run_id) is None
     with pytest.raises(ValueError, match="completed verified"):
         service.commit(run_id)
-    with pytest.raises(ValueError, match="commit weekday"):
+    with pytest.raises(ValueError, match="Commit study evidence"):
+        service.verify(run_id, {})
+    with pytest.raises(KeyError):
         service.verify(uuid4(), {})
 
 

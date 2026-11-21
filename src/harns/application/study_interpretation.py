@@ -1,4 +1,4 @@
-"""Generate and replay bounded interpretations of committed FX-study evidence."""
+"""Generate and replay bounded interpretations of committed study evidence."""
 
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
@@ -6,7 +6,13 @@ from decimal import Decimal
 from typing import Any, Protocol
 from uuid import UUID
 
-from harns.application.evidence_verification import verify_fx_claims
+from harns.application import (
+    catchup_evidence,
+    disclosure_evidence,
+    technical_evidence,
+    weekday_evidence,
+)
+from harns.application import evidence_verification as fx_evidence
 from harns.application.local_model_install import LocalModelError
 from harns.application.local_runtime import MAX_INTERPRETATION_RESPONSE_BYTES
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
@@ -14,20 +20,33 @@ from harns.application.study_evidence import StudyEvidence
 from harns.application.verification import artifact_ref, read_json, require_fields, retain_verified
 from harns.domain.reference import identifier
 
-PROMPT_VERSION = "fx-study-direction/1"
-SCHEMA_VERSION = "fx-study-interpretation/1"
 _MAX_REQUEST_BYTES = 16384
 _MAX_RESULT_BYTES = 4096
-_SETTINGS = {"temperature": 0, "max_tokens": 1024, "enable_thinking": False}
-_SYSTEM_PROMPT = (
-    "Interpret only this descriptive FX-stock evidence. Return a single JSON object with exactly "
-    "three fields: direction, measurements, caveats. Copy the measurements object and the integer "
-    "caveat index array exactly. Keep the pearson_correlation value in double quotes and copy "
-    "each original digit and sign without rounding. Set direction to positive, negative, or "
-    "zero according to the signed coefficient, or unavailable if that measurement is absent. "
-    "Do not add other text, claims, rationale, or advice."
-)
-_SUMMARIES = {
+Outcome = tuple[str, str | None, dict[str, Any] | None]
+_CLAIMS_DIFFER: Outcome = ("rejected", "claims_differ_from_evidence", None)
+
+
+@dataclass(frozen=True)
+class InterpretationPolicy:
+    prompt_version: str
+    schema_version: str
+    settings: dict[str, Any]
+    system_prompt: str
+    conclusion: str
+    approved: Callable[[dict[str, Any]], dict[str, Any]]
+    check: Callable[[dict[str, Any], dict[str, Any]], Outcome]
+
+
+def _fx_approved(bundle: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "measurements": {
+            claim["claim_id"]: claim["value"] for claim in bundle["proposal"]["claims"]
+        },
+        "caveats": list(range(len(bundle["caveats"]))),
+    }
+
+
+_FX_SUMMARIES = {
     "negative": "The measured Pearson correlation is negative in this sample.",
     "positive": "The measured Pearson correlation is positive in this sample.",
     "zero": "The measured Pearson correlation is zero in this sample.",
@@ -35,66 +54,7 @@ _SUMMARIES = {
 }
 
 
-@dataclass(frozen=True)
-class InterpretationAttempt:
-    attempt_id: UUID
-    run_id: UUID
-    request: ArtifactRef
-    created_at: str
-    result: ArtifactRef | None
-
-
-class InterpretationRepository(Protocol):
-    def reserve(self, attempt_id: UUID, run_id: UUID, request: ArtifactRef) -> bool: ...
-
-    def finish(self, attempt_id: UUID, result: ArtifactRef) -> None: ...
-
-    def get(self, attempt_id: UUID) -> InterpretationAttempt | None: ...
-
-    def latest(self, run_id: UUID) -> InterpretationAttempt | None: ...
-
-
-def _request(bundle: dict[str, Any], profile: dict[str, str], evidence: object) -> bytes:
-    approved = {
-        "measurements": {
-            claim["claim_id"]: claim["value"] for claim in bundle["proposal"]["claims"]
-        },
-        "caveats": list(range(len(bundle["caveats"]))),
-    }
-    payload = canonical_json(
-        {
-            "prompt_version": PROMPT_VERSION,
-            "schema_version": SCHEMA_VERSION,
-            "run_id": bundle["run_id"],
-            "bundle_id": bundle["bundle_id"],
-            "evidence": evidence,
-            "model": profile,
-            "settings": _SETTINGS,
-            "messages": [
-                {"role": "system", "content": _SYSTEM_PROMPT},
-                {"role": "user", "content": canonical_json(approved).decode()},
-            ],
-        }
-    )
-    if len(payload) > _MAX_REQUEST_BYTES:
-        raise ValueError("Study interpretation input exceeds the approved size.")
-    return payload
-
-
-def _verified_response(
-    raw: bytes, bundle: dict[str, Any]
-) -> tuple[str, str | None, dict[str, Any] | None]:
-    try:
-        response = require_fields(read_json(raw), {"text", "finish_reason"})
-        if response["finish_reason"] != "stop":
-            return "rejected", "incomplete_generation", None
-        text = response["text"]
-        if not isinstance(text, str):
-            return "rejected", "invalid_model_response", None
-        answer = require_fields(read_json(text.encode()), {"direction", "measurements", "caveats"})
-    except (ValueError, RecursionError):
-        return "rejected", "invalid_model_response", None
-
+def _fx_check(answer: dict[str, Any], bundle: dict[str, Any]) -> Outcome:
     expected = bundle["proposal"]
     measurements, caveats = answer["measurements"], answer["caveats"]
     if (
@@ -103,14 +63,14 @@ def _verified_response(
         or not isinstance(caveats, list)
         or len(caveats) != len(expected["caveat_ids"])
     ):
-        return "rejected", "claims_differ_from_evidence", None
+        return _CLAIMS_DIFFER
     claims = [{**claim, "value": measurements[claim["claim_id"]]} for claim in expected["claims"]]
     if any(type(index) is not int or index != position for position, index in enumerate(caveats)):
-        return "rejected", "claims_differ_from_evidence", None
+        return _CLAIMS_DIFFER
     try:
-        verification = verify_fx_claims(bundle, {**expected, "claims": claims})
+        verification = fx_evidence.verify_fx_claims(bundle, {**expected, "claims": claims})
     except ValueError:
-        return "rejected", "claims_differ_from_evidence", None
+        return _CLAIMS_DIFFER
     correlation = measurements.get("pearson_correlation")
     direction = "unavailable"
     if correlation is not None:
@@ -123,10 +83,356 @@ def _verified_response(
         None,
         {
             "direction": direction,
-            "summary": _SUMMARIES[direction],
+            "summary": _FX_SUMMARIES[direction],
             "verification": verification,
         },
     )
+
+
+def _weekday_caveats(bundle: dict[str, Any]) -> list[str]:
+    context = bundle["required_context"]
+    return list(dict.fromkeys([*context["warnings"], *context["measurement_warnings"]]))
+
+
+def _weekday_approved(bundle: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "measurements": {row["claim_id"]: row["value"] for row in bundle["evidence"]},
+        "caveats": list(range(len(_weekday_caveats(bundle)))),
+    }
+
+
+_WEEKDAY_SUMMARIES = {
+    "observed": "At least one completed holdout week matched the full weekday pattern.",
+    "not_observed": "No completed holdout week matched the full weekday pattern.",
+    "unavailable": "The holdout period has no completed selected week.",
+}
+
+
+def _weekday_check(answer: dict[str, Any], bundle: dict[str, Any]) -> Outcome:
+    approved = _weekday_approved(bundle)
+    if canonical_json(answer["measurements"]) != canonical_json(approved["measurements"]):
+        return _CLAIMS_DIFFER
+    caveats = answer["caveats"]
+    if not isinstance(caveats, list) or len(caveats) != len(approved["caveats"]):
+        return _CLAIMS_DIFFER
+    if any(type(index) is not int or index != position for position, index in enumerate(caveats)):
+        return _CLAIMS_DIFFER
+    proposal = {key: value for key, value in bundle.items() if key != "proposal"}
+    try:
+        verification = weekday_evidence.verify_weekday_claims(bundle, proposal)
+    except ValueError:
+        return _CLAIMS_DIFFER
+    measured = approved["measurements"]
+    pattern = (
+        "unavailable"
+        if measured["out_of_sample:completed"] == 0
+        else "observed"
+        if measured["out_of_sample:full_pattern_matches"] > 0
+        else "not_observed"
+    )
+    if answer["holdout_pattern"] != pattern:
+        return "rejected", "holdout_pattern_differs_from_evidence", None
+    return (
+        "verified",
+        None,
+        {
+            "holdout_pattern": pattern,
+            "summary": _WEEKDAY_SUMMARIES[pattern],
+            "verification": verification,
+        },
+    )
+
+
+def _disclosure_approved(bundle: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "measurements": {
+            row["claim_id"]: row["value"]
+            for row in bundle["evidence"]
+            if row["unit"] == disclosure_evidence.COUNT_UNIT
+        },
+        "caveats": list(range(len(bundle["caveats"]))),
+    }
+
+
+_DISCLOSURE_SUMMARIES = {
+    "all_horizons": (
+        "Every horizon with completed windows had more windows above the benchmark "
+        "than at or below it."
+    ),
+    "some_horizons": (
+        "Some, but not all, horizons with completed windows had more windows above "
+        "the benchmark than at or below it."
+    ),
+    "no_horizon": (
+        "No horizon with completed windows had more windows above the benchmark "
+        "than at or below it."
+    ),
+    "unavailable": "No horizon has a completed disclosure reaction window.",
+}
+
+
+def _disclosure_majority(measured: dict[str, Any]) -> str:
+    considered = [h for h in disclosure_evidence.HORIZONS if measured[f"h{h}:completed"] > 0]
+    if not considered:
+        return "unavailable"
+    above = sum(
+        measured[f"h{h}:benchmark_difference:positive"]
+        > measured[f"h{h}:benchmark_difference:nonpositive"]
+        for h in considered
+    )
+    if above == len(considered):
+        return "all_horizons"
+    return "some_horizons" if above else "no_horizon"
+
+
+def _disclosure_check(answer: dict[str, Any], bundle: dict[str, Any]) -> Outcome:
+    approved = _disclosure_approved(bundle)
+    if canonical_json(answer["measurements"]) != canonical_json(approved["measurements"]):
+        return _CLAIMS_DIFFER
+    caveats = answer["caveats"]
+    if not isinstance(caveats, list) or len(caveats) != len(approved["caveats"]):
+        return _CLAIMS_DIFFER
+    if any(type(index) is not int or index != position for position, index in enumerate(caveats)):
+        return _CLAIMS_DIFFER
+    try:
+        verification = disclosure_evidence.verify_disclosure_claims(bundle, bundle)
+    except ValueError:
+        return _CLAIMS_DIFFER
+    majority = _disclosure_majority(approved["measurements"])
+    if answer["majority_above_benchmark"] != majority:
+        return "rejected", "majority_differs_from_evidence", None
+    return (
+        "verified",
+        None,
+        {
+            "majority_above_benchmark": majority,
+            "summary": _DISCLOSURE_SUMMARIES[majority],
+            "verification": verification,
+        },
+    )
+
+
+def _catchup_approved(bundle: dict[str, Any]) -> dict[str, Any]:
+    period = "out_of_sample" if "split" in bundle["measurement_assumptions"] else "full_sample"
+    rows = [row for row in bundle["evidence"] if row["period"] == period]
+    # Ranking rows come first in gap order, followed by summaries in symbol order.
+    focus = list(dict.fromkeys(row["symbol"] for row in rows))[:3]
+    context = bundle["required_context"]
+    warnings = dict.fromkeys([*context["warnings"], *context["measurement_warnings"]])
+    return {
+        "measurements": {
+            row["claim_id"]: row["value"]
+            for row in rows
+            if "lookback" in row or row["symbol"] in focus
+        },
+        "caveats": list(range(len(warnings))),
+    }
+
+
+def _catchup_check(answer: dict[str, Any], bundle: dict[str, Any]) -> Outcome:
+    approved = _catchup_approved(bundle)
+    copied = {key: answer[key] for key in approved}
+    if canonical_json(copied) != canonical_json(approved):
+        return _CLAIMS_DIFFER
+    try:
+        verification = catchup_evidence.verify_catchup_claims(bundle, bundle["proposal"])
+    except ValueError:
+        return _CLAIMS_DIFFER
+    gaps = [
+        (Decimal(gap), claim.partition(":")[2].removesuffix(":gap"))
+        for claim, gap in approved["measurements"].items()
+        if claim.endswith(":gap")
+    ]
+    minimum = min(gaps, default=None)
+    symbol = minimum[1] if minimum is not None and minimum[0] < 0 else None
+    if answer["largest_lag_symbol"] != symbol:
+        return "rejected", "largest_lag_symbol_differs_from_evidence", None
+    summary = (
+        f"{symbol} had the largest measured 20-session lag against the recorded reference."
+        if symbol is not None
+        else "No negative 20-session gap was recorded in the latest ranking."
+    )
+    return (
+        "verified",
+        None,
+        {"largest_lag_symbol": symbol, "summary": summary, "verification": verification},
+    )
+
+
+_CATCHUP_PROMPT = (
+    "Interpret only this descriptive catch-up evidence. Return a single JSON object "
+    "with exactly three fields: largest_lag_symbol, measurements, caveats. Copy the "
+    "measurements object and the integer caveat index array exactly. Keep counts as "
+    "numbers and gap strings in double quotes, copying every digit and sign. From the "
+    "keys ending in :gap, use the symbol between the period and :gap for the most "
+    "negative gap. For equal gaps use the alphabetically first symbol. Set "
+    "largest_lag_symbol to null if no gap is negative or no gap was measured. "
+    "Do not add other text, claims, classification, or advice."
+)
+
+INTERPRETATION_POLICIES = {
+    fx_evidence.POLICY_ID: InterpretationPolicy(
+        "fx-study-direction/1",
+        "fx-study-interpretation/1",
+        {"temperature": 0, "max_tokens": 1024, "enable_thinking": False},
+        (
+            "Interpret only this descriptive FX-stock evidence. Return a single JSON object with "
+            "exactly three fields: direction, measurements, caveats. Copy the measurements object "
+            "and the integer caveat index array exactly. Keep the pearson_correlation value in "
+            "double quotes and copy each original digit and sign without rounding. Set direction "
+            "to positive, negative, or zero according to the signed coefficient, or unavailable "
+            "if that measurement is absent. Do not add other text, claims, rationale, or advice."
+        ),
+        "direction",
+        _fx_approved,
+        _fx_check,
+    ),
+    weekday_evidence.POLICY_ID: InterpretationPolicy(
+        "weekday-study-holdout/1",
+        "weekday-study-interpretation/1",
+        {"temperature": 0, "max_tokens": 2048, "enable_thinking": False},
+        (
+            "Interpret only this descriptive weekday-pattern evidence. Return a single JSON object "
+            "with exactly three fields: holdout_pattern, measurements, caveats. Copy the "
+            "measurements object and the integer caveat index array exactly. Keep integers as "
+            "numbers and decimal strings in double quotes, copying each original digit and sign "
+            "without rounding. Set holdout_pattern to unavailable if out_of_sample:completed is 0, "
+            "otherwise observed if out_of_sample:full_pattern_matches is above 0, otherwise "
+            "not_observed. Do not add other text, claims, rationale, or advice."
+        ),
+        "holdout_pattern",
+        _weekday_approved,
+        _weekday_check,
+    ),
+    technical_evidence.POLICY_ID: InterpretationPolicy(
+        "technical-study-endpoint-vs-window/1",
+        "technical-study-interpretation/1",
+        {"temperature": 0, "max_tokens": 2048, "enable_thinking": False},
+        technical_evidence.SYSTEM_PROMPT,
+        "endpoint_vs_window",
+        technical_evidence.approved_technical_measurements,
+        technical_evidence.check_technical_interpretation,
+    ),
+    disclosure_evidence.POLICY_ID: InterpretationPolicy(
+        "disclosure-reaction-benchmark-majority/1",
+        "disclosure-reaction-interpretation/1",
+        {"temperature": 0, "max_tokens": 2048, "enable_thinking": False},
+        (
+            "Interpret only this descriptive disclosure price-reaction evidence. Return a single "
+            "JSON object with exactly three fields: majority_above_benchmark, measurements, "
+            "caveats. Copy the measurements object of integer event counts and the integer caveat "
+            "index array exactly, keeping integers as numbers. Consider only horizons N whose "
+            "hN:completed is above 0. Set majority_above_benchmark to unavailable if no horizon "
+            "is considered, all_horizons if hN:benchmark_difference:positive is greater than "
+            "hN:benchmark_difference:nonpositive for every considered horizon, no_horizon if it "
+            "is greater for none, otherwise some_horizons. Do not add other text, claims, "
+            "causes, rationale, or advice."
+        ),
+        "majority_above_benchmark",
+        _disclosure_approved,
+        _disclosure_check,
+    ),
+    catchup_evidence.POLICY_ID: InterpretationPolicy(
+        "catchup-study-largest-lag/2",
+        "catchup-study-interpretation/1",
+        {"temperature": 0, "max_tokens": 2048, "enable_thinking": False},
+        _CATCHUP_PROMPT + " For a key such as full_sample:XYZ.IS:gap, return only XYZ.IS "
+        "as the symbol. Preserve its spelling and any exchange suffix.",
+        "largest_lag_symbol",
+        _catchup_approved,
+        _catchup_check,
+    ),
+}
+
+
+def _policy(bundle: dict[str, Any]) -> InterpretationPolicy:
+    policy = INTERPRETATION_POLICIES.get(bundle["policy_id"])
+    if policy is None:
+        raise ValueError("No registered interpretation policy applies to this evidence.")
+    return policy
+
+
+@dataclass(frozen=True)
+class InterpretationAttempt:
+    attempt_id: UUID
+    run_id: UUID
+    policy_id: str
+    policy_version: str
+    request: ArtifactRef
+    created_at: str
+    result: ArtifactRef | None
+
+
+class InterpretationRepository(Protocol):
+    def reserve(
+        self,
+        attempt_id: UUID,
+        run_id: UUID,
+        policy_id: str,
+        policy_version: str,
+        request: ArtifactRef,
+    ) -> bool: ...
+
+    def finish(self, attempt_id: UUID, result: ArtifactRef) -> None: ...
+
+    def get(self, attempt_id: UUID) -> InterpretationAttempt | None: ...
+
+    def latest(self, run_id: UUID) -> InterpretationAttempt | None: ...
+
+
+def _request(
+    bundle: dict[str, Any],
+    profile: dict[str, str],
+    evidence: object,
+    *,
+    prompt_version: str | None = None,
+) -> bytes:
+    policy = _policy(bundle)
+    system_prompt = policy.system_prompt
+    if prompt_version is None:
+        prompt_version = policy.prompt_version
+    elif prompt_version != policy.prompt_version:
+        if (
+            bundle["policy_id"] != catchup_evidence.POLICY_ID
+            or prompt_version != "catchup-study-largest-lag/1"
+        ):
+            raise ValueError("Unknown retained interpretation prompt version.")
+        system_prompt = _CATCHUP_PROMPT
+    payload = canonical_json(
+        {
+            "prompt_version": prompt_version,
+            "schema_version": policy.schema_version,
+            "run_id": bundle["run_id"],
+            "bundle_id": bundle["bundle_id"],
+            "evidence": evidence,
+            "model": profile,
+            "settings": policy.settings,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": canonical_json(policy.approved(bundle)).decode()},
+            ],
+        }
+    )
+    if len(payload) > _MAX_REQUEST_BYTES:
+        raise ValueError("Study interpretation input exceeds the approved size.")
+    return payload
+
+
+def _verified_response(raw: bytes, bundle: dict[str, Any]) -> Outcome:
+    policy = _policy(bundle)
+    try:
+        response = require_fields(read_json(raw), {"text", "finish_reason"})
+        if response["finish_reason"] != "stop":
+            return "rejected", "incomplete_generation", None
+        text = response["text"]
+        if not isinstance(text, str):
+            return "rejected", "invalid_model_response", None
+        answer = require_fields(
+            read_json(text.encode()), {policy.conclusion, "measurements", "caveats"}
+        )
+    except (ValueError, RecursionError):
+        return "rejected", "invalid_model_response", None
+    return policy.check(answer, bundle)
 
 
 class StudyInterpretation:
@@ -137,12 +443,15 @@ class StudyInterpretation:
         repository: InterpretationRepository,
         profile: dict[str, str],
         generate: Callable[[bytes], bytes],
+        *,
+        replay_profiles: tuple[dict[str, str], ...] = (),
     ) -> None:
         self.evidence = evidence
         self.artifacts = artifacts
         self.repository = repository
         self.profile = profile
         self.generate = generate
+        self.replay_profiles = (profile, *replay_profiles)
 
     def _evidence(self, run_id: UUID) -> dict[str, Any]:
         saved = self.evidence.get(run_id)
@@ -159,7 +468,10 @@ class StudyInterpretation:
         saved = self._evidence(run_id)
         request = _request(saved["bundle"], self.profile, saved["binding"]["evidence"])
         request_ref = retain_verified(request, self.artifacts)
-        if self.repository.reserve(attempt_id, run_id, request_ref):
+        binding = saved["binding"]
+        if self.repository.reserve(
+            attempt_id, run_id, binding["policy_id"], binding["policy_version"], request_ref
+        ):
             result: dict[str, object]
             try:
                 raw = self.generate(request)
@@ -201,7 +513,14 @@ class StudyInterpretation:
     def _replay(self, attempt: InterpretationAttempt, run_id: UUID) -> dict[str, Any]:
         if attempt.run_id != run_id:
             raise ValueError("Interpretation attempt belongs to a different study.")
-        return self._view(attempt, self._evidence(run_id))
+        saved = self._evidence(run_id)
+        binding = saved["binding"]
+        if (attempt.policy_id, attempt.policy_version) != (
+            binding["policy_id"],
+            binding["policy_version"],
+        ):
+            raise ValueError("Interpretation attempt belongs to a different evidence policy.")
+        return self._view(attempt, saved)
 
     def _read(self, ref: ArtifactRef, limit: int) -> bytes:
         if ref.size > limit:
@@ -209,16 +528,26 @@ class StudyInterpretation:
         return self.artifacts.read(ref)
 
     def _view(self, attempt: InterpretationAttempt, saved: dict[str, Any]) -> dict[str, Any]:
-        request = _request(saved["bundle"], self.profile, saved["binding"]["evidence"])
-        if self._read(attempt.request, _MAX_REQUEST_BYTES) != request:
+        stored = self._read(attempt.request, _MAX_REQUEST_BYTES)
+        header = read_json(stored)
+        if not isinstance(header, dict) or not isinstance(header.get("prompt_version"), str):
+            raise ValueError("Retained interpretation prompt version is missing.")
+        profile = next((p for p in self.replay_profiles if header.get("model") == p), None)
+        if profile is None:
+            raise ValueError("Retained interpretation model differs from the registered profiles.")
+        version = header["prompt_version"]
+        request = _request(
+            saved["bundle"], profile, saved["binding"]["evidence"], prompt_version=version
+        )
+        if stored != request:
             raise ValueError("Retained interpretation input differs from its registered evidence.")
         view = {
             "attempt_id": str(attempt.attempt_id),
             "run_id": str(attempt.run_id),
             "created_at": attempt.created_at,
-            "model": self.profile,
-            "prompt_version": PROMPT_VERSION,
-            "schema_version": SCHEMA_VERSION,
+            "model": profile,
+            "prompt_version": version,
+            "schema_version": _policy(saved["bundle"]).schema_version,
             "request": asdict(attempt.request),
             "result": asdict(attempt.result) if attempt.result else None,
         }

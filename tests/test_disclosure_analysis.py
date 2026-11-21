@@ -13,6 +13,7 @@ import pytest
 from harns.application.disclosure_analysis import (
     inspect_disclosure_reaction_analysis,
     start_disclosure_reaction_analysis,
+    summarize_verified_disclosure_overlap,
 )
 from harns.application.disclosure_requests import DisclosureIssuerRequest, DisclosureReactionRequest
 from harns.application.disclosure_research import run_disclosure_reaction
@@ -120,6 +121,14 @@ def test_run_pins_inputs_reproduces_bytes_and_keeps_quarterly_claims_unadjudicat
         assert result["analytical_state"] == "ANALYSIS_UNSAFE"
         assert report["measurements"] is report["horizon_summaries"] is None
         assert "disclosure_publication_and_revision_unverified" in report["blocked_reasons"]
+    overlap = summarize_verified_disclosure_overlap(result)
+    if mode:
+        assert overlap["source_report"] == result["source_run"]["report"]
+        assert overlap["independence_established"] is False
+        assert [row["all_windows"]["completed"] for row in overlap["horizons"]] == [1, 1, 0]
+        assert all(row["overlapping_disclosure_ids"] == () for row in overlap["horizons"])
+    else:
+        assert overlap == {"status": "unavailable", "reason": "completed_measurements_required"}
     if with_issuer:
         item = report["issuer_evidence"][0]
         assert item["binding_verified"] is item["point_in_time_eligible"] is False

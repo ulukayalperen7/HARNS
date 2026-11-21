@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from hashlib import sha256
 from importlib.resources import files
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
@@ -310,10 +310,46 @@ def _read(ref: ArtifactRef, store: ArtifactStore, limit: int) -> bytes:
     return payload
 
 
+class PackageRepository(ResearchRepository, Protocol):
+    def find_run_attempt(self, attempt_id: UUID) -> CompletedRun | None: ...
+
+
+def _pinned_dictionary(report: dict[str, Any], artifacts: ArtifactStore) -> bytes:
+    dictionary = _read(artifact_ref(report.get("dictionary")), artifacts, MAX_VIEW_BYTES)
+    fields = require_fields(read_json(dictionary), {"schema_version", "scope", "fields"})
+    if (
+        fields["schema_version"] != "1"
+        or not isinstance(fields["scope"], str)
+        or not isinstance(fields["fields"], list)
+        or not fields["fields"]
+        or any(
+            not isinstance(row, dict)
+            or set(row) != {"field", "unit", "meaning"}
+            or not all(isinstance(value, str) and value for value in row.values())
+            for row in fields["fields"]
+        )
+    ):
+        raise ValueError("invalid report dictionary")
+    return dictionary
+
+
 def build_report_package(
-    attempt_id: UUID, index: bytes, artifacts: ArtifactStore, repository: ResearchRepository
+    attempt_id: UUID, index: bytes, artifacts: ArtifactStore, repository: PackageRepository
 ) -> CompletedRun:
-    return _build_report_package(attempt_id, index, artifacts, repository, rendering_version="2")
+    saved = repository.find_run_attempt(attempt_id)
+    dictionary = None
+    if saved is not None:
+        report = read_json(_read(saved.report, artifacts, MAX_VIEW_BYTES))
+        if isinstance(report, dict) and report.get("workflow") == "stored_research_report_package":
+            dictionary = _pinned_dictionary(report, artifacts)
+    return _build_report_package(
+        attempt_id,
+        index,
+        artifacts,
+        repository,
+        rendering_version="2",
+        retained_dictionary=dictionary,
+    )
 
 
 def _build_report_package(
@@ -323,6 +359,7 @@ def _build_report_package(
     repository: ResearchRepository,
     *,
     rendering_version: str,
+    retained_dictionary: bytes | None = None,
 ) -> CompletedRun:
     if rendering_version not in {"1", "2"}:
         raise ValueError("unsupported package rendering version")
@@ -582,7 +619,9 @@ def _build_report_package(
         ),
     ]
     readme_ref = retain_verified(("\n".join(readme) + "\n").encode(), artifacts)
-    dictionary = files("harns.data").joinpath("report_dictionary.json").read_bytes()
+    dictionary = retained_dictionary
+    if dictionary is None:
+        dictionary = files("harns.data").joinpath("report_dictionary.json").read_bytes()
     dictionary_ref = retain_verified(dictionary, artifacts)
     index_ref = retain_verified(index, artifacts)
     document = {
@@ -643,6 +682,7 @@ def export_report_package(
     ):
         raise ValueError("unsupported stored report package")
     index = _read(artifact_ref(report.get("index")), artifacts, MAX_INDEX_BYTES)
+    dictionary = _pinned_dictionary(report, artifacts)
     guard = ReproducedResearch(repository, source)
     _build_report_package(
         source.attempt_id,
@@ -650,6 +690,7 @@ def export_report_package(
         RetainedArtifacts(artifacts),
         guard,
         rendering_version=report["workflow_version"],
+        retained_dictionary=dictionary,
     )
     if not guard.verified:
         raise ValueError("report package view reproduction failed")

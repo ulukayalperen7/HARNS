@@ -7,6 +7,7 @@ from typing import Any, Protocol
 from uuid import UUID, uuid5
 
 from harns.application.lifecycle import (
+    REVIEW_CLOSURE_ACTOR,
     STAGES,
     TERMINAL,
     HarnessPolicy,
@@ -398,7 +399,11 @@ def inspect_study_analysis[RequestT: StudyRequest](
         raise ValueError("unsupported study analysis configuration")
     request = recipe.parse_request(config["request"])
     source, result = None, None
-    if run.state == "HUMAN_REVIEW_PENDING":
+    completed = run.state == "HUMAN_REVIEW_PENDING"
+    if run.state == "CLOSED" and events and events[-1].command.actor_id == REVIEW_CLOSURE_ACTOR:
+        # An authenticated review closure follows the completed study without altering its proof.
+        events, completed = events[:-1], True
+    if completed:
         retained = RetainedArtifacts(artifacts)
         if len(events) != 11 or events[-1].command.artifact is None:
             raise ValueError("study completed event sequence required")

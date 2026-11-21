@@ -19,6 +19,7 @@ from harns.application.disclosure_research import (
 from harns.application.lifecycle import MAX_ARTIFACT_BYTES
 from harns.application.research import ResearchRepository
 from harns.application.snapshots import ArtifactRef, ArtifactStore, SnapshotManifest, canonical_json
+from harns.application.study_errors import StudyModeMismatchError
 from harns.application.verification import (
     artifact_ref,
     read_json,
@@ -179,10 +180,16 @@ class DisclosureReactionRequest:
             raise ValueError("explicit disclosure research mode and comparison flag required")
         if self.compare_issuer_periods and not self.issuer_evidence:
             raise ValueError("issuer period changes require issuer evidence bindings")
-        if self.descriptive != (self.assumptions is not None) or (
-            self.assumptions is not None and not isinstance(self.assumptions, ReactionAssumptions)
-        ):
-            raise ValueError("descriptive mode and explicit clock assumptions must be paired")
+        if self.assumptions is not None and not isinstance(self.assumptions, ReactionAssumptions):
+            raise ValueError("typed disclosure clock assumptions required")
+        if self.descriptive != (self.assumptions is not None):
+            raise StudyModeMismatchError(
+                "Descriptive disclosure studies require clock assumptions. "
+                "Set the timezone and both close times or switch to strict mode."
+                if self.descriptive
+                else "Strict disclosure studies cannot use assumed clocks. "
+                "Clear the assumptions or allow descriptive analysis."
+            )
         if self.assumptions is not None and (
             len(self.assumptions.publication_timezone) > 128
             or self.assumptions.full_close.microsecond

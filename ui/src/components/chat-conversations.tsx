@@ -15,11 +15,8 @@ type ConversationListProps = {
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" })
 
 export function ChatConversations({ current, conversations, disabled, hasMore, onOpen, onCreate, onMore }: ConversationListProps) {
-  return <aside className="chat-conversations" aria-label="Saved conversations">
-    <div className="chat-conversations-heading">
-      <span>Conversations</span>
+  return <aside id="saved-conversations" className="chat-conversations" aria-label="Saved conversations">
       <button type="button" className="chat-new-conversation" onClick={onCreate} disabled={disabled}><Plus size={14} aria-hidden="true" /> New chat</button>
-    </div>
     <div className="chat-conversation-list">
       {conversations.map(conversation => {
         const active = conversation.conversation_id === current?.conversation_id

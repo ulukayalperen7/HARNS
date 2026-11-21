@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from assets_server import serve_assets
 
@@ -28,9 +28,24 @@ def workspace_path(override: Path | None) -> Path:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="HARNS local desktop research")
     parser.add_argument("--workspace", type=Path, help="Trusted local workspace override")
+    parser.add_argument(
+        "--study-adapter",
+        type=Path,
+        help="Use the pinned course adapter for study interpretations",
+    )
+    parser.add_argument(
+        "--study-runtime", type=Path, help="Local Windows x64 study runtime directory"
+    )
     parser.add_argument("--check", action="store_true", help="Check startup without a window")
     parser.add_argument("--mcp", action="store_true", help="Serve HARNS tools over MCP stdio")
+    parser.add_argument(
+        "--review-course", metavar="STUDY_ID", help="Review a completed course comparison locally"
+    )
     args = parser.parse_args(argv)
+    if args.review_course:
+        from course_review import review_course
+
+        return review_course(workspace_path(args.workspace), args.review_course)
 
     assets = asset_path()
     if not args.mcp and not assets.is_file():
@@ -38,6 +53,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     workspace = workspace_path(args.workspace)
+    from mcp_server import run_server, tool_names
+
     from harns.interfaces.desktop_api import DesktopAPI
 
     authenticate = None
@@ -45,14 +62,20 @@ def main(argv: list[str] | None = None) -> int:
         from review_auth import authenticate_review
 
         authenticate = authenticate_review
-    mcp_command = (sys.executable,) if getattr(sys, "frozen", False) else (sys.executable, str(Path(__file__).resolve()))
+    mcp_command = (
+        (sys.executable,)
+        if getattr(sys, "frozen", False)
+        else (sys.executable, str(Path(__file__).resolve()))
+    )
     api = DesktopAPI(
-        workspace, mcp_command=(*mcp_command, "--mcp", "--workspace", str(workspace)),
+        workspace,
+        mcp_command=(*mcp_command, "--mcp", "--workspace", str(workspace)),
+        mcp_tools=tool_names(),
         authenticate_review=authenticate,
+        study_adapter=args.study_adapter.resolve() if args.study_adapter else None,
+        study_runtime=args.study_runtime.resolve() if args.study_runtime else None,
     )
     if args.mcp:
-        from mcp_server import run_server
-
         run_server(api)
         return 0
     if args.check:
@@ -60,9 +83,9 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"assets": str(assets), "workspace": str(workspace), **status}))
         return 0 if status.get("ok") is True else 1
 
-    import webview
-
     import atexit
+
+    import webview
 
     atexit.register(api._local_model.stop)
     try:
@@ -71,9 +94,9 @@ def main(argv: list[str] | None = None) -> int:
                 "HARNS",
                 url=url,
                 js_api=api,
-                width=1440,
-                height=960,
-                min_size=(1100, 720),
+                width=1100,
+                height=720,
+                min_size=(840, 560),
                 frameless=False,
             )
             webview.start(http_server=False, private_mode=True)

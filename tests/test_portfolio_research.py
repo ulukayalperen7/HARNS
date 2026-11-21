@@ -404,3 +404,57 @@ def test_strict_holdings_are_unavailable_instead_of_zero(tmp_path: Path) -> None
     )
     report = json.loads(store.read(run.report))
     assert all(part["strategy_holdings"] is None for part in report["periods"].values())
+
+
+def test_risk_policy_is_pinned_and_unknown_sources_gate_status(tmp_path: Path) -> None:
+    from harns.analytics.portfolio import PortfolioRiskPolicy
+    from harns.application.portfolio_research import run_portfolio
+
+    store, repo, source = performance(tmp_path, "A", descriptive=False)
+    attempt = uuid4()
+    policy = PortfolioRiskPolicy(max_closing_positions=0)
+    run = run_portfolio(
+        attempt, (source.run_id,), store, repo, calendar=bist_calendar(), risk_policy=policy
+    )
+    report = json.loads(store.read(run.report))
+    assert report["risk_status"] == "UNKNOWN"
+    assert report["analytical_state"] == "ANALYSIS_UNSAFE"
+    assert report["assessment"] == "BLOCKED_BY_DATA_QUALITY"
+    assert all(p["strategy_risk"]["status"] == "UNKNOWN" for p in report["periods"].values())
+    assert (
+        run_portfolio(
+            attempt, (source.run_id,), store, repo, calendar=bist_calendar(), risk_policy=policy
+        )
+        == run
+    )
+    with pytest.raises(ValueError):
+        run_portfolio(
+            attempt,
+            (source.run_id,),
+            store,
+            repo,
+            calendar=bist_calendar(),
+            risk_policy=PortfolioRiskPolicy(max_closing_positions=1),
+        )
+
+
+def test_closing_risk_breach_gates_descriptive_report(tmp_path: Path) -> None:
+    from harns.analytics.portfolio import PortfolioRiskPolicy
+    from harns.application.portfolio_research import run_portfolio
+
+    store, repo, source = performance(tmp_path, "A")
+    run = run_portfolio(
+        uuid4(),
+        (source.run_id,),
+        store,
+        repo,
+        calendar=bist_calendar(),
+        descriptive=True,
+        risk_policy=PortfolioRiskPolicy(max_closing_positions=0),
+    )
+    report = json.loads(store.read(run.report))
+    assert report["risk_status"] == "BREACHED"
+    assert report["assessment"] == "BLOCKED_BY_RISK_POLICY"
+    assert report["analytical_state"] == "ANALYSIS_UNSAFE"
+    assert report["periods"]["full"]["strategy_risk"]["breaches"]
+    assert report["risk_policy"]["max_closing_positions"] == 0

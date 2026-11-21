@@ -1,9 +1,16 @@
 """Controlled origination and reproduction of retained disclosure price reactions."""
 
 from dataclasses import asdict, replace
+from datetime import date
 from typing import Any
 from uuid import UUID, uuid5
 
+from harns.analytics.disclosure import (
+    DisclosureReaction,
+    DisclosureReactionResult,
+    ReactionOutcome,
+    disclosure_overlap_sensitivity,
+)
 from harns.application.disclosure_issuer import add_issuer_period_changes
 from harns.application.disclosure_requests import (
     BoundedDisclosureArtifacts,
@@ -13,6 +20,7 @@ from harns.application.disclosure_requests import (
 )
 from harns.application.disclosure_research import publish_prepared_disclosure_reaction
 from harns.application.lifecycle import (
+    REVIEW_CLOSURE_ACTOR,
     STAGES,
     TERMINAL,
     HarnessPolicy,
@@ -34,6 +42,7 @@ from harns.application.study_analysis import (
 from harns.application.verification import (
     RetainedArtifacts,
     read_json,
+    require_decimal,
     require_fields,
     retain_verified,
 )
@@ -42,6 +51,64 @@ from harns.domain.reference import identifier
 
 POLICY = HarnessPolicy("disclosure_reaction_analysis", "1", True, False)
 NAMESPACE = "disclosure-reaction-analysis:1"
+
+
+def summarize_verified_disclosure_overlap(view: dict[str, Any]) -> dict[str, Any]:
+    """Build an optional diagnostic from the reproduced, pinned result."""
+    report = view["result"]
+    if report is None or report["measurements"] is None:
+        return {"status": "unavailable", "reason": "completed_measurements_required"}
+    events = []
+    for entry in report["measurements"]["events"]:
+        outcomes = []
+        for row in entry["outcomes"]:
+            outcomes.append(
+                ReactionOutcome(
+                    horizon=row["horizon"],
+                    end_session=(
+                        date.fromisoformat(row["end_session"]) if row["end_session"] else None
+                    ),
+                    stock_return=(
+                        require_decimal(row["stock_return"])
+                        if row["stock_return"] is not None
+                        else None
+                    ),
+                    benchmark_difference=(
+                        require_decimal(row["benchmark_difference"])
+                        if row["benchmark_difference"] is not None
+                        else None
+                    ),
+                    sector_difference=(
+                        require_decimal(row["sector_difference"])
+                        if row["sector_difference"] is not None
+                        else None
+                    ),
+                    reason=row["reason"],
+                )
+            )
+        events.append(
+            DisclosureReaction(
+                disclosure_id=entry["disclosure_id"],
+                source_ref=entry["source_ref"],
+                published_at=None,
+                known_at=None,
+                point_in_time_eligible=False,
+                anchor_session=(
+                    date.fromisoformat(entry["anchor_session"]) if entry["anchor_session"] else None
+                ),
+                outcomes=tuple(outcomes),
+            )
+        )
+    summaries = disclosure_overlap_sensitivity(
+        DisclosureReactionResult(tuple(events)), tuple(report["parameters"]["horizons"])
+    )
+    return {
+        "status": "available",
+        "source_report": view["source_run"]["report"],
+        "selection": "earliest_closed_window_per_horizon",
+        "independence_established": False,
+        "horizons": [asdict(summary) for summary in summaries],
+    }
 
 
 def _calendar_record(inputs: DisclosureReactionInput, calendar: MarketCalendar) -> dict[str, Any]:
@@ -339,7 +406,10 @@ def _inspect_prepared(
     calendar: MarketCalendar,
 ) -> dict[str, Any]:
     retained = RetainedArtifacts(artifacts)
-    if run.state in {"FAILED", "CANCELLED"}:
+    if run.state in {"FAILED", "CANCELLED"} or (
+        run.state == "CLOSED" and events and events[-1].command.actor_id == REVIEW_CLOSURE_ACTOR
+    ):
+        # An authenticated review closure follows the completed study without altering its proof.
         events = events[:-1]
     source, result = None, None
     if len(events) >= STAGES.index("ANALYSIS_EXECUTED"):

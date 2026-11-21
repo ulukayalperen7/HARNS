@@ -16,9 +16,10 @@ venv/
 env/
 ENV/
 
-# Local IDE and Windows settings
+# Local IDE and OS metadata
 .idea/
 .vscode/
+.DS_Store
 *.swp
 *.swo
 Thumbs.db
@@ -88,3 +89,6 @@ dist/
 .eggs/
 
 /local_reference/
+
+# Local agent checkouts
+/.claude/worktrees/

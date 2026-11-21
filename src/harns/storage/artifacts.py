@@ -15,9 +15,12 @@ class ArtifactError(ValueError):
 
 
 class LocalArtifacts:
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, *, create: bool = True) -> None:
         self.root = root.resolve()
-        self.root.mkdir(parents=True, exist_ok=True)
+        if create:
+            self.root.mkdir(parents=True, exist_ok=True)
+        elif not self.root.is_dir():
+            raise ArtifactError("artifact directory unavailable")
 
     def read(self, ref: ArtifactRef) -> bytes:
         if re.fullmatch(r"[0-9a-f]{64}", ref.key) is None or ref.key != ref.digest:

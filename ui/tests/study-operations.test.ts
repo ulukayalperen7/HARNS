@@ -55,6 +55,8 @@ test("a discovery refresh without HTML preserves known receipts; unverified read
  const listed={...prior,report:null};const merged=mergeStudyOperation(prior,listed)
  assert.strictEqual(merged.report,prior.report);assert.strictEqual(merged.financial_receipt,prior.financial_receipt)
  const unverified=mergeStudyOperation(prior,{...listed,status:"UNVERIFIED",financial_receipt:null})
+ const refreshed=mergeStudyOperation(unverified,{...listed,metadata_only:true})
+ assert.equal(refreshed.status,"UNVERIFIED");assert.equal(mergeStudyOperation(refreshed,prior).status,"RETAINED")
  assert.equal(operationReport(unverified),null);assert.equal(unverified.financial_receipt?.run_id,"run");assert.equal(canResumeOperation(unverified),false)
 })
 test("a changed server creation attempt cannot replace an acknowledged operation", () => {

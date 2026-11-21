@@ -4,9 +4,12 @@ from argparse import Namespace
 from json import dumps
 from uuid import uuid4
 
-from harns.application.disclosure_analysis import inspect_disclosure_reaction_analysis
+from harns.application.disclosure_analysis import (
+    inspect_disclosure_reaction_analysis,
+    summarize_verified_disclosure_overlap,
+)
 from harns.application.fx_stock_analysis import inspect_fx_stock_analysis
-from harns.application.snapshots import ArtifactStore
+from harns.application.snapshots import ArtifactStore, canonical_json
 from harns.application.study_operations import StudyOperations
 from harns.application.verification import read_json
 from harns.data.bist_calendar import bist_calendar
@@ -52,7 +55,12 @@ def run_analysis(
     if arguments.output is not None:
         with arguments.output.open("x", encoding="utf-8") as output:
             output.write(render_scenario_report(view, study_kind=kind))
-    print(dumps({"operation_id": operation_id, "view": view}))
+    response: dict[str, object] = {"operation_id": operation_id, "view": view}
+    if getattr(arguments, "overlap_sensitivity", False):
+        response["overlap_sensitivity"] = read_json(
+            canonical_json(summarize_verified_disclosure_overlap(view))
+        )
+    print(dumps(response))
     run = view["run"]
     if run["state"] in {"HUMAN_REVIEW_PENDING", "CLOSED"}:
         return 0 if run["assessment"] == "INCONCLUSIVE" else 1

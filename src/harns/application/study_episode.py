@@ -1,4 +1,4 @@
-"""Read-only possession replay of an authenticated, closed FX-study episode."""
+"""Read-only possession replay of an authenticated, closed study episode."""
 
 from collections.abc import Callable
 from dataclasses import asdict
@@ -28,6 +28,62 @@ def _instant(value: str) -> datetime:
     return parsed.astimezone(UTC)
 
 
+def list_study_episodes(
+    as_of: datetime,
+    candidates: Callable[[datetime, int, int], tuple[UUID, ...]],
+    replay: Callable[[UUID, datetime], dict[str, Any]],
+    *,
+    limit: int,
+    offset: int,
+    symbol: str | None = None,
+) -> dict[str, Any]:
+    cutoff = _instant(as_of.isoformat())
+    if type(limit) is not int or type(offset) is not int or not 1 <= limit <= 20 or offset < 0:
+        raise ValueError("select a limit of 1 to 20 and a nonnegative offset")
+    if offset > 2**63 - 1:
+        raise ValueError("episode offset is too large")
+    if symbol is not None:
+        symbol = symbol.strip().upper().removesuffix(".IS")
+        if not symbol or len(symbol) > 32 or not symbol.isascii() or not symbol.isalnum():
+            raise ValueError("select a BIST symbol")
+    scan_limit = 50 if symbol is not None else limit
+    window = candidates(cutoff, scan_limit + 1, offset)
+    entries = []
+    unavailable = 0
+    scanned = 0
+    for run_id in window[:scan_limit]:
+        scanned += 1
+        episode = replay(run_id, cutoff)
+        if episode["state"] != "verified":
+            if episode["reason"] != "episode_not_visible":
+                unavailable += 1
+            continue
+        if symbol is not None and not any(
+            item["symbol"].upper().removesuffix(".IS") == symbol for item in episode["sources"]
+        ):
+            continue
+        entries.append(
+            {
+                "run_id": episode["run_id"],
+                "closed_at": episode["closure"]["at"],
+                "closure_receipt": episode["closure"]["receipt"],
+                "assessment": episode["study"]["run"]["assessment"],
+                "disposition": episode["closing_review"]["disposition"],
+            }
+        )
+        if len(entries) == limit:
+            break
+    return {
+        "state": "listed",
+        "as_of": cutoff.isoformat(),
+        "visibility_policy": VISIBILITY_POLICY,
+        "point_in_time_eligible": False,
+        "episodes": entries,
+        "unavailable_count": unavailable,
+        "next_offset": offset + scanned if len(window) > scanned else None,
+    }
+
+
 def replay_study_episode(
     run_id: UUID,
     as_of: datetime,
@@ -37,9 +93,13 @@ def replay_study_episode(
     interpretations: InterpretationRepository,
     reviews: StudyReviewRepository,
     inspect: Callable[[UUID], dict[str, Any]],
+    *,
+    memory: str | None = None,
 ) -> dict[str, Any]:
     """A closure witnesses retained inputs; earlier partial history is withheld."""
     identifier(run_id)
+    if memory not in {None, "temporal", "episodic", "procedural"}:
+        raise ValueError("select a supported research memory")
     cutoff = _instant(as_of.isoformat())
     base = {
         "run_id": str(run_id),
@@ -101,14 +161,72 @@ def replay_study_episode(
         ):
             raise ValueError("evidence timestamp differs")
         study = inspect(run_id)
+        config = read_json(artifacts.read(run.configuration))
+        if not isinstance(config, dict):
+            raise ValueError("pinned study configuration required")
+        manifests = config["snapshots"] if "snapshots" in config else [config["snapshot"]]
+        sources = [
+            {key: manifest[key] for key in ("symbol", "instrument_id", "snapshot_id")}
+            for manifest in manifests
+        ]
+        closure = {"at": closing.command.at.isoformat(), "receipt": asdict(receipt_ref)}
+        if memory is not None:
+            bundle = saved["bundle"]
+            recalled = {
+                **base,
+                "state": "verified",
+                "memory": memory,
+                "closure": closure,
+                "sources": sources,
+                "measurement_as_of": bundle["as_of"],
+                "evidence": saved["binding"],
+                "assessment": run.assessment,
+            }
+            if memory == "temporal":
+                return {
+                    **recalled,
+                    "observations": bundle["evidence"],
+                    "caveats": bundle["caveats"],
+                    "assumptions": bundle["measurement_assumptions"],
+                }
+            if memory == "procedural":
+                return {
+                    **recalled,
+                    "workflow": asdict(run.policy),
+                    "request": study["request"],
+                    "transitions": [
+                        {
+                            "stage": event.command.target,
+                            "actor_role": event.command.actor_role,
+                            "skip_reason": event.command.skip_reason,
+                        }
+                        for event in events
+                    ],
+                    "selection_reasons": bundle["selection_reasons"],
+                    "prompt_version": interpretation["prompt_version"],
+                    "schema_version": interpretation["schema_version"],
+                    "interpretation_request": interpretation["request"],
+                    "interpretation_instructions": request["messages"][0]["content"],
+                    "inference_settings": request["settings"],
+                    "model": profile,
+                }
+            return {
+                **recalled,
+                "request": study["request"],
+                "financial_run": study["source_run"],
+                "interpretation": interpretation["interpretation"],
+                "interpretation_result": interpretation["result"],
+                "closing_review": review,
+            }
         return {
             **base,
             "state": "verified",
+            "sources": sources,
             "study": study,
             "evidence": saved,
             "interpretation": interpretation,
             "closing_review": review,
-            "closure": {"at": closing.command.at.isoformat(), "receipt": asdict(receipt_ref)},
+            "closure": closure,
             "limitations": [
                 "Recorded possession at authenticated closure; not public-information replay.",
                 "Descriptive financial eligibility and measured assessment remain unchanged.",

@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import asdict, dataclass
+from datetime import date
 from pathlib import Path
 from uuid import UUID
 
@@ -168,6 +169,39 @@ class SQLiteWorkspaceCatalog:
             snapshot_projection(SnapshotManifest.from_dict(json.loads(row["manifest"])))
             for row in rows
         ]
+
+    def screener_snapshots(
+        self, provider_symbols: tuple[str, ...], session: date
+    ) -> dict[str, SnapshotManifest]:
+        day = session.isoformat()
+        with connect(self._path) as connection:
+            rows = connection.execute(
+                """
+                WITH daily AS (
+                    SELECT manifest, rowid,
+                           json_extract(manifest, '$.symbol') AS symbol,
+                           json_extract(manifest, '$.details_json') AS details
+                    FROM snapshots
+                    WHERE json_extract(manifest, '$.prices') IS NOT NULL
+                      AND json_extract(manifest, '$.row_count') > 0
+                ), ranked AS (
+                    SELECT manifest, symbol, row_number() OVER (
+                        PARTITION BY symbol
+                        ORDER BY julianday(json_extract(details, '$.fetched_at')) DESC, rowid DESC
+                    ) AS priority
+                    FROM daily
+                    WHERE symbol IN (SELECT value FROM json_each(?))
+                      AND json_extract(details, '$.dataset_type') = 'daily_prices'
+                      AND json_extract(details, '$.start') <= ?
+                      AND json_extract(details, '$.end_exclusive') > ?
+                )
+                SELECT symbol, manifest FROM ranked WHERE priority = 1
+                """,
+                (json.dumps(provider_symbols), day, day),
+            ).fetchall()
+        return {
+            row["symbol"]: SnapshotManifest.from_dict(json.loads(row["manifest"])) for row in rows
+        }
 
     def runs(self) -> list[dict[str, object]]:
         with connect(self._path) as connection:

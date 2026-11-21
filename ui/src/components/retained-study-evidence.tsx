@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react"
+import { Fragment, useCallback, useEffect, useState } from "react"
 import { RetainedStudyInterpretation } from "@/components/retained-study-interpretation"
 import { desktopError, getDesktopBridge, unwrapDesktop, type ResearchReport, type StoredStudyEvidence, type StudyEvidenceRow } from "@/lib/desktop"
+import { evidenceCaveats, evidencePeriod, evidenceRoleGroups, evidenceRowLabel, readableId, sourceReferenceEntries } from "@/lib/study-evidence"
 
 type EvidenceState =
   | { status: "loading" | "committing" | "uncommitted" }
@@ -13,8 +14,8 @@ const roleLabels: Record<StudyEvidenceRow["role"], string> = {
   context: "Context",
 }
 
-export function RetainedStudyEvidence({ runId, financialRunId, reportDigest, closingReviewId, onClosed }: {
-  runId: string; financialRunId: string; reportDigest: string; closingReviewId?: string
+export function RetainedStudyEvidence({ runId, policyId, financialRunId, reportDigest, closingReviewId, onClosed }: {
+  runId: string; policyId: string; financialRunId: string; reportDigest: string; closingReviewId?: string
   onClosed: (report: ResearchReport) => void
 }) {
   const [state, setState] = useState<EvidenceState>({ status: "loading" })
@@ -31,7 +32,7 @@ export function RetainedStudyEvidence({ runId, financialRunId, reportDigest, clo
         : await unwrapDesktop(api.get_study_evidence(payload))
       if (committing && entry === null) throw new Error("No saved evidence receipt was returned.")
       if (entry && (entry.binding.run_id !== runId || entry.bundle.run_id !== runId
-        || entry.binding.policy_id !== entry.bundle.policy_id || entry.binding.policy_version !== entry.bundle.policy_version
+        || entry.binding.policy_id !== policyId || entry.bundle.policy_id !== policyId || entry.binding.policy_version !== entry.bundle.policy_version
         || !entry.bundle.evidence.length || entry.bundle.evidence.some(row =>
           row.source_refs.financial_run_id !== financialRunId || row.source_refs.report.digest !== reportDigest))) {
         throw new Error("Study evidence does not match this retained report.")
@@ -40,7 +41,7 @@ export function RetainedStudyEvidence({ runId, financialRunId, reportDigest, clo
     } catch (error) {
       return { status: "error", message: desktopError(error) }
     }
-  }, [runId, financialRunId, reportDigest])
+  }, [runId, policyId, financialRunId, reportDigest])
 
   useEffect(() => {
     let active = true
@@ -67,7 +68,7 @@ export function RetainedStudyEvidence({ runId, financialRunId, reportDigest, clo
         void request(committing ? "commit" : "read").then(setState)
       }}>{actionLabel}</button>
     </div>
-    <p>Descriptive FX and stock measurements with pinned sources and caveats.</p>
+    <p>{readableId(policyId)}</p>
     <p role="status">{state.status === "uncommitted" ? "No evidence has been committed for this run."
       : state.status === "committed" ? `${state.entry.bundle.evidence.length} evidence rows committed.` : ""}</p>
     {state.status === "error" && <p className="notice is-error" role="alert">{state.message}</p>}
@@ -80,33 +81,29 @@ function EvidenceBundle({ entry, closingReviewId, onClosed }: {
 }) {
   const { binding, bundle } = entry
   const bridge = getDesktopBridge()
+  const caveats = evidenceCaveats(bundle)
+  const context = Object.entries(bundle.required_context ?? {})
+    .filter(([key]) => key !== "warnings" && key !== "measurement_warnings")
   return <>
-    <p>The hypothesis is positive co-movement between FX and stock returns on paired sessions.</p>
+    <p>Hypothesis: {readableId(bundle.hypothesis_id)}</p>
     {bridge?.get_study_interpretation && bridge.start_study_interpretation &&
       <RetainedStudyInterpretation key={bundle.bundle_id} runId={bundle.run_id} bundleId={bundle.bundle_id}
         closingReviewId={closingReviewId} onClosed={onClosed} />}
     <div className="table-wrap" tabIndex={0} role="region" aria-label="Committed study evidence rows">
       <table className="data-table">
-        <thead><tr><th scope="col">Role</th><th scope="col">Measurement</th><th scope="col">Value and unit</th><th scope="col">Period and sample</th><th scope="col">Source</th></tr></thead>
-        <tbody>{bundle.evidence.map(row => <tr key={row.evidence_id}>
-          <td>{roleLabels[row.role]}</td>
-          <td><strong>{row.label}</strong></td>
-          <td>{row.value}<small>{row.unit}</small></td>
-          <td>{row.period.start} to {row.period.end}<small>{row.sample_count} paired sessions</small></td>
-          <td><details><summary>Source references<span className="screen-reader-only"> for {row.label}</span></summary><dl>
-            <dt>Report SHA-256</dt><dd className="source-id">{row.source_refs.report.digest}</dd>
-            <dt>Report locator</dt><dd className="source-id">{row.artifact_locator}</dd>
-            <dt>Financial run</dt><dd className="source-id">{row.source_refs.financial_run_id}</dd>
-            <dt>Stock snapshot</dt><dd className="source-id">{row.source_refs.stock_snapshot_id}</dd>
-            <dt>FX context SHA-256</dt><dd className="source-id">{row.source_refs.macro_context.digest}</dd>
-            <dt>Calendar</dt><dd>{row.source_refs.calendar.calendar_id}</dd>
-            <dt>Calendar SHA-256</dt><dd className="source-id">{row.source_refs.calendar.digest}</dd>
-          </dl></details></td>
-        </tr>)}</tbody>
+        <thead><tr><th scope="col">Measurement</th><th scope="col">Value and unit</th><th scope="col">Period and sample</th><th scope="col">Source</th></tr></thead>
+        {evidenceRoleGroups(bundle.evidence).map(group => <tbody key={group.role}>
+          <tr><th scope="rowgroup" colSpan={4}>{roleLabels[group.role]} · {group.rows.length}</th></tr>
+          {group.rows.map(row => <EvidenceRow key={row.evidence_id} row={row} />)}
+        </tbody>)}
       </table>
     </div>
-    <h4>Caveats</h4>
-    <ul>{bundle.caveats.map(caveat => <li key={caveat.caveat_id}>{caveat.label}</li>)}</ul>
+    {caveats.length > 0 && <><h4>Caveats</h4>
+      <ul>{caveats.map(caveat => <li key={caveat.id}>{caveat.label}</li>)}</ul></>}
+    {context.length > 0 && <details>
+      <summary>Required context</summary>
+      <pre>{JSON.stringify(Object.fromEntries(context), null, 2)}</pre>
+    </details>}
     <details>
       <summary>Evidence record</summary>
       <dl className="detail-grid">
@@ -118,4 +115,21 @@ function EvidenceBundle({ entry, closingReviewId, onClosed }: {
       </dl>
     </details>
   </>
+}
+
+function EvidenceRow({ row }: { row: StudyEvidenceRow }) {
+  const label = evidenceRowLabel(row)
+  return <tr>
+    <td><strong>{label}</strong></td>
+    <td className="evidence-value">{typeof row.value === "object"
+      ? <details><summary>Measurement details<span className="screen-reader-only"> for {label}</span></summary><pre>{JSON.stringify(row.value, null, 2)}</pre></details>
+      : row.value}<small>{row.unit}</small></td>
+    <td>{evidencePeriod(row)}<small>n = {row.sample_count}</small></td>
+    <td><details><summary>Source references<span className="screen-reader-only"> for {label}</span></summary><dl>
+      <dt>Report locator</dt><dd className="source-id">{row.artifact_locator}</dd>
+      {sourceReferenceEntries(row.source_refs).map(([name, value]) => <Fragment key={name}>
+        <dt>{name}</dt><dd className="source-id">{value}</dd>
+      </Fragment>)}
+    </dl></details></td>
+  </tr>
 }

@@ -246,6 +246,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     inspect_disclosure.add_argument("--run-id", type=UUID, required=True)
     inspect_disclosure.add_argument("--output", type=Path)
+    inspect_disclosure.add_argument(
+        "--overlap-sensitivity", action="store_true", help="Compare overlapping return windows"
+    )
     _workspace_artifacts(inspect_disclosure)
     analyze_fx = commands.add_parser("analyze-fx-stock", help="Start a durable stock and FX study")
     analyze_fx.add_argument("--request", type=Path, required=True)
@@ -253,11 +256,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     analyze_fx.add_argument("--output", type=Path)
     _workspace_artifacts(analyze_fx)
     episode = commands.add_parser(
-        "replay-study-episode", help="Replay a closed FX episode visible at an explicit cutoff"
+        "replay-study-episode", help="Replay a closed study episode visible at an explicit cutoff"
     )
     episode.add_argument("--run-id", type=UUID, required=True)
     episode.add_argument("--as-of", type=datetime.fromisoformat, required=True)
+    episode.add_argument("--memory", choices=("temporal", "episodic", "procedural"))
     _workspace_artifacts(episode)
+    episode_list = commands.add_parser(
+        "list-study-episodes", help="List verified closed study episodes visible at a cutoff"
+    )
+    episode_list.add_argument("--as-of", type=datetime.fromisoformat, required=True)
+    episode_list.add_argument("--limit", type=int, default=10)
+    episode_list.add_argument("--offset", type=int, default=0)
+    episode_list.add_argument("--closed-since", type=datetime.fromisoformat)
+    episode_list.add_argument("--symbol")
+    episode_list.add_argument("--policy", help="Registered lifecycle policy name")
+    _workspace_artifacts(episode_list)
 
     inspect_fx = commands.add_parser(
         "inspect-fx-stock", help="Verify a retained stock and FX study"
@@ -265,6 +279,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     inspect_fx.add_argument("--run-id", type=UUID, required=True)
     inspect_fx.add_argument("--output", type=Path)
     _workspace_artifacts(inspect_fx)
+    for command in (
+        "select-scenario-evidence",
+        "inspect-scenario-evidence",
+        "verify-scenario-claims",
+    ):
+        evidence = commands.add_parser(
+            command, help="Retain or verify complete descriptive scenario evidence"
+        )
+        evidence.add_argument("--run-id", type=UUID, required=True)
+        evidence.add_argument(
+            "--kind", choices=("technical-events", "catch-up", "disclosure-reaction"), required=True
+        )
+        evidence.add_argument("--family")
+        evidence.add_argument("--cohort")
+        evidence.add_argument("--horizon", type=int)
+        if command == "verify-scenario-claims":
+            evidence.add_argument("--proposal", type=Path, required=True)
+        _workspace_artifacts(evidence)
     for command in ("select-weekday-evidence", "inspect-weekday-evidence", "verify-weekday-claims"):
         evidence = commands.add_parser(command, help="Select or verify retained weekday evidence")
         evidence.add_argument("--run-id", type=UUID, required=True)
@@ -367,6 +399,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     portfolio.add_argument("--descriptive", action="store_true")
     portfolio.add_argument("--attempt-id", type=UUID)
     portfolio.add_argument("--include-holdings", action="store_true")
+    portfolio.add_argument("--max-closing-positions", type=int)
+    portfolio.add_argument("--max-invested-fraction", type=_finite_decimal)
+    portfolio.add_argument("--max-position-fraction", type=_finite_decimal)
+    portfolio.add_argument("--max-drawdown-fraction", type=_finite_decimal)
+    portfolio.add_argument("--shared-order-quantity", type=int)
+    portfolio.add_argument("--shared-max-positions", type=int)
+    portfolio.add_argument("--shared-max-position-fraction", type=_finite_decimal)
+    portfolio.add_argument("--shared-partial-fills", action="store_true")
     _workspace_artifacts(portfolio)
     stability = commands.add_parser(
         "strategy-stability", help="Diagnose reproduced daily returns under explicit lag/lookback"
@@ -531,6 +571,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     replay = commands.add_parser("replay", help="Read a stored report without fetching source data")
     replay.add_argument("run_id", type=UUID)
     _workspace_artifacts(replay)
+    bulletin = commands.add_parser(
+        "import-bist-bulletin", help="Archive a local official-format equity bulletin ZIP"
+    )
+    bulletin.add_argument("--input", type=Path, required=True)
+    bulletin.add_argument("--date", type=date.fromisoformat, required=True)
+    bulletin.add_argument("--symbol", action="append")
+    bulletin.add_argument("--retrieved-at", type=datetime.fromisoformat)
+    bulletin.add_argument("--artifacts", type=Path, required=True)
+    basis_audit = commands.add_parser(
+        "audit-bist-basis", help="Compare one bulletin equity session with a pinned local snapshot"
+    )
+    basis_audit.add_argument("--input", type=Path, required=True, help="Local BIST bulletin ZIP")
+    basis_audit.add_argument("--date", type=date.fromisoformat, required=True)
+    basis_audit.add_argument("--symbol", required=True, help="Exact bulletin ticker, without .E")
+    basis_audit.add_argument(
+        "--snapshot", type=UUID, required=True, help="Local price snapshot UUID"
+    )
+    _workspace_artifacts(basis_audit)
     arguments = parser.parse_args(argv)
 
     try:
@@ -541,6 +599,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     configure_logging(settings.log_level)
+    if arguments.command == "import-bist-bulletin":
+        from harns.interfaces.bist_bulletin import run_import as run_bulletin_import
+
+        return run_bulletin_import(arguments)
+    if arguments.command == "audit-bist-basis":
+        from harns.interfaces.bist_bulletin import run_audit
+
+        return run_audit(arguments)
     if arguments.command == "course-cohort":
         from harns.interfaces.course import run_course
 
@@ -623,7 +689,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         return 0
-    if arguments.command == "replay-study-episode":
+    if arguments.command in {"replay-study-episode", "list-study-episodes"}:
         from harns.interfaces.study_episode import run_episode
 
         return run_episode(arguments)
@@ -640,6 +706,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "inspect-disclosure-reaction",
         "analyze-fx-stock",
         "inspect-fx-stock",
+        "select-scenario-evidence",
+        "inspect-scenario-evidence",
+        "verify-scenario-claims",
         "select-weekday-evidence",
         "inspect-weekday-evidence",
         "verify-weekday-claims",

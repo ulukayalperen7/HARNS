@@ -1,11 +1,15 @@
 """Compose verified study evidence operations in the local CLI workspace."""
 
+import sys
 from argparse import Namespace
+from collections.abc import Callable
+from functools import partial
 from json import dumps
+from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
-from harns.application.fx_stock_analysis import inspect_fx_stock_analysis
+from harns.application import windows_study_runtime as windows
 from harns.application.local_runtime import interpretation_model_profile, run_interpretation_model
 from harns.application.snapshots import ArtifactStore
 from harns.application.study_evidence import (
@@ -13,6 +17,7 @@ from harns.application.study_evidence import (
     ClaimVerificationError,
     StudyEvidence,
 )
+from harns.application.study_inspection import inspect_originated_study
 from harns.application.study_interpretation import StudyInterpretation
 from harns.application.verification import read_json
 from harns.data.bist_calendar import bist_calendar
@@ -22,6 +27,42 @@ from harns.storage.sqlite_study_evidence import SQLiteStudyEvidence
 from harns.storage.sqlite_study_interpretations import SQLiteStudyInterpretations
 
 
+def local_study_interpretation(
+    evidence: StudyEvidence,
+    artifacts: ArtifactStore,
+    database: Path,
+    *,
+    runtime: Path | None = None,
+    adapter: Path | None = None,
+    mlx_generate: Callable[..., bytes] = run_interpretation_model,
+) -> StudyInterpretation:
+    adapted = adapter is not None
+    if sys.platform == "win32":
+        profile = windows.interpretation_model_profile(adapted=adapted)
+        root = runtime if runtime is not None else database.parent / "runtime" / "windows-study"
+        generate: Callable[[bytes], bytes] = partial(
+            windows.run_interpretation_model, runtime=root, adapter=adapter
+        )
+    else:
+        if runtime is not None:
+            raise ValueError("An explicit study runtime directory requires Windows x64.")
+        profile = interpretation_model_profile(adapted=adapted)
+        generate = mlx_generate if adapter is None else partial(mlx_generate, adapter=adapter)
+    profiles = tuple(
+        make_profile(adapted=use_adapter)
+        for make_profile in (interpretation_model_profile, windows.interpretation_model_profile)
+        for use_adapter in (False, True)
+    )
+    return StudyInterpretation(
+        evidence,
+        artifacts,
+        SQLiteStudyInterpretations(database),
+        profile,
+        generate,
+        replay_profiles=profiles,
+    )
+
+
 def run_evidence(
     arguments: Namespace, artifacts: ArtifactStore, research: SQLiteResearchStore
 ) -> int:
@@ -29,13 +70,11 @@ def run_evidence(
         raise ValueError("existing research workspace required")
     lifecycle = SQLiteLifecycleStore(research.path)
     calendar = bist_calendar()
-    service = StudyEvidence(
-        artifacts,
-        SQLiteStudyEvidence(research.path),
-        lambda run_id: inspect_fx_stock_analysis(
-            run_id, artifacts, research, lifecycle, calendar=calendar
-        ),
-    )
+
+    def inspect(run_id: UUID) -> dict[str, Any]:
+        return inspect_originated_study(run_id, artifacts, research, lifecycle, calendar=calendar)
+
+    service = StudyEvidence(artifacts, SQLiteStudyEvidence(research.path), inspect)
     result: dict[str, Any] | None
     if arguments.command == "commit-study-evidence":
         research.migrate()
@@ -43,13 +82,7 @@ def run_evidence(
     elif arguments.command == "inspect-study-evidence":
         result = service.get(arguments.run_id)
     elif arguments.command in {"interpret-study-evidence", "inspect-study-interpretation"}:
-        interpretation = StudyInterpretation(
-            service,
-            artifacts,
-            SQLiteStudyInterpretations(research.path),
-            interpretation_model_profile(),
-            run_interpretation_model,
-        )
+        interpretation = local_study_interpretation(service, artifacts, research.path)
         if arguments.command == "interpret-study-evidence":
             research.migrate()
             result = interpretation.start(arguments.run_id, arguments.attempt_id or uuid4())

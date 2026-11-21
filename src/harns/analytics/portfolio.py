@@ -125,3 +125,83 @@ def measure_holdings(sleeves: tuple[MarkedPortfolioSleeve, ...]) -> PortfolioHol
     return PortfolioHoldings(
         tuple(cash), tuple(market), tuple(invested), tuple(largest), tuple(counts), max(counts)
     )
+
+
+@dataclass(frozen=True)
+class PortfolioRiskPolicy:
+    max_closing_positions: int | None = None
+    max_invested_fraction: Decimal | None = None
+    max_position_fraction: Decimal | None = None
+    max_drawdown_fraction: Decimal | None = None
+
+    def __post_init__(self) -> None:
+        count = self.max_closing_positions
+        if count is not None and (type(count) is not int or not 0 <= count <= 30):
+            raise ValueError("closing position limit must be an integer in0..30")
+        fractions = (
+            self.max_invested_fraction,
+            self.max_position_fraction,
+            self.max_drawdown_fraction,
+        )
+        for value in fractions:
+            if value is not None and (
+                not isinstance(value, Decimal) or not value.is_finite() or not 0 <= value <= 1
+            ):
+                raise ValueError("risk fraction limits must be finite Decimals in0..1")
+        if count is None and all(value is None for value in fractions):
+            raise ValueError("at least one explicit portfolio risk limit required")
+
+
+@dataclass(frozen=True)
+class PortfolioRiskBreach:
+    session_date: date
+    metric: str
+    observed: Decimal | int
+    limit: Decimal | int
+
+
+@dataclass(frozen=True)
+class PortfolioRiskResult:
+    status: str
+    breaches: tuple[PortfolioRiskBreach, ...]
+
+
+def assess_portfolio_risk(
+    sleeves: tuple[MarkedPortfolioSleeve, ...], policy: PortfolioRiskPolicy
+) -> PortfolioRiskResult:
+    """Gate closing evidence, without changing source trades or cash allocation."""
+    if not isinstance(policy, PortfolioRiskPolicy):
+        raise ValueError("portfolio risk policy required")
+    combined = combine_sleeves(tuple(item.sleeve for item in sleeves))
+    holdings = measure_holdings(sleeves)
+    breaches = []
+    with financial_arithmetic():
+        peak = combined.initial_cash
+        for i, day in enumerate(sleeves[0].sleeve.sessions):
+            peak = max(peak, combined.equity[i])
+            observations = (
+                (
+                    "closing_positions",
+                    holdings.closing_position_count[i],
+                    policy.max_closing_positions,
+                ),
+                (
+                    "invested_fraction",
+                    holdings.closing_invested_fraction[i],
+                    policy.max_invested_fraction,
+                ),
+                (
+                    "position_fraction",
+                    holdings.closing_largest_position_fraction[i],
+                    policy.max_position_fraction,
+                ),
+                (
+                    "drawdown_fraction",
+                    (peak - combined.equity[i]) / peak,
+                    policy.max_drawdown_fraction,
+                ),
+            )
+            for metric, observed, limit in observations:
+                if limit is not None and observed > limit:
+                    breaches.append(PortfolioRiskBreach(day, metric, observed, limit))
+    return PortfolioRiskResult("BREACHED" if breaches else "WITHIN_LIMITS", tuple(breaches))

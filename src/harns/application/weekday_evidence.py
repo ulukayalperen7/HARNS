@@ -3,18 +3,12 @@
 from copy import deepcopy
 from hashlib import sha256
 from typing import Any
-from uuid import UUID
 
 from harns.application.lifecycle import HarnessRun
-from harns.application.research import ResearchRepository
-from harns.application.scenario_recipes import ScenarioLifecycleRepository
-from harns.application.snapshots import ArtifactStore, canonical_json
-from harns.application.study_evidence import MAX_EVIDENCE_BYTES, StudyEvidenceRepository
-from harns.application.verification import artifact_ref, require_fields, retain_verified
-from harns.application.weekday_analysis import POLICY, inspect_weekday_analysis
+from harns.application.snapshots import canonical_json
+from harns.application.verification import artifact_ref, require_fields
+from harns.application.weekday_analysis import POLICY
 from harns.application.weekday_requests import WeekdayRequest
-from harns.domain.calendar import MarketCalendar
-from harns.domain.reference import identifier
 
 POLICY_ID = "weekday_descriptive_measurement"
 POLICY_VERSION = "1"
@@ -32,7 +26,7 @@ def build_weekday_evidence(view: dict[str, Any]) -> dict[str, Any]:
     report = view.get("result")
     if (
         run.policy != POLICY
-        or run.state != "HUMAN_REVIEW_PENDING"
+        or run.state not in {"HUMAN_REVIEW_PENDING", "CLOSED"}
         or run.assessment != "INCONCLUSIVE"
         or not request.descriptive
         or view.get("point_in_time_eligible") is not False
@@ -144,71 +138,3 @@ def verify_weekday_claims(bundle: dict[str, Any], proposal: object) -> dict[str,
     if canonical_json(proposal) != canonical_json(expected):
         raise ValueError("weekday claims require exact measurements, opposing evidence and context")
     return {"bundle_id": bundle["bundle_id"], "run_id": bundle["run_id"], "verified": True}
-
-
-class WeekdayStudyEvidence:
-    """Reload and reproduce saved research before every evidence operation."""
-
-    def __init__(
-        self,
-        artifacts: ArtifactStore,
-        repository: StudyEvidenceRepository,
-        research: ResearchRepository,
-        lifecycle: ScenarioLifecycleRepository,
-        *,
-        calendar: MarketCalendar,
-    ) -> None:
-        self.artifacts, self.repository = artifacts, repository
-        self.research, self.lifecycle, self.calendar = research, lifecycle, calendar
-
-    def _bundle(self, run_id: UUID) -> dict[str, Any]:
-        identifier(run_id)
-        return build_weekday_evidence(
-            inspect_weekday_analysis(
-                run_id, self.artifacts, self.research, self.lifecycle, calendar=self.calendar
-            )
-        )
-
-    def commit(self, run_id: UUID) -> dict[str, Any]:
-        bundle = self._bundle(run_id)
-        payload = canonical_json(bundle)
-        if len(payload) > MAX_EVIDENCE_BYTES:
-            raise ValueError("weekday evidence size limit")
-        ref = retain_verified(payload, self.artifacts)
-        binding = self.repository.register(run_id, POLICY_ID, POLICY_VERSION, ref)
-        self._check_binding(binding, run_id, payload)
-        return {"binding": binding, "bundle": bundle}
-
-    def _check_binding(self, binding: dict[str, Any], run_id: UUID, payload: bytes) -> None:
-        if (binding["run_id"], binding["policy_id"], binding["policy_version"]) != (
-            str(run_id),
-            POLICY_ID,
-            POLICY_VERSION,
-        ):
-            raise ValueError("weekday evidence binding identity differs")
-        ref = artifact_ref(binding["evidence"])
-        if (
-            ref.size > MAX_EVIDENCE_BYTES
-            or ref.size != len(payload)
-            or ref.digest != sha256(payload).hexdigest()
-            or self.artifacts.read(ref) != payload
-        ):
-            raise ValueError("weekday evidence differs from reproduced study")
-
-    def get(self, run_id: UUID) -> dict[str, Any] | None:
-        identifier(run_id)
-        binding = self.repository.get(run_id, POLICY_ID, POLICY_VERSION)
-        if binding is None:
-            return None
-        bundle = self._bundle(run_id)
-        self._check_binding(binding, run_id, canonical_json(bundle))
-        return {"binding": binding, "bundle": bundle}
-
-    def verify(self, run_id: UUID, proposal: object) -> dict[str, Any]:
-        saved = self.get(run_id)
-        if saved is None:
-            raise ValueError("commit weekday evidence before verifying claims")
-        return {
-            "binding": saved["binding"],
-            "verification": verify_weekday_claims(saved["bundle"], proposal),
-        }

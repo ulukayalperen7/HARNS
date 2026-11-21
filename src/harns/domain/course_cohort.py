@@ -15,7 +15,7 @@ class CourseMember:
     sector_label: str
 
 
-# Public course metadata transcribed in docs/DATA_AND_PROVENANCE.md, section 8.
+# Public course metadata transcribed in wiki/domains/market-data/provenance.md, section 8.
 _MEMBERS = tuple(
     CourseMember(symbol, label)
     for symbol, label in (

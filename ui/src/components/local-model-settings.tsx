@@ -103,6 +103,11 @@ export function LocalModelSettingsPanel() {
     </div>
     {!settings && <p>{busy === "check" ? "Checking the managed model…" : "Open the native app to manage the local model."}</p>}
     {settings && <>
+      <div className="model-summary">
+        <strong>{settings.model_id.split("/").at(-1)}</strong>
+        <span className={settings.connected ? "ready-label" : ""}>{settings.connected ? "Ready for chat" : settings.offline_ready ? "Installed on this device" : "Setup required"}</span>
+      </div>
+      <details className="settings-details"><summary>Model and runtime details</summary>
       <dl className="detail-grid">
         <div>
           <dt>{settings.installed_bytes === null ? "Available model" : "Installed model"}</dt>
@@ -115,6 +120,7 @@ export function LocalModelSettingsPanel() {
         <div><dt>Managed startup</dt><dd>{busy === "start" ? "Starting" : startLabels[settings.start_state]}</dd></div>
         <div><dt>MLX loopback</dt><dd>{connectionLabel(settings)}</dd></div>
       </dl>
+      </details>
       {settings.offline_ready && !settings.connected && settings.start_state !== "starting" && <div className="form-actions">
         <button className="secondary-button" disabled={busy !== null} onClick={() => void start()}>
           {settings.start_error ? "Retry startup" : "Start local model"}

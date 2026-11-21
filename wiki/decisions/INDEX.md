@@ -1,0 +1,33 @@
+# Architecture Decision Records
+
+Architecture Decision Records (ADRs) document significant architectural decisions, why they were made, the alternatives considered, and their consequences. The current design contracts belong to the [owning documents](../cross-cutting/development/local-development.md#documentation-ownership); ADRs record the reasoning behind those contracts.
+
+## Process
+
+1. Create or revise an ADR only for a meaningful architectural boundary or lasting trade-off. Routine implementation and library changes do not automatically need an ADR.
+2. Discuss the decision with the contributors. Keep unresolved choices in [OPEN_QUESTIONS](../project/open-questions.md), rather than describing them as accepted.
+3. Record the decision, alternatives, rationale, consequences, status, and actual decision or revision date. Acceptance requires contributor agreement; writing a proposal is not acceptance.
+4. Update the authoritative documentation when the decision changes. Do not duplicate detailed schemas or workflow rules inside ADRs.
+5. When an accepted decision is replaced, record the new decision in a superseding ADR and link the two records.
+6. Keep ADR links valid. Do not renumber existing records casually or create records for minor implementation details.
+
+Supported statuses are **Proposed**, **Accepted**, **Superseded**, and **Rejected**. An accepted architecture decision is not proof that its implementation has been completed or verified.
+
+## ADR Index
+
+| ADR | Decision | Status |
+|---|---|---|
+| [0001](ADR-0001-python-modular-monolith-with-inward-dependencies.md) | Python modular monolith with inward dependencies | Accepted |
+| [0002](ADR-0002-provider-independent-canonical-data-contracts.md) | Provider-independent canonical data contracts | Accepted |
+| [0003](ADR-0003-local-storage-and-immutable-dataset-publication.md) | Shared PostgreSQL, private artifact storage, Parquet and immutable dataset publication | Superseded by 0008 |
+| [0004](ADR-0004-separate-scenarios-strategies-and-historical-evaluation.md) | Separate scenarios, strategies and historical evaluation | Accepted |
+| [0005](ADR-0005-harns-owned-harness-and-controlled-ai-boundary.md) | HARNS-owned harness and controlled AI boundary, including external MCP | Accepted |
+| [0006](ADR-0006-immutable-research-history-and-explicit-replay.md) | Immutable research history and explicit replay | Accepted |
+| [0007](ADR-0007-local-desktop-workspaces.md) | Device-local SQLite desktop workspaces and the Python/UI boundary | Superseded by 0008 |
+| [0008](ADR-0008-local-first-monorepo.md) | SQLite workspaces and a single repository for the core and desktop UI | Accepted |
+
+## Decision Scope
+
+The accepted records capture the current architectural boundaries. Operational evidence belongs in the owning documents.
+
+Model selection and fine-tuning details, data/source access, GPU and inference hosting, evaluation configurations, specific packages, UI choices and other implementation-dependent questions are tracked in [OPEN_QUESTIONS](../project/open-questions.md) or their owning documents until decisions are justified. The model-agnostic harness boundary is already recorded in ADR 0005; there is no need to create another ADR solely to list candidate LLMs.

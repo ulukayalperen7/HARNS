@@ -36,6 +36,8 @@ def _publish(
     rejected: bool = False,
     currency: str = "TRY",
     daily_change: Decimal = Decimal(1),
+    start: date = START,
+    fetched_at: str = "2026-09-14T00:00:00+00:00",
 ) -> SnapshotManifest:
     schedule = calendar or bist_calendar()
     identity = uuid4()
@@ -54,7 +56,7 @@ def _publish(
             volume_unit="shares",
             basis=BASIS,
         )
-        for index, day in enumerate(schedule.sessions(START, END))
+        for index, day in enumerate(schedule.sessions(start, END))
         if day != missing
         for price in (Decimal("10.25") + index * daily_change,)
     )
@@ -69,9 +71,11 @@ def _publish(
         canonical_json(
             {
                 "dataset_type": "daily_prices",
-                "start": START.isoformat(),
+                "start": start.isoformat(),
                 "end_exclusive": END.isoformat(),
-                "fetched_at": "2026-09-14T00:00:00+00:00",
+                "fetched_at": fetched_at,
+                "provider": "synthetic",
+                "source": "fixture-capture",
                 "venue": schedule.venue,
                 "timezone": schedule.timezone,
                 "interval": "1d",
@@ -166,6 +170,47 @@ def test_catchup_desktop_and_cli_share_the_same_durable_operation(
         api.get_study_operation({"operation_id": result["data"]["operation_id"]})["data"]["status"]
         == "RETAINED"
     )
+
+
+def test_holding_valuation_requires_matching_source_session_and_basis(tmp_path: Path) -> None:
+    api = DesktopAPI(tmp_path)
+    holding_id = str(uuid4())
+    assert api.add_research_holding(
+        {
+            "holding_id": holding_id,
+            "symbol": "ASELS",
+            "quantity": "3.25",
+            "acquired_on": START.isoformat(),
+            "unit_cost_try": None,
+        }
+    )["ok"]
+    gap = date(2026, 1, 12)
+    snapshot = _publish(api, "ASELS.IS", missing=gap)
+    payload = {
+        "holding_id": holding_id,
+        "snapshot_id": str(snapshot.snapshot_id),
+        "session": START.isoformat(),
+        "assume_share_basis": True,
+    }
+    result = api.value_research_holding(payload)
+    assert result["ok"], result
+    valuation = result["data"]
+    assert valuation["snapshot_id"] == str(snapshot.snapshot_id)
+    assert valuation["session"] == START.isoformat()
+    assert Decimal(valuation["value_try"]) == Decimal("33.3125")
+    assert valuation["point_in_time_eligible"] is False
+
+    for override in (
+        {"assume_share_basis": False},
+        {"assume_share_basis": 1},
+        {"session": "2026-01-04"},
+        {"session": gap.isoformat()},
+        {"snapshot_id": str(_publish(api, "THYAO.IS").snapshot_id)},
+        {"snapshot_id": str(_publish(api, "ASELS.IS", currency="USD").snapshot_id)},
+    ):
+        assert not api.value_research_holding(payload | override)["ok"]
+    assert api.remove_research_holding({"holding_id": holding_id})["ok"]
+    assert not api.value_research_holding(payload)["ok"]
 
 
 def test_watchlist_persists_by_workspace_and_can_be_updated_idempotently(tmp_path: Path) -> None:
@@ -395,3 +440,133 @@ def test_chart_names_installed_fallback_and_requires_matching_effective_calendar
     assert result["data"]["comparison_calendar_origin"] == "retained"
     assert result["data"]["calendar_digest"] == bist_calendar().digest
     assert result["data"]["study_calendar_matches"] is True
+
+
+def _screener_request(session: date, **overrides: dict[str, str | None]) -> dict[str, object]:
+    bounds = {metric: {"min": None, "max": None} for metric in ("close", "change_pct", "volume")}
+    return {"session": session.isoformat(), "bounds": bounds | overrides}
+
+
+def test_screener_uses_newest_accepted_covering_snapshot_and_retained_schedule(
+    tmp_path: Path,
+) -> None:
+    api = DesktopAPI(tmp_path)
+    session = date(2026, 1, 8)
+    schedule = replace(
+        bist_calendar(), closed_days=bist_calendar().closed_days | {date(2026, 1, 7)}
+    )
+    retained = _publish(api, "THYAO.IS", calendar=schedule, daily_change=Decimal("10.25"))
+    _publish(api, "THYAO.IS", fetched_at="2026-09-13T00:00:00+00:00")
+    _publish(api, "THYAO.IS", start=date(2026, 1, 9), fetched_at="2026-09-15T00:00:00+00:00")
+    _publish(api, "THYAO.IS", rejected=True, fetched_at="2026-09-16T00:00:00+00:00")
+    _publish(api, "XU100.IS")
+
+    response = api.get_market_screener(_screener_request(session))
+    assert response["ok"], response
+    assert response["data"]["session"] == "2026-01-08"
+    rows = {row["symbol"]: row for row in response["data"]["rows"]}
+    assert len(rows) == 30
+    assert "XU100" not in rows
+    row = rows["THYAO"]
+    assert row["previous_session"] == "2026-01-06"
+    assert Decimal(row["close"]) == Decimal("30.75")
+    assert Decimal(row["change_pct"]) == Decimal(50)
+    assert Decimal(row["volume"]) == Decimal(100)
+    assert row["source"]["snapshot_id"] == str(retained.snapshot_id)
+    assert row["source"]["provider"] == "synthetic"
+    assert row["source"]["source"] == "fixture-capture"
+    assert row["source"]["fetched_at"] == "2026-09-14T00:00:00+00:00"
+    assert row["source"]["calendar_origin"] == "retained"
+    assert rows["ASELS"]["source"] is None
+    assert rows["ASELS"]["close"] is None
+
+
+def test_screener_retains_unknowns_for_gaps_and_does_not_splice_snapshots(tmp_path: Path) -> None:
+    api = DesktopAPI(tmp_path)
+    session = date(2026, 1, 12)
+    prior = date(2026, 1, 9)
+    _publish(api, "THYAO.IS", fetched_at="2026-09-13T00:00:00+00:00")
+    latest = _publish(api, "THYAO.IS", missing=prior, unknown_volume=session)
+    _publish(api, "ASELS.IS", missing=session)
+    _publish(api, "BIMAS.IS", start=session, embed_calendar=False)
+
+    response = api.get_market_screener(_screener_request(session))
+    assert response["ok"], response
+    rows = {row["symbol"]: row for row in response["data"]["rows"]}
+    assert rows["THYAO"]["source"]["snapshot_id"] == str(latest.snapshot_id)
+    assert rows["THYAO"]["previous_session"] == prior.isoformat()
+    assert Decimal(rows["THYAO"]["close"]) == Decimal("15.25")
+    assert rows["THYAO"]["change_pct"] is None
+    assert rows["THYAO"]["volume"] is None
+    assert rows["ASELS"]["status"] == "missing_row"
+    assert rows["ASELS"]["close"] is rows["ASELS"]["change_pct"] is rows["ASELS"]["volume"] is None
+    assert rows["BIMAS"]["previous_session"] == prior.isoformat()
+    assert rows["BIMAS"]["change_pct"] is None
+    assert rows["BIMAS"]["source"]["calendar_origin"] == "installed"
+
+    weekend = api.get_market_screener(_screener_request(date(2026, 1, 11)))
+    assert weekend["ok"], weekend
+    row = next(row for row in weekend["data"]["rows"] if row["symbol"] == "THYAO")
+    assert row["status"] == "not_scheduled"
+    assert row["close"] is row["change_pct"] is row["volume"] is None
+    assert row["source"]["snapshot_id"] == str(latest.snapshot_id)
+
+
+def test_screener_bounds_are_inclusive_and_exclude_only_unknown_required_metrics(
+    tmp_path: Path,
+) -> None:
+    api = DesktopAPI(tmp_path)
+    session = date(2026, 1, 6)
+    _publish(api, "THYAO.IS", daily_change=Decimal("-2.05"))
+    _publish(api, "ASELS.IS", daily_change=Decimal("-2.05"), unknown_volume=session)
+    _publish(api, "BIMAS.IS", daily_change=Decimal("-2.05"), missing=START)
+    assert api.set_asset_watched({"symbol": "ASELS", "watched": True})["ok"]
+
+    bounds: dict[str, dict[str, str | None]] = {
+        "close": {"min": "8.20", "max": "8.20"},
+        "change_pct": {"min": None, "max": "-20"},
+    }
+    response = api.get_market_screener(_screener_request(session, **bounds))
+    assert response["ok"], response
+    assert {row["symbol"] for row in response["data"]["rows"]} == {"THYAO", "ASELS"}
+    response = api.get_market_screener(
+        _screener_request(session, **bounds, volume={"min": "100", "max": "100"})
+    )
+    assert response["ok"], response
+    assert [row["symbol"] for row in response["data"]["rows"]] == ["THYAO"]
+    assert api.get_asset_catalog()["data"]["watched_symbols"] == ["ASELS"]
+
+
+def test_screener_marks_an_unreadable_source_without_hiding_other_assets(tmp_path: Path) -> None:
+    api = DesktopAPI(tmp_path)
+    broken = _publish(api, "THYAO.IS")
+    _publish(api, "ASELS.IS")
+    assert broken.prices is not None
+    (api._artifacts.root / broken.prices.key).unlink()
+
+    response = api.get_market_screener(_screener_request(START))
+    assert response["ok"], response
+    rows = {row["symbol"]: row for row in response["data"]["rows"]}
+    assert rows["THYAO"]["status"] == "source_unavailable"
+    assert rows["THYAO"]["source"]["snapshot_id"] == str(broken.snapshot_id)
+    assert rows["THYAO"]["close"] is None
+    assert Decimal(rows["ASELS"]["close"]) == Decimal("10.25")
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"session": "2026-01-99"},
+        {"session": "20260106"},
+        {"bounds": {"path": "/tmp"}},
+        {"bounds": _screener_request(START, close={"min": "NaN", "max": None})["bounds"]},
+        {"bounds": _screener_request(START, volume={"min": "-1", "max": None})["bounds"]},
+        {"bounds": _screener_request(START, change_pct={"min": "2", "max": "1"})["bounds"]},
+        {"symbol": "THYAO"},
+    ],
+)
+def test_screener_rejects_invalid_dates_bounds_and_extra_fields(
+    tmp_path: Path, override: dict[str, object]
+) -> None:
+    api = DesktopAPI(tmp_path)
+    assert not api.get_market_screener(_screener_request(START) | override)["ok"]

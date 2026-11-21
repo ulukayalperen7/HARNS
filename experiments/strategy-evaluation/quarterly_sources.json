@@ -1,0 +1,79 @@
+{
+  "1254613.pdf": {
+    "sha256": "a9e43829ca048ad5395fe7bd5f097ea7a488441e6c2325ec03a004b895768e73",
+    "url": "https://www.kap.org.tr/en/api/BildirimPdf/1254613"
+  },
+  "1289777.pdf": {
+    "sha256": "de72444a34efd08fce14017153cb76fa414c3782ee1640775729fbf004c14345",
+    "url": "https://www.kap.org.tr/en/api/BildirimPdf/1289777"
+  },
+  "1321133.pdf": {
+    "sha256": "0f01c4d40515bd54df032217fa611268a0240b2b9b9b3a6a8ee09995323ba905",
+    "url": "https://www.kap.org.tr/en/api/BildirimPdf/1321133"
+  },
+  "1353828.pdf": {
+    "sha256": "41338e6706f9ed89649d0251ed91315d7de89cc68664d7d6723308b6e71c253f",
+    "url": "https://www.kap.org.tr/en/api/BildirimPdf/1353828"
+  },
+  "1393446.pdf": {
+    "sha256": "ea095e216ad0f986a0e96e2765cf99b17aecd0f738a3134376eba16392946c70",
+    "url": "https://www.kap.org.tr/en/api/BildirimPdf/1393446"
+  },
+  "1431089.pdf": {
+    "sha256": "0d6753ed964b554ae8d43be72b839cc020b43efe8e6d91393bd5815e2fb856f5",
+    "url": "https://www.kap.org.tr/en/api/BildirimPdf/1431089"
+  },
+  "1467923.pdf": {
+    "sha256": "fa13e3f649a429624f4355f9536671685963efa688ecbb22c088eef74089f2c0",
+    "url": "https://www.kap.org.tr/en/api/BildirimPdf/1467923"
+  },
+  "1510162.pdf": {
+    "sha256": "1bfc45234e2fcf7f5bb5c5c0d1db68fc9f0e9752dacc446f32f0db4167c64c52",
+    "url": "https://www.kap.org.tr/en/api/BildirimPdf/1510162"
+  },
+  "1554106.pdf": {
+    "sha256": "68b7b29eb7349fbb2c4768cfa597d3085ae05ea756f1aec1946d6fecd4d8ca7b",
+    "url": "https://www.kap.org.tr/en/api/BildirimPdf/1554106"
+  },
+  "1602029.pdf": {
+    "sha256": "8d3af4d3df23b0da4dcaca155ee9ec59f3e1276ae1adeb36dd1a2e8d06515d96",
+    "url": "https://www.kap.org.tr/en/api/BildirimPdf/1602029"
+  },
+  "1643116.pdf": {
+    "sha256": "5412d8967c4860f113004ad663361c1c9aefc318d0ec8af0d70b9d634dd0f669",
+    "url": "https://www.kap.org.tr/en/api/BildirimPdf/1643116"
+  },
+  "annual.pdf": {
+    "sha256": "f416dca059c60c3546cc679761d816daa05d2fffe32ee5106a467cd65001734f",
+    "url": "https://storage.fintables.com/media/uploads/tuprs-analist-toplantisi-notlari-son_leq6DRr.pdf"
+  },
+  "archive-q3.pdf": {
+    "memento_datetime": "2024-11-06T08:15:35+00:00",
+    "sha256": "c7ef1cd289a2a684d844b2675b8778cada0ffbaad511574d5232b29c8d6bc2cd",
+    "url": "https://web.archive.org/web/20241106081535id_/https://www.tupras.com.tr/assets/uploads/yatirimci-iliskileri/sunum/tupras-3c24-telekonferas-sunumu.pdf"
+  },
+  "forecast-april.pdf": {
+    "sha256": "f37ee2d8ec667bc3540dec0ceb81a363f986d9be8654b386b0632a0a43477b48",
+    "url": "https://www.denizbank.com/medium/document-file-10072.vsf"
+  },
+  "forecast-may.pdf": {
+    "sha256": "b32248a81cd63a49134295a3a868dfabf5abb6a6463eb36b0d00652754bb6e2a",
+    "url": "https://www.denizyatirim.com/Uploads/Gunluk_Bulten_-_06.05.2026__13725.pdf"
+  },
+  "forecast.pdf": {
+    "sha256": "a29fb984c684c91c8859f2985cd8c430c1d6f0e5ed655e8acd2aaa4c573ce853",
+    "url": "https://www.denizyatirim.com/Uploads/Gunluk_Bulten_-_05.08.2024_7244.pdf"
+  },
+  "issuer-q2.pdf": {
+    "sha256": "e119b805c39e53fda1aa4155c5eec512e48f105fad871d3c3da09dde3f529f98",
+    "url": "https://www.tupras.com.tr/assets/uploads/investor-relations/presentation/tupras-Q224-results-webcast-presentation.pdf"
+  },
+  "original-q3.pdf": {
+    "sha256": "c7ef1cd289a2a684d844b2675b8778cada0ffbaad511574d5232b29c8d6bc2cd",
+    "url": "https://www.tupras.com.tr/assets/uploads/yatirimci-iliskileri/sunum/tupras-3c24-telekonferas-sunumu.pdf"
+  },
+  "quarter.pdf": {
+    "sha256": "5b8766e69acaa9525f9f21104cd8e718ebab65fe5c5b8539d7bf4c0ef7084029",
+    "url": "https://storage.fintables.com/media/uploads/tupras-analist-toplantisi-notlari.pdf"
+  }
+}

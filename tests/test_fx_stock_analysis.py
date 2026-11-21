@@ -160,7 +160,7 @@ def test_strict_context_attachment_preserves_exclusions_without_claim_text(tmp_p
     context = inspected["attachments"]["context_selection"]
     assert context["approval_status"] == "unverified"
     assert context["result"]["mode"] == "strict" and context["result"]["selected"] == []
-    assert "instructor_approval_unverified" in context["result"]["sources"][0]["exclusion_reasons"]
+    assert "outside_course_source_selection" in context["result"]["sources"][0]["exclusion_reasons"]
     assert inspected["result"]["measurements"] is None
 
 

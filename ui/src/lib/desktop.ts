@@ -1,4 +1,6 @@
 export type ResearchHolding = { holding_id: string; symbol: string; quantity: string; acquired_on: string; unit_cost_try: string | null }
+export type HoldingValuationRequest = { holding_id: string; snapshot_id: string; session: string; assume_share_basis: boolean }
+export type HoldingValuation = { holding_id: string; snapshot_id: string; session: string; quantity: string; close_try: string; value_try: string; basis: string; point_in_time_eligible: false }
 import type { LocalModelSettings } from "./local-model-settings"
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
@@ -11,6 +13,25 @@ export type Asset = { symbol: string; sector_label: string }
 export type AssetCatalog = { assets: Asset[]; selection_semantics: string; symbols_with_prices: string[]; watched_symbols: string[]; saved_filters: MarketFilter[] }
 export type AssetWatch = { symbol: string; watched: boolean }
 export type MarketFilter = { name: string; query: string; saved_prices: boolean; watchlist_only: boolean }
+export type ScreenerMetric = "close" | "change_pct" | "volume"
+export type ScreenerRequest = {
+  session: string
+  bounds: Record<ScreenerMetric, { min: string | null; max: string | null }>
+}
+export type ScreenerRow = Record<ScreenerMetric, string | null> & {
+  symbol: string
+  previous_session: string | null
+  status: "available" | "no_source" | "source_unavailable" | "not_scheduled" | "missing_row"
+  source: {
+    snapshot_id: string
+    provider: string | null
+    source: string | null
+    fetched_at: string | null
+    basis: string | null
+    calendar_origin: "retained" | "installed" | null
+  } | null
+}
+export type ScreenerResult = { session: string; rows: ScreenerRow[] }
 export type AssetStudy = { run_id: string; snapshot_id: string; kind: ScenarioKind; assessment: string | null; as_of: string }
 export type AssetSources = { snapshots: Snapshot[]; studies: AssetStudy[]; snapshot_limit: number; study_scan_limit: number }
 export type AssetRange = { start: string; as_of: string }
@@ -129,20 +150,15 @@ export type ResearchReport = { view: ResearchView; report_html: string; events: 
 export type StudyEvidenceRow = {
   evidence_id: string
   claim_id: string
-  value: string | number
+  value: string | number | JsonObject
   unit: string
-  period: { start: string; end: string }
+  period?: { start: string; end: string } | string
+  horizon?: number
   sample_count: number
-  source_refs: {
-    report: ArtifactReference
-    financial_run_id: string
-    stock_snapshot_id: string
-    macro_context: ArtifactReference
-    calendar: { calendar_id: string; digest: string; artifact: ArtifactReference }
-  }
+  source_refs: JsonObject & { report: ArtifactReference; financial_run_id: string }
   artifact_locator: string
   role: "supporting" | "contradicting" | "context"
-  label: string
+  label?: string
 }
 export type StoredStudyEvidence = {
   binding: {
@@ -160,15 +176,16 @@ export type StoredStudyEvidence = {
     hypothesis_id: string
     as_of: string
     evidence: StudyEvidenceRow[]
-    caveats: { caveat_id: string; label: string; artifact_locator: string | null }[]
-    proposal: JsonObject
+    caveats?: ({ caveat_id: string; label: string; artifact_locator: string | null } | string)[]
+    required_context?: JsonObject & { warnings?: string[]; measurement_warnings?: string[] }
+    proposal?: JsonObject
   }
 }
 export type StoredStudyInterpretation = {
   attempt_id: string
   run_id: string
   created_at: string
-  model: { model_id: string; revision: string }
+  model: { model_id: string; revision: string; adapter_sha256?: string }
   prompt_version: string
   schema_version: string
   request: ArtifactReference
@@ -176,7 +193,8 @@ export type StoredStudyInterpretation = {
   state: "verified"
   interpretation: {
     summary: string
-    verification: { bundle_id: string; claims: StudyEvidenceRow[]; caveat_ids: string[] }
+    verification: { bundle_id: string; claims?: StudyEvidenceRow[]; caveat_ids?: string[] }
+    [conclusion: string]: unknown
   }
 } | {
   state: "unresolved" | "rejected" | "runtime_failed"
@@ -301,6 +319,7 @@ export type StudyFollowupOrigin = { follow_up: { parent_run_id: string; parent_r
 export type StudyOperationOrigin = { conversation_id: string; turn_id: string; handoff_id: string } | StudyFollowupOrigin
 export type StudyOperationRequest = WeekdayRequest | TechnicalRequest | CatchUpRequest | DisclosureReactionRequest | FxStockRequest
 export type StudyOperationView = {
+  metadata_only?: boolean
   operation: { operation_id: string; submission_id: string; attempt_id: string; kind: StudyOperationKind; request: StudyOperationRequest; origin: StudyOperationOrigin | null; configuration: { key: string; digest: string; size: number }; created_at: string }
   signal: { operation_id: string; action: "dispatch" | "cancel"; at: string } | null
   status: "PREPARED" | "CANCELLED_BEFORE_DISPATCH" | "NEEDS_RECONCILIATION" | "RETAINED" | "UNVERIFIED"
@@ -312,6 +331,7 @@ export type StudyOperationView = {
 export interface DesktopBridge {
   get_research_portfolio(): Promise<DesktopEnvelope<{ holdings: ResearchHolding[] }>>
   add_research_holding(payload: ResearchHolding): Promise<DesktopEnvelope<ResearchHolding>>
+  value_research_holding(payload: HoldingValuationRequest): Promise<DesktopEnvelope<HoldingValuation>>
   remove_research_holding(payload: { holding_id: string }): Promise<DesktopEnvelope<{ holding_id: string }>>
   prepare_study_operation(payload: { submission_id: string; kind: StudyOperationKind; request: StudyOperationRequest; origin: StudyOperationOrigin | null }): Promise<DesktopEnvelope<StudyOperationView>>
   prepare_study_followup?(payload: { submission_id: string; parent_run_id: string; parent_review_id: string; request: FxStockRequest }): Promise<DesktopEnvelope<StudyOperationView>>
@@ -345,6 +365,7 @@ export interface DesktopBridge {
   start_local_model(): Promise<DesktopEnvelope<ChatStatus>>
   get_workspace(): Promise<DesktopEnvelope<Workspace>>
   get_asset_catalog(): Promise<DesktopEnvelope<AssetCatalog>>
+  get_market_screener(payload: ScreenerRequest): Promise<DesktopEnvelope<ScreenerResult>>
   set_asset_watched(payload: AssetWatch): Promise<DesktopEnvelope<AssetWatch>>
   save_market_filter(payload: MarketFilter): Promise<DesktopEnvelope<MarketFilter>>
   remove_market_filter(payload: { name: string }): Promise<DesktopEnvelope<{ name: string }>>

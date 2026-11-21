@@ -3,6 +3,7 @@
 import argparse
 import json
 import sqlite3
+from decimal import Decimal
 from uuid import uuid4
 
 from harns.analytics.catchup import CatchUpConfig
@@ -87,6 +88,14 @@ def run_command(arguments: argparse.Namespace) -> int:
             from harns.interfaces.scenario_recipes import run_recipe
 
             return run_recipe(arguments, artifacts, repository, SQLiteLifecycleStore(database))
+        if arguments.command in {
+            "select-scenario-evidence",
+            "inspect-scenario-evidence",
+            "verify-scenario-claims",
+        }:
+            from harns.interfaces.scenario_evidence import run_scenario_evidence
+
+            return run_scenario_evidence(arguments, artifacts, repository)
         if arguments.command in {
             "select-weekday-evidence",
             "inspect-weekday-evidence",
@@ -186,8 +195,28 @@ def run_command(arguments: argparse.Namespace) -> int:
             print(json.dumps({"run_id": str(run.run_id), "report": report}))
             return 1 if report["analytical_state"] == "ANALYSIS_UNSAFE" else 0
         if arguments.command == "strategy-portfolio":
+            from harns.analytics.order_risk import SharedOrderRiskPolicy
+            from harns.analytics.portfolio import PortfolioRiskPolicy
             from harns.application.portfolio_research import run_portfolio
 
+            limits = (
+                arguments.max_closing_positions,
+                arguments.max_invested_fraction,
+                arguments.max_position_fraction,
+                arguments.max_drawdown_fraction,
+            )
+
+            positions = arguments.shared_max_positions
+            fraction = arguments.shared_max_position_fraction
+            shared = None
+            if arguments.shared_order_quantity is not None:
+                shared = SharedOrderRiskPolicy(
+                    len(arguments.source_run) if positions is None else positions,
+                    Decimal(1) if fraction is None else fraction,
+                    arguments.shared_partial_fills,
+                )
+            elif positions is not None or fraction is not None or arguments.shared_partial_fills:
+                raise ValueError("shared portfolio options require --shared-order-quantity")
             run = run_portfolio(
                 arguments.attempt_id or uuid4(),
                 tuple(arguments.source_run),
@@ -196,6 +225,11 @@ def run_command(arguments: argparse.Namespace) -> int:
                 calendar=bist_calendar(),
                 descriptive=arguments.descriptive,
                 include_holdings=arguments.include_holdings,
+                shared_order_quantity=arguments.shared_order_quantity,
+                shared_policy=shared,
+                risk_policy=(
+                    PortfolioRiskPolicy(*limits) if any(v is not None for v in limits) else None
+                ),
             )
             report = replay_run(run.run_id, artifacts, repository)
             print(json.dumps({"run_id": str(run.run_id), "report": report}))

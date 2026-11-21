@@ -64,3 +64,49 @@ def test_cli_rejects_duplicate_sources_without_connection_details(
     output = capsys.readouterr().out
     assert json.loads(output)["error"] == "storage_operation_failed"
     assert "never-disclose" not in output and set(repo.runs) == before
+
+
+@pytest.mark.parametrize("stage", ["A", "B", "C", "D"])
+def test_cli_runs_shared_portfolio_from_verified_signals(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], stage: str
+) -> None:
+    from harns.storage.sqlite_research import SQLiteResearchStore
+
+    _, repo, first = performance(tmp_path, stage)
+    _, other, second = performance(tmp_path, stage)
+    repo.records.update(other.records)
+    repo.runs.update(other.runs)
+    database = tmp_path / "research.sqlite"
+    persisted = SQLiteResearchStore(database)
+    persisted.migrate()
+    for record in repo.records.values():
+        persisted.publish(record)
+    for run in repo.runs.values():
+        persisted.save_run(run)
+    assert (
+        main(
+            [
+                "--database",
+                str(database),
+                "strategy-portfolio",
+                "--source-run",
+                str(first.run_id),
+                "--source-run",
+                str(second.run_id),
+                "--artifacts",
+                str(tmp_path),
+                "--descriptive",
+                "--shared-order-quantity",
+                "1",
+                "--shared-partial-fills",
+            ]
+        )
+        == 0
+    )
+    report = json.loads(capsys.readouterr().out)["report"]
+    assert report["shared_policy"]["allow_partial"] is True
+    for period in report["periods"].values():
+        sim = period["shared_portfolio"]
+        assert sim["status"] == "complete"
+        assert sim["config"]["initial_cash"] == report["initial_cash"]
+        assert len(sim["equity"]) == len(period["sessions"])

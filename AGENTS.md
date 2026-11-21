@@ -2,13 +2,15 @@
 
 ## Language
 
-Always communicate in English, including progress updates and final reports. Keep responses concise. Use English for code, comments, documentation and commit messages unless the user explicitly changes this instruction.
+Use the user's preferred language for conversation. Keep code, comments, documentation and commit messages in English.
 
 ## Project Context
 
-HARNS is an extensible, evidence-driven financial research and analysis platform.
+Remove unnecessary context. Follow the [context quality rules](wiki/architecture/context-quality.md).
 
-Before implementing a task, read the root `README.md`, relevant documentation under `docs/`, and applicable Architecture Decision Records (ADRs).
+Start with the [wiki](wiki/README.md). Before implementing a task, read the
+relevant owning documentation, accepted Architecture Decision Records and source. Use the
+[repository map](wiki/architecture/file-structure.md) to locate code and tests.
 
 Treat accepted ADRs and current documentation as the source of truth. Do not invent architectural decisions or assume planned features are implemented.
 
@@ -31,9 +33,9 @@ Treat accepted ADRs and current documentation as the source of truth. Do not inv
 - Work incrementally within the explicitly requested scope.
 - Inspect existing code and relevant documentation before editing.
 - Prefer small, cohesive, testable changes.
-- Use feature branches for implementation work.
+- Continue on local `main` unless the user requests an isolated branch or worktree.
 - Make meaningful commits at logical checkpoints.
-- Run relevant tests and checks. Never claim unexecuted tests passed.
+- Verify locally on macOS using the [development guide](wiki/cross-cutting/development/local-development.md). Use isolated SQLite workspaces and report the checks actually executed.
 - Do not merge, push, or make destructive Git changes unless authorized by the current task.
 - Do not overwrite unrelated changes or another contributor's work.
 - Explain important design choices and report unresolved issues.
@@ -43,8 +45,9 @@ Treat accepted ADRs and current documentation as the source of truth. Do not inv
 - Keep `local_reference/` private, local, and outside Git.
 - Never commit secrets, credentials, private datasets, model weights, or generated artifacts.
 - Do not modify unrelated documentation or reopen accepted decisions without a concrete reason.
-- Follow `docs/ROADMAP.md` for project priorities, without treating milestones as rigid implementation dates.
-- Use `docs/PRODUCT_TODO.md` for the current product work and `docs/IMPLEMENTATION_STATUS.md` for course acceptance gaps.
+- Follow `wiki/project/roadmap.md` for project priorities, without treating milestones as rigid implementation dates.
+- Use `wiki/project/product-checklist.md` for the current product work and `wiki/project/implementation-status.md` for course acceptance gaps.
+- Update the owning contract when behavior changes. Deliver session handoffs in the conversation.
 - Respect the separation between core financial development and independent LLM training.
 
 ## Before Completing a Task

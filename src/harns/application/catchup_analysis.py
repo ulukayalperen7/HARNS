@@ -6,6 +6,7 @@ from uuid import UUID, uuid5
 
 from harns.application.catchup_requests import CatchUpRequest, prepare_catchup
 from harns.application.lifecycle import (
+    REVIEW_CLOSURE_ACTOR,
     STAGES,
     TERMINAL,
     HarnessPolicy,
@@ -207,7 +208,9 @@ def inspect_catchup_analysis(
         read_json(artifacts.read(run.configuration)), retained, research
     )
     calendar = calendar if calendar == pinned_calendar else pinned_calendar
-    if run.state in {"FAILED", "CANCELLED"}:
+    if run.state in {"FAILED", "CANCELLED"} or (
+        run.state == "CLOSED" and events and events[-1].command.actor_id == REVIEW_CLOSURE_ACTOR
+    ):
         events = events[:-1]
     source, result = None, None
     if len(events) >= STAGES.index("ANALYSIS_EXECUTED"):

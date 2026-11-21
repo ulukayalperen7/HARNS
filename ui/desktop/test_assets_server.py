@@ -1,10 +1,10 @@
 """The initial UI request succeeds without hostname resolution."""
 
-from pathlib import Path
 import socket
 import tempfile
 import threading
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import urlopen

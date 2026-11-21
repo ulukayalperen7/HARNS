@@ -188,3 +188,53 @@ def test_holdings_reject_invalid_marks(
     )
     with pytest.raises(ValueError):
         MarkedPortfolioSleeve(sleeve, cash, closes)
+
+
+def test_risk_limits_use_closing_equity_and_initial_cash_peak() -> None:
+    from harns.analytics.portfolio import (
+        MarkedPortfolioSleeve,
+        PortfolioRiskPolicy,
+        PortfolioSleeve,
+        assess_portfolio_risk,
+    )
+
+    days = (date(2026, 1, 5), date(2026, 1, 6))
+    sleeve = MarkedPortfolioSleeve(
+        PortfolioSleeve(
+            uuid4(),
+            "TRY",
+            days,
+            PerformanceInput(Decimal(100), (Decimal(80), Decimal(100)), (2, 0), (), (), ()),
+        ),
+        (Decimal(40), Decimal(100)),
+        (Decimal(20), Decimal(20)),
+    )
+    policy = PortfolioRiskPolicy(0, Decimal(".5"), Decimal(".4"), Decimal(".1"))
+    result = assess_portfolio_risk((sleeve,), policy)
+    assert result.status == "BREACHED"
+    assert [(b.session_date, b.metric, b.observed, b.limit) for b in result.breaches] == [
+        (days[0], "closing_positions", 1, 0),
+        (days[0], "position_fraction", Decimal(".5"), Decimal(".4")),
+        (days[0], "drawdown_fraction", Decimal(".2"), Decimal(".1")),
+    ]
+    with localcontext() as context:
+        context.prec = 2
+        assert assess_portfolio_risk((sleeve,), policy) == result
+    assert (
+        assess_portfolio_risk(
+            (sleeve,), PortfolioRiskPolicy(1, Decimal(".5"), Decimal(".5"), Decimal(".2"))
+        ).status
+        == "WITHIN_LIMITS"
+    )
+
+
+@pytest.mark.parametrize("value", [Decimal("NaN"), Decimal("Infinity"), Decimal(-1), Decimal(2)])
+def test_risk_policy_requires_bounded_explicit_limits(value: Decimal) -> None:
+    from harns.analytics.portfolio import PortfolioRiskPolicy
+
+    with pytest.raises(ValueError):
+        PortfolioRiskPolicy(max_invested_fraction=value)
+    with pytest.raises(ValueError):
+        PortfolioRiskPolicy()
+    with pytest.raises(ValueError):
+        PortfolioRiskPolicy(max_closing_positions=True)

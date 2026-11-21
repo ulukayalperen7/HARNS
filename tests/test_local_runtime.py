@@ -252,3 +252,12 @@ def test_download_requires_bridge_consent_and_reports_failed_attempt_and_retry(
     finally:
         release.set()
         api._local_model.stop()
+
+
+def test_selected_course_adapter_rejects_a_substituted_checkpoint(tmp_path: Path) -> None:
+    path = tmp_path / "input"
+    path.mkdir()
+    for filename in local_runtime.COURSE_ADAPTER_FILES:
+        (path / filename).write_bytes(b"substituted")
+    with pytest.raises(install.LocalModelError, match="differs"):
+        local_runtime._stage_course_adapter(path, tmp_path / "staged")

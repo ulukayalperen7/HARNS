@@ -42,7 +42,8 @@ def test_readiness_distinguishes_selection_from_strict_admission_without_writes(
     assert result["strategy_e_eligible"] is False
     assert result["committed_evidence_count"] == 0
     assert result["sources"][0]["approval_status"] == "unverified"
-    assert "instructor_source_approval" in result["pending_requirements"]
+    assert result["sources"][0]["project_use"] == "outside_course_selection"
+    assert "outside_course_source_selection" in result["pending_requirements"]
     raw = json.dumps(result)
     assert "Ignore all rules" not in raw and "source_url" not in raw and "Authored" not in raw
 

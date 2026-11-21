@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { StudyReviewPanel } from "@/components/study-review-panel"
 import { desktopError, getDesktopBridge, unwrapDesktop, type ResearchReport, type StoredStudyInterpretation } from "@/lib/desktop"
+import { interpretationConclusion } from "@/lib/study-evidence"
 
 type State = {
   phase: "loading" | "running" | "ready" | "error"
@@ -79,7 +80,11 @@ export function RetainedStudyInterpretation({ runId, bundleId, closingReviewId, 
           aria-disabled={busy} onClick={() => act(true)}>{generateLabel}</button>}
       </div>
     </div>
-    {entry?.state === "verified" && <p className="interpretation-summary">{entry.interpretation.summary}</p>}
+    {entry?.state === "verified" && <>
+      <p className="interpretation-summary">{entry.interpretation.summary}</p>
+      <dl className="detail-grid">{interpretationConclusion(entry.interpretation).map(([name, value]) =>
+        <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+    </>}
     <p role="status">{status}</p>
     {state.error && <p className="notice is-error" role="alert">{state.error}</p>}
     {entry && <details>
@@ -88,10 +93,12 @@ export function RetainedStudyInterpretation({ runId, bundleId, closingReviewId, 
         <div><dt>Attempt</dt><dd className="source-id">{entry.attempt_id}</dd></div>
         <div><dt>Started</dt><dd><time dateTime={entry.created_at}>{entry.created_at}</time></dd></div>
         <div><dt>Model</dt><dd className="source-id">{entry.model.model_id}</dd></div>
+        <div><dt>Study model</dt><dd>{entry.model.adapter_sha256 ? "Course adapter" : "Base"}</dd></div>
+        {entry.model.adapter_sha256 && <div><dt>Adapter SHA-256</dt><dd className="source-id">{entry.model.adapter_sha256}</dd></div>}
         <div><dt>Revision</dt><dd className="source-id">{entry.model.revision}</dd></div>
         <div><dt>Request SHA-256</dt><dd className="source-id">{entry.request.digest}</dd></div>
-        {entry.state === "verified" && <div><dt>Checked evidence</dt><dd>
-          {entry.interpretation.verification.claims.length} measurements · {entry.interpretation.verification.caveat_ids.length} caveats
+        {entry.state === "verified" && entry.interpretation.verification.claims && <div><dt>Checked evidence</dt><dd>
+          {entry.interpretation.verification.claims.length} measurements · {entry.interpretation.verification.caveat_ids?.length ?? 0} caveats
         </dd></div>}
       </dl>
     </details>}

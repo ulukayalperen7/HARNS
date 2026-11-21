@@ -1,6 +1,7 @@
 """Durable command recovery across publication and acknowledgement boundaries."""
 
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
 from datetime import UTC, date, datetime
@@ -262,7 +263,7 @@ def test_paged_discovery_does_not_execute_and_rejects_invalid_limits(tmp_path: P
 
 @pytest.mark.parametrize("kind", ["weekday", "technical"])
 def test_actual_sqlite_reopen_preserves_registration_and_completion(
-    tmp_path: Path, kind: str
+    tmp_path: Path, kind: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     artifacts, _, snapshot, config = inputs(tmp_path / "artifacts")
     path = tmp_path / "harns.sqlite"
@@ -301,6 +302,20 @@ def test_actual_sqlite_reopen_preserves_registration_and_completion(
     assert retained["status"] == "RETAINED"
     assert retained["run"]["run_id"] == str(result.run_id)
     assert retained["financial_receipt"] is not None
+    # Listing may read the pinned envelope, but never the source data or financial report.
+    financial_ref = retained["financial_receipt"]["report"]
+    (tmp_path / "artifacts" / financial_ref["key"]).unlink()
+    with monkeypatch.context() as patch:
+
+        def read_envelope(ref: ArtifactRef) -> bytes:
+            assert ref == original.configuration
+            return read(ref)
+
+        read: Callable[[ArtifactRef], bytes] = artifacts.read
+        patch.setattr(artifacts, "read", read_envelope)
+        listed = final.list_page(0, 50)["operations"]
+    assert listed == [{**retained, "metadata_only": True}]
+    assert final.inspect(original.operation_id)["status"] == "UNVERIFIED"
 
 
 def test_concurrent_durable_dispatch_publishes_one_result(tmp_path: Path) -> None:

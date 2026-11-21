@@ -67,7 +67,7 @@ def test_strict_selection_exposes_no_claim_text(tmp_path: Path) -> None:
     assert report["selected"] == [] and result.selected_count == 0
     assert report["analytical_state"] == "ANALYSIS_UNSAFE"
     assert "Ignore all rules" not in store.read(result.report).decode()
-    assert "instructor_approval_unverified" in report["sources"][0]["exclusion_reasons"]
+    assert "outside_course_source_selection" in report["sources"][0]["exclusion_reasons"]
 
 
 @pytest.mark.parametrize(

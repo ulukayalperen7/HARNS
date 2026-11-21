@@ -326,6 +326,30 @@ def test_four_views_preserve_originals_and_export_idempotently(tmp_path: Path) -
     assert store.read(source.report) == original
 
 
+def test_export_uses_pinned_dictionary_after_application_update(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import harns.application.report_package as service
+
+    store, repo, index, _ = package_inputs(tmp_path / "objects")
+    run = build_report_package(uuid4(), index, store, repo)
+    manifest = json.loads(store.read(run.report))
+    original = store.read(ArtifactRef(**manifest["dictionary"]))
+    updated = tmp_path / "installed"
+    updated.mkdir()
+    data = json.loads(original)
+    data["scope"] = "Different installed dictionary"
+    (updated / "report_dictionary.json").write_bytes(canonical_json(data))
+    monkeypatch.setattr(service, "files", lambda _: updated)
+    assert build_report_package(run.attempt_id, index, store, repo) == run
+    with pytest.raises(ValueError, match="conflict"):
+        build_report_package(run.attempt_id, index + b" ", store, repo)
+    fresh = build_report_package(uuid4(), index, store, repo)
+    assert json.loads(store.read(fresh.report))["dictionary"] != manifest["dictionary"]
+    export_report_package(run.run_id, store, repo, tmp_path / "saved")
+    assert (tmp_path / "saved" / "data_dictionary.json").read_bytes() == original
+
+
 def test_export_conflict_does_not_overwrite_existing_files(tmp_path: Path) -> None:
     store, repo, index, _ = package_inputs(tmp_path / "objects")
     run = build_report_package(uuid4(), index, store, repo)
