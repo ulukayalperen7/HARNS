@@ -295,8 +295,7 @@ retries returned the same operation and run. All five strict runs are
 `BLOCKED_BY_DATA_QUALITY` with explicit reasons. All ten reports are byte-identical to
 the [deterministic rehearsal](course/deterministic-acceptance.md), including the
 selected-group catch-up (27 events) and the 11-disclosure TUPRS bundle. Strict requests
-that carried descriptive clocks or a descriptive macro context were rejected. React form
-interaction and model-originated calls were not exercised.
+that carried descriptive clocks or a descriptive macro context were rejected. The [native desktop rehearsal](course/desktop-acceptance.md) additionally exercises the React forms, reordered inputs and paired interpretations.
 
 **Closes when:** the complete acceptance matrix has inspectable outcomes and all required course gates are satisfied or an explicit course scope/source decision is recorded. Passing tests or an installer alone does not establish course completion.
 **Dependencies:** T09–T15 for the corresponding claims; run rehearsal early and repeat only when relevant changes require it.

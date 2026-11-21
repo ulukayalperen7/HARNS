@@ -1,0 +1,82 @@
+# Desktop and release acceptance
+
+## Backup and restore
+
+Use a quiescent research workspace with the retained SQLite database and the
+complete immutable artifact directory. Choose a fresh output directory outside the source.
+
+```sh
+uv run --locked python experiments/t16/restore.py PRIVATE_WORKSPACE NEW_DIRECTORY
+```
+
+The runner takes a SQLite backup, copies the artifacts, restores both to a second
+directory, checks database integrity and foreign keys and verifies the SHA-256
+of every restored artifact against its content-addressed name. On macOS the course
+calibration workspace restored 60 snapshots, 498 research runs and 2,493 artifacts.
+All five retained model attempts reopened. Models and external client credentials
+have separate installation requirements.
+
+## Same-prompt offline comparison
+
+With the pinned Mac runtime installed and the [converted course adapter](../../domains/harness/model-training-and-evaluation.md#measured-pilot)
+available, compare the five fixed T13 requests on the restored workspace:
+
+```sh
+uv run --locked python experiments/t16/interpret.py RESTORED_WORKSPACE PRIVATE_MLX_ADAPTER NEW_RESULTS
+```
+
+Both arms run serially with outbound network access denied. Each receives the same
+saved prompt, measurements and caveats. The controller scores the raw response and
+retains the rejection reason, worker hash, model revision, adapter identity and input
+digest. These five seen studies measure interpretation with evidence already supplied.
+The 85-question held-out test additionally measures routing and refusals.
+
+| Pinned study | Base | Course adapter |
+|---|---|---|
+| THYAO weekday | Verified | Rejected, holdout pattern |
+| ASELS technical | Rejected, endpoint versus window | Verified |
+| Retail catch-up | Rejected, largest-lag symbol | Rejected, largest-lag symbol |
+| TUPRS disclosure | Rejected, majority relative to benchmark | Rejected, majority relative to benchmark |
+| EREGL FX | Verified | Verified |
+
+Each arm verified two of five responses. The adapter gained the technical case and
+lost the weekday case. This comparison uses the catch-up prompt pinned to the
+calibration attempt. Fresh desktop attempts use the prompt with the ticker example.
+
+## Desktop forms
+
+The five baseline forms were submitted through a macOS pywebview window.
+Each submission produced a distinct retained operation and a financial receipt.
+The SHA-256 digest of the rendered report matched the reopened report for each
+study. All five descriptive assessments were INCONCLUSIVE. The delivery record
+keeps the input settings, run IDs and financial report digests in the private
+workspace. The [deterministic rehearsal](deterministic-acceptance.md) covers the
+five corresponding strict exclusions.
+
+The [native rehearsal](../../../experiments/t16/forms.md) repeated the five forms
+in reverse order in a separate workspace, changing the target stocks, comparison
+group, disclosure peer order and research dates. All five variant reports matched
+their reopened copies. The 8 May 2026 disclosure cutoff excluded three outcomes
+from a later filing and two incomplete horizons. All five excluded observations
+retained null returns and benchmark differences.
+
+## Package reproduction
+
+With the pinned desktop build environment installed, run the isolated build on macOS:
+
+```sh
+uv run --locked python experiments/t16/package_macos.py NEW_OUTPUT_DIRECTORY
+```
+
+The runner builds the React bundle, runs the desktop packager, verifies the image,
+mounts it read-only and exercises the packaged executable on an empty workspace.
+It writes the disk image, SHA256SUMS, build log and startup response into the new
+directory. The [Windows procedure](../../domains/desktop/windows-acceptance.md)
+covers the x64 build, offline model provisioning and clean-host test.
+
+## Release gates
+
+A clean workspace on the build Mac exercises packaged startup. A clean-machine
+model reinstall, real Windows offline acceptance and macOS Developer ID signing
+and notarization require their own evidence. Development signing identities on
+the build host do not qualify as Developer ID Application certificates.
