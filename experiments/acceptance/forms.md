@@ -59,3 +59,24 @@ attempt ID, request digest and verification outcome matched the reopened
 record. For each pair, both arms used the same lifecycle ID, evidence digest
 and request content after removal of the model profile. These five cases use
 the current desktop prompts and newly submitted studies.
+
+## Offline classroom presentation
+
+The Mac capture driver opens the five operations listed in a successful
+`forms.json` through the History screen. It checks each iframe against the
+recorded SHA-256 and snapshots the application's WKWebView. Use the restored
+workspace from a completed rehearsal and new private output directories.
+
+```sh
+ui/desktop/.venv/bin/python experiments/acceptance/classroom.py "$REHEARSAL" "$NATIVE_CAPTURE"
+uv run --no-project --script experiments/acceptance/submission.py \
+  "$NATIVE_CAPTURE" "$SCENARIO_PACKAGES" "$OUTPUT/HARNS-CSE481"
+```
+
+The second command uses Chrome, Poppler, FFmpeg and the installed Samantha
+macOS voice. It creates PDF slides, a narrated MP4, the technical report, the
+full five native HTML reports, strict and descriptive scenario packages, a
+source archive from the current Git commit and checksums. Use `--supplement`
+to append course Markdown chapters and `--evidence` to include named execution
+receipts. Keep generated packages outside Git. From the extracted folder, open
+`index.html` offline or run `shasum -a 256 -c SHA256SUMS` to verify file integrity.
