@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { BriefcaseBusiness, ChevronRight, ChartNoAxesCombined, Database, FlaskConical, History, Menu, PanelLeftClose, PanelLeftOpen, MessageSquare, Settings, X } from "lucide-react"
+import { BriefcaseBusiness, ChartNoAxesCombined, Database, FlaskConical, History, Menu, PanelLeftClose, PanelLeftOpen, MessageSquare, Settings, X } from "lucide-react"
 import { PortfolioWorkspace } from "@/components/portfolio-workspace"
 import { BrandMark } from "@/components/brand-mark"
 import { LocalResearchPanel } from "@/components/local-research"
@@ -25,7 +25,6 @@ function App() {
   const [page, setPage] = useState<Page>("markets")
   const [researchPage, setResearchPage] = useState<WorkspacePage>("sources")
   const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [sessionsOpen, setSessionsOpen] = useState(true)
   const [sessionsHost, setSessionsHost] = useState<HTMLDivElement | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [discussRequest, setDiscussRequest] = useState<{ evidence: SelectedEvidence; question?: string } | null>(null)
@@ -88,24 +87,24 @@ function App() {
     setStudyResults(current => retainStudyResult(current, result))
     setStudyHandoff(current => current?.id === result.handoff_id ? null : current)
   }
-  return <div className="research-app" data-sidebar={sidebarOpen ? "open" : "closed"} data-sessions={sessionsOpen ? "open" : "closed"}>
+  return <div className="research-app" data-sidebar={sidebarOpen ? "open" : "closed"}>
     <a href="#research-content" className="skip-link">Skip to content</a>
-    <aside className={`research-sidebar ${menuOpen ? "is-open" : ""}`}>
+    <aside id="workspace-sidebar" className={`research-sidebar ${menuOpen ? "is-open" : ""}`}>
       <div className="research-brand"><BrandMark /><strong>HARNS</strong>
-        <button type="button" className="sidebar-toggle" aria-label="Close main menu" title="Close main menu" aria-expanded aria-controls="research-navigation" onClick={() => setSidebarOpen(false)}><PanelLeftClose size={17} aria-hidden="true" /></button>
+        <button type="button" className="sidebar-toggle" aria-label="Close main menu" title="Close main menu" aria-expanded aria-controls="workspace-sidebar" onClick={() => setSidebarOpen(false)}><PanelLeftClose size={17} aria-hidden="true" /></button>
       </div>
       <nav id="research-navigation" aria-label="Main navigation">
         {navigation.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => navigate(id)} aria-current={page === id ? "page" : undefined} className="research-nav-item">
           <Icon size={16} aria-hidden="true" /><span>{label}</span>
         </button>)}
       </nav>
-      <button type="button" className="sessions-heading" aria-expanded={sessionsOpen} aria-controls="sessions-content" onClick={() => setSessionsOpen(open => !open)}>Sessions<ChevronRight size={13} aria-hidden="true" /></button>
-      <div id="sessions-content" ref={setSessionsHost} className="sessions-slot" hidden={!sessionsOpen} />
+      <h2 className="sessions-heading">Sessions</h2>
+      <div ref={setSessionsHost} className="sessions-slot" />
     </aside>
     <div className="research-workspace">
       <header className="research-toolbar">
-        <button ref={menuToggle} type="button" className="research-menu-toggle" onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="research-navigation" aria-label={menuOpen ? "Close navigation" : "Open navigation"}>{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
-        {!sidebarOpen && <button type="button" className="sidebar-toggle" aria-label="Open main menu" title="Open main menu" aria-expanded={false} aria-controls="research-navigation" onClick={() => setSidebarOpen(true)}><PanelLeftOpen size={17} aria-hidden="true" /></button>}
+        <button ref={menuToggle} type="button" className="research-menu-toggle" onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="workspace-sidebar" aria-label={menuOpen ? "Close navigation" : "Open navigation"}>{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
+        {!sidebarOpen && <button type="button" className="sidebar-toggle" aria-label="Open main menu" title="Open main menu" aria-expanded={false} aria-controls="workspace-sidebar" onClick={() => setSidebarOpen(true)}><PanelLeftOpen size={17} aria-hidden="true" /></button>}
         <div className="research-breadcrumb"><strong>{active.label}</strong></div>
 
       </header>
@@ -114,7 +113,7 @@ function App() {
           <MarketsWorkspace active={page === "markets"} onCapture={captureAsset} onStudy={studyAsset} onDiscuss={(snapshot, question) => discuss(snapshotEvidence(snapshot), question)} onOpenRun={openRun} />
         </div>
         <div className="chat-view" hidden={page !== "chat"}>
-          <ChatPanel sessionsHost={sessionsHost} sessionsOpen={sessionsOpen} onEnterChat={() => navigate("chat")} active={page === "chat"} discussRequest={discussRequest} onOpenModelSettings={() => navigate("workspace")} onOpenRun={openRun} onDiscussResult={result => discuss({ kind: "run", id: result.report.view.run.run_id, label: `${result.kind === "technical" ? "Technical" : "Weekday"} · ${result.report.view.run.run_id.slice(0, 8)}` })} onStartStudy={startStudy} studyResults={studyResults} />
+          <ChatPanel sessionsHost={sessionsHost} onEnterChat={() => navigate("chat")} active={page === "chat"} discussRequest={discussRequest} onOpenModelSettings={() => navigate("workspace")} onOpenRun={openRun} onDiscussResult={result => discuss({ kind: "run", id: result.report.view.run.run_id, label: `${result.kind === "technical" ? "Technical" : "Weekday"} · ${result.report.view.run.run_id.slice(0, 8)}` })} onStartStudy={startStudy} studyResults={studyResults} />
         </div>
         <div hidden={page !== "portfolio"}><PortfolioWorkspace active={page === "portfolio"} /></div>
         <div hidden={page === "chat" || page === "markets" || page === "portfolio"}><LocalResearchPanel page={researchPage} onNavigate={navigate} onDiscuss={discuss} studyHandoff={studyHandoff} onStudyResult={recordStudy} requestedRunId={requestedRunId} assetAction={assetAction} /></div>

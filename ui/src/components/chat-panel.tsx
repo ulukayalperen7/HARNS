@@ -21,7 +21,7 @@ const initialAnalysis: ChatStudyDraft = { enabled: false, kind: "weekday", start
 type StreamSession = { id: string | null; cancelRequested: boolean; cancelSent: boolean; bridge: DesktopBridge }
 type ActiveTurn = { admitted: boolean; prompt: string; turnId: string | null; context: SubmittedChatContext; stream: ChatStreamState }
 
-export function ChatPanel({ sessionsHost, sessionsOpen, onEnterChat, active, discussRequest, onOpenRun, onOpenModelSettings, onDiscussResult, onStartStudy, studyResults }: ResearchChatProps) {
+export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, onOpenRun, onOpenModelSettings, onDiscussResult, onStartStudy, studyResults }: ResearchChatProps) {
   const [runtime, setRuntime] = useState<ChatRuntime>("mlx")
   const [models, setModels] = useState<string[]>([])
   const [model, setModel] = useState("")
@@ -151,13 +151,12 @@ export function ChatPanel({ sessionsHost, sessionsOpen, onEnterChat, active, dis
   }), [applyConversation, rememberConversation, runConversationAction])
 
   useEffect(() => {
-    if (!active && !sessionsOpen) return
     let mountedEffect = true
     const load = () => { if (mountedEffect && !initialized.current && getDesktopBridge()) void loadConversations(active) }
     void Promise.resolve().then(load)
     const unsubscribe = onDesktopReady(load)
     return () => { mountedEffect = false; unsubscribe() }
-  }, [active, sessionsOpen, loadConversations])
+  }, [active, loadConversations])
 
   const saveEvidence = useCallback((next: SelectedEvidence[]) => {
     if (!conversation) return Promise.resolve(false)
@@ -433,7 +432,7 @@ export function ChatPanel({ sessionsHost, sessionsOpen, onEnterChat, active, dis
   const disableNavigation = pending || conversationBusy || operationBusy !== null
 
   return <section className="chat-panel" aria-label="Local model conversation">
-    {sessionsHost && sessionsOpen && createPortal(<ChatConversations current={conversation} conversations={conversations} disabled={disableNavigation} hasMore={nextOffset !== null} onOpen={id => { onEnterChat(); chooseConversation(id) }} onCreate={() => { onEnterChat(); if (conversation) newConversation() }} onMore={listMoreConversations} />, sessionsHost)}
+    {sessionsHost && createPortal(<ChatConversations current={conversation} conversations={conversations} disabled={disableNavigation} hasMore={nextOffset !== null} onOpen={id => { onEnterChat(); chooseConversation(id) }} onCreate={() => { onEnterChat(); if (conversation) newConversation() }} onMore={listMoreConversations} />, sessionsHost)}
     <div className="chat-conversation-layout">
       <div className="chat-conversation-main">
         <div className="conversation-heading-row">
