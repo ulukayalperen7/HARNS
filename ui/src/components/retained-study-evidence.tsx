@@ -121,7 +121,9 @@ function EvidenceRow({ row }: { row: StudyEvidenceRow }) {
   const label = evidenceRowLabel(row)
   return <tr>
     <td><strong>{label}</strong></td>
-    <td className="evidence-value">{row.value}<small>{row.unit}</small></td>
+    <td className="evidence-value">{typeof row.value === "object"
+      ? <details><summary>Measurement details<span className="screen-reader-only"> for {label}</span></summary><pre>{JSON.stringify(row.value, null, 2)}</pre></details>
+      : row.value}<small>{row.unit}</small></td>
     <td>{evidencePeriod(row)}<small>n = {row.sample_count}</small></td>
     <td><details><summary>Source references<span className="screen-reader-only"> for {label}</span></summary><dl>
       <dt>Report locator</dt><dd className="source-id">{row.artifact_locator}</dd>

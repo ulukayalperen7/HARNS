@@ -150,7 +150,7 @@ export type ResearchReport = { view: ResearchView; report_html: string; events: 
 export type StudyEvidenceRow = {
   evidence_id: string
   claim_id: string
-  value: string | number
+  value: string | number | JsonObject
   unit: string
   period?: { start: string; end: string } | string
   horizon?: number
@@ -185,7 +185,7 @@ export type StoredStudyInterpretation = {
   attempt_id: string
   run_id: string
   created_at: string
-  model: { model_id: string; revision: string }
+  model: { model_id: string; revision: string; adapter_sha256?: string }
   prompt_version: string
   schema_version: string
   request: ArtifactReference
