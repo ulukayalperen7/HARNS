@@ -16,6 +16,7 @@ from harns.analytics.trend import calculate_trend_indicators
 from harns.analytics.weekday import WeekdayConfig, analyze_weekday
 from harns.application.context import load_context
 from harns.application.context_selection import COURSE_CONTEXT_USES
+from harns.application.course_strategy_comparison import INDEX
 from harns.application.price_research import read_snapshot_bars
 from harns.application.research import CompletedRun
 from harns.application.snapshots import ArtifactRef, canonical_json
@@ -264,8 +265,12 @@ class CourseWorkflow:
         if not isinstance(metadata, dict):
             raise ValueError("Invalid snapshot metadata")
         if index:
-            if snapshot.symbol != "XU100.IS" or metadata.get("price_unit") != "index-points":
-                raise ValueError("The course index comparator requires an XU100 index snapshot")
+            if (
+                str(snapshot_id) != INDEX
+                or snapshot.symbol != "XU100.IS"
+                or metadata.get("price_unit") != "index-points"
+            ):
+                raise ValueError("The course index comparator requires its pinned XU100 snapshot")
         elif str(snapshot_id) not in preview["prices"].values():
             raise ValueError("Choose an equity snapshot in the study universe")
         rows = {bar.session_date: bar for bar in read_snapshot_bars(snapshot, self.store)}

@@ -1,4 +1,7 @@
+import json
 import sys
+from dataclasses import replace
+from datetime import date
 from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
@@ -6,6 +9,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from harns.application.course_strategy_comparison import INDEX
 from harns.application.course_workflow import CourseWorkflow
 from harns.application.snapshots import canonical_json
 from harns.application.verification import artifact_ref
@@ -107,3 +111,33 @@ def test_ordered_study_rejects_skips_replays_and_binds_human_review(
     (workflow.store.root / reference.key).write_bytes(b"corrupt")
     with pytest.raises(ValueError, match="integrity"):
         reopened.inspect(study)
+
+
+def test_index_history_rejects_another_xu100_snapshot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload = weekday_payload(tmp_path)
+    workflow = CourseWorkflow(tmp_path)
+    source = workflow.repository.get_snapshot(UUID(payload["request"]["snapshot_id"]))
+    metadata = json.loads(source.details_json) | {"price_unit": "index-points"}
+    pinned = replace(
+        source,
+        snapshot_id=UUID(INDEX),
+        attempt_id=uuid4(),
+        symbol="XU100.IS",
+        details_json=json.dumps(metadata),
+    )
+    other = replace(pinned, snapshot_id=uuid4(), attempt_id=uuid4())
+    workflow.repository.publish(pinned)
+    workflow.repository.publish(other)
+    monkeypatch.setattr(
+        workflow, "_chain", lambda _: [(None, {"result": {"window_start": "2026-01-20"}})]
+    )
+    start, end = date(2026, 1, 5), date(2026, 1, 6)
+    study = uuid4()
+    assert (
+        workflow.price_history(study, pinned.snapshot_id, start, end, index=True)["symbol"]
+        == "XU100.IS"
+    )
+    with pytest.raises(ValueError, match="pinned XU100"):
+        workflow.price_history(study, other.snapshot_id, start, end, index=True)

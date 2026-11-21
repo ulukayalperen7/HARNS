@@ -92,7 +92,7 @@ reconnection. The registered operations implement the responsibilities in §22.
 
 | Course request | MCP tool and accessible evidence |
 |---|---|
-| Price inputs | `get_stock_history` and `get_index_history` read a bounded pre-window range with OHLCV, units, digest and missing sessions. The target and peers come from the preview. The index comparator is XU100. |
+| Price inputs | `get_stock_history` and `get_index_history` read a bounded pre-window range with OHLCV, units, digest and missing sessions. The target and peers come from the preview. The index comparator accepts only the strategy’s pinned XU100 snapshot. |
 | Technicals | `calculate_indicators`, `detect_reversal_events` and `find_support_resistance` return pre-window measurements, timestamped detections and the latest confirmed levels. |
 | Sector and weekday | `rank_sector_relative_strength` exposes the peer comparison; `test_weekday_pattern` returns counts from the two chronological historical partitions. |
 | Fundamentals and macro | `get_fundamental_metrics`, `calculate_fundamental_change` and `get_macro_context` read the committed evidence behind the corresponding strategy filters. |
