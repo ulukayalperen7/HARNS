@@ -92,3 +92,30 @@ with caller-controlled paths. All objects and existing-file conflicts are checke
 before writing; conflicting files and symlinks fail. An identical export preserves
 existing files. Source datasets, changed calculation environments and later model
 interpretations require their own provenance/recomputation procedures.
+
+## T16 course exports
+
+The course delivery has separate `strict/` and `descriptive/` directories under
+`t16/reports/` in the private workspace. Each contains four scenario views, four
+A–D performance views, the pinned source JSON for each view, cohort, dictionary,
+index, README and manifest (21 files). The four scenario roles are retail catch-up,
+weekday pattern, technical events and disclosure reaction. The fifth FX-stock question
+belongs to the five-question acceptance exercise.
+
+Reproduce the packages from a calibration workspace and their exported selections:
+
+```sh
+python experiments/t16/reports.py CALIBRATION_WORKSPACE REPORTS_DIRECTORY OUTPUT_DIRECTORY
+```
+
+The runner copies the SQLite database with its backup API and copies the artifacts to
+a temporary workspace. It reruns each financial scenario and performance source through
+its own verifier before building the package. Export then verifies the stored view
+assembly. Reusing the exports as both selection and output directories checks the
+existing files for byte equality.
+
+The executed report manifest SHA-256 values were
+`ef8925d8516b11b6914d39d810e878e41db093361f49a81ba16ecb314510be2e` (strict) and
+`02b786a4b2a674ea1bc4855e739ce325af8f39e17b180607677b6bcb441639ec` (descriptive).
+All four strict scenario files withheld measurements. Each descriptive scenario file
+contained its reproduced measurements. C and D retain the recorded data-quality blocks.
