@@ -11,6 +11,8 @@ import json
 from html import escape
 from typing import Any
 
+from .report_style import REPORT_STYLE
+
 _TURKISH_ANALYTICAL = {
     "INVESTIGATE": "INVESTIGATE — incelenmeli; kesin bir sonuç için kanıt yetersiz",
     "ANALYSIS_UNSAFE": "ANALYSIS_UNSAFE — analiz güvenli değil, ölçüm üretilemedi",
@@ -171,38 +173,7 @@ def render_weekday_report(view: dict[str, Any]) -> str:
     parts.append("<meta name='viewport' content='width=device-width, initial-scale=1'>")
     parts.append(f"<title>{escape(title)}</title>")
     parts.append("<style>")
-    parts.append(
-        "*{box-sizing:border-box}"
-        "body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;"
-        "line-height:1.5;color:#1d1d1f;margin:0;padding:1rem;"
-        "background:#fafafa;max-width:1100px;margin-inline:auto}"
-        "h1{font-size:1.4rem;margin:0 0 .25rem}"
-        "h2{font-size:1.05rem;margin:1.5rem 0 .5rem;"
-        "border-bottom:1px solid #e3e3e3;padding-bottom:.25rem}"
-        ".banner{background:#fff3cd;border:1px solid #ffe69c;color:#7a5b00;"
-        "padding:.75rem 1rem;border-radius:6px;margin:0 0 1rem;font-weight:600}"
-        ".meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.5rem}"
-        ".meta div{background:#fff;border:1px solid #e6e6e6;border-radius:6px;padding:.6rem .75rem}"
-        ".meta div{overflow-wrap:anywhere}.meta b{display:block;"
-        "color:#5b5b5b;font-weight:600;font-size:.8rem}"
-        ".table-scroll{overflow-x:auto}table.data{width:100%;"
-        "border-collapse:collapse;margin:.5rem 0;font-size:.9rem;"
-        "background:#fff}"
-        "table.data th,table.data td{border:1px solid #e0e0e0;padding:.4rem .55rem;"
-        "text-align:left;vertical-align:top}"
-        "table.data th{background:#f0f0f3;font-weight:600}"
-        "ul.reasons{margin:0;padding-left:1.25rem}"
-        ".pill{display:inline-block;padding:.1rem .5rem;border-radius:999px;"
-        "font-size:.78rem;font-weight:700}"
-        ".pill.unsafe{background:#fde2e2;color:#a30b0b}"
-        ".pill.investigate{background:#e2ecfb;color:#0b3da3}"
-        ".pill.none{background:#eee;color:#555}"
-        "pre{background:#fff;border:1px solid #e0e0e0;border-radius:6px;padding:.75rem;"
-        "overflow:auto;font-size:.8rem;white-space:pre-wrap;word-break:break-word}"
-        ".footer{margin-top:1.5rem;padding:.75rem 1rem;background:#eee;border-radius:6px;"
-        "font-size:.82rem;color:#444}"
-        "@media (max-width:640px){table.data{font-size:.8rem}}"
-    )
+    parts.append(REPORT_STYLE)
     parts.append("</style>")
     parts.append("</head>")
     parts.append("<body>")
@@ -215,6 +186,17 @@ def render_weekday_report(view: dict[str, Any]) -> str:
         "<div class='banner'>Tarihsel kaynak uygunluğu doğrulanmamış. İnsan incelemesi "
         "tamamlanmamıştır; bu rapor kesin bir yatırım sonucu sunmaz.</div>"
     )
+
+    # IS / OOS summaries
+    parts.append("<h2>Örneklem içi ve dışı ölçümler</h2>")
+    parts.append(
+        "<p>Getiriler ve maliyet duyarlılığı kaynak değerleridir, kesir (fraction) "
+        "birimindedir; yüzdeye çevrilmez, yeni ölçü hesaplanmaz.</p>"
+    )
+    if isinstance(measurements, dict):
+        parts.append(_summaries_table(measurements))
+    else:
+        parts.append("<p>Ölçüm üretilemedi (blocked veya interrupted); özet tablosu yok.</p>")
 
     # Mode and dates
     parts.append("<h2>Mod ve tarihler</h2>")
@@ -286,17 +268,6 @@ def render_weekday_report(view: dict[str, Any]) -> str:
         skipped_items = [f"{key}: {value}" for key, value in skipped_stages.items()]
         parts.append("<p><b>Atlanan aşamalar:</b></p>")
         parts.append(f"<ul class='reasons'>{_lines(skipped_items)}</ul>")
-
-    # IS / OOS summaries
-    parts.append("<h2>IS / OOS özetleri</h2>")
-    parts.append(
-        "<p>Getiriler ve maliyet duyarlılığı kaynak değerleridir, kesir (fraction) "
-        "birimindedir; yüzdeye çevrilmez, yeni ölçü hesaplanmaz.</p>"
-    )
-    if isinstance(measurements, dict):
-        parts.append(_summaries_table(measurements))
-    else:
-        parts.append("<p>Ölçüm üretilemedi (blocked veya interrupted); özet tablosu yok.</p>")
 
     # Warnings
     parts.append("<h2>Uyarılar</h2>")

@@ -7,6 +7,8 @@ from decimal import Decimal
 from html import escape
 from typing import Any
 
+from .report_style import REPORT_STYLE
+
 
 def _text(value: object) -> str:
     return escape("—" if value is None else str(value))
@@ -580,31 +582,21 @@ def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = Non
     parts = [
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>",
         "<meta name='viewport' content='width=device-width, initial-scale=1'>",
-        "<title>HARNS retained study</title><style>",
-        "body{font:15px/1.6 -apple-system,sans-serif;color:#27342f;background:#faf9f5;"
-        "padding:28px;max-width:1100px;margin:auto}",
-        "h1,h2,h3{line-height:1.3}h1{font-family:Georgia,serif}"
-        "h2{margin-top:32px}h3{font-size:15px;text-transform:capitalize}"
-        "pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#efeee8;padding:16px}",
-        "dt{font-weight:700}dd{margin:0 0 12px}aside{padding:16px;"
-        "border-left:3px solid #987327;background:#fcf8eb}",
-        "dl{display:grid;grid-template-columns:minmax(120px,1fr) 2fr;gap:12px;"
-        "padding:8px 0;border-bottom:1px solid #e2e3da}dd{overflow-wrap:anywhere}"
-        "table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:10px;"
-        "border-bottom:1px solid #d7ddd5;text-align:left;vertical-align:top}"
-        "th{background:#eaf0e9;text-transform:capitalize}.table-scroll{overflow:auto}"
-        "details{margin:20px 0;border-top:1px solid #d7ddd5;padding-top:16px}"
-        "summary{cursor:pointer}",
-        "</style></head><body><h1>",
+        "<title>",
         escape(title),
-        " · ",
-        escape(str(kind)),
-        "</h1>",
-        "<aside>This document presents verified retained measurements. "
-        "Historical source eligibility and human review are not established. "
-        "This is not investment advice.</aside><dl>",
+        "</title><style>",
+        REPORT_STYLE,
+        "</style></head><body>",
+        "<h1>",
+        escape(title),
+        "</h1><p class='dateline'>Analysis cutoff · ",
+        _text(cutoff),
+        "</p><aside>Historical source eligibility and human review are not established. "
+        "This is not investment advice.</aside>",
     ]
+    provenance = ["<details><summary>Study record and verification</summary><dl>"]
     for label, value in (
+        ("Study type", kind),
         ("Run", run["run_id"]),
         ("Source study", source_id),
         ("Analysis cutoff", cutoff),
@@ -613,8 +605,8 @@ def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = Non
         ("Analytical state", view.get("analytical_state")),
         ("Verification scope", view["verification_scope"]),
     ):
-        parts.extend(("<dt>", escape(label), "</dt><dd>", escape(str(value)), "</dd>"))
-    parts.append("</dl>")
+        provenance.extend(("<dt>", escape(label), "</dt><dd>", _text(value), "</dd>"))
+    provenance.append("</dl></details>")
     if study_kind == "catch-up":
         reference = request["parameters"]["reference"]
         reference_label = (
@@ -622,6 +614,8 @@ def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = Non
             if reference == "selected_group"
             else "Median of the other selected peers, excluding the target"
         )
+        if isinstance(result, dict) and isinstance(result.get("measurements"), dict):
+            parts.append(_catchup_tables(result["measurements"]))
         parts.extend(
             (
                 "<h2>Reference</h2><p>",
@@ -636,8 +630,6 @@ def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = Non
                 "Comparable fundamentals and macro evidence are required to assess them.</aside>",
             )
         )
-        if isinstance(result, dict) and isinstance(result.get("measurements"), dict):
-            parts.append(_catchup_tables(result["measurements"]))
     if study_kind == "disclosure-reaction" and isinstance(result, dict):
         parts.append(_disclosure_tables(result))
     if study_kind == "fx-stock" and isinstance(result, dict):
@@ -662,8 +654,10 @@ def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = Non
             blocks += (
                 ("Source diagnostics", "quality_diagnostics"),
                 ("Warnings", "warnings"),
-                ("Measurements", "measurements"),
             )
+        if study_kind not in {"catch-up", "disclosure-reaction", "fx-stock"}:
+            parts.extend(("<h2>Measurements</h2>", _values(result.get("measurements"), budget)))
+        parts.append("<details><summary>Parameters and data quality</summary>")
         for label, key in blocks:
             parts.extend(
                 (
@@ -673,6 +667,8 @@ def render_scenario_report(view: dict[str, Any], *, study_kind: str | None = Non
                     _values(result.get(key), budget),
                 )
             )
+        parts.append("</details>")
+    parts.extend(provenance)
     if any(attachments.values()):
         parts.extend(
             (
