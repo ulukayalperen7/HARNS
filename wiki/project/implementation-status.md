@@ -106,7 +106,7 @@ remaining source/model gates; it is not a second task-completion checklist.
 | 10 | Model fine-tuning | [Kaggle QLoRA pilot](../domains/harness/model-training-and-evaluation.md#measured-pilot) completed; CUDA base/tuned exact answers 16/85 and 56/85; trained adapter exercised offline on macOS MLX |
 | 11 | End-to-end experiments | Source-quality and strategy comparisons, a fixed-base EREGL harness A–E pilot and separate held-out and retained-study model comparisons are recorded in the delivery report. |
 | 12 | Delivery | Source-pinned four-scenario/performance stored views, coverage diagnostics and packaged data dictionary implemented; full source coverage/complete scenario claims, technical report, live demo and submission remain pending |
-| 13 | Desktop application | Bounded native bridge, weekday UI, controlled multi-source and disclosure origination, and retained FX-stock evidence and structured interpretation in History. Frozen macOS arm64 DMG integrity and mounted empty-workspace startup verified. Signing, notarization, other-platform builds and free-form AI explanation publication remain open. |
+| 13 | Desktop application | Bounded native bridge, weekday UI, controlled multi-source and disclosure origination, and retained FX-stock evidence and structured interpretation in History. Frozen macOS arm64 DMG integrity and mounted empty-workspace startup verified. Windows x64 has a pinned offline CPU study path and build procedure. Native Windows execution, Developer ID signing and notarization remain open. |
 
 ## Source and completion gates
 

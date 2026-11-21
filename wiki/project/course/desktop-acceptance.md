@@ -60,6 +60,16 @@ their reopened copies. The 8 May 2026 disclosure cutoff excluded three outcomes
 from a later filing and two incomplete horizons. All five excluded observations
 retained null returns and benchmark differences.
 
+## Output challenges
+
+`experiments/t16/output_checks.py RESTORED_WORKSPACE NEW_JSON` exercises five
+controller-calculated reference answers and 25 invalid candidates. Across the five
+evidence policies the verifier accepted all five references and rejected every
+changed numeric value, omitted required measurement, missing caveat, added trading
+recommendation and added target price. The runner uses actual retained evidence
+with deliberate output mutations. This is a verifier check separate from model
+refusal behavior on the held-out question set.
+
 ## Package reproduction
 
 With the pinned desktop build environment installed, run the isolated build on macOS:
@@ -71,7 +81,10 @@ uv run --locked python experiments/t16/package_macos.py NEW_OUTPUT_DIRECTORY
 The runner builds the React bundle, runs the desktop packager, verifies the image,
 mounts it read-only and exercises the packaged executable on an empty workspace.
 It writes the disk image, SHA256SUMS, build log and startup response into the new
-directory. The [Windows procedure](../../domains/desktop/windows-acceptance.md)
+directory. The mounted macOS arm64 candidate returned an empty snapshot and run list
+with `ok=true`. Its SHA-256 is
+`46ca7d40e9580001e3d394f6f27acd6542a01dc3c6d0107918e9a8815e4bd2c4`.
+The [Windows procedure](../../domains/desktop/windows-acceptance.md)
 covers the x64 build, offline model provisioning and clean-host test.
 
 ## Release gates
