@@ -19,3 +19,14 @@
 .holding-valuation-form .field { flex: 1 1 170px; }
 .holding-valuation-basis { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 @media (max-width: 600px) { .portfolio-workspace { padding: 20px 14px; } .portfolio-form .field { flex-basis: 100%; } }
+
+.portfolio-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.portfolio-heading h1 { letter-spacing: -.03em; }
+.portfolio-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.portfolio-form .form-actions { grid-column: 1 / -1; justify-content: flex-end; margin-top: 0; }
+.portfolio-form select { height: 36px; }
+.portfolio-empty { display: grid; justify-items: center; align-content: center; gap: 10px; min-height: 270px; background: var(--card); }
+.portfolio-empty > svg { color: var(--primary); }
+.portfolio-empty h2 { margin: 0; color: var(--foreground); font-size: 20px; letter-spacing: -.025em; }
+.portfolio-empty p { max-width: 42ch; margin: 0 0 6px; font-size: 13px; }
+@media (max-width: 600px) { .portfolio-form { grid-template-columns: minmax(0,1fr); } }

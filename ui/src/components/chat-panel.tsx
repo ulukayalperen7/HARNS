@@ -1,3 +1,4 @@
+import { History as HistoryIcon } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { applyChatStreamEvents, createChatStreamState, desktopError, getDesktopBridge, onDesktopReady, unwrapDesktop, type ChatConversation, type ChatConversationSummary, type ChatModelPreference, type ChatRuntime, type ChatStreamState, type DesktopBridge, type StudyOperationView } from "@/lib/desktop"
 import { conversationOperationIds, createStudyHandoff, freezeContext, restoreConversationEvidence, visibleStudyResults, type SnapshotEvidence, type ToolReceipt } from "@/lib/chat-evidence"
@@ -41,6 +42,8 @@ export function ChatPanel({ active, discussRequest, onOpenRun, onOpenModelSettin
   const [turn, setTurn] = useState<ActiveTurn | null>(null)
   const [receipts, setReceipts] = useState<Record<string, ToolReceipt[]>>({})
   const [stopping, setStopping] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(true)
+  const composer = useRef<HTMLTextAreaElement>(null)
   const [draft, setDraft] = useState("")
   const [error, setError] = useState("")
   const [analysis, setAnalysis] = useState(initialAnalysis)
@@ -428,10 +431,13 @@ export function ChatPanel({ active, discussRequest, onOpenRun, onOpenModelSettin
   const disableNavigation = pending || conversationBusy || operationBusy !== null
 
   return <section className="chat-panel" aria-label="Local model conversation">
-    <div className="chat-conversation-layout">
+    <div className="chat-conversation-layout" data-history={historyOpen ? "open" : "closed"}>
       <ChatConversations current={conversation} conversations={conversations} disabled={disableNavigation || !conversation} hasMore={nextOffset !== null} onOpen={chooseConversation} onCreate={newConversation} onMore={listMoreConversations} />
       <div className="chat-conversation-main">
-        <ChatConversationTitle key={conversationId} conversation={conversation} disabled={disableNavigation} onRename={renameConversation} />
+        <div className="conversation-heading-row">
+          <button type="button" className="history-toggle" title={historyOpen ? "Hide chat history" : "Show chat history"} aria-expanded={historyOpen} aria-controls="saved-conversations" onClick={() => setHistoryOpen(open => !open)}><HistoryIcon size={16} aria-hidden="true" />History</button>
+          <ChatConversationTitle key={conversationId} conversation={conversation} disabled={disableNavigation} onRename={renameConversation} />
+        </div>
         <div className="chat-toolbar">
           <select aria-label="Local runtime" value={runtime} disabled={pending || connecting || !conversationReady || conversationBusy} onChange={event => saveModelPreference({ runtime: event.target.value as ChatRuntime, model: null })}>
             <option value="mlx">MLX</option><option value="ollama">Ollama</option>
@@ -450,7 +456,9 @@ export function ChatPanel({ active, discussRequest, onOpenRun, onOpenModelSettin
             {!conversationBusy && <button type="button" className="text-button chat-model-settings" onClick={() => void loadConversations()}>Load conversations</button>}
           </div>}
           {conversation && !savedTurns.length && !turn && !currentResults.length && !currentOperations.length && <div className="chat-empty">
-            <h2>Talk to HARNS</h2><p>Ask about your workspace, inspect retained research, or explore a question.</p>
+            <h2>What would you like to research?</h2>
+            <div className="chat-starters">{["Which price snapshots are saved?", "What was my most recent study?"].map(question =>
+              <button key={question} type="button" disabled={Boolean(draft)} onClick={() => { setDraft(question); composer.current?.focus() }}>{question}</button>)}</div>
           </div>}
           {conversation?.before_turn != null && <button type="button" className="text-button chat-older-turns" disabled={disableNavigation} onClick={loadEarlierTurns}>Load earlier messages</button>}
           {savedTurns.map(item => <ChatTurnMessages key={item.turn_id} prompt={item.prompt} answer={item.answer ?? (turn?.turnId === item.turn_id ? turn.stream.text : "")} status={item.status} context={item.context} runIds={item.cited_run_ids} receipts={receipts[item.turn_id]} onOpenRun={onOpenRun} />)}
@@ -464,7 +472,7 @@ export function ChatPanel({ active, discussRequest, onOpenRun, onOpenModelSettin
         <ChatContextChips evidence={selectedEvidence} disabled={conversationBusy || startingTurn} onRemove={(kind, id) => void saveEvidence(selectedEvidence.filter(item => item.kind !== kind || item.id !== id))} onStartStudy={startStudy} />
         <ChatAnalysisSettings value={analysis} onChange={setAnalysis} evidence={selectedEvidence} disabled={disableNavigation || !conversation} />
         <form className="chat-composer" onSubmit={event => { event.preventDefault(); void send() }}>
-          <textarea aria-label="Message HARNS" placeholder="Ask HARNS a question…" value={draft} disabled={pending || !conversation} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
+          <textarea ref={composer} aria-label="Message HARNS" placeholder="Ask HARNS a question…" value={draft} disabled={pending || !conversation} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send() }
           }} />
           <div className="chat-composer-actions"><small>Enter to send · Shift+Enter for a new line</small><span>{pending ? <button type="button" disabled={stopping} onClick={() => { const current = session.current; if (current) void requestStop(current) }}>{stopping ? "Stopping…" : "Stop"}</button> : <button type="submit" disabled={!conversation || !connected || !model || !draft.trim() || disableNavigation}>Send</button>}</span></div>

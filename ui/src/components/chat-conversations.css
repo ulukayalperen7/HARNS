@@ -169,3 +169,12 @@ button.chat-conversation-item[aria-current] {
     margin: 0;
   }
 }
+
+.chat-conversation-layout[data-history="closed"] { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
+.chat-conversation-layout[data-history="closed"] > .chat-conversations { display: none; }
+.conversation-heading-row { display: flex; align-items: center; gap: 8px; padding-inline: 12px; border-bottom: 1px solid var(--border); }
+.conversation-heading-row .chat-conversation-title, .conversation-heading-row .chat-title-form { flex: 1; min-width: 0; padding-inline: 0; border: 0; }
+.history-toggle { flex: none; font-size: 11px; }
+@media (min-width: 761px) and (max-width: 1150px) {
+  .chat-conversation-layout:not([data-history="closed"]) { grid-template-columns: 174px minmax(0,1fr); }
+}

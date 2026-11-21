@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { BriefcaseBusiness, ChartNoAxesCombined, Database, FlaskConical, History, Menu, MessageSquare, Settings, X } from "lucide-react"
+import { BriefcaseBusiness, ChartNoAxesCombined, Database, FlaskConical, History, Menu, PanelLeft, MessageSquare, Settings, X } from "lucide-react"
 import { PortfolioWorkspace } from "@/components/portfolio-workspace"
 import { BrandMark } from "@/components/brand-mark"
 import { LocalResearchPanel } from "@/components/local-research"
@@ -24,6 +24,7 @@ const navigation = [
 function App() {
   const [page, setPage] = useState<Page>("markets")
   const [researchPage, setResearchPage] = useState<WorkspacePage>("sources")
+  const [sidebarOpen, setSidebarOpen] = useState(true)
   const [menuOpen, setMenuOpen] = useState(false)
   const [discussRequest, setDiscussRequest] = useState<{ evidence: SelectedEvidence } | null>(null)
   const [studyHandoff, setStudyHandoff] = useState<StudyHandoff | null>(null)
@@ -37,6 +38,12 @@ function App() {
   useEffect(() => {
     const closeMenu = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && !event.altKey) {
+        if (event.key === ".") {
+          event.preventDefault()
+          if (window.matchMedia("(max-width: 760px)").matches) setMenuOpen(open => !open)
+          else setSidebarOpen(open => !open)
+          return
+        }
         const target: Page | undefined = ({"0": "markets", "1": "chat", "2": "sources", "3": "study", "4": "history", ",": "workspace"} as Record<string, Page>)[event.key]
         if (target) { event.preventDefault(); navigate(target); return }
       }
@@ -79,7 +86,7 @@ function App() {
     setStudyResults(current => retainStudyResult(current, result))
     setStudyHandoff(current => current?.id === result.handoff_id ? null : current)
   }
-  return <div className="research-app">
+  return <div className="research-app" data-sidebar={sidebarOpen ? "open" : "closed"}>
     <a href="#research-content" className="skip-link">Skip to content</a>
     <aside className={`research-sidebar ${menuOpen ? "is-open" : ""}`}>
       <div className="research-brand"><BrandMark /><strong>HARNS</strong></div>
@@ -92,6 +99,7 @@ function App() {
     <div className="research-workspace">
       <header className="research-toolbar">
         <button ref={menuToggle} type="button" className="research-menu-toggle" onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="research-navigation" aria-label={menuOpen ? "Close navigation" : "Open navigation"}>{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
+        <button type="button" className="sidebar-toggle" title={sidebarOpen ? "Collapse sidebar (⌘/Ctrl+.)" : "Expand sidebar (⌘/Ctrl+.)"} aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={sidebarOpen} aria-controls="research-navigation" onClick={() => setSidebarOpen(open => !open)}><PanelLeft size={17} aria-hidden="true" /></button>
         <div className="research-breadcrumb"><strong>{active.label}</strong></div>
 
       </header>

@@ -208,8 +208,8 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
         <button type="button" className="secondary-button" onClick={() => setRetry(value => value + 1)}>Retry cohort</button>
       </div>}
       {catalog && "data" in catalog && !asset && <p role="status">The BIST cohort has no instruments.</p>}
-      {assets.length > 0 && <MarketScreener visibleSymbols={new Set(filtered.map(item => item.symbol))} />}
       {asset && <MarketAsset key={asset.symbol} asset={asset} assets={assets} active={active} {...actions} />}
+      {assets.length > 0 && <MarketScreener visibleSymbols={new Set(filtered.map(item => item.symbol))} />}
     </section>
   </div>
 }

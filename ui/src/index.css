@@ -337,3 +337,33 @@ summary { cursor: pointer; }
 @media (min-width: 761px) and (max-width: 1150px) {
   .research-app { grid-template-columns: 150px minmax(0,1fr); }
 }
+
+/* Shared workspace controls and the desktop navigation rail. */
+.sidebar-toggle, .history-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 6px 8px; border-radius: 6px; color: var(--muted-foreground); }
+.sidebar-toggle:hover, .history-toggle:hover { background: var(--muted); color: var(--foreground); }
+.research-brand { margin-bottom: 23px; }
+.research-sidebar nav { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; }
+.research-nav-item { flex-shrink: 0; }
+.research-nav-item:last-child { margin-top: auto; }
+.research-nav-item:nth-child(3) { margin-bottom: 12px; }
+.research-nav-item[aria-current="page"] { box-shadow: inset 2px 0 var(--primary); }
+.panel-toolbar { align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.source-links { display: flex; flex: 1; flex-wrap: wrap; gap: 14px; font-size: 12px; }
+.source-links a { text-underline-offset: 4px; }
+.source-links a:hover { text-decoration: underline; }
+.research-panel > section[id] { scroll-margin-top: 12px; }
+.data-table tbody tr:nth-child(even):not([aria-selected="true"]) { background: color-mix(in srgb,var(--muted) 32%,transparent); }
+.data-table td, .portfolio-table td { font-variant-numeric: tabular-nums; }
+.study-picker[role="group"] { display: grid; width: 100%; grid-template-columns: repeat(auto-fit,minmax(min(168px,100%),1fr)); gap: 6px; padding: 0; border: 0; background: transparent; }
+.study-picker[role="group"] > button { padding: 10px; border: 1px solid var(--border); border-radius: 7px; text-align: left; }
+.study-picker[role="group"] > button.is-active { color: var(--primary); background: var(--selected); box-shadow: inset 2px 0 var(--primary); }
+.chat-empty h2 { font-size: clamp(22px,3vw,32px); letter-spacing: -.035em; }
+.chat-starters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.chat-starters button { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; text-align: left; }
+.chat-starters button:hover:enabled { background: var(--selected); }
+.workspace-settings .surface:first-child { border-top: 2px solid var(--primary); }
+@media (min-width: 761px) {
+  .research-app[data-sidebar="closed"] { grid-template-columns: minmax(0,1fr); }
+  .research-app[data-sidebar="closed"] > .research-sidebar { display: none; }
+}
+@media (max-width: 760px) { .sidebar-toggle { display: none; } }

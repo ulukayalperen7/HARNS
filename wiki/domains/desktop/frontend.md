@@ -5,6 +5,17 @@
 Build and verify the React/TypeScript client under `ui/`. See the
 [desktop capabilities and API](bridge.md) for the currently supported workflows.
 
+## Workspace navigation
+
+The toolbar toggles the main sidebar. Command-period on macOS or Control-period
+on Windows toggles the same navigation. Chat has an independent History toggle;
+closing either panel preserves the draft and selected conversation. Starter
+questions fill the composer for review. Portfolio opens on holdings and exposes
+entry fields through Add holding. Sources opens on saved prices, History on
+research runs, and Settings on the local model. Markets places its chart before
+the screener. The study picker selects one of the supported calculations or a
+retained review.
+
 ## Run and verify
 
 From the repository root:
