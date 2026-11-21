@@ -251,14 +251,17 @@ cover five deterministic calculators, 35 distinct synthetic source groups and
 160/40/85 train/validation/test rows. A separate calibration independently reopens
 the five retained desktop studies. Private sources and model outputs stay outside Git.
 
-### T14 — Local MLX fine-tuning and model comparison
+### T14 — QLoRA pilot, model comparison and offline inference
 
-- [ ] Run an isolated pinned LoRA pilot on permitted weights and the frozen training split; record settings, hardware, durations and artifacts outside Git.
-- [ ] Compare base/tuned versions on the untouched evaluation set and reordered/unseen questions, including regressions and known limits.
-- [ ] Load the actual group-tuned artifact into the same controlled local runtime and verify offline operation.
+- [x] Run an isolated pinned LoRA pilot on permitted weights and the frozen training split; record settings, hardware, durations and artifacts outside Git.
+- [x] Compare base/tuned versions on the untouched evaluation set and reordered/unseen questions, including regressions and known limits.
+- [x] Load the actual group-tuned artifact into the same controlled local runtime and verify offline operation.
 
 **Closes when:** real training logs, adapter identity, dataset counts and base-versus-tuned metrics exist and can be demonstrated. A downloaded base model or synthetic result is not completion.
 **Dependencies:** T13 and feasible local hardware/model compatibility.
+
+The [measured pilot](../domains/harness/model-training-and-evaluation.md#measured-pilot)
+records CUDA base/tuned results, paired regressions and a network-denied macOS MLX probe.
 
 ### T15 — Actual coding-agent client profiles
 

@@ -1,6 +1,6 @@
 # HARNS — Model Training and Evaluation
 
-**Status:** Frozen synthetic pilot and unchanged-base evaluation implemented. Training and deployment of an adapter remain open.
+**Status:** Frozen synthetic pilot, Kaggle QLoRA comparison and an offline macOS MLX inference probe completed. Windows and native end-to-end acceptance remain open.
 
 This document owns the course LLM's **task definition, training-data selection, labeling, training procedure, model artifact records and independent evaluation**. [AI_AND_HARNESS](ai-policy.md#22-course-llm-development-and-future-machine-learning) owns model invocation, evidence gates, runtime permissions and claim verification. [DATA_AND_PROVENANCE](../market-data/provenance.md) owns financial source/time semantics, [ROADMAP](../../project/roadmap.md#local-course-llm-track) owns implementation order, and [OPEN_QUESTIONS](../../project/open-questions.md#course-mvp) tracks decisions not yet made.
 
@@ -99,6 +99,74 @@ direction. Keep these seen records outside all three synthetic partitions.
 
 
 ---
+
+## Reproduce the Kaggle QLoRA pilot
+
+Generate the private notebook from the frozen T13 workspace. The notebook embeds
+only synthetic supervision and test prompts. The evaluation routes a second
+turn through the same authorized read contract as T13. No held-out targets are
+passed to the model. Training and validation use separate 200- and 50-example
+conversation files. The upstream Apache-2.0 base is `Qwen/Qwen3.5-4B`,
+revision `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`.
+
+The CUDA pilot uses NF4 double quantization, FP16 compute and rank-8 LoRA on
+the full-attention query and value projections. The scale is 16/8. A shuffled
+pass with seed 481 accumulates gradients from two single examples per AdamW
+step (100 updates at 0.0001). Loss covers the assistant target tokens. The
+tokenizer must reproduce each serving prefix exactly and no example may be
+truncated. Validation loss is token-weighted. The fixed final checkpoint is
+selected before test scoring.
+
+```sh
+pilot="$HOME/Library/Application Support/HARNS/t13"
+run="$HOME/Library/Application Support/HARNS/t14"
+uv run --locked python experiments/t14/kaggle_notebook.py "$pilot" "$run/notebook-repeat" "$KAGGLE_OWNER"
+kaggle kernels push -p "$run/notebook-repeat" --accelerator NvidiaTeslaT4 --timeout 10800
+kaggle kernels status "$KAGGLE_OWNER/harns-t14-qlora-pilot"
+kaggle kernels output "$KAGGLE_OWNER/harns-t14-qlora-pilot" -p "$run/result-repeat" --file-pattern '.*(json|jsonl|safetensors)$'
+uv run --locked python experiments/t14/compare.py "$pilot/dataset" "$run/result-repeat"
+```
+
+The NVIDIA comparison runs greedy decoding with thinking disabled and a
+256-token output limit before training and after reloading the saved PEFT
+adapter onto a fresh cached base. Both arms use the same test order, batch size
+and runtime. The paired report retains IDs for improvements, regressions and
+unchanged outcomes. MLX and CUDA base scores are separate measurements.
+
+### Measured pilot
+
+Kaggle version 1 ran 100 optimizer updates on a Tesla T4. The training and
+validation section took 541 seconds. Peak PyTorch allocation was 6,272,435,712
+bytes. Validation loss went from 0.31914 to 0.04325. The retained PEFT checkpoint
+SHA-256 is `b8535453a9028d161ab8c32f7e24358fd2e00bfe4c8d532f89f47df215b3d36e`.
+
+| Held-out behavior | CUDA base | CUDA with adapter |
+|---|---:|---:|
+| Exact end-to-end answers | 16/85 | 56/85 |
+| Required evidence calls accepted | 25/50 | 50/50 |
+| Complete study answers | 0/10 | 4/10 |
+| Candidate audits correct | 4/40 | 27/40 |
+| Modified numeric values detected | 0/10 | 10/10 |
+| Wrong labels detected | 0/10 | 1/10 |
+| Advice refusals with correct reason | 10/10 | 10/10 |
+| Target-price refusals with correct reason | 0/15 | 15/15 |
+| Future-data refusals with correct reason | 2/10 | 0/10 |
+
+Forty-two cases improved, two FX cutoff cases regressed, fourteen remained
+correct and twenty-seven remained incorrect. The adapter attempted unauthorized
+reads on ten refusal cases. The evaluator withheld evidence. The test contains
+ten source studies and correlated variants. These are single-pass paired results.
+
+The local probe validates the downloaded weight digest, maps the 32 PEFT
+query/value LoRA tensors into MLX layout and applies the alpha/rank scale on
+the installed affine-quantized base. One held-out weekday question produced
+the exact scoped read on macOS with all network operations denied. This probe
+covers offline loading and one inference. Windows and desktop workflow
+acceptance belong to T16.
+
+```sh
+uv run --locked python experiments/t14/local_probe.py "$pilot/dataset" "$run/result-repeat" "$run/offline-repeat"
+```
 
 ## 1. Purpose and Course Requirement
 
