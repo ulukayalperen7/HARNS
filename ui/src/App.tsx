@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { BriefcaseBusiness, ChartNoAxesCombined, Database, FlaskConical, History, Menu, PanelLeftClose, PanelLeftOpen, MessageSquare, Settings, X } from "lucide-react"
+import { BriefcaseBusiness, ChevronRight, ChartNoAxesCombined, Database, FlaskConical, History, Menu, PanelLeftClose, PanelLeftOpen, MessageSquare, Settings, X } from "lucide-react"
 import { PortfolioWorkspace } from "@/components/portfolio-workspace"
 import { BrandMark } from "@/components/brand-mark"
 import { LocalResearchPanel } from "@/components/local-research"
@@ -99,14 +99,13 @@ function App() {
           <Icon size={16} aria-hidden="true" /><span>{label}</span>
         </button>)}
       </nav>
-      <div ref={setSessionsHost} className="sessions-slot" />
-      {!sessionsOpen && sidebarOpen && <button className="sessions-reopen" aria-expanded={false} onClick={() => setSessionsOpen(true)}>Show sessions</button>}
+      <button type="button" className="sessions-heading" aria-expanded={sessionsOpen} aria-controls="sessions-content" onClick={() => setSessionsOpen(open => !open)}>Sessions<ChevronRight size={13} aria-hidden="true" /></button>
+      <div id="sessions-content" ref={setSessionsHost} className="sessions-slot" hidden={!sessionsOpen} />
     </aside>
     <div className="research-workspace">
       <header className="research-toolbar">
         <button ref={menuToggle} type="button" className="research-menu-toggle" onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="research-navigation" aria-label={menuOpen ? "Close navigation" : "Open navigation"}>{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
         {!sidebarOpen && <button type="button" className="sidebar-toggle" aria-label="Open main menu" title="Open main menu" aria-expanded={false} aria-controls="research-navigation" onClick={() => setSidebarOpen(true)}><PanelLeftOpen size={17} aria-hidden="true" /></button>}
-        {!sidebarOpen && !sessionsOpen && <button className="history-toggle" onClick={() => setSessionsOpen(true)}>Show sessions</button>}
         <div className="research-breadcrumb"><strong>{active.label}</strong></div>
 
       </header>
@@ -115,7 +114,7 @@ function App() {
           <MarketsWorkspace active={page === "markets"} onCapture={captureAsset} onStudy={studyAsset} onDiscuss={(snapshot, question) => discuss(snapshotEvidence(snapshot), question)} onOpenRun={openRun} />
         </div>
         <div className="chat-view" hidden={page !== "chat"}>
-          <ChatPanel sessionsHost={sessionsHost} sessionsOpen={sessionsOpen} onCloseSessions={() => setSessionsOpen(false)} onEnterChat={() => navigate("chat")} active={page === "chat"} discussRequest={discussRequest} onOpenModelSettings={() => navigate("workspace")} onOpenRun={openRun} onDiscussResult={result => discuss({ kind: "run", id: result.report.view.run.run_id, label: `${result.kind === "technical" ? "Technical" : "Weekday"} · ${result.report.view.run.run_id.slice(0, 8)}` })} onStartStudy={startStudy} studyResults={studyResults} />
+          <ChatPanel sessionsHost={sessionsHost} sessionsOpen={sessionsOpen} onEnterChat={() => navigate("chat")} active={page === "chat"} discussRequest={discussRequest} onOpenModelSettings={() => navigate("workspace")} onOpenRun={openRun} onDiscussResult={result => discuss({ kind: "run", id: result.report.view.run.run_id, label: `${result.kind === "technical" ? "Technical" : "Weekday"} · ${result.report.view.run.run_id.slice(0, 8)}` })} onStartStudy={startStudy} studyResults={studyResults} />
         </div>
         <div hidden={page !== "portfolio"}><PortfolioWorkspace active={page === "portfolio"} /></div>
         <div hidden={page === "chat" || page === "markets" || page === "portfolio"}><LocalResearchPanel page={researchPage} onNavigate={navigate} onDiscuss={discuss} studyHandoff={studyHandoff} onStudyResult={recordStudy} requestedRunId={requestedRunId} assetAction={assetAction} /></div>

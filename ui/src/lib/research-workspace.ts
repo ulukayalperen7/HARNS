@@ -23,7 +23,6 @@ export type StudyResult = {
 export type ResearchChatProps = {
   sessionsHost: HTMLDivElement | null
   sessionsOpen: boolean
-  onCloseSessions: () => void
   onEnterChat: () => void
   active: boolean
   discussRequest: { evidence: SelectedEvidence; question?: string } | null
