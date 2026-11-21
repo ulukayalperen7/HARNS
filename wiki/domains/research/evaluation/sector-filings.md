@@ -71,8 +71,9 @@ comparators at this horizon.
 
 Two contrasting groups each contain a single release. A margin change measures a
 reported difference. A fundamental surprise additionally needs an independently
-timestamped expectation. Archived pre-release consensus estimates, certified accounting comparability and original
-KAP publication vintages are unavailable here.
+timestamped expectation. A [separate dated-release study](quarterly-releases.md) compares three pre-announcement
+consensus estimates and verifies official publication-labelled KAP prints. It also
+records the limits of the available vintage and accounting evidence.
 Price anchoring uses the local release-time assumption in the source study. These
 groups support a descriptive comparison only.
 
