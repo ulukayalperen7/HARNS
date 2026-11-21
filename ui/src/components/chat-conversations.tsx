@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { MessageSquare, Pencil, Plus } from "lucide-react"
+import { MessageSquare, PanelLeftClose, Pencil, Plus } from "lucide-react"
 import type { ChatConversationSummary } from "@/lib/desktop"
 
 type ConversationListProps = {
@@ -9,17 +9,19 @@ type ConversationListProps = {
   hasMore: boolean
   onOpen: (id: string) => void
   onCreate: () => void
+  onClose: () => void
   onMore: () => void
 }
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" })
 
-export function ChatConversations({ current, conversations, disabled, hasMore, onOpen, onCreate, onMore }: ConversationListProps) {
+export function ChatConversations({ current, conversations, disabled, hasMore, onOpen, onCreate, onMore, onClose }: ConversationListProps) {
   return <aside id="saved-conversations" className="chat-conversations" aria-label="Saved conversations">
     <div className="chat-conversations-heading">
-      <span>Conversations</span>
-      <button type="button" className="chat-new-conversation" onClick={onCreate} disabled={disabled}><Plus size={14} aria-hidden="true" /> New chat</button>
+      <span>Sessions</span>
+      <button type="button" className="history-toggle" title="Close chat history" aria-label="Close chat history" aria-expanded aria-controls="saved-conversations" onClick={onClose}><PanelLeftClose size={16} aria-hidden="true" /></button>
     </div>
+      <button type="button" className="chat-new-conversation" onClick={onCreate} disabled={disabled}><Plus size={14} aria-hidden="true" /> New chat</button>
     <div className="chat-conversation-list">
       {conversations.map(conversation => {
         const active = conversation.conversation_id === current?.conversation_id

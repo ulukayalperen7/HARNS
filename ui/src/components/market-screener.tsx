@@ -92,7 +92,7 @@ export function MarketScreener({ visibleSymbols }: { visibleSymbols: ReadonlySet
     }
   }
 
-  return <details className="market-screener">
+  return <details open className="market-screener">
     <summary>Screener</summary>
     <form onSubmit={run} onChange={() => { setResult(null); setError("") }}>
       <fieldset disabled={pending} className="market-screener-criteria">

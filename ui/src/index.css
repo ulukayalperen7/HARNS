@@ -341,7 +341,9 @@ summary { cursor: pointer; }
 /* Shared workspace controls and the desktop navigation rail. */
 .sidebar-toggle, .history-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 6px 8px; border-radius: 6px; color: var(--muted-foreground); }
 .sidebar-toggle:hover, .history-toggle:hover { background: var(--muted); color: var(--foreground); }
-.research-brand { margin-bottom: 23px; }
+.research-brand { margin: 0 2px 23px; gap: 6px; }
+.research-brand .sidebar-toggle { margin-left: auto; padding: 4px; }
+.research-brand .sidebar-toggle svg { width: 17px; height: 17px; }
 .research-sidebar nav { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; }
 .research-nav-item { flex-shrink: 0; }
 .research-nav-item:last-child { margin-top: auto; }
@@ -363,7 +365,20 @@ summary { cursor: pointer; }
 .chat-starters button:hover:enabled { background: var(--selected); }
 .workspace-settings .surface:first-child { border-top: 2px solid var(--primary); }
 @media (min-width: 761px) {
-  .research-app[data-sidebar="closed"] { grid-template-columns: minmax(0,1fr); }
-  .research-app[data-sidebar="closed"] > .research-sidebar { display: none; }
+  .research-app[data-sidebar="closed"][data-sessions="closed"] { grid-template-columns: minmax(0,1fr); }
+  .research-app[data-sidebar="closed"][data-sessions="closed"] > .research-sidebar { display: none; }
+  .research-app[data-sidebar="closed"] :is(.research-brand, #research-navigation) { display: none; }
 }
 @media (max-width: 760px) { .sidebar-toggle { display: none; } }
+
+.research-sidebar nav { flex: 0 0 auto; }
+.research-nav-item:last-child { margin-top: 5px; }
+.sessions-slot { flex: 1; min-height: 0; overflow: auto; }
+.sessions-slot:empty { display: none; }
+.sessions-slot .chat-conversations { margin-top: 14px; padding: 12px 2px; border: 0; border-top: 1px solid var(--border); background: transparent; }
+.sessions-slot .chat-conversations-heading { padding: 0 6px 4px; }
+.sessions-slot .chat-new-conversation { padding: 5px 7px; font-size: 12px; }
+.sessions-reopen { align-self: flex-start; padding: 12px 8px; font-size: 12px; color: var(--muted-foreground); }
+.sessions-slot .chat-conversation-item { grid-template-columns: minmax(0,1fr); }
+.sessions-slot .chat-conversation-item svg, .sessions-slot .chat-conversation-item time { display: none; }
+@media (min-width:761px) { .research-app:not([data-sidebar="closed"][data-sessions="closed"]) { grid-template-columns: clamp(178px,17vw,240px) minmax(0,1fr); } }

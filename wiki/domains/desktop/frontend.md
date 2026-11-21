@@ -7,13 +7,15 @@ Build and verify the React/TypeScript client under `ui/`. See the
 
 ## Workspace navigation
 
-The toolbar toggles the main sidebar. Command-period on macOS or Control-period
-on Windows toggles the same navigation. Chat has an independent History toggle;
-closing either panel preserves the draft and selected conversation. Starter
+The left rail contains navigation and saved chat sessions on every page. Close
+navigation beside the wordmark or collapse Sessions inside its own header.
+Both can be reopened independently. Command-period or Control-period toggles
+navigation. Closing either section preserves the conversation and draft. Starter
 questions fill the composer for review. Portfolio opens on holdings and exposes
 entry fields through Add holding. Sources opens on saved prices, History on
-research runs, and Settings on the local model. Markets places its chart before
-the screener. The study picker selects one of the supported calculations or a
+research runs, and Settings on the local model. Markets shows dated closes from up to four saved instruments, market and
+watchlist filters, and a screener. A question on a price chart opens Chat with the
+selected snapshot attached and the question in the composer. The study picker selects one of the supported calculations or a
 retained review.
 
 ## Run and verify

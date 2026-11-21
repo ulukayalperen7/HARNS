@@ -1,4 +1,4 @@
-import { History as HistoryIcon } from "lucide-react"
+import { createPortal } from "react-dom"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { applyChatStreamEvents, createChatStreamState, desktopError, getDesktopBridge, onDesktopReady, unwrapDesktop, type ChatConversation, type ChatConversationSummary, type ChatModelPreference, type ChatRuntime, type ChatStreamState, type DesktopBridge, type StudyOperationView } from "@/lib/desktop"
 import { conversationOperationIds, createStudyHandoff, freezeContext, restoreConversationEvidence, visibleStudyResults, type SnapshotEvidence, type ToolReceipt } from "@/lib/chat-evidence"
@@ -21,7 +21,7 @@ const initialAnalysis: ChatStudyDraft = { enabled: false, kind: "weekday", start
 type StreamSession = { id: string | null; cancelRequested: boolean; cancelSent: boolean; bridge: DesktopBridge }
 type ActiveTurn = { admitted: boolean; prompt: string; turnId: string | null; context: SubmittedChatContext; stream: ChatStreamState }
 
-export function ChatPanel({ active, discussRequest, onOpenRun, onOpenModelSettings, onDiscussResult, onStartStudy, studyResults }: ResearchChatProps) {
+export function ChatPanel({ sessionsHost, sessionsOpen, onCloseSessions, onEnterChat, active, discussRequest, onOpenRun, onOpenModelSettings, onDiscussResult, onStartStudy, studyResults }: ResearchChatProps) {
   const [runtime, setRuntime] = useState<ChatRuntime>("mlx")
   const [models, setModels] = useState<string[]>([])
   const [model, setModel] = useState("")
@@ -42,7 +42,6 @@ export function ChatPanel({ active, discussRequest, onOpenRun, onOpenModelSettin
   const [turn, setTurn] = useState<ActiveTurn | null>(null)
   const [receipts, setReceipts] = useState<Record<string, ToolReceipt[]>>({})
   const [stopping, setStopping] = useState(false)
-  const [historyOpen, setHistoryOpen] = useState(true)
   const composer = useRef<HTMLTextAreaElement>(null)
   const [draft, setDraft] = useState("")
   const [error, setError] = useState("")
@@ -133,9 +132,10 @@ export function ChatPanel({ active, discussRequest, onOpenRun, onOpenModelSettin
     setOperationError("")
   }, [])
 
-  const loadConversations = useCallback(() => runConversationAction(async bridge => {
+  const loadConversations = useCallback((allowCreate = true) => runConversationAction(async bridge => {
     const page = await unwrapDesktop(bridge.list_chat_conversations({ offset: 0, limit: conversationPageSize }))
     const selected = page.active_conversation_id ?? page.conversations[0]?.conversation_id
+    if (!selected && !allowCreate) return
     const [detail, preference] = await Promise.all([
       selected ? unwrapDesktop(bridge.get_chat_conversation({ conversation_id: selected })) : unwrapDesktop(bridge.create_chat_conversation({})),
       unwrapDesktop(bridge.get_chat_model_preference()),
@@ -151,13 +151,13 @@ export function ChatPanel({ active, discussRequest, onOpenRun, onOpenModelSettin
   }), [applyConversation, rememberConversation, runConversationAction])
 
   useEffect(() => {
-    if (!active) return
+    if (!active && !sessionsOpen) return
     let mountedEffect = true
-    const load = () => { if (mountedEffect && !initialized.current && getDesktopBridge()) void loadConversations() }
+    const load = () => { if (mountedEffect && !initialized.current && getDesktopBridge()) void loadConversations(active) }
     void Promise.resolve().then(load)
     const unsubscribe = onDesktopReady(load)
     return () => { mountedEffect = false; unsubscribe() }
-  }, [active, loadConversations])
+  }, [active, sessionsOpen, loadConversations])
 
   const saveEvidence = useCallback((next: SelectedEvidence[]) => {
     if (!conversation) return Promise.resolve(false)
@@ -174,9 +174,11 @@ export function ChatPanel({ active, discussRequest, onOpenRun, onOpenModelSettin
     if (!discussRequest || lastDiscuss.current === discussRequest || !conversation || conversationBusy || startingTurn) return
     lastDiscuss.current = discussRequest
     const selection = addEvidence(selectedEvidence, discussRequest.evidence)
-    void Promise.resolve().then(() => {
-      if (selection.error) setConversationError(selection.error)
-      else if (selection.evidence !== selectedEvidence) void saveEvidence(selection.evidence)
+    void Promise.resolve().then(async () => {
+      if (selection.error) { setConversationError(selection.error); return }
+      if (selection.evidence !== selectedEvidence && !await saveEvidence(selection.evidence)) return
+      const question = discussRequest.question
+      if (question) setDraft(previous => previous ? previous + "\n" + question : question)
     })
   }, [conversation, conversationBusy, discussRequest, saveEvidence, selectedEvidence, startingTurn])
 
@@ -431,11 +433,10 @@ export function ChatPanel({ active, discussRequest, onOpenRun, onOpenModelSettin
   const disableNavigation = pending || conversationBusy || operationBusy !== null
 
   return <section className="chat-panel" aria-label="Local model conversation">
-    <div className="chat-conversation-layout" data-history={historyOpen ? "open" : "closed"}>
-      <ChatConversations current={conversation} conversations={conversations} disabled={disableNavigation || !conversation} hasMore={nextOffset !== null} onOpen={chooseConversation} onCreate={newConversation} onMore={listMoreConversations} />
+    {sessionsHost && sessionsOpen && createPortal(<ChatConversations onClose={onCloseSessions} current={conversation} conversations={conversations} disabled={disableNavigation} hasMore={nextOffset !== null} onOpen={id => { onEnterChat(); chooseConversation(id) }} onCreate={() => { onEnterChat(); if (conversation) newConversation() }} onMore={listMoreConversations} />, sessionsHost)}
+    <div className="chat-conversation-layout">
       <div className="chat-conversation-main">
         <div className="conversation-heading-row">
-          <button type="button" className="history-toggle" title={historyOpen ? "Hide chat history" : "Show chat history"} aria-expanded={historyOpen} aria-controls="saved-conversations" onClick={() => setHistoryOpen(open => !open)}><HistoryIcon size={16} aria-hidden="true" />History</button>
           <ChatConversationTitle key={conversationId} conversation={conversation} disabled={disableNavigation} onRename={renameConversation} />
         </div>
         <div className="chat-toolbar">

@@ -21,8 +21,12 @@ export type StudyResult = {
   report: ResearchReport
 }
 export type ResearchChatProps = {
+  sessionsHost: HTMLDivElement | null
+  sessionsOpen: boolean
+  onCloseSessions: () => void
+  onEnterChat: () => void
   active: boolean
-  discussRequest: { evidence: SelectedEvidence } | null
+  discussRequest: { evidence: SelectedEvidence; question?: string } | null
   onOpenModelSettings: () => void
   onOpenRun: (runId: string) => void
   onDiscussResult: (result: StudyResult) => void
