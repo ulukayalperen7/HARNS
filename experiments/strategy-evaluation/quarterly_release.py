@@ -158,6 +158,22 @@ def fintables(texts):
     }
 
 
+def archived_quarter(text, capture):
+    if "05/11/2024" not in text or "Gelir Tablosu (Milyon TL)" not in text:
+        raise ValueError("Unexpected issuer presentation date or statement")
+    rows = {}
+    for key, label in (("sales", "Net Satışlar"), ("ebitda", "FAVÖK*")):
+        match = re.search(rf"^\s*{re.escape(label)}\s+([\d.]+)\s+([\d.]+)\s+%", text, re.M)
+        if not match:
+            raise ValueError(f"Missing archived quarter row {label}")
+        rows[key] = [D(value.replace(".", "")) for value in match.groups()]
+    return {
+        "available_by_utc": capture,
+        "q3_2024_and_q3_2023_million_try": rows,
+        "ebitda_margin": [e / s for e, s in zip(rows["ebitda"], rows["sales"], strict=True)],
+    }
+
+
 def evaluate(workspace, selection, directory):
     manifest = json.loads(EVIDENCE.read_bytes())
     texts = source_texts(directory, manifest)
@@ -210,6 +226,16 @@ def evaluate(workspace, selection, directory):
                 asdict(_outcome(price_series, closes, symbols, pos, h)) for h in (1, 5, 20)
             ],
         }
+    archived = manifest["archive-q3.pdf"]
+    if archived["sha256"] != manifest["original-q3.pdf"]["sha256"]:
+        raise ValueError("Publisher and archive disagree")
+    capture = datetime.fromisoformat(archived["memento_datetime"])
+    quarter = archived_quarter(texts["archive-q3.pdf"], capture)
+    start_index = next(i for i, close in enumerate(closes) if close.closed_at > capture)
+    quarter["return_start_close"] = sessions[start_index]
+    quarter["outcomes"] = [
+        asdict(_outcome(price_series, closes, symbols, start_index, h)) for h in (1, 5, 20)
+    ]
     events = sorted(report["measurements"]["events"], key=lambda e: e["anchor_session"])
     rows = []
     for event in events:
@@ -251,6 +277,7 @@ def evaluate(workspace, selection, directory):
         "valuation_basis": "published_parent_equity_and_nominal_TRY_1_quote_units",
         "historical_price_vintage_verified": False,
         "filings": rows,
+        "archived_issuer_2024Q3": quarter,
         "issuer_2024Q2": issuer_growth(texts["issuer-q2.pdf"]),
         "fintables": fintables(texts),
         "post_fintables_note": note_results,

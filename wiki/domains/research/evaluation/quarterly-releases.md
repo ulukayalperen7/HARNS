@@ -33,6 +33,16 @@ closing price event itself is anchored to the August statutory notification.
 | Issuer EBITDA including inventory effects | 12,424 | +19.57% | −53.79% |
 | Net profit attributable to parent | 5,004 | +1,342.07% | −46.47% |
 
+An Internet Archive capture dated 6 November 2024 at 08:15:35 UTC contains an
+identical copy of the issuer's Turkish Q3 presentation. The two SHA-256 values
+match. Its table reports TRY 15,109 million in quarterly EBITDA on sales of TRY
+196,223 million, giving a margin of 7.70%, compared with 16.95% one year earlier.
+Starting at the first exchange close after the archive capture (6 November),
+the five-session return was +1.25%, or −3.70 pp relative to XU100 and +0.23 pp
+relative to the peer median. The capture establishes availability by that morning.
+The price series retains its separate historical-vintage limitation.
+[Archived issuer presentation](https://web.archive.org/web/20241106081535id_/https://www.tupras.com.tr/assets/uploads/yatirimci-iliskileri/sunum/tupras-3c24-telekonferas-sunumu.pdf) · [Publisher copy](https://www.tupras.com.tr/assets/uploads/yatirimci-iliskileri/sunum/tupras-3c24-telekonferas-sunumu.pdf)
+
 ## Earnings surprises and the preceding stock trend
 
 For three releases, Deniz Yatırım's morning bulletin described TUPRS earnings as
@@ -100,7 +110,7 @@ trading decisions.
 
 Use the private calibration workspace and selection file. The
 [source index](../../../../experiments/strategy-evaluation/quarterly_sources.json)
-lists 17 public document URLs, expected filenames and SHA-256 digests. Store the
+lists 19 public document URLs, expected filenames and SHA-256 digests. Store the
 matching PDFs in a private directory. Poppler's `pdftotext` must be on the PATH.
 Changing the evidence bytes stops the replay. Retain the matched copies if a
 publisher regenerates its PDF.
@@ -111,4 +121,4 @@ python -m experiments.strategy-evaluation.quarterly_release \
 ```
 
 The verified output SHA-256 is
-`3cfd1421403a5c5056267b7fc5774ae1940d0b9fb3c2ccec2e4b91082af2f664`.
+`3c0105ca51e8f46b0fa04ea01608e764092313b85af8ee2592660f2d74cb88a2`.
