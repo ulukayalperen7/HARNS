@@ -40,6 +40,24 @@ TOOLS = {
     "review_scenario",
     "inspect_run",
     *MEASUREMENT_TOOLS,
+    "preview_course_study",
+    "run_backtest",
+    "inspect_course_study",
+    "explain_course_study",
+    "get_speech_features",
+    "get_news_events",
+    "get_stock_history",
+    "get_index_history",
+    "calculate_indicators",
+    "detect_reversal_events",
+    "find_support_resistance",
+    "test_weekday_pattern",
+    "rank_sector_relative_strength",
+    "get_fundamental_metrics",
+    "calculate_fundamental_change",
+    "get_macro_context",
+    "check_data_quality",
+    "build_evidence_bundle",
 }
 
 
@@ -115,7 +133,16 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
     async def test_discovery_exposes_only_bounded_financial_operations(self):
         async with self.connection() as client:
             result = await client.list_tools()
-            self.assertEqual({tool.name for tool in result.tools}, TOOLS)
+            advertised = {tool.name for tool in result.tools}
+            self.assertEqual(advertised, TOOLS)
+            from mcp_server import tool_names
+
+            from harns.interfaces.desktop_api import DesktopAPI
+
+            api = DesktopAPI(
+                Path(self.temporary.name), mcp_command=("HARNS",), mcp_tools=tool_names()
+            )
+            self.assertEqual(set(api.get_client_config()["data"]["tools"]), advertised)
             for tool in result.tools:
                 self.assertFalse(tool.input_schema["additionalProperties"])
                 if tool.name in MEASUREMENT_TOOLS | {
@@ -124,6 +151,18 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
                 }:
                     self.assertTrue(tool.annotations.read_only_hint)
                     self.assertTrue(tool.annotations.idempotent_hint)
+
+    async def test_course_state_cannot_skip_preview_or_claim_device_owner_review(self):
+        async with self.connection() as client:
+            study_id = str(uuid4())
+            for tool in ("run_backtest", "explain_course_study", "inspect_course_study"):
+                result = await client.call_tool(tool, {"study_id": study_id})
+                self.assertTrue(result.is_error)
+                self.assertEqual(
+                    result.structured_content["error"]["code"], "course_study_rejected"
+                )
+            result = await client.call_tool("close_course_study", {"study_id": study_id})
+            self.assertTrue(result.is_error)
 
     async def test_empty_workspace_returns_actual_core_records(self):
         async with self.connection() as client:

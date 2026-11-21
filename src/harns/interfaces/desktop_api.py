@@ -230,6 +230,7 @@ class DesktopAPI:
         workspace: Path,
         *,
         mcp_command: tuple[str, ...] | None = None,
+        mcp_tools: tuple[str, ...] | None = None,
         study_adapter: Path | None = None,
         study_runtime: Path | None = None,
         authenticate_review: Callable[[str], str | None] | None = None,
@@ -279,6 +280,7 @@ class DesktopAPI:
         )
         self._review_lock = Lock()
         self._capture_lock = Lock()
+        self._mcp_tools = mcp_tools
         self._mcp_command = mcp_command
         self._model_connected = False
         self._chat = LocalChat(
@@ -1799,7 +1801,9 @@ class DesktopAPI:
                 "transport": "stdio",
                 "command": self._mcp_command[0],
                 "args": list(self._mcp_command[1:]),
-                "tools": [
+                "tools": list(self._mcp_tools)
+                if self._mcp_tools is not None
+                else [
                     "get_workspace",
                     "capture_prices",
                     "quarantine_prices",

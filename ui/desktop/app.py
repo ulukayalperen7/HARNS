@@ -38,7 +38,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--check", action="store_true", help="Check startup without a window")
     parser.add_argument("--mcp", action="store_true", help="Serve HARNS tools over MCP stdio")
+    parser.add_argument(
+        "--review-course", metavar="STUDY_ID", help="Review a completed course comparison locally"
+    )
     args = parser.parse_args(argv)
+    if args.review_course:
+        from course_review import review_course
+
+        return review_course(workspace_path(args.workspace), args.review_course)
 
     assets = asset_path()
     if not args.mcp and not assets.is_file():
@@ -46,6 +53,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     workspace = workspace_path(args.workspace)
+    from mcp_server import run_server, tool_names
+
     from harns.interfaces.desktop_api import DesktopAPI
 
     authenticate = None
@@ -61,13 +70,12 @@ def main(argv: list[str] | None = None) -> int:
     api = DesktopAPI(
         workspace,
         mcp_command=(*mcp_command, "--mcp", "--workspace", str(workspace)),
+        mcp_tools=tool_names(),
         authenticate_review=authenticate,
         study_adapter=args.study_adapter.resolve() if args.study_adapter else None,
         study_runtime=args.study_runtime.resolve() if args.study_runtime else None,
     )
     if args.mcp:
-        from mcp_server import run_server
-
         run_server(api)
         return 0
     if args.check:

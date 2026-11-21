@@ -8,11 +8,16 @@ import sys
 from typing import TYPE_CHECKING, Any
 
 import anyio
+from course_mcp import DESCRIPTIONS as COURSE_DESCRIPTIONS
+from course_mcp import READS as COURSE_READS
+from course_mcp import SCHEMAS as COURSE_SCHEMAS
+from course_mcp import call as call_course
 from jsonschema import ValidationError, validate
 from mcp.server.lowlevel import Server
 from mcp.server.stdio import stdio_server
 from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool, ToolAnnotations
 
+from harns.application.course_workflow import CourseWorkflow
 from harns.application.retained_measurements import MEASUREMENT_DESCRIPTIONS, MEASUREMENT_SCHEMAS
 
 if TYPE_CHECKING:
@@ -226,6 +231,7 @@ _SCHEMAS = {
     ),
     "inspect_run": _schema({"run_id": _STRING}),
     **MEASUREMENT_SCHEMAS,
+    **COURSE_SCHEMAS,
 }
 _DESCRIPTIONS = {
     "get_workspace": (
@@ -284,7 +290,12 @@ _DESCRIPTIONS = {
         "publishing a new run."
     ),
     **MEASUREMENT_DESCRIPTIONS,
+    **COURSE_DESCRIPTIONS,
 }
+
+
+def tool_names() -> tuple[str, ...]:
+    return tuple(_SCHEMAS)
 
 
 def create_server(api: DesktopAPI) -> Server:
@@ -305,8 +316,15 @@ def create_server(api: DesktopAPI) -> Server:
         "get_measurement_catalog": api.get_measurement_catalog,
         "get_measurement_summaries": api.get_measurement_summaries,
     }
+    course = CourseWorkflow(api._workspace)
     no_payload = {"get_workspace", "get_disclosure_catalog"}
-    reads = {*no_payload, "get_research_context_catalog", "inspect_run", *MEASUREMENT_SCHEMAS}
+    reads = {
+        *no_payload,
+        "get_research_context_catalog",
+        "inspect_run",
+        *MEASUREMENT_SCHEMAS,
+        *COURSE_READS,
+    }
     tools = [
         Tool(
             name=name,
@@ -327,7 +345,7 @@ def create_server(api: DesktopAPI) -> Server:
 
     async def call_tool(ctx: Any, params: Any) -> CallToolResult:
         arguments = params.arguments or {}
-        if params.name not in actions:
+        if params.name not in actions and params.name not in COURSE_SCHEMAS:
             return CallToolResult(
                 content=[TextContent(type="text", text="Unknown HARNS tool.")], isError=True
             )
@@ -340,7 +358,9 @@ def create_server(api: DesktopAPI) -> Server:
             )
         # Provider diagnostics must never contaminate the stdio protocol stream.
         with contextlib.redirect_stdout(sys.stderr):
-            if params.name in no_payload:
+            if params.name in COURSE_SCHEMAS:
+                result = call_course(course, params.name, arguments)
+            elif params.name in no_payload:
                 result = actions[params.name]()
             elif params.name == "get_research_context_catalog":
                 result = actions[params.name](arguments or None)
