@@ -94,6 +94,13 @@ five reports with matching rendered bytes and source identities. Each analytical
 assessment was `INCONCLUSIVE`. The receipts are in
 `t16/classroom-Cg56K9/rehearsal/forms.json` in the private workspace.
 
+The [offline classroom presentation](classroom-notes.md) uses new WKWebView
+captures of those five reopened reports. Each exported HTML report exactly matched
+its recorded hash. The [packaging instructions](../../../experiments/acceptance/forms.md#offline-classroom-presentation)
+produce the narrated MP4, PDF slides, technical PDF, source archive and both sets
+of scenario reports. The package can be opened on a second machine without a
+HARNS account or the private development database.
+
 ## Output challenges
 
 `experiments/acceptance/output_checks.py RESTORED_WORKSPACE NEW_JSON` exercises five

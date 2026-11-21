@@ -232,7 +232,7 @@ in the pinned source report. Fixed-capital portfolio replay can assess explicit 
 limits on verified closing marks. The portfolio command can replay A–D signals with
 shared cash, next-open exits, protective stops, optional partial fills and
 session-by-session opening and closing concentration checks.
-The project-selected Fed pair supplies the Strategy E admission demonstration. Historical E returns are outside delivery scope.
+The project-selected Fed pair supplies the Strategy E admission demonstration. The EREGL study with this source pair has no historical E return.
 
 Verified closures support symbol, policy and closure-date retrieval plus temporal,
 episodic and procedural views. [Scenario sensitivity](../domains/research/evaluation/statistics.md#course-scenario-sensitivity)

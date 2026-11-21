@@ -2,11 +2,12 @@
 
 The reference is *Integrated BIST 100 Agentic Financial Analytics Harness*, sections 1–39 of the 16-page Engineering Economics project brief. Section 36 on page 14 lists the final deliverables. This review compares that list with the delivered reports, their manifests, the implementation and the recorded rehearsals. A project scope decision documents what the team delivered. Instructor acceptance of a substitution requires separate evidence.
 
-**Verdict.** The project is ready for a descriptive research demonstration. Four
-deliverables still have material acceptance gaps: quarterly fundamentals, the full
-stateful MCP workflow, comparable strategy backtests, and the classroom delivery.
-The remaining reports also carry explicit limits on historical source verification.
-The brief supplies no grading weights for translating these findings into a grade.
+**Verdict.** The course packet includes the technical report, five native report
+captures, narrated demonstration, source archive and reproducible experiments.
+The bounded TUPRS study exercises all five strategies through the same execution
+engine. A real MCP run reached human review. Production closure requires a person
+to authenticate a decision for that exact explanation. Classroom attendance and
+submission to the course are separate from producing the offline packet.
 
 | §36 deliverable | Finding | Evidence or outstanding requirement |
 | --- | --- | --- |
@@ -16,20 +17,21 @@ The brief supplies no grading weights for translating these findings into a grad
 | Technical event report | Demonstrated descriptively | The [regime analysis](../../domains/research/evaluation/statistics.md) evaluates prior XU100 trend and volatility on ASELS and THYAO. ASELS had three completed holdout events in each volatility group. |
 | Sector catch-up report | Demonstrated descriptively | [Six sector pairs](../../domains/research/evaluation/sector-filings.md) cover research and holdout periods with hits, continued lag and censored outcomes. Continued lag is measurable. Its structural cause is unidentified. |
 | Weekday report | Demonstrated descriptively | [Two-stock replication](../../domains/research/evaluation/statistics.md) includes prior trend, volatility and held-out periods alongside costs and unconditional returns. Neither stock had a selected high-volatility week. |
-| Quarterly fundamentals and price reaction | Partial | Eleven TUPRS filings give 33 reaction windows. [Eight quarterly margin changes](../../domains/research/evaluation/sector-filings.md) support grouping by margin and prior price direction. Original publication vintage, independent expectations and acceptance of KAP as a Fintables substitute remain open. |
+| Quarterly fundamentals and price reaction | Demonstrated for TUPRS | [Eleven publisher-timed KAP releases, Fintables data and dated forecasts](../../domains/research/evaluation/quarterly-releases.md) link quarterly fundamentals and observed surprises to 33 market and peer reaction windows. Annual and standalone quarter measures retain their different bases. |
 | Macro and contextual integration report | Delivered with source limitations | The [integration report](macro-context-report.md) reproduces FX and macro admission, compares a new audio transcription to publisher captions and checks the spoken half-point change against the Fed rate table. Original availability, full macro vintage coverage and instructor approval of the commentary source remain open. |
-| MCP definitions and stateful harness | Implemented with scope gaps | The [tool and state audit](../../domains/harness/mcp-tools.md) covers 14 public MCP tools. Two real CLI backtests reproduced their risk decisions. Direct speech and backtest MCP operations and one complete §23 workflow through risk, explanation and human review remain open. |
+| MCP definitions and stateful harness | Executed through human review | The [course workflow](../../domains/harness/mcp-tools.md#course-mcp-and-state-machine-coverage) binds the strategy preview, five backtests, drawdown gate and explanation in order. A fresh MCP connection replayed the results. Authenticated closure is implemented and exercised with a test reviewer. The real portfolio episode awaits its own human decision. |
 | Decision log and replay | Demonstrated | Retained evidence, an authenticated human disposition, closure and replay are recorded in the [harness comparison](../../domains/harness/harness-comparison.md). |
-| Backtests and benchmarks | Partial | The [delivery report](delivery-report.md) contains measured buy-and-hold, A and B results. C and D lack qualifying inputs and E has no historically admissible return. A common empirical comparison across all variants remains open. |
+| Backtests and benchmarks | Demonstrated | The [same-window comparison](delivery-report.md#same-window-ae-backtest) measures A–E, target buy-and-hold and a costed XU100 proxy across the same TUPRS dates. The EREGL study independently demonstrates what happens when admissible inputs are missing. |
 | Agent-harness experiment comparison | Single-case demonstration | The [fixed-base trial](../../domains/harness/harness-comparison.md) gives A the raw levels as text, B an MCP measurement, C ordered state, D checked evidence and E an authenticated closure. The runner chooses the calls. E measures replay of a real human decision. |
-| Final technical report and classroom demonstration | Partial | A [technical delivery report](delivery-report.md) and [native rehearsal](desktop-acceptance.md) exist. Classroom presentation and formal submission have no recorded confirmation. |
+| Final technical report and classroom demonstration | Offline deliverables prepared and exercised | The [technical report](delivery-report.md), PDF slides and narrated native-window presentation accompany five independently reopened reports, the source archive, scenario packages and checksums. Attendance and formal hand-in require presenter confirmation. [Reproduction](../../../experiments/acceptance/forms.md#offline-classroom-presentation) |
 
 The strict and descriptive packages each contain four mandatory scenario views. The manifest records scenario presence, course completeness and historical eligibility independently. The strict reports withhold measurements when sources fail admission. The descriptive results can be presented with their exclusions. Neither a positive return nor a statistically significant pattern is a condition for a valid empirical report.
 
-## Remaining acceptance evidence
+## External confirmation and interpretation limits
 
-- Historical BIST membership, publication instants and first-release financial and macro data are needed to certify historical availability. Independent expectations would support a surprise study.
-- A common realized A–E performance comparison requires comparable issuer inputs and context admitted at the simulated decision times. The stored results show which stages withheld a ledger.
-- Instructor approval of source substitutions and the commentary selection, live classroom delivery and formal submission require external confirmation.
+- The native reviewer must authenticate a personal disposition for the TUPRS explanation. The authenticated decision in the earlier EREGL episode belongs to that episode.
+- The assignment calls for instructor-approved commentary. The Fed material is a documented project choice. The packet contains no instructor endorsement or classroom attendance record.
+- Public document dates, filing clocks and selected archival evidence support the bounded studies. Comprehensive original-vintage certification and constituent membership at every historical date remain unverified. The return comparisons are descriptive and use selected windows.
+- The classroom presentation and technical packet are available for hand-in. No course portal or recipient is specified in the brief.
 
 Section 19 treats market prediction with machine learning as optional. The group's model adaptation is documented separately in the [training evaluation](../../domains/harness/model-training-and-evaluation.md). Windows execution and macOS notarization are product release checks outside the §36 list.

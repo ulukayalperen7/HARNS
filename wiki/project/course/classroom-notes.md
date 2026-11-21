@@ -26,13 +26,21 @@ The THYAO study selects weeks with three consecutive down days and checks whethe
 
 ![TUPRS filing reaction in the native window](native/disclosure-reaction.png)
 
-The TUPRS study compares the stock with XU100 and its declared peers after eleven filings. It measures one, five and twenty sessions. A reporting period ends before its financial statements become public. Only information already available at the decision time belongs in the test.
+TUPRS reported second-quarter 2024 net profit 33.8 percent above the pre-release consensus. Its shares beat XU100 by 5.93 percentage points over five sessions after publication. We have dated consensus estimates for three of eleven releases. That sample is too small to generalize.
 
 ## Did EREGL follow the dollar?
 
 ![Paired FX study in the native window](native/fx-stock.png)
 
 The descriptive study found 660 adjacent-session return pairs and a correlation of minus 0.147. The sample shows weak negative co-movement. It cannot establish that the exchange rate caused a price change.
+
+## Did additional filters improve the strategy?
+
+We ran five strategies on the same 19 TUPRS sessions, with the same costs and execution rules. The technical strategy lost 4.83 percent. The four variants with the sector filter each lost 3.39 percent. The fundamental, macro and speech checks admitted the same trades in this window. Their separate contribution cannot be estimated here.
+
+## How is a decision reviewed?
+
+The reviewer can see the five percent drawdown limit fixed before the run. Strategy A fell 6.06 percent from peak to trough and breached it. The other variants fell 4.64 percent from peak to trough. Reopening the study retrieves the same evidence and explanation. A human decides whether to accept, reject or request more analysis.
 
 ## What did the model contribute?
 

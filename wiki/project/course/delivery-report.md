@@ -45,6 +45,18 @@ the two holdout volatility groups. THYAO recorded no complete weekday pattern
 in three holdout weeks. Neither weekday study had a selected high-volatility
 week. [Regime comparisons and sample sizes](../../domains/research/evaluation/statistics.md)
 
+### Quarterly statements, publication times and expectations
+
+The [quarterly release study](../../domains/research/evaluation/quarterly-releases.md)
+anchors eleven TUPRS notifications on KAP's published clock. Eight releases support
+standalone-quarter year-over-year comparisons and three support quarter-on-quarter
+comparisons on a common price basis. Dated Fintables analyses and contemporary
+forecasts supply distinct records. In 2024 Q2 actual net income exceeded consensus
+by 33.80%. In 2026 Q1 it fell short by 2.58%. Neither observation supports a general
+claim that earnings surprises predict returns. A byte-identical public archive of
+the November 2024 issuer presentation provides an additional, contemporaneously
+dated check of the Q3 EBITDA margin (7.70% versus 16.95% a year earlier).
+
 ## Strategy comparison
 
 The EREGL comparison spans 1 January 2024 through 10 September 2026. Each full
@@ -67,14 +79,47 @@ The index comparison uses its published level. A direct investment in the index
 with the strategy's fees was not simulated. [Benchmark method and windows](cohort-and-index.md)
 
 The 18 September 2024 FOMC statement supports descriptive context. Its
-press-conference captions lack verified first availability. The course scope
-excludes historical E trades and strict claims about original vintages.
+press-conference captions lack verified first availability. For the EREGL study these inputs exclude historical E trades and strict claims
+about original vintages.
 The [macro and contextual report](macro-context-report.md) verifies an excerpt of
 the official audio against the Fed rate table and records why it cannot support a
 historical trade.
 9 April 2024 remains a scheduled half-day with 21 missing observations.
-Each affected window preserves its exclusion. No historical E return enters
-a ranking. [Source decision](data-readiness.md#project-decision-for-the-course-delivery) · [Strategy evidence](../../domains/research/evaluation/market-regimes.md#equity-activity-and-price-direction)
+Each affected window preserves its exclusion. This EREGL comparison excludes E from its ranking. [Source decision](data-readiness.md#project-decision-for-the-course-delivery) · [Strategy evidence](../../domains/research/evaluation/market-regimes.md#equity-activity-and-price-direction)
+
+### Same-window A–E backtest
+
+A separate retrospective TUPRS study spans 7 October through 1 November 2024.
+All five variants start with the same TRY 100,000 and use the same 19 exchange
+sessions, fill rules, commissions and slippage. The disclosure, exchange bulletins,
+central bank publications and speech inputs carry dates and source digests.
+
+| Variant | Full-window net return | Fills |
+|---|---:|---:|
+| A, technical | −4.83% | 7 |
+| B, add sector comparison | −3.39% | 5 |
+| C, add issuer fundamentals | −3.39% | 5 |
+| D, add macro conditions | −3.39% | 5 |
+| E, add dated Fed statement and speech | −3.39% | 5 |
+
+In this window C, D and E admitted exactly the B trades. They contribute no
+observable return difference. The passive target returned −6.64%, the equal-capital peer portfolio −7.79%
+and the gross XU100 index −2.96%. An XU100 unit
+proxy under the same cost model returned −2.85%. The window and rule design are
+retrospective. The results do not demonstrate predictive performance.
+[Source dates, individual ledgers, sensitivity and reproduction](../../domains/research/evaluation/course-strategy-comparison.md)
+
+### Integrated strategy workflow
+
+The course MCP server accepts a dated preview before running any backtest. The
+executed study bound its input evidence to a 5% maximum drawdown limit. A reached
+6.06% peak-to-trough loss and breached it. B through E each reached 4.64% and
+stayed within it. The server generated the explanation from the verified ledger
+and reproduced it after reconnect. Across three connections, 25 real MCP calls
+tested the financial reads, ordering and refusals. Discovery returned 32 tools. The journal
+pins 15 ordered stages and their evidence. The personal decision for this strategy study
+is pending. Device-owner authentication binds a review to that exact explanation.
+[Public tools, review contract and replay](../../domains/harness/mcp-tools.md#course-mcp-and-state-machine-coverage)
 
 ## Harness comparison
 

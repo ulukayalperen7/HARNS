@@ -141,9 +141,9 @@ window's exclusion. The exchange bulletin is comparison evidence. Substituting i
 nominal prices into the adjusted series is outside this delivery.
 
 Strategy E delivers a context admission result for this source pair. A historical
-P&L comparison is outside the course delivery because the available captures lack
-the required first-vintage and corroboration evidence. Record E as unavailable in
-strategy comparisons and exclude it from rankings. A blocked strict run counts as a
+P&L comparison using this statement/caption pair is unavailable because the captures lack
+the required first-vintage and corroboration evidence. The EREGL ledger therefore has no E return. The separate TUPRS strategy
+window uses its own dated evidence and assumptions. A blocked strict run counts as a
 successful exclusion check only. The course plan requires no external reply to apply
 these decisions. Reopening historical admission requires new source evidence.
 
