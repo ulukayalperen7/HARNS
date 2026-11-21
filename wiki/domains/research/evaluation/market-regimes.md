@@ -60,7 +60,7 @@ This profile does not establish robust annual risk, statistical independence or 
 
 ## Equity activity and price direction
 
-`python experiments/t12/evaluate.py WORKSPACE performance RUN_UUID --descriptive`
+`python experiments/strategy-evaluation/evaluate.py WORKSPACE performance RUN_UUID --descriptive`
 reproduces the pinned performance and A–D chain. For each return day T, it compares
 target share volume at T−1 to the median of the preceding 20 sessions. Ratios at or
 below 0.5 indicate low activity, at or above 2 high activity. Missing volume or a zero

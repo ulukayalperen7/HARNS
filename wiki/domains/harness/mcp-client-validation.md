@@ -144,7 +144,7 @@ From the repository root, supply a fresh private output directory for each clien
 root=$(mktemp -d)
 for client in claude codex opencode pi
 do
-  .venv/bin/python -m experiments.t15.client_profile "$client" "$root/$client" || exit 1
+  .venv/bin/python -m experiments.mcp-clients.client_profile "$client" "$root/$client" || exit 1
 done
 ```
 

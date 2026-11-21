@@ -4,11 +4,12 @@ HARNS is a local financial research workspace for the CSE-481 Engineering Econom
 course. It combines deterministic studies and backtests, source-linked reports, controlled
 AI interpretation and human review over a fixed 30-stock BIST course cohort.
 
-**Start here**
+## Start here
 
-- [Wiki](wiki/README.md) — project map and documentation ownership.
-- [Product checklist](wiki/project/product-checklist.md) — current work and acceptance criteria.
-- [Local development](wiki/cross-cutting/development/local-development.md) — Mac setup, verification and packaging.
+- [Run the desktop app](wiki/domains/desktop/native-launcher.md) for installation and launch commands.
+- [Read the course delivery report](wiki/project/course/delivery-report.md) for scenario results, model comparisons and limitations.
+- [Download the HARNS model adapter](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA) for local inference with Qwen3.5-4B.
+- [Browse the wiki](wiki/README.md) for architecture, development and project status.
 
 ## Run locally
 
@@ -32,6 +33,7 @@ on macOS. Use an explicit workspace for tests and experiments.
 | --- | --- |
 | [`src/harns/`](src/harns/) | Domain contracts, analytics, application services, provider and storage adapters, CLI and desktop bridge |
 | [`ui/`](ui/) | React/TypeScript client, with the native launcher and MCP host under `ui/desktop/` |
+| [`experiments/`](experiments/) | Reproduce strategy evaluations, dataset splits, model training, client checks and desktop acceptance |
 | [`tests/`](tests/) | Python tests for the core and application contracts |
 | [`wiki/`](wiki/) | Technical contracts, course evidence, decisions and session context |
 

@@ -105,7 +105,7 @@ belongs to the five-question acceptance exercise.
 Reproduce the packages from a calibration workspace and their exported selections:
 
 ```sh
-python experiments/t16/reports.py CALIBRATION_WORKSPACE REPORTS_DIRECTORY OUTPUT_DIRECTORY
+python experiments/acceptance/reports.py CALIBRATION_WORKSPACE REPORTS_DIRECTORY OUTPUT_DIRECTORY
 ```
 
 The runner copies the SQLite database with its backup API and copies the artifacts to

@@ -89,3 +89,6 @@ dist/
 .eggs/
 
 /local_reference/
+
+# Local agent checkouts
+/.claude/worktrees/

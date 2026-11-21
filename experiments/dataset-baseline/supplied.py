@@ -14,7 +14,7 @@ from harns.application.local_runtime import interpretation_model_profile, run_in
 from harns.application.snapshots import canonical_json
 
 
-def evaluate(directory, output):
+def evaluate(directory, output, generate=run_interpretation_model, adapter=None):
     manifest = freeze(directory)
     profile = interpretation_model_profile()
     config = dict(
@@ -23,6 +23,8 @@ def evaluate(directory, output):
         settings={"temperature": 0, "max_tokens": 256, "enable_thinking": False},
         evaluator_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
     )
+    if adapter is not None:
+        config["adapter"] = adapter
     output.mkdir(parents=True, exist_ok=False)
     (output / "config.json").write_bytes(canonical_json(config))
     exact = missing = incorrect = total = labels = correct = 0
@@ -34,7 +36,7 @@ def evaluate(directory, output):
             _, answer_turn = examples(row)
             prompt = answer_turn["messages"][:-1]
             request = dict(messages=prompt, settings=config["settings"], model=profile)
-            raw = run_interpretation_model(canonical_json(request))
+            raw = generate(canonical_json(request))
             response = json.loads(raw)
             answer = parsed(response["text"]) if response["finish_reason"] == "stop" else None
             print(

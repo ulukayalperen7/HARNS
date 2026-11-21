@@ -108,7 +108,24 @@ def scores(rows, passes):
     return counts
 
 
-def main(directory, output):
+def stage_adapter(run, root, profile, manifest):
+    record = json.loads((run / "run.json").read_bytes())
+    expected = hashlib.sha256(canonical_json(manifest)).hexdigest()
+    if (record["exit_code"], record["model"], record["manifest"]) != (0, profile, expected):
+        raise ValueError("Training run does not match the comparison base and dataset")
+    target = root / "adapter"
+    target.mkdir()
+    identity = {}
+    for name in ("adapter_config.json", "adapters.safetensors"):
+        payload = (run / "adapter" / name).read_bytes()
+        identity[name] = hashlib.sha256(payload).hexdigest()
+        if identity[name] != record["adapter"][name]:
+            raise ValueError("Trained adapter differs from the retained run")
+        (target / name).write_bytes(payload)
+    return identity
+
+
+def main(directory, output, trained_run=None):
     manifest = freeze(directory)
     rows = [json.loads(line) for line in (directory / "test.jsonl").read_bytes().splitlines()]
     output.mkdir(parents=True, exist_ok=False)
@@ -124,11 +141,15 @@ def main(directory, output):
         max_tokens=256,
         enable_thinking=False,
     )
-    (output / "config.json").write_bytes(canonical_json(config))
     passes = []
     with TemporaryDirectory() as temp:
         root = Path(temp)
         stage_inference_assets(installed.weights, root / "model")
+        adapter_args = []
+        if trained_run is not None:
+            config["adapter"] = stage_adapter(trained_run, root, profile, manifest)
+            adapter_args = [root / "adapter"]
+        (output / "config.json").write_bytes(canonical_json(config))
         for repeat in range(2):
             with subprocess.Popen(
                 [
@@ -138,6 +159,7 @@ def main(directory, output):
                     root / "model",
                     profile["runtime_version"],
                     profile["python"],
+                    *adapter_args,
                 ],
                 cwd=root,
                 env=process_environment(root / "cache"),
@@ -172,5 +194,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("directory", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--trained-run", type=Path)
     args = parser.parse_args()
-    main(args.directory, args.output)
+    main(args.directory, args.output, args.trained_run)

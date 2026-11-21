@@ -50,7 +50,7 @@ sessions. The reduced sample retains all 11 at each horizon.
 Run the offline experiment on a pinned financial run:
 
 ```sh
-python experiments/t12/evaluate.py WORKSPACE weekday RUN_UUID --cutoff 2026-09-10 --descriptive
+python experiments/strategy-evaluation/evaluate.py WORKSPACE weekday RUN_UUID --cutoff 2026-09-10 --descriptive
 ```
 
 Use the scenario kind and exact source cutoff. Disclosure and FX require an aware instant.

@@ -10,7 +10,7 @@ import zlib
 from datetime import date
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "t13"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "dataset-baseline"))
 from audit import load_rows  # noqa: E402
 from corpus import freeze, measurements  # noqa: E402
 from supervision import examples  # noqa: E402

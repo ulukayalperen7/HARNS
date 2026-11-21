@@ -99,12 +99,12 @@ Private receipts are under `t16/haiku-paired-tvgjowwq` and `t16/haiku-json-l6478
 
 1. Install the locked environment and select a private workspace with the pinned
    SQLite database, referenced artifacts and exported selection indices. [Local setup](../../cross-cutting/development/local-development.md)
-2. Run `python experiments/t16/reports.py CALIBRATION_WORKSPACE REPORTS_DIRECTORY OUTPUT_DIRECTORY`.
+2. Run `python experiments/acceptance/reports.py CALIBRATION_WORKSPACE REPORTS_DIRECTORY OUTPUT_DIRECTORY`.
    Read both package manifests, including each source run, digest, cutoff,
    assessment and excluded observations.
-3. Reproduce quarter and regime checks using `experiments/t12/evaluate.py` with
+3. Reproduce quarter and regime checks using `experiments/strategy-evaluation/evaluate.py` with
    the private `t12/evaluation/selection.json` run IDs and cutoffs. Reproduce the
-   fixed-base trial using `experiments/t16/harness.py` and its closed FX episode.
+   fixed-base trial using `experiments/acceptance/harness.py` and its closed FX episode.
 4. Use the [frozen model evaluation](../../domains/harness/model-training-and-evaluation.md#reproduce-the-t13-pilot),
    [real external-client sessions](../../domains/harness/mcp-client-validation.md)
    and [desktop acceptance record](desktop-acceptance.md) for inference, client

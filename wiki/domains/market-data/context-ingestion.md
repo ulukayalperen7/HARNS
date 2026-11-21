@@ -145,5 +145,5 @@ recorded workflow version. The fixed source pair and read-only replay
 apply to the delivery demonstration; imported manifests retain their acquisition facts.
 
 ```sh
-uv run --locked python experiments/t16/context.py PRIVATE_INDEX_JSON PRIVATE_ARTIFACTS
+uv run --locked python experiments/acceptance/context.py PRIVATE_INDEX_JSON PRIVATE_ARTIFACTS
 ```

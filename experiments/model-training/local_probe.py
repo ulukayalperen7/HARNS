@@ -15,7 +15,7 @@ from harns.application.local_runtime import (
     model_directory,
 )
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "t13"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "dataset-baseline"))
 from audit import load_rows  # noqa: E402
 from evaluate import ROUTE, messages, parsed  # noqa: E402
 
@@ -46,7 +46,7 @@ def probe(dataset, run, output):
             check=True,
             timeout=120,
         )
-        worker = Path(__file__).resolve().parents[1] / "t13/worker.py"
+        worker = Path(__file__).resolve().parents[1] / "dataset-baseline/worker.py"
         response = subprocess.check_output(
             [*offline, worker, model, profile["runtime_version"], profile["python"], adapter],
             input=json.dumps(prompt) + "\n",

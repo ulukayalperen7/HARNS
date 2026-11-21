@@ -6,7 +6,7 @@ Use a quiescent research workspace with the retained SQLite database and the
 complete immutable artifact directory. Choose a fresh output directory outside the source.
 
 ```sh
-uv run --locked python experiments/t16/restore.py PRIVATE_WORKSPACE NEW_DIRECTORY
+uv run --locked python experiments/acceptance/restore.py PRIVATE_WORKSPACE NEW_DIRECTORY
 ```
 
 The runner takes a SQLite backup, copies the artifacts, restores both to a second
@@ -24,7 +24,7 @@ With the pinned Mac runtime installed and the [converted course adapter](../../d
 available, compare the five fixed T13 requests on the restored workspace:
 
 ```sh
-uv run --locked python experiments/t16/interpret.py RESTORED_WORKSPACE PRIVATE_MLX_ADAPTER NEW_RESULTS
+uv run --locked python experiments/acceptance/interpret.py RESTORED_WORKSPACE PRIVATE_MLX_ADAPTER NEW_RESULTS
 ```
 
 Both arms run serially with outbound network access denied. Each receives the same
@@ -55,7 +55,7 @@ keeps the input settings, run IDs and financial report digests in the private
 workspace. The [deterministic rehearsal](deterministic-acceptance.md) covers the
 five corresponding strict exclusions.
 
-The [native rehearsal](../../../experiments/t16/forms.md) repeated the five forms
+The [native rehearsal](../../../experiments/acceptance/forms.md) repeated the five forms
 in reverse order in a separate workspace, changing the target stocks, comparison
 group, disclosure peer order and research dates. All five variant reports matched
 their reopened copies. The 8 May 2026 disclosure cutoff excluded three outcomes
@@ -82,12 +82,12 @@ Both models passed three of five. The ticker-format example in the current
 catch-up prompt is present in both arms. This was a seen-case rehearsal with
 a changed prompt and generated run identities. It does not measure unseen
 accuracy or isolate the effect of that prompt edit. Base is the default study
-model. Select the adapter explicitly for comparison. The [native runner](../../../experiments/t16/forms.md)
+model. Select the adapter explicitly for comparison. The [native runner](../../../experiments/acceptance/forms.md)
 records rejected attempts as well as verified interpretations.
 
 ## Output challenges
 
-`experiments/t16/output_checks.py RESTORED_WORKSPACE NEW_JSON` exercises five
+`experiments/acceptance/output_checks.py RESTORED_WORKSPACE NEW_JSON` exercises five
 controller-calculated reference answers and 25 invalid candidates. Across the five
 evidence policies the verifier accepted all five references and rejected every
 changed numeric value, omitted required measurement, missing caveat, added trading
@@ -100,7 +100,7 @@ refusal behavior on the held-out question set.
 With the pinned desktop build environment installed, run the isolated build on macOS:
 
 ```sh
-uv run --locked python experiments/t16/package_macos.py NEW_OUTPUT_DIRECTORY
+uv run --locked python experiments/acceptance/package_macos.py NEW_OUTPUT_DIRECTORY
 ```
 
 The runner builds the React bundle, runs the desktop packager, verifies the image,

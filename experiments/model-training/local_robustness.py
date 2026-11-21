@@ -42,7 +42,7 @@ def evaluate(adapter, retained, out, native, holdout):
         stage_inference_assets(installed.weights, model)
 
         def generate(request):
-            worker = Path(__file__).resolve().parents[1] / "t16/worker.py"
+            worker = Path(__file__).resolve().parents[1] / "acceptance/worker.py"
             return subprocess.run(
                 [
                     "/usr/bin/sandbox-exec",

@@ -10,8 +10,8 @@ private output path for each rehearsal.
 npm --prefix ui run build
 desktop=ui/desktop/.venv/bin/python
 course="$HOME/Library/Application Support/HARNS"
-"$desktop" experiments/t16/forms.py "$course/t13/calibration-workspace" "$course/t16/forms"
-"$desktop" experiments/t16/forms.py "$course/t13/calibration-workspace" "$course/t16/forms-variant" --variant
+"$desktop" experiments/acceptance/forms.py "$course/t13/calibration-workspace" "$course/t16/forms"
+"$desktop" experiments/acceptance/forms.py "$course/t13/calibration-workspace" "$course/t16/forms-variant" --variant
 ```
 
 The driver selects the five retained T13 question configurations, fills their
@@ -46,8 +46,8 @@ reason, evidence and artifact digests. The paired check matches each run, its ev
 and the non-model request digest across arms, and writes `comparison.json`.
 
 ```sh
-"$desktop" experiments/t16/forms_models.py "$course/t16/forms" "$course/t16/forms-base"
-"$desktop" experiments/t16/forms_models.py "$course/t16/forms" "$course/t16/forms-adapted" \
+"$desktop" experiments/acceptance/forms_models.py "$course/t16/forms" "$course/t16/forms-base"
+"$desktop" experiments/acceptance/forms_models.py "$course/t16/forms" "$course/t16/forms-adapted" \
   --study-adapter "$course/t14/kaggle-mlx/adapter" --base-results "$course/t16/forms-base"
 ```
 

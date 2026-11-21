@@ -17,6 +17,7 @@ Find runtime code, tests, current documentation and local-only material in one c
 | [`ui/src/`](../../ui/src/) | React workspace, reusable views and typed bridge |
 | [`ui/desktop/`](../../ui/desktop/) | Native launcher, local asset server, MCP transport and packaging |
 | [`tests/`](../../tests/), [`ui/tests/`](../../ui/tests/), [`ui/desktop/`](../../ui/desktop/) | Core pytest, frontend unit tests and native host tests |
+| [`experiments/`](../../experiments/) | Strategy evaluation, dataset and baseline preparation, model training, MCP clients and end-to-end acceptance |
 | [`wiki/`](../README.md) | Technical contracts, course status and accepted ADRs |
 
 ## Wiki tree

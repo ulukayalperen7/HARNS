@@ -30,7 +30,7 @@ def records(database: Path) -> dict[str, dict[str, Any]]:
 
 def study_requests(workspace: Path, variant: bool) -> dict[str, Any]:
     """Use the same five pinned study configurations as the model comparison."""
-    sys.path.insert(0, str(ROOT / "experiments/t13"))
+    sys.path.insert(0, str(ROOT / "experiments/dataset-baseline"))
     from retained import ATTEMPTS
 
     artifacts = LocalArtifacts(workspace / "artifacts", create=False)

@@ -1,6 +1,6 @@
 # Fixed-base EREGL harness pilot
 
-Run `python experiments/t16/harness.py CALIBRATION_WORKSPACE CLOSED_FX_RUN CLOSURE_INSTANT OUTPUT`
+Run `python experiments/acceptance/harness.py CALIBRATION_WORKSPACE CLOSED_FX_RUN CLOSURE_INSTANT OUTPUT`
 on the installed macOS MLX profile. The experiment copies SQLite and the immutable artifacts
 to a temporary workspace. New inferences run with OS-level network denial and greedy decoding.
 All arms answer the registered FX direction/measurement/caveat contract for the same

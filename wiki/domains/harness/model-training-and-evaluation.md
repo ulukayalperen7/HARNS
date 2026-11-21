@@ -13,13 +13,13 @@ output directory. Replay and corpus generation run without inference.
 
 ```sh
 pilot="$HOME/Library/Application Support/HARNS/t13"
-uv run --locked python experiments/t13/corpus.py "$pilot/dataset"
-uv run --locked python experiments/t13/supervision.py "$pilot/dataset" "$pilot/supervision"
-uv run --locked python experiments/t13/evaluate.py "$pilot/dataset" "$pilot/base-repeat"
-uv run --locked python experiments/t13/supplied.py "$pilot/dataset" "$pilot/supplied-repeat"
-uv run --locked python experiments/t13/audit.py "$pilot/dataset" "$pilot/base-repeat"
-uv run --locked python experiments/t13/retained.py "$pilot/calibration-workspace" "$pilot/calibration.jsonl"
-uv run --locked python -m unittest discover -s experiments/t13
+uv run --locked python experiments/dataset-baseline/corpus.py "$pilot/dataset"
+uv run --locked python experiments/dataset-baseline/supervision.py "$pilot/dataset" "$pilot/supervision"
+uv run --locked python experiments/dataset-baseline/evaluate.py "$pilot/dataset" "$pilot/base-repeat"
+uv run --locked python experiments/dataset-baseline/supplied.py "$pilot/dataset" "$pilot/supplied-repeat"
+uv run --locked python experiments/dataset-baseline/audit.py "$pilot/dataset" "$pilot/base-repeat"
+uv run --locked python experiments/dataset-baseline/retained.py "$pilot/calibration-workspace" "$pilot/calibration.jsonl"
+uv run --locked python -m unittest discover -s experiments/dataset-baseline
 ```
 
 The model receives HARNS-authored Turkish prompts and evidence calculated by the
@@ -120,11 +120,11 @@ selected before test scoring.
 ```sh
 pilot="$HOME/Library/Application Support/HARNS/t13"
 run="$HOME/Library/Application Support/HARNS/t14"
-uv run --locked python experiments/t14/kaggle_notebook.py "$pilot" "$run/notebook-repeat" "$KAGGLE_OWNER"
+uv run --locked python experiments/model-training/kaggle_notebook.py "$pilot" "$run/notebook-repeat" "$KAGGLE_OWNER"
 kaggle kernels push -p "$run/notebook-repeat" --accelerator NvidiaTeslaT4 --timeout 10800
 kaggle kernels status "$KAGGLE_OWNER/harns-t14-qlora-pilot"
 kaggle kernels output "$KAGGLE_OWNER/harns-t14-qlora-pilot" -p "$run/result-repeat" --file-pattern '.*(json|jsonl|safetensors)$'
-uv run --locked python experiments/t14/compare.py "$pilot/dataset" "$run/result-repeat"
+uv run --locked python experiments/model-training/compare.py "$pilot/dataset" "$run/result-repeat"
 ```
 
 The NVIDIA comparison runs greedy decoding with thinking disabled and a
@@ -165,7 +165,7 @@ covers offline loading and one inference. Windows and desktop workflow
 acceptance belong to T16.
 
 ```sh
-uv run --locked python experiments/t14/local_probe.py "$pilot/dataset" "$run/result-repeat" "$run/offline-repeat"
+uv run --locked python experiments/model-training/local_probe.py "$pilot/dataset" "$run/result-repeat" "$run/offline-repeat"
 ```
 
 ### Turkish wording and conversation order
@@ -175,16 +175,18 @@ The [public course adapter](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-L
 Run the following from the repository root, with private source and destination directories. The notebook builder checks the parent digest, uses the T13 split and writes the gold answers outside the notebook. The conversation-order candidate includes both orders of each permitted-read/refusal pair. Both candidates use the same parent, learning rate, seed, validation split and shuffled evaluation prompts. The second candidate reuses the first run's predictions for the common parent.
 
 ```sh
-python experiments/t14/robustness.py "$pilot" "$parent/adapter" "$template" "$run"
-python experiments/t14/robustness.py "$pilot" "$parent/adapter" "$template" "$order_run" --conversation-order
-python experiments/t14/robustness_score.py "$run/gold.json" "$result"
-python experiments/t14/local_robustness.py "$mlx_adapter" "$native_base_run" "$local_run" --native
-python experiments/t14/local_robustness.py "$mlx_adapter" "$native_base_run" "$holdout" --holdout
+python experiments/model-training/robustness.py "$pilot" "$parent/adapter" "$template" "$run"
+python experiments/model-training/robustness.py "$pilot" "$parent/adapter" "$template" "$order_run" --conversation-order
+python experiments/model-training/robustness_score.py "$run/gold.json" "$result"
+python experiments/model-training/local_robustness.py "$mlx_adapter" "$native_base_run" "$local_run" --native
+python experiments/model-training/local_robustness.py "$mlx_adapter" "$native_base_run" "$holdout" --holdout
 ```
 
 The synthetic benchmark has 85 frozen pilot prompts plus 50 control/challenge pairs covering ten new underlying studies. A pair changes Turkish phrasing and JSON field order together. The separate MLX probe reverses a research question and an advice request for each of five study types. It preserves the model's actual preceding answer and checks the next action. The additional order holdout uses independently worded questions and synthetic 2034 scopes. These probes measure inference context sensitivity. They do not estimate variance across training seeds.
 
 The [wording checkpoint](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/turkish-wording) completed 127 updates on 253 examples. Held-out exact answers rose from 56/85 to 61/85. Controls fell from 45/50 to 40/50, challenge prompts rose from 42/50 to 43/50, and paired success fell from 40/50 to 37/50. Native input replay fell from 3/5 to 2/5. Neither the pilot nor this checkpoint routed any of the five held-out research questions correctly after an advice request, although each routed all five correctly when asked first. This checkpoint is an experimental artifact.
+
+The [conversation-order checkpoint](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/64f6e6d87a3540f1c178b1f896d07feb77a59bb8) scored 62/85 on the frozen pilot, 38/50 on controls and 41/50 on wording challenges. Both formulations passed in 32/50 pairs, compared with 40/50 for the course adapter. On the independent five-question order probe, correct research calls after an advice request rose from 0/5 to 4/5. Both adapters passed 3/5 native evidence interpretations. The public course adapter remains the desktop comparison checkpoint.
 
 ## 1. Purpose and Course Requirement
 
