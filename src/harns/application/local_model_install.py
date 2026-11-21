@@ -130,16 +130,19 @@ def installed_model_bytes(directory: Path, *, license_required: bool) -> int:
     return sum(asset.size for asset in assets)
 
 
-def inference_assets_digest() -> str:
+def inference_assets_digest(assets: tuple[Asset, ...] | None = None) -> str:
     """Identify the exact set of files available to controlled inference."""
-    manifest = [(asset.filename, asset.size, asset.digest) for asset in _MODEL[1:]]
+    selected = _MODEL[1:] if assets is None else assets
+    manifest = [(asset.filename, asset.size, asset.digest) for asset in selected]
     return hashlib.sha256(json.dumps(manifest, separators=(",", ":")).encode()).hexdigest()
 
 
-def stage_inference_assets(source: Path, target: Path) -> None:
+def stage_inference_assets(
+    source: Path, target: Path, *, assets: tuple[Asset, ...] | None = None
+) -> None:
     """Copy and verify the same bytes that the isolated inference process will load."""
     target.mkdir()
-    for asset in _MODEL[1:]:
+    for asset in _MODEL[1:] if assets is None else assets:
         path = source / asset.filename
         if path.is_symlink() or not path.is_file():
             raise LocalModelError("A pinned inference file is missing or unsafe.")

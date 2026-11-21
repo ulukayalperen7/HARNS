@@ -59,6 +59,23 @@ build replaces the generated HARNS output there. On macOS the native bundle is
 ui/desktop/dist/HARNS.app/Contents/MacOS/HARNS --check --workspace /tmp/harns-bundle-check
 ```
 
+## Study interpretation model
+
+On supported Apple Silicon systems the launcher uses the pinned base model by
+default. To select the course adapter for new study interpretations, launch:
+
+```sh
+ui/desktop/.venv/bin/python ui/desktop/app.py --workspace PRIVATE_WORKSPACE \
+  --study-adapter PRIVATE_MLX_ADAPTER_DIRECTORY
+```
+
+Supply the converted directory produced by the [Kaggle adapter probe](../harness/model-training-and-evaluation.md#measured-pilot).
+HARNS verifies the configuration and safetensors digests before staging a private
+copy. Missing or substituted weights produce a runtime failure. Each attempt
+records its model, revision, worker digest and, when selected, adapter identity.
+Base and adapted receipts replay from either profile. The model worker runs with
+network access denied. This option controls study interpretation in History.
+
 ## macOS distribution
 
 The macOS arm64 package is `ui/desktop/dist/HARNS-macos-arm64.dmg`. Open the image
@@ -72,6 +89,6 @@ unset to verify local bundle startup.
 The build bundles the UI, HARNS package data/metadata and webview resources. It
 does not package a model, provider credentials or an existing user workspace.
 Actual provider access still needs a network connection and can fail explicitly.
-Developer signing, notarization, automatic updates and builds for other
-operating systems are outside this launcher. A successful source check does not
-establish that a packaged app launches; verify the generated bundle separately.
+Developer signing, notarization and automatic updates remain separate release steps.
+Verify each generated bundle independently. Windows x64 has a separate
+[build and offline acceptance procedure](windows-acceptance.md).

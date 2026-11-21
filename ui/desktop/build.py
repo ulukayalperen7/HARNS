@@ -19,7 +19,6 @@ def main() -> int:
         "-m",
         "PyInstaller",
         "--noconfirm",
-        "--windowed",
         "--onedir",
         "--name",
         "HARNS",
@@ -44,6 +43,11 @@ def main() -> int:
         "--hidden-import",
         "harns.interfaces.desktop_api",
     ]
+    if sys.platform == "win32":
+        # MCP and --check require standard streams when launched from another process.
+        command.extend(("--console", "--hide-console", "hide-early"))
+    else:
+        command.append("--windowed")
     if sys.platform == "darwin":
         command.extend(
             (
