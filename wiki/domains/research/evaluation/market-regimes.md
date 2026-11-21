@@ -57,3 +57,32 @@ reproduced unchanged after sharing performance-source verification.
 These are inspected descriptive results with known source gaps and unverified historical
 vintages. The2026 partition is chronological OOS, without an untouched-holdout claim.
 This profile does not establish robust annual risk, statistical independence or an edge.
+
+## Equity activity and price direction
+
+`python experiments/t12/evaluate.py WORKSPACE performance RUN_UUID --descriptive`
+reproduces the pinned performance and A–D chain. For each return day T, it compares
+target share volume at T−1 to the median of the preceding 20 sessions. Ratios at or
+below 0.5 indicate low activity, at or above 2 high activity. Missing volume or a zero
+reference median yields unknown. A separate comparison labels the T−2 to T−1 close
+move as aligned with, opposing, or flat against the move from T−21 to T−2. Missing
+scheduled prices withhold both labels. Neither calculation reads T prices or volume.
+These observable proxies cannot identify spreads, market depth, causal news events,
+macro regimes or trend exhaustion.
+
+Each group reports the signed mean net strategy return minus the paired buy-and-hold
+return. Every partition requires both complete verified vectors. On the 30-stock
+chronological 2026 A partition, 5,160 stock-session observations split into 171 low,
+265 high, 4,609 ordinary and 115 unknown activity observations. For price direction
+there were 2,492 opposing, 2,574 aligned and 94 flat observations. These are cohort
+coverage counts. Stock-day observations share market exposure.
+
+The same experiment also reproduced strict and descriptive A–D performance sources.
+All four strict results withheld conditional differences. For descriptive EREGL,
+three B entries lacked the required issuer evidence in the full window. C withheld
+its ledger and the dependent D comparison. The no-entry OOS partition also withheld
+C and D because the final readiness check lacked fundamentals. These are executable
+data-quality outcomes. The real TUPRS issuer inventory contains 11 presentations with
+zero independently comparable leverage observations; its within-cohort B stage has
+no declared sector peer. These inputs support neither a C/D return estimate nor a
+stage comparison for those cases.

@@ -44,3 +44,35 @@ exclusion counts. The original report and assessment stay pinned. The reduced
 sample is descriptive and does not establish independence or causality.
 The retained TUPRS run has 11 completed windows at each of 1, 5 and 20
 sessions. The reduced sample retains all 11 at each horizon.
+
+## Course scenario sensitivity
+
+Run the offline experiment on a pinned financial run:
+
+```sh
+python experiments/t12/evaluate.py WORKSPACE weekday RUN_UUID --cutoff 2026-09-10 --descriptive
+```
+
+Use the scenario kind and exact source cutoff. Disclosure and FX require an aware instant.
+Omitting `--descriptive` selects strict mode. Every source must reproduce before evaluation.
+The output carries its run and report digest. The experiment omits one represented calendar
+quarter of completed observations at a time. Groups use detection/anchor dates for events and
+return end dates for FX. This tests sensitivity to the concentration of observations in
+time. Overlapping windows can share returns across quarters. The ranges describe the
+inspected records and carry no confidence level or hypothesis-test interpretation.
+
+On the five retained question pairs through 10 September 2026, all five strict results
+withheld measurements. The descriptive calculations produced:
+
+| Question | Observed sensitivity |
+|---|---|
+| Retail catch-up | The mean 5-session MAVI relative return changed sign across the ten deletions, ranging from −0.5281% to +0.0927% (16 complete events). The 20-session mean stayed positive across the same deletions. |
+| THYAO weekday | IS full-pattern frequency ranged from 20% to 33.3% across deletions (5/18 overall). Each OOS deletion left zero matches out of two completed weeks, with 0/3 overall. |
+| ASELS technical | Positive fifth-session endpoints after lower-band touches ranged from 68.75% to 75% across eight deletions (24/34 overall). |
+| TUPRS disclosure | Across 11 deletions, mean benchmark-relative returns changed sign at one and five sessions. At 20 sessions they ranged from +0.4721% to +5.0277%. |
+| EREGL FX | The 660-pair Pearson coefficient was −0.1471. Omitting each of 11 quarters produced coefficients between −0.1734 and −0.0283. Original pairing, minimum pair count and zero-variance checks apply. |
+
+The private run selection and canonical results are retained under
+`t12/evaluation/` in the workspace. Each entry in `selection.json` pins a kind, run UUID,
+mode and cutoff. Results use decimal strings. The [stock-condition
+experiment](market-regimes.md#equity-activity-and-price-direction) uses the same runner.
