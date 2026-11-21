@@ -25,6 +25,9 @@ class MemoryResearch(MemorySnapshots):
         super().__init__()
         self.runs: dict[object, CompletedRun] = {}
 
+    def find_run_attempt(self, attempt_id: object) -> CompletedRun | None:
+        return next((run for run in self.runs.values() if run.attempt_id == attempt_id), None)
+
     def save_run(self, record: CompletedRun) -> CompletedRun:
         for existing in self.runs.values():
             if existing.attempt_id == record.attempt_id:

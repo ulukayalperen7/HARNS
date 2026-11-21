@@ -73,5 +73,14 @@ Local artifact reads reject actual file-size mismatches before loading the body,
 most the declared size plus a sentinel, and verify size/hash. This enforces caller byte
 bounds even when an on-disk object is corrupt or substituted.
 
-Sector Strategy B filters, complete B–E variants, historical cohort/identity verification
-and full course risk/harness/model evaluation remain separate required work.
+## EREGL strategy A and XU100 results
+
+The retained Strategy A run `0dc33b45-2718-4d31-afd8-ecd3fb07c0a9` and XU100 snapshot `3fcdb06d-436e-4c3e-8e86-aa8f9136e038` reproduce index-comparison report SHA-256 `fa0001857aa398e09c370b00073f568962cf3c17ec919a994b132b2af5049269`. The index uses first scheduled open to last scheduled close. A includes executed costs. Differences use unrounded returns and are expressed in percentage points.
+
+| Period | A net | XU100 gross | A minus XU100 | Index maximum drawdown |
+|---|---:|---:|---:|---:|
+| Full window through 10 September 2026 | +24.09% | +90.84% | −66.75 pp | Unavailable |
+| Research partition | +1.42% | +49.31% | −47.89 pp | Unavailable |
+| Chronological 2026 partition | +22.34% | +27.42% | −5.07 pp | 13.01% |
+
+Both endpoint prices exist. The XU100 source lacks 25 December 2024 and 25 December 2025. Full-window and research drawdowns require the missing path observations. The index is a gross price comparator, and the EREGL buy-and-hold comparator in the [delivery report](delivery-report.md#strategy-comparison) uses the strategy's execution and cost conventions. Sector studies use named peer medians. No investable sector index has been established for this comparison.

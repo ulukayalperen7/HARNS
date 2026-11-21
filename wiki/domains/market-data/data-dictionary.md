@@ -5,6 +5,10 @@ The packaged, machine-readable dictionary is
 Every report package pins its exact bytes and exports data_dictionary.json. It explains
 field units and interpretation; it does not certify original data semantics.
 
+The dictionary covers price and technical series, event and weekday outcomes, relative rankings, filing reactions, reported financial metrics, macro observations, context provenance, excerpts, market regimes and portfolio performance. Each entry names the measured field or related fields, units and interpretation. An untrusted excerpt retains its source, ordinal, timestamp basis and selection decision. The [macro and contextual evidence report](../../project/course/macro-context-report.md) also defines the manually reviewed topic, stance, claim and uncertainty for its speech segment.
+
+The brief requests additional candidate features. The course calculations use relative volume (current volume divided by a prior mean). A standardized volume z-score, a general distance-to-each-indicator series and ROE changes are outside the demonstrated feature set. Speech and news annotations in the integration report apply to reviewed items. Automated topic, sentiment and stance scores across a corpus have no demonstrated output here.
+
 Price observations preserve quote asset, price unit, volume unit and adjustment basis.
 Index points are distinct from share quotes. Unknown observations are null; they are
 not filled with zero or another session's value. Scheduled sessions and source labels
@@ -15,7 +19,7 @@ Positive relative movement is distinct from gap closure; a positive weekly total
 distinct from two positive daily moves. The packaged dictionary bytes remain pinned
 independently of source-report contract versions.
 
-Return fields use fractions:0.01 means1%. Relative gaps and benchmark/sector differences
+Return fields use fractions. A value of 0.01 means 1%. Relative gaps and benchmark/sector differences
 are differences of declared returns. They are not an investable peer portfolio or a
 fitted causal abnormal-return estimate. Endpoint outcomes differ from favorable-close
 movement within the complete window. Unfinished/gapped windows remain unavailable.

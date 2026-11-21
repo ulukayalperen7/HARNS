@@ -6,16 +6,16 @@ from uuid import uuid4
 
 from harns.application.report_package import (
     MAX_INDEX_BYTES,
+    PackageRepository,
     build_report_package,
     export_report_package,
 )
-from harns.application.research import ResearchRepository
 from harns.application.snapshots import ArtifactStore
 from harns.application.verification import read_json
 
 
 def run_package(
-    arguments: argparse.Namespace, artifacts: ArtifactStore, repository: ResearchRepository
+    arguments: argparse.Namespace, artifacts: ArtifactStore, repository: PackageRepository
 ) -> int:
     with arguments.index.open("rb") as source:
         index = source.read(MAX_INDEX_BYTES + 1)

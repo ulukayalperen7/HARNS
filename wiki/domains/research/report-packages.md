@@ -96,7 +96,7 @@ interpretations require their own provenance/recomputation procedures.
 ## T16 course exports
 
 The course delivery has separate `strict/` and `descriptive/` directories under
-`t16/reports/` in the private workspace. Each contains four scenario views, four
+`t16/course-delivery/final-reports/` in the private workspace. Each contains four scenario views, four
 A–D performance views, the pinned source JSON for each view, cohort, dictionary,
 index, README and manifest (21 files). The four scenario roles are retail catch-up,
 weekday pattern, technical events and disclosure reaction. The fifth FX-stock question
@@ -114,8 +114,13 @@ its own verifier before building the package. Export then verifies the stored vi
 assembly. Reusing the exports as both selection and output directories checks the
 existing files for byte equality.
 
-The executed report manifest SHA-256 values were
-`ef8925d8516b11b6914d39d810e878e41db093361f49a81ba16ecb314510be2e` (strict) and
-`02b786a4b2a674ea1bc4855e739ce325af8f39e17b180607677b6bcb441639ec` (descriptive).
+Each package pins its dictionary for export. Reusing an attempt within the same rendering version and with the same input reproduces the pinned bytes. A fresh attempt captures the installed dictionary. A different index under an existing attempt produces a publication conflict.
+
+| Private package set | Strict manifest SHA-256 | Descriptive manifest SHA-256 |
+|---|---|---|
+| `t16/course-delivery/final-reports` (164 dictionary entries) | `5bd6ac41331bdd147307e18136db63ac61383aa9a1dd094a5f4714b12b70eb1e` | `48d5dfa395c8bd84f1f099bd46db09a2c6abe8c635270b759e4a7bc556fc5fb3` |
+| `t16/reports` (24 dictionary entries) | `ef8925d8516b11b6914d39d810e878e41db093361f49a81ba16ecb314510be2e` | `02b786a4b2a674ea1bc4855e739ce325af8f39e17b180607677b6bcb441639ec` |
+
+Each of the four exports reproduced its manifest and all 21 files byte for byte using an isolated database and artifact copy. The [macro and contextual evidence report](../../project/course/macro-context-report.md) is the accompanying fifth research report.
 All four strict scenario files withheld measurements. Each descriptive scenario file
 contained its reproduced measurements. C and D retain the recorded data-quality blocks.
