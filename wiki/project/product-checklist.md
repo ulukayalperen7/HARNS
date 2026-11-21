@@ -1,7 +1,7 @@
 # HARNS Product TODO — Implementation Plan
 
-**Status:** T01–T09 complete. T10–T11 have controlled analysis flows and open
-historical source gates. T12 has partial evidence, review and replay coverage.
+**Status:** T01–T15 have scoped delivery evidence. T10–T11 carry explicit
+historical source exclusions. T16 native acceptance and release verification are in progress.
 Use the [wiki index](../README.md) for owning contracts.
 
 ## Working rules
@@ -165,7 +165,7 @@ reports preserve missing windows and leave cause and candidate status unclassifi
 - [x] Build controlled origination over retained disclosure/issuer/index/peer inputs with local KAP import, catalog selection and explicit issuer manifest attachment.
 - [x] Reproduce available standalone-quarter EBITDA margins and gate net debt/TTM EBITDA and period comparisons on source definitions, units, scope and inflation basis.
 - [x] Reproduce 1/5/20-session stock/index/sector differences under explicit descriptive clocks. Exclude incomplete windows.
-- [ ] Acquire verified historical publication/availability clocks, original filing vintages and compatible independent leverage inputs. This is an external evidence gate for strict analysis.
+- [x] Record the [delivery scope](course/data-readiness.md#project-decision-for-the-course-delivery) for missing first vintages, publication clocks and independent leverage inputs. Strict results remain blocked.
 
 **Reuse:** disclosure/issuer importers and `run_disclosure_reaction`; existing retained review is not origination.
 **Closes when:** the requested TUPRS disclosures are enumerated with coverage/exclusions, traceable definitions and reproduced outcomes. Missing/comparability-unsafe evidence blocks the relevant claims. No invented quarterly facts or causal earnings-price conclusion.
@@ -184,9 +184,9 @@ interim TTM inputs and the FY2023 price-level bridge remain open.
 - [x] Add controlled FX-stock origination and a retained macro/context catalog with exact cutoff, compatible mode and pinned availability assumptions.
 - [x] Connect permitted local news and WebVTT imports as dated source claims. Preserve original references, source approval state, excluded claims and coexisting excerpts.
 - [x] Diagnose the 30-stock cohort against the scheduled calendar. Twenty-one series have all four OHLC fields missing on the April 9, 2024 half-day.
-- [ ] Resolve the remaining original-vintage, identity/adjustment and compatible missing-price evidence. Supply course-approved commentary with verified availability before strict admission.
+- [x] Freeze the two project-selected Fed items and April 9 exclusion policy. Strict price replacement and historical commentary signals are outside the delivery scope.
 
-**Reuse:** `run_fx_stock_relationship`, existing macro/context admission and source importers. No approved video list is currently supplied.
+**Reuse:** `run_fx_stock_relationship`, existing macro/context admission and source importers. The [course source decision](course/data-readiness.md#project-decision-for-the-course-delivery) selects the Fed press conference for provenance inspection.
 **Closes when:** EREGL/FX question retrieves aligned actual evidence, reports pairing/missingness/assumptions and refuses advice/target prices; later releases are excluded. A genuine speech/news example retains its approval limitations. Strict source readiness is not declared while external evidence remains unresolved.
 **Dependencies:** T04,T06. Code completion and external source approval are separate states.
 
@@ -199,9 +199,9 @@ remain open for price replacement and strict analysis.
 
 ### T12 — Evidence verification, review, memory and remaining evaluation
 
-- [ ] Commit typed supporting/contradicting evidence and deterministically verify numerical/provenance claims before accepting an AI explanation.
-- [ ] Add authenticated, append-only human review and temporal/episodic/procedural memory with replay. Conversation persistence is not this memory.
-- [ ] Complete required strategyE/context, shared portfolio-risk and scenario/statistical evaluation gaps; keep strategyA–E and harnessA–E experiments separate.
+- [x] Commit typed supporting/contradicting evidence and deterministically verify numerical/provenance claims before accepting an AI explanation.
+- [x] Add authenticated, append-only human review and temporal/episodic/procedural memory with replay. Conversation persistence is not this memory.
+- [x] Execute the scoped Strategy E admission check, shared portfolio risk and scenario/statistical evaluation; keep strategyA–E and harnessA–E experiments separate.
 
 **Closes when:** modified numbers, omitted contradictions, stage skips, forged roles and stale/future context are rejected; measured assessment cannot be overwritten by review; replay preserves source/result/model/policy identity. Remaining strategy/risk gaps have real acceptance evidence or explicitly recorded external blocks.
 **Dependencies:** T09–T11 and existing owning contracts in `AI_AND_HARNESS.md`/research policy. Split this packet into focused implementation plans before coding.
@@ -232,7 +232,13 @@ in the pinned source report. Fixed-capital portfolio replay can assess explicit 
 limits on verified closing marks. The portfolio command can replay A–D signals with
 shared cash, next-open exits, protective stops, optional partial fills and
 session-by-session opening and closing concentration checks.
-Broader research memory, Strategy E and remaining statistical evaluations are open.
+The project-selected Fed pair supplies the Strategy E admission demonstration. Historical E returns are outside delivery scope.
+
+Verified closures support symbol, policy and closure-date retrieval plus temporal,
+episodic and procedural views. [Scenario sensitivity](../domains/research/evaluation/statistics.md#course-scenario-sensitivity)
+and [lagged activity conditions](../domains/research/evaluation/market-regimes.md#equity-activity-and-price-direction)
+were exercised on ten retained scenario records and 38 performance sources.
+Unavailable C/D inputs and E admission carry their explicit reasons.
 
 ## Packet 5 — Group model and external-client delivery
 
@@ -264,13 +270,15 @@ records CUDA base/tuned results, paired regressions and a network-denied macOS M
 
 ### T15 — Actual coding-agent client profiles
 
-- [ ] Configure/test Claude Code, Codex, OpenCode and pi incrementally against the shared HARNS MCP authority, pinning actual client versions.
-- [ ] Verify discovery, source inspection, controlled invocation, reconnect/uncertain outcome and invalid-call behavior from each client.
+- [x] Configure/test Claude Code, Codex, OpenCode and pi incrementally against the shared HARNS MCP authority, pinning actual client versions.
+- [x] Verify discovery, source inspection, controlled invocation, reconnect/uncertain outcome and invalid-call behavior from each client.
 
 **Closes when:** a real supported client session executes the bounded research journey and cannot bypass HARNS policy. Official SDK tests alone do not close an individual client profile. Cloud-backed external clients remain separate from the offline course profile.
 **Dependencies:** T04/T05 and the existing MCP adapter; deeper scenarios follow their originators.
 
-**Partial evidence:** [Actual pi1.5.2 validation](../domains/harness/mcp-client-validation.md) exercises GLM5.2 read/originate/retry/strict/invalid-cutoff behavior and GLM/Luna exact technical-row retrieval through code mode. Client reconnect/uncertain outcome and the other three client profiles remain open. For large reports, use the bounded T06 selectors.
+[Four version-pinned client profiles](../domains/harness/mcp-client-validation.md)
+ran discovery, source inspection, controlled calls, invalid calls and explicit
+reconnection after a lost response. Each retry resolved to one original run.
 
 ### T16 — Five-question acceptance and installable course release
 
@@ -310,6 +318,6 @@ interaction and model-originated calls were not exercised.
 
 ## Next closure
 
-T10–T11 need verified historical source availability and compatible data to close
-their strict acceptance gates. T12 needs broader evidence policies, research memory
-and reproducible strategy and risk evaluation before the course deliverables can close.
+T16 collects native form and model results, comparison reports, platform-specific
+release checks and delivery instructions. The [source decision](course/data-readiness.md#project-decision-for-the-course-delivery)
+defines strict exclusions. T13 and T14 model scores retain their own evaluation scope.

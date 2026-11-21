@@ -62,10 +62,10 @@ Report packages retain their pinned source JSON and rendering contracts.
 |21 scheduled-price gaps | Compatible captured price/adjustment evidence for April 9, 2024. The official half-day remains scheduled; never delete it or fill it with zero return. Bounded requeries retain sampled gaps without proving provider-versus-SDK cause. |
 | Historical source eligibility | Publication/revision clocks, corporate-action basis, vintage and historical identity evidence. Current retrieval and artifact hashes alone cannot establish these. |
 | Comparable fundamentals and macro | Verified accounting definitions, inflation price levels, prior comparison windows, TTM denominator and release/vintage coverage. Do not derive a denominator by reversing a rounded reported ratio. |
-| News/speech and strategy E | Source approval and committed evidence. No instructor-approved list has been supplied. Import, temporal selection and read-only reproduction exist; approval and evidence admission cannot be fabricated. |
+| News/speech and strategy E | Two project-selected Fed items. Record historical E performance as unavailable under the [delivery decision](data-readiness.md#project-decision-for-the-course-delivery). |
 | Harness/MCP | Exercise supported lifecycle, tool and claim contracts on the five questions through the native app, then run unseen-question checks against the base and tuned models. See [current client validation](../../domains/harness/mcp-client-validation.md). |
-| Review and memory | Extend the verified FX-stock review and episode paths to the remaining applicable evidence policies. Verify temporal, episodic and procedural retrieval. |
-| Local LLM | Plan isolated MLX-LM weights/license verification, base-model baseline, document/time-aware splits, held-out question permutations, numerical/tool/rule metrics, local fine-tuning and offline inference. No training result is claimed. |
+| Review and memory | All five evidence policies can replay verified closed episodes. Temporal, episodic and procedural lookup was exercised on a retained EREGL closure. |
+| Local LLM | T13 froze the splits and baseline. T14 completed a Kaggle QLoRA pilot and local offline inference. See [measured model results](../../domains/harness/model-training-and-evaluation.md#measured-pilot). |
 | Experiments and delivery | Separate strategy, harness and base/tuned-model comparisons, technical report, native demonstration and final offline acceptance. |
 
 Source limitations remain acceptance gates. The current harness and portfolio behavior

@@ -2,8 +2,7 @@
 
 `ContextSource` records intended public HTTPS origin, kind news/speech, title, optional
 aware declared publication, speaker/channel and declared media duration. It never grants
-instructor approval, known_at, source authenticity or historical eligibility. The user
-supplied no separate approved-channel list. Claims are literal untrusted source content,
+instructor approval, known_at, source authenticity or historical eligibility. The [course source selection](#course-source-selection) names the two project-selected items. Claims are literal untrusted source content,
 not deterministic financial facts or instructions to execute.
 
 `parse_news` accepts bounded UTF-8 plain text and rejects markup/script documents.
@@ -56,8 +55,7 @@ original HTML remains private; this local text adapter does not certify extracti
 Both genuine sources reproduce identical API/CLI manifests with matching inputs.
 The [Board reuse notice](https://www.federalreserve.gov/disclaimer.htm) identifies public-domain
 Board information and possible third-party exceptions. No downloaded source/financial
-text/captions are committed. Source approval, temporal retrieval/harness commitment and
-numeric-claim corroboration remain queued; no ASR execution is claimed.
+text/captions are committed. Strict historical evidence admission and numeric-claim corroboration remain unavailable.
 
 ## Read-only reproduction and observed selection
 
@@ -99,9 +97,7 @@ and source chain read-only, rejecting changed text or policy.
 
 The envelope always marks selected text untrusted source claims, committed_evidence=[] and
 strategy_e_eligible=False. Literal prompt-injection-like content cannot approve its source
-or modify selection policy. The selector supplies observed context only. Instructor/source
-approval, historical vintage evidence, claim corroboration, controlled harness commitment
-and the complete E strategy remain required work.
+or modify selection policy. The selector supplies observed context only. The delivery selection applies at the project level. Historical vintage evidence, claim corroboration and controlled evidence commitment remain prerequisites for historical E trades.
 
 The fixed [context admission audit](../harness/workflow-control.md#context-admission-audit) reproduces
 this chain under controlled tool order and records those missing requirements as a
@@ -133,3 +129,19 @@ Read-only execution against the retained Fed statement/captions reproduces two s
 strict selection has zero excerpts, observed selection has one statement, and both
 readiness views identify one unknown-availability source. The caption count remains
 1,149 and strict readiness remains `ANALYSIS_UNSAFE`; no source reports are republished.
+
+## Course source selection
+
+The [project decision](../../project/course/data-readiness.md#project-decision-for-the-course-delivery)
+selects the Board's written statement and press conference from 18 September 2024.
+The readiness diagnostic assigns each exact manifest digest its project use. Each digest
+binds the capture, import clock and official URL. The acceptance runner reproduces both
+manifests and selection reports and requires the exact pair. A substituted item fails
+even if it comes from the same publisher. The retained strict report keeps zero
+excerpts. Descriptive selection keeps one written statement. Neither report
+admits a historical Strategy E trade. The fixed source pair and read-only replay
+apply to the delivery demonstration; imported manifests retain their acquisition facts.
+
+```sh
+uv run --locked python experiments/t16/context.py PRIVATE_INDEX_JSON PRIVATE_ARTIFACTS
+```

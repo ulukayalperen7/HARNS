@@ -112,7 +112,7 @@ authoritative acquisition route to evaluate, not a connected fallback provider.
 | Historical identity and adjustments | Latest-vintage Yahoo captures and action metadata | Authoritative instrument identity and corporate-action/adjustment basis over the complete requested window; a matching ticker or close alone is insufficient. |
 | FX and policy | CBRT daily XML, CBRT/Fed effective-state tables | Original vintages and independently supported availability clocks; determination/effective times are not publication evidence. |
 | Inflation | CBRT-published TURKSTAT percentage-change table | Month-specific release/vintage evidence and resolution of source-label conflicts; no inferred release calendar. |
-| Commentary | Official Fed statement and genuine video captions | Instructor approval plus independently supported availability/original caption vintage; no approved-channel list is supplied. |
+| Commentary | Project-selected Fed statement and genuine press-conference captions | Written statement for descriptive context. Captions for source/timing inspection. Historical Strategy E trades require verified item vintage, timing and corroboration. |
 
 Existing source feasibility, retained captures and source restrictions are documented in
 [macro context](../../domains/market-data/macro-context.md#official-source-feasibility) and
@@ -120,3 +120,32 @@ Existing source feasibility, retained captures and source restrictions are docum
 The read-only `context-readiness` command makes per-source observed-selection gaps
 inspectable while retaining every strict admission block. No calendar, price snapshot,
 actual application database or retained research run is modified by this review.
+
+## Project decision for the course delivery
+
+The project owner delegated the source and scope decision on 2026-11-21.
+Use the following two items for the course context demonstration. This is an
+item-level project selection. Publisher identity alone does not grant approval
+to other releases, channels, captions or third-party uploads.
+
+| Item | Permitted use at acceptance |
+|---|---|
+| [18 September 2024 FOMC statement](https://www.federalreserve.gov/newsevents/pressreleases/monetary20240918a.htm) | Descriptive source context. The Board declares 14:00 EDT (18:00 UTC). The private extraction reproduces one source item. |
+| [18 September 2024 FOMC press conference](https://www.federalreserve.gov/monetarypolicy/fomcpresconf20240918.htm) | Inspect the provenance and cue timing of the 1,149 retained captions. Caption release time and first vintage are unknown. Exclude caption text from historical decisions. |
+
+T10 and T11 deliver the descriptive calculations and the strict blocked outcomes.
+Certification of the original filing/price vintages, historical availability clocks
+and independent leverage inputs is outside this delivery. Keep the 9 April 2024
+half-day scheduled. Preserve all 21 missing OHLC observations and each affected
+window's exclusion. The exchange bulletin is comparison evidence. Substituting its
+nominal prices into the adjusted series is outside this delivery.
+
+Strategy E delivers a context admission result for this source pair. A historical
+P&L comparison is outside the course delivery because the available captures lack
+the required first-vintage and corroboration evidence. Record E as unavailable in
+strategy comparisons and exclude it from rankings. A blocked strict run counts as a
+successful exclusion check only. The course plan requires no external reply to apply
+these decisions. Reopening historical admission requires new source evidence.
+
+Run the item-level acceptance check with the two retained manifests and source index
+as described in [the context contract](../../domains/market-data/context-ingestion.md#course-source-selection).

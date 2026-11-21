@@ -1,7 +1,6 @@
 # Course implementation status
 
-The course scope covers deterministic workflows, local MLX-LM training and offline
-inference. The native desktop uses React/TypeScript with a Python webview shell.
+The course scope covers deterministic workflows, a Kaggle QLoRA pilot and offline local inference. The native desktop uses React/TypeScript with a Python webview shell.
 Application and domain modules stay independent of presentation.
 
 ## Implemented foundations
@@ -64,8 +63,7 @@ originates a new study from retained snapshots with a standalone report and resu
 financial publication. The [HARNS-owned runtime design](../domains/harness/runtime.md) stages domain
 recipes, evidence/review, the local-model loop and external coding-agent clients. LLM
 training remains separate. Deterministic source coverage and acceptance gates persist.
-External source approval, historical vintages and comparability remain independent
-acceptance requirements. [Native desktop delivery](../domains/desktop/bridge.md) includes a frozen
+The [course source decision](course/data-readiness.md#project-decision-for-the-course-delivery) freezes the descriptive use of two Fed items and the strict historical exclusions. [Native desktop delivery](../domains/desktop/bridge.md) includes a frozen
 macOS arm64 weekday UI proof and controlled origination for the supported scenarios.
 
 [Local SQLite storage](../domains/market-data/sqlite-workspace.md) supports immutable snapshot/result publication,
@@ -98,15 +96,15 @@ remaining source/model gates; it is not a second task-completion checklist.
 |---|---|---|
 | 1 | Issuer period changes | Implemented guarded prior-year differences and optional artifacts; real-source comparability remains unresolved |
 | 2 | Macro/context inputs | FX, policy/Fed and temporal CPI selection plus verified macro composition and D admission implemented. Controlled FX-stock takes matching retained FX and macro evidence. Actual release/vintage evidence remains unresolved. |
-| 3 | News and speech | Local news/WebVTT import, exact read-only reproduction, desktop catalog and bounded temporal observed selection implemented with genuine Fed proof. Approval, committed evidence and E admission remain unresolved. |
-| 4 | Scenario completion | Stored indicators, exact frozen course peers and complete22-family causal technical catalogue implemented; historical identity bindings, integrated fundamentals/macro and four complete reports pending |
-| 5 | Statistical evaluation | Wilson/Holm primitives, technical IS/OOS censoring/nominal bounds/nonoverlap sensitivity, catch-up chronology, reproduced strategy Newey–West diagnostics and prior index trend/volatility groups implemented; other scenario inference and full market-regime validation pending |
-| 6 | Strategy backtests | A–D, buy-and-hold, A/index, reproduced-ledger diagnostics and fixed-capital sleeves with closing risk checks implemented. Shared-cash portfolio replay covers entries, exits, stops, partial fills and session risk checks. Actual C/D evidence, Strategy E, broader order risk and full market-regime validation remain open. |
-| 7 | Harness and MCP | In-process pinned tools, context admission audit, transactional lifecycle journal, five retained-scenario reviews and controlled FX-stock, disclosure reaction, catch-up, weekday and technical origination implemented. Scoped local conversational analysis and stdio MCP are available. The CLI and desktop History record and replay verified structured interpretations for all five study types. Authenticated permissions and free-form AI publication remain open. |
-| 8 | Review and memory | macOS History appends device-authenticated reviews for verified interpretations of all five study types, closes eligible runs and links explicit FX-stock follow-ups. The CLI lists and replays verified closed episodes of every registered evidence policy at a declared cutoff. Broader temporal, episodic and procedural retrieval remains open. |
+| 3 | News and speech | Local news/WebVTT import, exact read-only reproduction, desktop catalog and bounded temporal observed selection implemented with genuine Fed proof. The delivery allowlist binds the two exact Fed manifests. Historical E performance is unavailable. |
+| 4 | Scenario completion | Stored indicators, exact frozen course peers and complete22-family causal technical catalogue implemented; historical identity and comparable fundamentals remain gated. Strict and descriptive report packages each contain four scenario views |
+| 5 | Statistical evaluation | Wilson/Holm primitives, technical IS/OOS censoring/nominal bounds/nonoverlap sensitivity, catch-up chronology, reproduced strategy Newey–West diagnostics and prior index trend/volatility groups implemented; quarter-deletion sensitivity on five question pairs and lagged activity diagnostics over 38 performance sources executed. Causal macro/liquidity claims remain unavailable |
+| 6 | Strategy backtests | A–D, buy-and-hold, A/index, reproduced-ledger diagnostics and fixed-capital sleeves with closing risk checks implemented. Shared-cash portfolio replay covers entries, exits, stops, partial fills and session risk checks. Real C/D checks retain missing-input gates. E context admission is reported separately from historical strategy returns. |
+| 7 | Harness and MCP | In-process pinned tools, context admission audit, transactional lifecycle journal, five retained-scenario reviews and controlled FX-stock, disclosure reaction, catch-up, weekday and technical origination implemented. Four pinned coding clients exercised stdio discovery, invalid input and lost-response retry. The CLI and desktop History record and replay verified structured interpretations for all five study types. Authenticated permissions and free-form AI publication remain open. |
+| 8 | Review and memory | macOS History appends device-authenticated reviews for verified interpretations of all five study types, closes eligible runs and links explicit FX-stock follow-ups. The CLI lists and replays verified closed episodes of every registered evidence policy at a declared cutoff. Symbol, policy and closure-date filtering plus temporal, episodic and procedural recall verified. |
 | 9 | Local LLM data/evaluation | [Frozen synthetic pilot](../domains/harness/model-training-and-evaluation.md#unchanged-base-results), 160/40/85 scenario rows, 18/85 exact base responses and 85/85 identical repeated transcripts; five retained desktop studies replay separately |
 | 10 | Model fine-tuning | [Kaggle QLoRA pilot](../domains/harness/model-training-and-evaluation.md#measured-pilot) completed; CUDA base/tuned exact answers 16/85 and 56/85; trained adapter exercised offline on macOS MLX |
-| 11 | End-to-end experiments | Pending: separate strategy/model/harness comparisons, offline integration and unseen-question checks |
+| 11 | End-to-end experiments | Source-quality and strategy comparisons, a fixed-base EREGL harness A–E pilot and separate held-out and retained-study model comparisons are recorded in the delivery report. |
 | 12 | Delivery | Source-pinned four-scenario/performance stored views, coverage diagnostics and packaged data dictionary implemented; full source coverage/complete scenario claims, technical report, live demo and submission remain pending |
 | 13 | Desktop application | Bounded native bridge, weekday UI, controlled multi-source and disclosure origination, and retained FX-stock evidence and structured interpretation in History. Frozen macOS arm64 DMG integrity and mounted empty-workspace startup verified. Signing, notarization, other-platform builds and free-form AI explanation publication remain open. |
 
