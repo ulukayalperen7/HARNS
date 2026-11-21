@@ -53,9 +53,8 @@ returns by prior trend and volatility, retaining unknown contexts and source gat
 Executed38-source checks do not certify full market/liquidity/macro regimes.
 Fixed-capital [sleeve portfolios](../domains/research/backtesting/portfolio-risk.md) sum verified net wealth
 without missing-member fill or cash transfers. The30-stock full path is unavailable;
-all 30 inspected 2026 paths aggregate. A separate offline shared-cash simulator enforces
-admission limits for fixed-size buy orders and tests next-open fills against the reservation.
-Sell/stop handling and application integration remain open.
+all 30 inspected 2026 paths aggregate. The portfolio command can replay verified A–D signals with
+shared cash, signal exits, stops, optional partial fills and opening/closing risk checks.
 
 Harness integration is active through a durable lifecycle foundation following the
 five-question rehearsal. Registered [retained-scenario reviews](../domains/harness/scenario-recipes.md)
@@ -102,7 +101,7 @@ remaining source/model gates; it is not a second task-completion checklist.
 | 3 | News and speech | Local news/WebVTT import, exact read-only reproduction, desktop catalog and bounded temporal observed selection implemented with genuine Fed proof. Approval, committed evidence and E admission remain unresolved. |
 | 4 | Scenario completion | Stored indicators, exact frozen course peers and complete22-family causal technical catalogue implemented; historical identity bindings, integrated fundamentals/macro and four complete reports pending |
 | 5 | Statistical evaluation | Wilson/Holm primitives, technical IS/OOS censoring/nominal bounds/nonoverlap sensitivity, catch-up chronology, reproduced strategy Newey–West diagnostics and prior index trend/volatility groups implemented; other scenario inference and full market-regime validation pending |
-| 6 | Strategy backtests | A–D, buy-and-hold, A/index, reproduced-ledger diagnostics and fixed-capital sleeves with closing risk checks implemented. Offline shared-cash admission covers fixed-size buys. Actual C/D evidence, Strategy E, broader order risk and full market-regime validation remain open. |
+| 6 | Strategy backtests | A–D, buy-and-hold, A/index, reproduced-ledger diagnostics and fixed-capital sleeves with closing risk checks implemented. Shared-cash portfolio replay covers entries, exits, stops, partial fills and session risk checks. Actual C/D evidence, Strategy E, broader order risk and full market-regime validation remain open. |
 | 7 | Harness and MCP | In-process pinned tools, context admission audit, transactional lifecycle journal, five retained-scenario reviews and controlled FX-stock, disclosure reaction, catch-up, weekday and technical origination implemented. Scoped local conversational analysis and stdio MCP are available. The CLI and desktop History record and replay verified structured interpretations for all five study types. Authenticated permissions and free-form AI publication remain open. |
 | 8 | Review and memory | macOS History appends device-authenticated reviews for verified interpretations of all five study types, closes eligible runs and links explicit FX-stock follow-ups. The CLI lists and replays verified closed episodes of every registered evidence policy at a declared cutoff. Broader temporal, episodic and procedural retrieval remains open. |
 | 9 | Local LLM data/evaluation | [Frozen synthetic pilot](../domains/harness/model-training-and-evaluation.md#unchanged-base-results), 160/40/85 scenario rows, 18/85 exact base responses and 85/85 identical repeated transcripts; five retained desktop studies replay separately |

@@ -1,12 +1,13 @@
 """Fixed equal-capital sleeves over verified single-target A–D ledgers."""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import date, timedelta
 from hashlib import sha256
 from typing import Any
 from uuid import UUID, uuid4
 
 from harns.analytics.arithmetic import financial_arithmetic
+from harns.analytics.order_risk import PortfolioOrder, SharedOrderRiskPolicy
 from harns.analytics.performance import PerformanceConfig, measure_performance
 from harns.analytics.portfolio import (
     MarkedPortfolioSleeve,
@@ -16,9 +17,13 @@ from harns.analytics.portfolio import (
     combine_sleeves,
     measure_holdings,
 )
+from harns.analytics.shared_portfolio import run_shared_portfolio
+from harns.application.backtest_verification import parse_sma_config
 from harns.application.performance_ledger import performance_ledger
 from harns.application.performance_verification import load_performance
+from harns.application.price_research import read_snapshot_bars
 from harns.application.research import CompletedRun, ResearchRepository
+from harns.application.sector_research import _signals
 from harns.application.snapshots import ArtifactStore, canonical_json
 from harns.application.verification import (
     artifact_ref,
@@ -56,6 +61,8 @@ def run_portfolio(
     calendar: MarketCalendar,
     descriptive: bool = False,
     include_holdings: bool = False,
+    shared_order_quantity: int | None = None,
+    shared_policy: SharedOrderRiskPolicy | None = None,
     risk_policy: PortfolioRiskPolicy | None = None,
 ) -> CompletedRun:
     if risk_policy is not None and not isinstance(risk_policy, PortfolioRiskPolicy):
@@ -69,6 +76,14 @@ def run_portfolio(
         or len(set(source_run_ids)) != len(source_run_ids)
     ):
         raise ValueError("one to30 distinct performance sources required")
+    if (shared_policy is None) != (shared_order_quantity is None):
+        raise ValueError("shared order quantity and risk policy must be supplied together")
+    if shared_order_quantity is not None and (
+        type(shared_order_quantity) is not int
+        or shared_order_quantity <= 0
+        or len(source_run_ids) < 2
+    ):
+        raise ValueError("shared simulation requires a positive quantity and at least two sources")
     for identity in source_run_ids:
         identifier(identity)
     loaded = [
@@ -98,12 +113,19 @@ def run_portfolio(
     config = PerformanceConfig(
         params["sessions_per_year"], require_decimal(rate) if rate is not None else None
     )
+    with financial_arithmetic():
+        capital = initial * len(loaded)
+    bars = {}
     members = []
     for source, report in loaded:
         target = repository.get_snapshot(source.snapshot_ids[0])
         if target.snapshot_id != source.snapshot_ids[0]:
             raise ValueError("portfolio target snapshot identity mismatch")
         parent = _document(report["source_run"]["report"], artifacts)
+        if shared_policy is not None:
+            bars[target.instrument_id] = {
+                b.session_date: b for b in read_snapshot_bars(target, artifacts)
+            }
         members.append((source, report, target.instrument_id, parent))
     if len({identity for _, _, identity, _ in members}) != len(members):
         raise ValueError("portfolio requires distinct traded instruments")
@@ -177,6 +199,31 @@ def run_portfolio(
                 if fields["strategy"] is not None and fields["buy_and_hold"] is not None
                 else None
             )
+        if shared_policy is not None and shared_order_quantity is not None:
+            fields["shared_portfolio"] = None
+            if fields["strategy"] is not None:
+                orders = []
+                for _, _, identity, parent in members:
+                    period = parent["periods"][name]
+                    signals = _signals(period.get("filtered_signals", period.get("signals")))
+                    for day, signal in signals.items():
+                        if signal.enter:
+                            orders.append(
+                                PortfolioOrder(identity, day, shared_order_quantity, "buy")
+                            )
+                        if signal.exit:
+                            orders.append(
+                                PortfolioOrder(identity, day, shared_order_quantity, "sell")
+                            )
+                settings = replace(
+                    parse_sma_config(execution).execution,
+                    start=start,
+                    as_of=end,
+                    initial_cash=capital,
+                )
+                fields["shared_portfolio"] = asdict(
+                    run_shared_portfolio(bars, tuple(orders), sessions, settings, shared_policy)
+                )
         periods[name] = {
             "start": start,
             "as_of": end,
@@ -190,8 +237,6 @@ def run_portfolio(
         }
     blocked = sorted({reason for _, report in loaded for reason in report["blocked_reasons"]})
     incomplete = any(p["strategy"] is None or p["buy_and_hold"] is None for p in periods.values())
-    with financial_arithmetic():
-        capital = initial * len(loaded)
     identities = tuple(
         sorted({identity for source, _ in loaded for identity in source.snapshot_ids})
     )
@@ -281,6 +326,25 @@ def run_portfolio(
             if not blocked and not incomplete:
                 document["assessment"] = "BLOCKED_BY_RISK_POLICY"
         document["warnings"].append("risk_gate_does_not_enforce_entries_sizing_or_intraday_limits")
+    if shared_policy is not None:
+        document["warnings"] = [
+            "fixed_sleeves_" + warning
+            if warning.startswith(
+                ("no_portfolio_risk_", "no_position_limits_", "no_sector_caps_", "risk_gate_")
+            )
+            else warning
+            for warning in document["warnings"]
+        ]
+        document["shared_order_quantity"] = shared_order_quantity
+        document["shared_policy"] = asdict(shared_policy)
+        simulations = [p["shared_portfolio"] for p in periods.values()]
+        if any(sim is None or sim["status"] != "complete" for sim in simulations):
+            document["assessment"] = "BLOCKED_BY_DATA_QUALITY"
+            document["analytical_state"] = "ANALYSIS_UNSAFE"
+        elif any(sim["breaches"] for sim in simulations):
+            document["analytical_state"] = "ANALYSIS_UNSAFE"
+            if not blocked and not incomplete:
+                document["assessment"] = "BLOCKED_BY_RISK_POLICY"
     payload = canonical_json(document)
     if len(payload) > MAX_REPORT_BYTES:
         raise ValueError("portfolio report size limit")

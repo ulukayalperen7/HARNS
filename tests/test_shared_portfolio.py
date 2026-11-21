@@ -5,7 +5,7 @@ from uuid import UUID
 
 import pytest
 
-from harns.analytics.order_risk import PortfolioBuy, SharedOrderRiskPolicy
+from harns.analytics.order_risk import PortfolioBuy, PortfolioOrder, SharedOrderRiskPolicy
 from harns.analytics.shared_portfolio import run_shared_portfolio
 from harns.domain.prices import BASIS, PriceBar
 from harns.domain.strategies import DailyBacktestConfig
@@ -195,15 +195,63 @@ def test_terminal_acceptance_stays_pending_and_does_not_debit_cash() -> None:
     assert result.final_equity == result.equity[-1].cash == 1000
 
 
-def test_incompatible_price_semantics_and_unsupported_stops_are_rejected() -> None:
+def test_incompatible_price_semantics_are_rejected() -> None:
     bars = prices()
     bars[B][DAYS[0]] = replace(bars[B][DAYS[0]], currency="USD")
     with pytest.raises(ValueError, match="compatible"):
         run_shared_portfolio(bars, (), DAYS, CONFIG, POLICY)
-    with pytest.raises(ValueError, match="stops"):
-        run_shared_portfolio(
-            prices(), (), DAYS, replace(CONFIG, stop_loss_fraction=Decimal(".1")), POLICY
-        )
+
+
+@pytest.mark.parametrize("gap,expected", [(True, 80), (False, 90)])
+def test_protective_stop_precedes_signal_exit_only_on_gap(gap: bool, expected: int) -> None:
+    bars = prices()
+    day = DAYS[-1] if gap else DAYS[1]
+    bars[A][day] = replace(bars[A][day], open=Decimal(80 if gap else 100), low=Decimal(75))
+    result = run_shared_portfolio(
+        bars,
+        (PortfolioBuy(A, DAYS[0], 2), PortfolioOrder(A, DAYS[1], 2, "sell")),
+        DAYS,
+        replace(CONFIG, stop_loss_fraction=Decimal(".1")),
+        POLICY,
+    )
+    assert result.final_equity == 800 + 2 * expected
+    assert result.executions[1].reason == ("stop_gap" if gap else "stop")
+    if gap:
+        assert result.executions[2].reason == "position_closed_by_stop"
+    else:
+        assert result.decisions[-1].reason == "insufficient_position"
+
+
+def test_partial_buy_and_exit_use_actual_quantity() -> None:
+    bars = prices()
+    bars[A][DAYS[1]] = replace(bars[A][DAYS[1]], open=Decimal(120), high=Decimal(120))
+    result = run_shared_portfolio(
+        bars,
+        (PortfolioBuy(A, DAYS[0], 5), PortfolioOrder(A, DAYS[1], 5, "sell")),
+        DAYS,
+        CONFIG,
+        replace(POLICY, allow_partial=True),
+    )
+    assert [(e.status, e.fill.quantity) for e in result.executions if e.fill] == [
+        ("partial", 4),
+        ("partial", 4),
+    ]
+    assert result.final_equity == result.equity[-1].cash == 920
+
+
+def test_concentration_is_checked_without_new_signals() -> None:
+    bars = prices()
+    bars[A][DAYS[-1]] = replace(bars[A][DAYS[-1]], open=Decimal(200), high=Decimal(200))
+    result = run_shared_portfolio(
+        bars,
+        (PortfolioBuy(A, DAYS[0], 5),),
+        DAYS,
+        CONFIG,
+        replace(POLICY, max_position_fraction=Decimal(".5")),
+    )
+    assert [(b.session_date, b.mark, b.instrument_id) for b in result.breaches] == [
+        (DAYS[-1], "open", A)
+    ]
 
 
 def test_decimal_context_and_exact_cash_boundary() -> None:

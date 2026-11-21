@@ -399,6 +399,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     portfolio.add_argument("--max-invested-fraction", type=_finite_decimal)
     portfolio.add_argument("--max-position-fraction", type=_finite_decimal)
     portfolio.add_argument("--max-drawdown-fraction", type=_finite_decimal)
+    portfolio.add_argument("--shared-order-quantity", type=int)
+    portfolio.add_argument("--shared-max-positions", type=int)
+    portfolio.add_argument("--shared-max-position-fraction", type=_finite_decimal)
+    portfolio.add_argument("--shared-partial-fills", action="store_true")
     _workspace_artifacts(portfolio)
     stability = commands.add_parser(
         "strategy-stability", help="Diagnose reproduced daily returns under explicit lag/lookback"

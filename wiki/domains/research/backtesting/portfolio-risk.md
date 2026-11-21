@@ -114,50 +114,40 @@ reproduced closing marks. Regression coverage covers limit boundaries, dated bre
 initial-capital drawdown, Decimal context, strict unknown evidence and retry policy
 conflicts.
 
-## Offline shared-cash buy simulation
+## Shared-cash portfolio simulation
 
-`harns.analytics.shared_portfolio.run_shared_portfolio` exposes the version 1 Python
-simulation. It takes canonical daily `PriceBar` series keyed by 2–30 instrument UUIDs,
-an independent sorted session grid, a `DailyBacktestConfig` with stops disabled and an
-explicit `SharedOrderRiskPolicy`. The inclusive window may contain up to 10,000 sessions.
-All series must use compatible currency, timezone, adjustment basis, and share-price
-and volume units. The caller supplies each completed-close `PortfolioBuy` with its
-instrument UUID, signal date and positive integer quantity in normalized-price units.
-Each run starts flat with one cash allocation.
+Use `strategy-portfolio --source-run ID1 --source-run ID2 --shared-order-quantity N`
+to simulate the verified A–D close signals against their pinned target OHLC bars.
+Each partition starts flat with the sum of sleeve initial capital. The simulator
+inherits commission, slippage and the protective stop from the common execution
+configuration. The report retains the fixed sleeves and records the separate
+shared-cash decisions, fills, closing wealth and risk breaches for each partition.
+Unavailable strategy evidence withholds the shared result for that partition.
 
-- **Priority and conflicts.** Evaluate each close batch by ascending instrument UUID.
-  Each accepted candidate reserves its full estimated debit and one position slot
-  before the next candidate. Quantity is fixed. An existing position rejects a repeat
-  buy. Duplicate candidates for one instrument at the same close make the whole batch
-  unknown because the intended order and its effect on remaining cash are ambiguous.
-- **Admission.** Check an existing position, cash including adverse buy slippage and
-  commission, maximum open positions, then maximum single-position concentration.
-  Both limits are inclusive. Concentration is the largest close-marked position over
-  projected net equity, including residual cash after costs. The calculation includes
-  existing holdings and earlier reservations in the batch at those same closes.
-  Calculations use the fixed 28-digit Decimal convention. Subtracting a debit
-  rounds cash down if necessary to avoid creating buying power.
-- **Execution.** Try only accepted buys at the immediately following scheduled open.
-  Fill the full quantity at the slipped open plus commission if the all-in debit is
-  within that buy's reservation. A higher debit leaves the buy unfilled. Opening
-  prices determine execution only. Released cash cannot revive rejected buys from
-  the same batch. Final-close acceptances remain pending without debiting cash.
-- **Missing evidence.** A missing scheduled bar for any declared instrument makes
-  the affected batch and any pending execution at that session unknown. A missing bar
-  or ambiguous batch blocks the remaining simulation. The result retains established
-  decisions, executions and equity marks, labels later candidates
-  `portfolio_state_unavailable` and withholds final equity. Input errors such as
-  mismatched instrument IDs, incompatible units or invalid OHLC fail validation.
+- At each close, distinct instruments compete for cash in ascending UUID order.
+  An accepted buy reserves its full cost including fees and slippage. Admission
+  checks available cash, existing holdings, maximum positions and concentration.
+  Pending exits release no buying power at the signal close. Duplicate orders
+  for one instrument at one close make the batch ambiguous.
+- At the next scheduled open, gap stops execute first, then signal exits, then
+  accepted entries. Entry risk is checked again at actual opening marks.
+  With `--shared-partial-fills`, a higher opening price can reduce a buy to the
+  largest whole quantity its reservation covers. An oversized exit can sell the
+  remaining holding. The unfilled balance expires. Without this flag, the
+  simulator requires full size. Daily volume supplies no execution assumption.
+- A protective stop is a fraction below the slipped entry price. An opening gap
+  through it sells at the opening price with adverse slippage. A subsequent
+  touch of the stop by the session low sells at the stop with adverse slippage.
+  Commission applies to each executed quantity. Final-close signals stay pending.
+- Set `--shared-max-positions` and `--shared-max-position-fraction` to control
+  exposure. Defaults are the number of declared instruments and a fraction of
+  one. Every session checks concentration after opening trades and at the close,
+  even without new signals. A breach marks the analysis unsafe. It does not
+  force liquidation. Daily OHLC cannot establish tick-by-tick exposure.
+- A missing scheduled bar or an ambiguous batch stops the wealth calculation.
+  Established marks and decisions are retained, and final wealth is withheld.
 
-The result includes decision statuses and reasons, available cash, estimated debit
-and projected risk values where evaluated. Separate execution records carry their own
-status and reason. Closing marks include actual cash, position count, market value
-and net equity. The limit applies to buy admission at the signal close. Prices can
-move concentration after that assessment.
-
-The first slice covers long-only buys with caller-set size, full fills at the open
-and final marking of open holdings. Sells, stops, partial fills, sector or drawdown
-order limits and continuous concentration enforcement are outside this simulation.
-The Python calculator leaves source eligibility, artifact persistence and CLI/UI
-wiring to integration. It uses supplied data offline. Fixed-sleeve aggregation,
-closing diagnostics and independent backtest reproduction keep their own contracts.
+The Python entry point `run_shared_portfolio` accepts 2–30 compatible
+instruments and an independent grid of up to 10,000 sessions. Fill quantities
+use normalized price units. Concentration divides position value by net equity
+including cash. Sector and drawdown limits are outside shared order admission.

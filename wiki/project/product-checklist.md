@@ -229,11 +229,10 @@ key instead of `MAVI.IS`, and `some_horizons` instead of `no_horizon`. Scenario 
 technical summary scopes, complete descriptive catch-up records within the artifact
 limit and descriptive disclosure price reactions. Disclosure issuer attachments stay
 in the pinned source report. Fixed-capital portfolio replay can assess explicit risk
-limits on verified closing marks. The offline shared-cash simulator applies cash,
-position-count and concentration limits at the signal close for fixed-size long
-buys, then checks the reservation at the next open.
-Broader research memory, Strategy E, sales and stops, partial fills, continuous risk
-checks, simulator integration and remaining statistical evaluations are open.
+limits on verified closing marks. The portfolio command can replay A–D signals with
+shared cash, next-open exits, protective stops, optional partial fills and
+session-by-session opening and closing concentration checks.
+Broader research memory, Strategy E and remaining statistical evaluations are open.
 
 ## Packet 5 — Group model and external-client delivery
 
