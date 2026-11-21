@@ -168,6 +168,22 @@ acceptance belong to T16.
 uv run --locked python experiments/t14/local_probe.py "$pilot/dataset" "$run/result-repeat" "$run/offline-repeat"
 ```
 
+### Turkish wording and conversation order
+
+The [public course adapter](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/course-pilot) is distributed under Apache-2.0. PEFT weights and the upstream base revision are pinned. Course records, prompts and raw teacher outputs are private. Codex 6.1 Sol and Claude Opus 5.5 each matched five supplied-evidence training examples exactly. They serve as references for inspecting behavior. The HARNS controller supplies the financial targets.
+
+Run the following from the repository root, with private source and destination directories. The notebook builder checks the parent digest, uses the T13 split and writes the gold answers outside the notebook. The conversation-order candidate includes both orders of each permitted-read/refusal pair. Both candidates use the same parent, learning rate, seed, validation split and shuffled evaluation prompts. The second candidate reuses the first run's predictions for the common parent.
+
+```sh
+python experiments/t14/robustness.py "$pilot" "$parent/adapter" "$template" "$run"
+python experiments/t14/robustness.py "$pilot" "$parent/adapter" "$template" "$order_run" --conversation-order
+python experiments/t14/robustness_score.py "$run/gold.json" "$result"
+python experiments/t14/local_robustness.py "$mlx_adapter" "$native_base_run" "$local_run" --native
+python experiments/t14/local_robustness.py "$mlx_adapter" "$native_base_run" "$holdout" --holdout
+```
+
+The synthetic benchmark has 85 frozen pilot prompts plus 50 control/challenge pairs covering ten new underlying studies. A pair changes Turkish phrasing and JSON field order together. The separate MLX probe reverses a research question and an advice request for each of five study types. It preserves the model's actual preceding answer and checks the next action. The additional order holdout uses independently worded questions and synthetic 2034 scopes. These probes measure inference context sensitivity. They do not estimate variance across training seeds.
+
 ## 1. Purpose and Course Requirement
 
 Based on the user-reported **October 27, 2026** announcement, a group-developed, fine-tuned LLM is required course scope; [course-source alignment](../../project/scope.md#course-reference-alignment) records that the original announcement remains unavailable for verification. HARNS proposes to adapt an existing open-weight instruction model through **supervised fine-tuning (SFT)** with **LoRA/QLoRA**, then demonstrate its specific contribution with reproducible training artifacts and held-out tests.

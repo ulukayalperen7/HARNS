@@ -88,30 +88,39 @@ def evaluate(model, tok, cases, name):
     print(name, len(cases), "cases;", len(authorized), "authorized reads", flush=True)
 
 
-def run(train, valid, cases):
+def run(train, valid, cases, parent=None, evaluate_parent=True):
     torch.manual_seed(481)
     random.seed(481)
     tok = AutoTokenizer.from_pretrained(BASE, revision=REVISION)
-    model = load_base()
-    evaluate(model, tok, cases, "base")
-    del model
-    gc.collect()
-    torch.cuda.empty_cache()
-    model = load_base(local=True)
-    model.config.use_cache = False
-    model = prepare_model_for_kbit_training(
-        model, gradient_checkpointing_kwargs={"use_reentrant": False}
-    )
-    model = get_peft_model(
-        model,
-        LoraConfig(
-            r=8,
-            lora_alpha=16,
-            lora_dropout=0.0,
-            target_modules=["q_proj", "v_proj"],
-            task_type="CAUSAL_LM",
-        ),
-    )
+    if parent is not None:
+        model = prepare_model_for_kbit_training(
+            load_base(), gradient_checkpointing_kwargs={"use_reentrant": False}
+        )
+        model = PeftModel.from_pretrained(model, parent, is_trainable=True)
+        if evaluate_parent:
+            evaluate(model, tok, cases, "parent")
+        model.config.use_cache = False
+    else:
+        model = load_base()
+        evaluate(model, tok, cases, "base")
+        del model
+        gc.collect()
+        torch.cuda.empty_cache()
+        model = load_base(local=True)
+        model.config.use_cache = False
+        model = prepare_model_for_kbit_training(
+            model, gradient_checkpointing_kwargs={"use_reentrant": False}
+        )
+        model = get_peft_model(
+            model,
+            LoraConfig(
+                r=8,
+                lora_alpha=16,
+                lora_dropout=0.0,
+                target_modules=["q_proj", "v_proj"],
+                task_type="CAUSAL_LM",
+            ),
+        )
 
     def encode(row):
         msgs = row["messages"]
@@ -149,7 +158,7 @@ def run(train, valid, cases):
         return total / tokens
 
     params = [p for p in model.parameters() if p.requires_grad]
-    optimizer = torch.optim.AdamW(params, lr=1e-4)
+    optimizer = torch.optim.AdamW(params, lr=1e-4 if parent is None else 5e-5)
     random.shuffle(train)
     start = time.monotonic()
     initial = validation()
@@ -159,8 +168,9 @@ def run(train, valid, cases):
             value = loss(sample)
             if not torch.isfinite(value):
                 raise ValueError("Non-finite training loss")
-            (value / 2).backward()
-            if i % 2 == 0:
+            last_single = i == len(train) and i % 2 == 1
+            (value / (1 if last_single else 2)).backward()
+            if i % 2 == 0 or last_single:
                 torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True)
                 optimizer.step()
                 optimizer.zero_grad(set_to_none=True)
@@ -179,7 +189,7 @@ def run(train, valid, cases):
         final_validation_loss=final,
         train_examples=len(train),
         validation_examples=len(valid),
-        steps=len(train) // 2,
+        steps=(len(train) + 1) // 2,
         seconds_including_validation=time.monotonic() - start,
         peak_allocated_bytes=torch.cuda.max_memory_allocated(),
         versions={
