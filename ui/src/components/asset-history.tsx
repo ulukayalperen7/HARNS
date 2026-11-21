@@ -172,10 +172,7 @@ export function AssetHistoryView({ history, bands }: { history: AssetHistory; ba
 
   return <>
     <dl className="market-metadata">
-      <div><dt>Latest retained close in view</dt><dd>{latest < 0 ? "Unavailable" : <><strong>{closeLabel} {history.currency}</strong><time dateTime={rows[latest].date}>{rows[latest].date}</time></>}</dd></div>
-      <div><dt>Chart cutoff</dt><dd><time dateTime={history.as_of}>{history.as_of}</time></dd></div>
-      <div><dt>Price basis</dt><dd>{history.basis === "provider-split-adjusted-dividend-exclusive-latest-vintage" ? "Split-adjusted · dividends excluded" : history.basis}</dd></div>
-      <div><dt>Missing market sessions</dt><dd>{history.missing_sessions}{history.comparison && ` · ${history.comparison.symbol} ${history.comparison_missing_sessions ?? "Unavailable"}`}</dd></div>
+      <div><dt>Latest saved close</dt><dd>{latest < 0 ? "Unavailable" : <><strong>{closeLabel} {history.currency}</strong><time dateTime={rows[latest].date}>{rows[latest].date}</time></>}</dd></div>
     </dl>
     {!history.point_in_time_eligible && <p className="market-quality">Historical source eligibility is unverified.</p>}
     {plotted ? <>
@@ -214,8 +211,11 @@ export function AssetHistoryView({ history, bands }: { history: AssetHistory; ba
     </> : <p className="market-empty">No retained closes in this range.</p>}
     {rows.length > 0 && <HistoryTable history={history} bands={bands} />}
     <details className="market-provenance">
-      <summary>Chart sources</summary>
+      <summary>Chart details and sources</summary>
       <dl className="detail-grid">
+              <div><dt>Chart cutoff</dt><dd><time dateTime={history.as_of}>{history.as_of}</time></dd></div>
+      <div><dt>Price basis</dt><dd>{history.basis === "provider-split-adjusted-dividend-exclusive-latest-vintage" ? "Split-adjusted · dividends excluded" : history.basis}</dd></div>
+      <div><dt>Missing market sessions</dt><dd>{history.missing_sessions}{history.comparison && ` · ${history.comparison.symbol} ${history.comparison_missing_sessions ?? "Unavailable"}`}</dd></div>
         <div><dt>Price snapshot</dt><dd className="source-id">{history.snapshot.snapshot_id}</dd></div>
         {history.comparison && <div><dt>Comparison snapshot</dt><dd className="source-id">{history.comparison.snapshot_id}</dd></div>}
         <div><dt>Chart calendar</dt><dd>{history.calendar_origin === "retained" ? "Retained schedule" : "Installed schedule"} · {history.calendar_id}<small className="source-id">{history.calendar_digest}</small></dd></div>

@@ -222,8 +222,8 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
       {watchError && <p role="alert" className="market-error">{watchError}</p>}
       {filtered.length > 0 && <ul className="market-instruments">{filtered.map(item => <li key={item.symbol}>
         <button className="market-instrument-select" type="button" aria-pressed={symbol === item.symbol} onClick={() => setSymbol(item.symbol)}>
-          <strong>{item.symbol}</strong>
-          <span>{item.sector_label}{savedSymbols.has(item.symbol) && <small>Saved prices</small>}</span>
+          <strong>{item.symbol}{savedSymbols.has(item.symbol) && <small title="Saved prices" aria-label="Saved prices">●</small>}</strong>
+          <span title={item.sector_label}>{item.sector_label}</span>
         </button>
         <button className="market-watch" type="button" aria-label={`Watch ${item.symbol}`}
           aria-pressed={watched.has(item.symbol)} disabled={savingWatch || !getDesktopBridge()?.set_asset_watched}

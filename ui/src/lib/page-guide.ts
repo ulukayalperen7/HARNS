@@ -20,7 +20,7 @@ const review = { mode: "review", action: "Review retained calculation", descript
 export const studyOptions = [...scenarios, review] as const
 const studyTopics: Topic[] = scenarios.map(item => [item.action + " · " + item.title, item.description])
 const discuss: Topic = ["Discuss source", "Seçtiğin kaynak kaydını Chat’e taşır. Böylece hangi veri hakkında konuştuğun belli olur. Sorunu sohbetten gönderebilirsin."]
-const cutoff: Topic = ["Chart cutoff · Cutoff (inclusive)", "Araştırmada kullanılabilecek son gün. Örneğin cuma gününü seçersen sonraki pazartesi grafiğe girmez. Son günün fiyatı eksikse grafikteki son kapanış daha eski olabilir."]
+const cutoff: Topic = ["Chart cutoff · Cutoff (inclusive)", "Chart details and sources bölümünde görünen, araştırmada kullanılabilecek son gün. Örneğin cuma gününü seçersen sonraki pazartesi grafiğe girmez. Son günün fiyatı eksikse grafikteki son kapanış daha eski olabilir."]
 
 export const pageGuides: Record<Page, Guide> = {
   markets: {
@@ -29,7 +29,7 @@ export const pageGuides: Record<Page, Guide> = {
       ["Capture prices", "Seçili hissenin kodunu Sources sayfasındaki forma taşır. Orada tarih aralığını kontrol edip gönderdiğinde fiyatlar sağlayıcıdan alınır ve kaydedilir."],
       ["Price snapshot · Captured", "Snapshot, sağlayıcıdan alınmış tarihli veri kopyasıdır. Birden fazla kopya varsa grafiğin kaynağını buradan değiştirirsin. Captured, kopyanın indirildiği zamanı gösterir."],
       ["From · Apply range · Compare ticker", "Başlangıcı, son günü ve istersen ikinci hisseyi seç. Apply range seçimini grafiğe uygular. Tarihleri değiştirdiysen yeni çalışma açmadan önce aralığı uygula."],
-      ["Latest retained close in view", "Görüntülenen aralıkta kayıtlı olan en son kapanış fiyatı. Altındaki tarih, fiyatın ait olduğu seanstır. Canlı fiyatı görmek için kullanılmaz."],
+      ["Latest saved close", "Görüntülenen aralıkta kayıtlı olan en son kapanış fiyatı. Altındaki tarih, fiyatın ait olduğu seanstır. Canlı fiyatı görmek için kullanılmaz."],
       cutoff,
       ["Missing market sessions", "Seçilen aralıkta işlem yapılması beklenen ama kayıtta veri bulunmayan seansların sayısı. Örneğin 2 görürsen grafikte iki beklenen seans eksiktir. Hafta sonları normalde bu sayıya girmez."],
       ["Price basis · Bollinger bands", "Price basis fiyatların hangi düzeltmelerle gösterildiğini belirtir. Bollinger bands seçeneği fiyatın çevresine hareketli ortalama ve oynaklıktan hesaplanan bantları ekler."],
