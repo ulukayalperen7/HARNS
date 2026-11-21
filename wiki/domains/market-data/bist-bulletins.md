@@ -22,7 +22,7 @@ unique instrument rows, required distinct header fields, selected `.E`/`EQT`
 equities, positive consistent OHLC and positive integral traded quantities.
 Missing requested symbols are reported explicitly; selected nontraded or malformed
 rows fail the import. Derivative instruments and AOF rows cannot replace equities.
-Raw source field names drive parsing. The standard second English header is recognized
+An otherwise unused trading-method field can contain exactly two zero-padding bytes, as in the official October 3 and 4, 2024 files. NUL bytes elsewhere fail validation. The retained CSV stays byte-exact. Raw source field names drive parsing. The standard second English header is recognized
 by its field labels, and the row count covers instruments only.
 
 Prices represent exchange-reported session trades in TRY, without cumulative split

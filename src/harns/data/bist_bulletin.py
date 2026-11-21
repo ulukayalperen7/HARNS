@@ -99,8 +99,6 @@ def parse_bist_bulletin(
     if len(csv_payload) > MAX_CSV_BYTES:
         raise ValueError("bulletin CSV size limit")
     text = csv_payload.decode("utf-8-sig")
-    if "\x00" in text:
-        raise ValueError("invalid bulletin text")
     try:
         return _parse_csv(
             csv_payload, text, session, symbols, member, require_selected=require_selected
@@ -123,7 +121,12 @@ def _parse_csv(
         header = next(reader)
     except StopIteration as error:
         raise ValueError("missing bulletin header") from error
-    if len(header) > 128 or len(set(header)) != len(header) or not set(_FIELDS) <= set(header):
+    if (
+        len(header) > 128
+        or any("\x00" in key for key in header)
+        or len(set(header)) != len(header)
+        or not set(_FIELDS) <= set(header)
+    ):
         raise ValueError("unsupported bulletin header")
     english_labels = tuple(
         zip((header.index(field) for field in _FIELDS), _ENGLISH_FIELDS, strict=True)
@@ -141,6 +144,12 @@ def _parse_csv(
         if count > 50000:
             raise ValueError("bulletin row size or column limit")
         row = dict(zip(header, cells, strict=True))
+        # Some primary-market rows have a fixed-width empty trading-method field.
+        if any(
+            "\x00" in value and not (key == "ISLEM YONTEMI" and value == "\x00\x00")
+            for key, value in row.items()
+        ):
+            raise ValueError("invalid bulletin text")
         if row["TARIH"] != session.isoformat():
             raise ValueError("bulletin session mismatch")
         code = row["ISLEM  KODU"]

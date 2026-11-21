@@ -50,9 +50,11 @@ ENGLISH_HEADER = [
 ]
 
 
-def _zip(rows: list[list[str]], member: str = "thb202404091.csv") -> bytes:
+def _zip(
+    rows: list[list[str]], member: str = "thb202404091.csv", *, header: list[str] = HEADER
+) -> bytes:
     text = io.StringIO()
-    csv.writer(text, delimiter=";").writerows([HEADER, *rows])
+    csv.writer(text, delimiter=";").writerows([header, *rows])
     target = io.BytesIO()
     with ZipFile(target, "w") as archive:
         archive.writestr(member, text.getvalue())
@@ -91,6 +93,15 @@ def test_duplicates_and_wrong_archive_member_fail() -> None:
         parse_bist_bulletin(_zip([ROW, ROW]), DAY, ("TEST",))
     with pytest.raises(ValueError):
         parse_bist_bulletin(_zip([ROW], "../thb202404091.csv"), DAY, ("TEST",))
+
+
+def test_padded_exchange_method_preserves_bytes_and_rejects_nuls_elsewhere() -> None:
+    header = [*HEADER, "ISLEM YONTEMI"]
+    bulletin = parse_bist_bulletin(_zip([[*ROW, "\x00\x00"]], header=header), DAY, ("TEST",))
+    assert b"\x00\x00" in bulletin.csv_payload
+    for cells in ([*ROW, "\x00"], [*ROW[:-1], "\x00\x00", ""]):
+        with pytest.raises(ValueError, match="invalid bulletin text"):
+            parse_bist_bulletin(_zip([cells], header=header), DAY, ("TEST",))
 
 
 def test_expansion_limit_is_checked_before_member_read() -> None:
