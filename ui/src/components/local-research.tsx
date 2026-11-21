@@ -529,7 +529,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   const nextContextOffset = contextCatalog.next_offset
   const contextMore = nextContextOffset == null ? null : <div className="form-actions"><button type="button" className="secondary-button" disabled={disabled || contextLoading} onClick={() => void refreshContext(nextContextOffset)}>Show more saved sources</button></div>
 
-  return <div className="research-panel">
+  return <div className={page === "workspace" ? "research-panel workspace-settings" : "research-panel"}>
     {page !== "workspace" && <div className="panel-toolbar">{page === "sources" && <a className="text-button" href="#research-context">Research context</a>}<button className="secondary-button" onClick={() => void refresh()} disabled={disabled}><RefreshCw size={14} aria-hidden="true" />{pending === "workspace" ? "Refreshing…" : "Refresh"}</button></div>}
     {error && <div className="notice is-error" role="alert">{error}<p>Interrupted? Retry without changing the form.</p></div>}
     {notice && <div className="notice is-success" role="status"><Check size={16} aria-hidden="true" />{notice}</div>}
@@ -623,11 +623,11 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
 
       <section className="surface"><div className="section-heading"><h2>Local workspace</h2><button className="secondary-button" onClick={() => void refresh()} disabled={disabled}><RefreshCw size={14} aria-hidden="true" />Refresh</button></div><dl className="detail-grid"><div><dt>Connection</dt><dd className={`research-runtime ${connected ? "is-connected" : ""}`}><span />{connected ? "Connected" : "Native app required"}</dd></div><div><dt>Storage</dt><dd>{workspace?.runtime.local ? "SQLite · local artifacts" : "Unavailable"}</dd></div></dl></section>
       <LocalModelSettingsPanel />
-      <section className="surface"><div className="section-heading"><h2>MCP</h2><button className="secondary-button" disabled={!clientConfig} onClick={() => {
+      <section className="surface"><div className="section-heading"><h2>External clients</h2><button className="secondary-button" disabled={!clientConfig} onClick={() => {
         if (!clientConfig) return
         void navigator.clipboard.writeText(JSON.stringify({mcpServers: {harns: {command: clientConfig.command, args: clientConfig.args}}}, null, 2)).then(() => setCopiedConfig(true)).catch(() => setError("Copy failed. Expand the server configuration to select it manually."))
       }}>{copiedConfig ? "Copied" : "Copy server configuration"}</button></div>
-        <p>{clientConfig ? `${clientConfig.tools.length} financial tools · Local stdio` : "Open the native app to view its MCP configuration."}</p>
+        <p>{clientConfig ? `${clientConfig.tools.length} tools available through MCP` : "Open the native app to view its MCP configuration."}</p>
         {clientConfig && <details><summary>Server configuration</summary><pre>{JSON.stringify({command: clientConfig.command, args: clientConfig.args}, null, 2)}</pre></details>}
       </section>
     </>}

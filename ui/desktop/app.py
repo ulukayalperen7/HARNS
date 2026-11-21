@@ -86,9 +86,9 @@ def main(argv: list[str] | None = None) -> int:
                 "HARNS",
                 url=url,
                 js_api=api,
-                width=1440,
-                height=960,
-                min_size=(1100, 720),
+                width=1100,
+                height=720,
+                min_size=(840, 560),
                 frameless=False,
             )
             webview.start(http_server=False, private_mode=True)

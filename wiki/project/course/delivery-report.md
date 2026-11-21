@@ -83,6 +83,18 @@ adapter also passed technical. Both disclosure interpretations were rejected.
 [Native paired results](desktop-acceptance.md#native-base-and-course-adapter)
 [Model, data, checkpoint and training commands](../../domains/harness/model-training-and-evaluation.md#reproduce-the-kaggle-qlora-pilot)
 
+### External interpretation check
+
+Claude Code 2.1.329 with claude-haiku-5-5 interpreted the five native evidence
+inputs in separate tool-free sessions. Four raw answers passed the controller.
+The disclosure response enclosed its JSON in a Markdown fence. In a fresh run
+the same formatting instruction was appended to all five system prompts:
+“Output raw JSON only. The first character must be { and the last character must
+be }. Do not use Markdown code fences or surrounding prose.” All five raw
+answers passed the same controller. This follow-up reused the five cases after
+inspecting the first failure and measures interpretation of supplied evidence.
+Private receipts are under `t16/haiku-paired-tvgjowwq` and `t16/haiku-json-l64784jz`.
+
 ## Reproduce and inspect
 
 1. Install the locked environment and select a private workspace with the pinned

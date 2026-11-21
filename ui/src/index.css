@@ -324,3 +324,16 @@ summary { cursor: pointer; }
 .research-context-binding { display: grid; gap: 7px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 7px; }
 .research-context-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .research-context-sources > .table-wrap { margin-top: 14px; }
+
+.workspace-settings { max-width: 780px; margin-inline: auto; }
+.workspace-settings .surface { border-radius: 8px; padding: 18px 20px; }
+.model-summary { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.model-summary strong { font-size: 16px; }
+.model-summary span { color: var(--muted-foreground); font-size: 12px; }
+.model-summary .ready-label { color: var(--positive); }
+.settings-details { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
+.settings-details > summary { cursor: pointer; color: var(--muted-foreground); font-size: 12px; }
+.settings-details[open] > summary { margin-bottom: 12px; }
+@media (min-width: 761px) and (max-width: 1150px) {
+  .research-app { grid-template-columns: 150px minmax(0,1fr); }
+}

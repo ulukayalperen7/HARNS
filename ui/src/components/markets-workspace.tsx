@@ -332,6 +332,8 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
     applyRange(range)
   }
   return <section className="market-plot-panel" aria-label="Price history">
+    <details className="market-chart-options">
+      <summary>Custom dates &amp; comparison</summary>
     <form className="market-range" onSubmit={selectRange}>
       <label className="field"><span>From</span><input required type="date" min={snapshot.start} max={inclusiveEnd(snapshot)} value={range.start} onChange={event => setRange(current => ({ ...current, start: event.target.value }))} /></label>
       <label className="field"><span>Cutoff (inclusive)</span><input required type="date" min={snapshot.start} max={inclusiveEnd(snapshot)} value={range.as_of} onChange={event => setRange(current => ({ ...current, as_of: event.target.value }))} /></label>
@@ -346,6 +348,7 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
       </select></label>}
       <button type="submit" className="secondary-button" disabled={Boolean(comparisonTicker && !compareId) || availableRange.start > availableRange.as_of}>Apply range</button>
     </form>
+    </details>
     {availableRange.start <= availableRange.as_of && <div className="market-quick-ranges" role="group" aria-label="Quick date ranges">
       {quickRanges.map(({ label, days }) => <button key={label} type="button"
         disabled={Boolean(comparisonTicker && !compareId)}
@@ -368,13 +371,14 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
         <label className="market-overlay"><input type="checkbox" checked={bands} onChange={event => setBands(event.target.checked)} />Bollinger bands</label>
       </div>
       {dirty && <p role="status" className="market-muted">Apply the selected range and sources to update the chart.</p>}
-      <AssetHistoryView key={`${history.snapshot.snapshot_id}:${history.comparison?.snapshot_id ?? ""}:${history.start}:${history.as_of}`} history={history} bands={bands} />
-      {!history.study_calendar_matches && <p className="market-quality">The chart and study calendars differ.</p>}
-      {history.start === history.as_of && <p className="market-muted">Choose a longer range to set an in-sample and out-of-sample split.</p>}
       <div className="market-research-actions">
         <button type="button" className="secondary-button" onClick={() => onDiscuss(history.snapshot)} disabled={dirty}><MessageSquare size={14} aria-hidden="true" />Discuss source</button>
         <button type="button" className="action-button" onClick={() => onStudy(history.snapshot, { start: history.start, as_of: history.as_of })} disabled={!canStudy}><FlaskConical size={14} aria-hidden="true" />New study</button>
       </div>
+      <AssetHistoryView key={`${history.snapshot.snapshot_id}:${history.comparison?.snapshot_id ?? ""}:${history.start}:${history.as_of}`} history={history} bands={bands} />
+      {!history.study_calendar_matches && <p className="market-quality">The chart and study calendars differ.</p>}
+      {history.start === history.as_of && <p className="market-muted">Choose a longer range to set an in-sample and out-of-sample split.</p>}
+
     </>}
   </section>
 }
