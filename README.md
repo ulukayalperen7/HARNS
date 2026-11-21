@@ -1,50 +1,58 @@
-# HARNS
+<p align="center">
+  <img src="ui/public/harns-icon.svg" width="80" height="80" alt="HARNS logo">
+</p>
 
-HARNS is a local financial research workspace for the CSE-481 Engineering Economics
-course. It combines deterministic studies and backtests, source-linked reports, controlled
-AI interpretation and human review over a fixed 30-stock BIST course cohort.
+<h1 align="center">HARNS</h1>
 
-## Start here
+<p align="center">A local research desktop for Borsa İstanbul equities.</p>
 
-- [Run the desktop app](wiki/domains/desktop/native-launcher.md) for installation and launch commands.
-- [Read the course delivery report](wiki/project/course/delivery-report.md) for scenario results, model comparisons and limitations.
-- [Download the HARNS model adapter](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA) for local inference with Qwen3.5-4B.
-- [Browse the wiki](wiki/README.md) for architecture, development and project status.
+<p align="center">
+  <a href="https://github.com/ulukayalperen7/HARNS/releases/latest">Download for Mac</a> ·
+  <a href="wiki/project/course/delivery-report.md">Research results</a> ·
+  <a href="wiki/README.md">Project wiki</a>
+</p>
 
-## Run locally
+HARNS was built for CSE-481 Engineering Economics to investigate historical questions about a cohort of 30 BIST stocks. Choose a question, a set of instruments and a cutoff date. Each study produces a report you can trace back to the prices, filings or exchange rates used in its calculations.
 
-From the repository root:
+## A question you can answer with HARNS
 
-```shell
+**After ASELS touched its lower Bollinger band, how often did it close above the event-day price within five trading sessions?**
+
+In the course study, **30 of 34** complete windows had at least one higher close. **24 of 34** finished higher on the fifth session itself. The distinction matters if you want to reproduce the result. The report keeps the event definition, observation window and source snapshots together. These are descriptive counts through 10 September 2026. [Study results and limitations](wiki/project/course/delivery-report.md#four-scenario-reports)
+
+## Run your first study
+
+1. **Install the desktop app.** On an Apple Silicon Mac, open the DMG and drag HARNS into Applications. The v0.1.0 build is unsigned by Developer ID and has no Apple notarization. Windows x64 has a source build guide. [Mac release and checksums](https://github.com/ulukayalperen7/HARNS/releases/tag/v0.1.0) · [Windows setup](wiki/domains/desktop/windows-acceptance.md)
+2. **Save your inputs.** In **Markets**, select an instrument and use **Capture prices** to save a dated price snapshot. The app opens with a local workspace. Course research data and model weights are provisioned separately.
+3. **Open New study.** Select a study type, its required sources and the last date it may use. Run it, then open the report in **History** to inspect the measurements, missing observations and source records.
+
+| Study | Question it investigates |
+| --- | --- |
+| Sector catch-up | After a stock lags its peers, how often does it close the gap? |
+| Weekday pattern | Does a pattern found in earlier weeks recur in later weeks? |
+| Technical event | What happens to closing prices after a lower-band touch? |
+| Disclosure reaction | How does a stock move relative to its benchmark after a quarterly filing? |
+| Stock and exchange rate | How closely do stock returns and exchange-rate changes move together? |
+
+## How the evidence works
+
+Python calculates the financial values. An optional local Qwen model interprets selected evidence, and a verifier checks the response against the retained results. When the sources cannot establish what was available by the cutoff, strict reports withhold the affected measurements. SQLite stores the study record alongside references to its source artifacts. [Provenance](wiki/domains/market-data/provenance.md) · [Model and tool policy](wiki/domains/harness/ai-policy.md) · [Trained LoRA adapter](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA)
+
+## Develop locally
+
+From the repository root, use CPython 3.13.18 and uv 0.13.8 to check the core installation.
+
+```sh
 uv sync --locked
 uv run --locked harns smoke
-npm --prefix ui ci
-npm --prefix ui run build
 ```
 
-The project pins CPython 3.13.18 and uv 0.13.8. Install the native host dependencies and launch
-the app using the [desktop setup](wiki/domains/desktop/native-launcher.md). The CLI and desktop share
-the [SQLite workspace](wiki/domains/market-data/sqlite-workspace.md) at `~/Library/Application Support/HARNS`
-on macOS. Use an explicit workspace for tests and experiments.
+The [native launcher guide](wiki/domains/desktop/native-launcher.md) covers the desktop dependencies, UI build and launch command. The default macOS workspace lives at `~/Library/Application Support/HARNS`. Use a separate workspace for experiments.
 
-## Project layout
-
-| Path | Responsibility |
+| Directory | Contents |
 | --- | --- |
-| [`src/harns/`](src/harns/) | Domain contracts, analytics, application services, provider and storage adapters, CLI and desktop bridge |
-| [`ui/`](ui/) | React/TypeScript client, with the native launcher and MCP host under `ui/desktop/` |
-| [`experiments/`](experiments/) | Reproduce strategy evaluations, dataset splits, model training, client checks and desktop acceptance |
-| [`tests/`](tests/) | Python tests for the core and application contracts |
-| [`wiki/`](wiki/) | Technical contracts, course evidence, decisions and session context |
-
-## Research boundaries
-
-Python calculates results and enforces source, cutoff, quality and risk rules. The model
-uses bounded tools to interpret their evidence. Reports pin source snapshots and preserve
-unknown or blocked outcomes. See [data and provenance](wiki/domains/market-data/provenance.md) and
-[AI and harness](wiki/domains/harness/ai-policy.md).
-
-The course requires four scenario reports, five instructor-question acceptance checks,
-and a group-trained model evaluated against its unchanged base. The
-[course roadmap](wiki/project/roadmap.md#full-course-mvp) owns the delivery scope. HARNS is for
-educational research and has no broker order execution.
+| [src/harns](src/harns/) | Financial calculations, source adapters, persistence, CLI and desktop bridge |
+| [ui](ui/) | React interface, native launcher and MCP server |
+| [experiments](experiments/) | Strategy comparisons, model training and acceptance runs |
+| [tests](tests/) | Core and application test suites |
+| [wiki](wiki/) | Architecture, research methods and course evidence |
