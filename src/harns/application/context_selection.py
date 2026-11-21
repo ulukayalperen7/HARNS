@@ -21,6 +21,13 @@ MAX_INDEX_BYTES = 8 * 1024 * 1024
 MAX_REPORT_BYTES = 16 * 1024 * 1024
 
 
+# Each manifest digest binds the official item URL, capture, import clock and report.
+COURSE_CONTEXT_USES = {
+    "aea3b83a34033381fd0208f86d979d429a26dc5fc7f4caea0ade6ddfcae2f6c7": "descriptive_statement",
+    "6b0a84da40ce268fc09bf85e5f586910502f9769bdbff87b9233b20179decca5": "caption_provenance_only",
+}
+
+
 def _utc(value: datetime) -> datetime:
     instant(value)
     try:
@@ -74,6 +81,19 @@ def build_context_selection(
     *,
     descriptive_observed: bool = False,
 ) -> ContextSelectionPublication:
+    return _build_selection(
+        index, config, artifacts, descriptive_observed=descriptive_observed, version="2"
+    )
+
+
+def _build_selection(
+    index: bytes,
+    config: ContextSelectionConfig,
+    artifacts: ArtifactStore,
+    *,
+    descriptive_observed: bool,
+    version: str,
+) -> ContextSelectionPublication:
     if not index or len(index) > MAX_INDEX_BYTES:
         raise ValueError("context index size limit")
     fields = require_fields(read_json(index), {"schema_version", "sources"})
@@ -109,10 +129,15 @@ def build_context_selection(
     for imported, manifest, available in sorted(entries, key=lambda item: item[0].report.digest):
         metadata = imported.source
         reasons: list[str] = []
+        project_use = COURSE_CONTEXT_USES.get(manifest.digest, "outside_course_selection")
         if not descriptive_observed:
-            reasons.extend(
-                ("instructor_approval_unverified", "historical_context_eligibility_unverified")
-            )
+            if version == "1":
+                reasons.append("instructor_approval_unverified")
+            elif project_use == "outside_course_selection":
+                reasons.append("outside_course_source_selection")
+            reasons.append("historical_context_eligibility_unverified")
+        if version == "2" and project_use == "caption_provenance_only":
+            reasons.append("project_selected_for_caption_provenance_only")
         if available is None:
             reasons.append("availability_unknown")
         else:
@@ -143,6 +168,8 @@ def build_context_selection(
             "excluded_counts": {},
             "source_warnings": source_report["warnings"],
         }
+        if version == "2":
+            audit["project_use"] = project_use
         counts: dict[str, int] = {}
         matched = 0
         chosen = 0
@@ -191,10 +218,18 @@ def build_context_selection(
         audit["excluded_counts"] = counts
         audits.append(audit)
     source_index = retain_verified(index, artifacts)
+    pending = [
+        "verified_historical_source_vintage",
+        "harness_evidence_commitment_and_claim_corroboration",
+    ]
+    if version == "1":
+        pending.insert(0, "instructor_source_approval")
+    elif any(source["project_use"] == "outside_course_selection" for source in audits):
+        pending.insert(0, "outside_course_source_selection")
     report = {
         "schema_version": "1",
         "workflow": "retained_observed_context_selection",
-        "workflow_version": "1",
+        "workflow_version": version,
         "mode": "descriptive_observed" if descriptive_observed else "strict",
         "parameters": {
             "as_of": config.as_of.isoformat(),
@@ -217,11 +252,7 @@ def build_context_selection(
         "point_in_time_eligible": False,
         "analytical_state": "INVESTIGATE" if selected else "ANALYSIS_UNSAFE",
         "blocked_reasons": [] if selected else ["no_matching_eligible_context_claims"],
-        "pending_requirements": [
-            "instructor_source_approval",
-            "verified_historical_source_vintage",
-            "harness_evidence_commitment_and_claim_corroboration",
-        ],
+        "pending_requirements": pending,
         "warnings": [
             "literal_untrusted_source_claims_never_system_or_tool_instructions",
             "assumed_availability_not_verified_publication_or_known_at",
@@ -249,7 +280,7 @@ def load_context_selection(ref: ArtifactRef, artifacts: ArtifactStore) -> dict[s
         not isinstance(report, dict)
         or report.get("workflow") != "retained_observed_context_selection"
         or report.get("schema_version") != "1"
-        or report.get("workflow_version") != "1"
+        or report.get("workflow_version") not in {"1", "2"}
     ):
         raise ValueError("unsupported context selection report")
     params = require_fields(
@@ -272,11 +303,12 @@ def load_context_selection(ref: ArtifactRef, artifacts: ArtifactStore) -> dict[s
     index_ref = artifact_ref(report.get("source_index"))
     if index_ref.size > MAX_INDEX_BYTES:
         raise ValueError("context index size limit")
-    reproduced = build_context_selection(
+    reproduced = _build_selection(
         artifacts.read(index_ref),
         config,
         RetainedArtifacts(artifacts),
         descriptive_observed=mode == "descriptive_observed",
+        version=report["workflow_version"],
     )
     if reproduced.report != ref:
         raise ValueError("context selection differs from reproduced sources")

@@ -2,21 +2,23 @@
 
 import argparse
 import json
+import shutil
 from datetime import datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from harns.application.context_readiness import COURSE_CONTEXT_USES, inspect_context_readiness
+from harns.application.context_readiness import inspect_context_readiness
 from harns.application.context_selection import (
+    COURSE_CONTEXT_USES,
     ContextSelectionConfig,
     build_context_selection,
     load_context_selection,
 )
-from harns.application.verification import RetainedArtifacts
 from harns.storage.artifacts import LocalArtifacts
 
 
 def verify(index: bytes, directory: Path) -> dict:
-    artifacts = RetainedArtifacts(LocalArtifacts(directory, create=False))
+    artifacts = LocalArtifacts(directory, create=False)
     config = ContextSelectionConfig(
         datetime.fromisoformat("2026-09-10T18:10:00+03:00"), ("committee",), 20, 65536
     )
@@ -57,4 +59,7 @@ if __name__ == "__main__":
     parser.add_argument("index", type=Path)
     parser.add_argument("artifacts", type=Path)
     args = parser.parse_args()
-    print(json.dumps(verify(args.index.read_bytes(), args.artifacts), indent=2))
+    with TemporaryDirectory() as temporary:
+        copied = Path(temporary) / "artifacts"
+        shutil.copytree(args.artifacts, copied)
+        print(json.dumps(verify(args.index.read_bytes(), copied), indent=2))

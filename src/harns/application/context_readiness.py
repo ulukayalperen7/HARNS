@@ -3,15 +3,9 @@
 from dataclasses import asdict
 from typing import Any
 
-from harns.application.context_selection import load_context_selection
+from harns.application.context_selection import COURSE_CONTEXT_USES, load_context_selection
 from harns.application.snapshots import ArtifactRef, ArtifactStore
 from harns.application.verification import RetainedArtifacts
-
-# Each manifest digest binds the official item URL, capture, import clock and report.
-COURSE_CONTEXT_USES = {
-    "aea3b83a34033381fd0208f86d979d429a26dc5fc7f4caea0ade6ddfcae2f6c7": "descriptive_statement",
-    "6b0a84da40ce268fc09bf85e5f586910502f9769bdbff87b9233b20179decca5": "caption_provenance_only",
-}
 
 
 def inspect_context_readiness(selection: ArtifactRef, artifacts: ArtifactStore) -> dict[str, Any]:
@@ -46,7 +40,9 @@ def inspect_context_readiness(selection: ArtifactRef, artifacts: ArtifactStore) 
     pending = [
         item for item in report["pending_requirements"] if item != "instructor_source_approval"
     ]
-    if any(source["project_use"] == "outside_course_selection" for source in sources):
+    if "outside_course_source_selection" not in pending and any(
+        source["project_use"] == "outside_course_selection" for source in sources
+    ):
         pending.append("outside_course_source_selection")
     return {
         "schema_version": "1",

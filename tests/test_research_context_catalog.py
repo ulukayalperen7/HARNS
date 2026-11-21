@@ -124,7 +124,7 @@ def test_declared_sources_and_selection_preserve_exclusions_without_exposing_cla
     assert excluded["sources"][0]["exclusion_reasons"] == ["assumed_availability_after_cutoff"]
     strict = service.select((news_binding,), config, descriptive_observed=False)
     assert strict["selected_count"] == 0
-    assert "instructor_approval_unverified" in strict["sources"][0]["exclusion_reasons"]
+    assert "outside_course_source_selection" in strict["sources"][0]["exclusion_reasons"]
     assert selected in service.list("context_selection", as_of=_CUTOFF).records
 
 

@@ -139,7 +139,9 @@ binds the capture, import clock and official URL. The acceptance runner reproduc
 manifests and selection reports and requires the exact pair. A substituted item fails
 even if it comes from the same publisher. The retained strict report keeps zero
 excerpts. Descriptive selection keeps one written statement. Neither report
-admits a historical Strategy E trade. The fixed source pair and read-only replay
+admits a historical Strategy E trade. New selections bind the delivery decision and retain the provenance-only caption exclusion
+even if an operator supplies an assumed availability. Stored selections reproduce at their
+recorded workflow version. The fixed source pair and read-only replay
 apply to the delivery demonstration; imported manifests retain their acquisition facts.
 
 ```sh

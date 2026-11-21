@@ -34,7 +34,7 @@ def test_real_selection_stops_at_unverified_admission_and_replays(
     diagnostic = json.loads(store.read(artifact_ref(report["receipts"][1]["artifact"])))
     assert diagnostic["committed_evidence"] == [] and diagnostic["strategy_e_eligible"] is False
     assert diagnostic["point_in_time_eligible"] is False
-    assert "instructor_source_approval" in diagnostic["blocked_reasons"]
+    assert "outside_course_source_selection" in diagnostic["blocked_reasons"]
     assert diagnostic["selected_count"] == int(observed)
     if not observed:
         assert "no_selected_claims" in diagnostic["blocked_reasons"]
