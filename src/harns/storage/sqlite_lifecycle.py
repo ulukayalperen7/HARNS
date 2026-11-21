@@ -75,7 +75,13 @@ class SQLiteLifecycleStore:
         return HarnessRun.from_dict(json.loads(row["record"]))
 
     def closed_run_ids(
-        self, policy_names: Collection[str], cutoff: datetime, limit: int, offset: int
+        self,
+        policy_names: Collection[str],
+        cutoff: datetime,
+        limit: int,
+        offset: int,
+        *,
+        since: datetime | None = None,
     ) -> tuple[UUID, ...]:
         names = tuple(policy_names)
         if not names:
@@ -83,13 +89,15 @@ class SQLiteLifecycleStore:
         # One ordered query keeps limit/offset exact across policies. Lifecycle
         # timestamps are serialized in UTC with ISO precision.
         placeholders = ", ".join("?" for _ in names)
+        lower = "" if since is None else "AND closed_at >= ? "
+        bounds = (cutoff.isoformat(),) if since is None else (cutoff.isoformat(), since.isoformat())
         with connect(self.path) as connection:
             rows = connection.execute(
                 "SELECT run_id, json_extract(record, '$.last_event_at') AS closed_at "
                 "FROM harness_sessions WHERE json_extract(record, '$.state') = 'CLOSED' "
                 f"AND json_extract(record, '$.policy.name') IN ({placeholders}) "
-                "AND closed_at <= ? ORDER BY closed_at DESC, run_id DESC LIMIT ? OFFSET ?",
-                (*names, cutoff.isoformat(), limit, offset),
+                f"AND closed_at <= ? {lower}ORDER BY closed_at DESC, run_id DESC LIMIT ? OFFSET ?",
+                (*names, *bounds, limit, offset),
             ).fetchall()
         return tuple(UUID(row["run_id"]) for row in rows)
 

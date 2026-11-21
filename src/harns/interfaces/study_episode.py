@@ -2,7 +2,7 @@
 
 import sqlite3
 from argparse import Namespace
-from datetime import datetime
+from datetime import UTC, datetime
 from json import dumps
 from typing import Any
 from uuid import UUID
@@ -48,18 +48,34 @@ def run_episode(arguments: Namespace) -> int:
             interpretations,
             reviews,
             inspect,
+            memory=getattr(arguments, "memory", None),
         )
 
     try:
         if arguments.command == "list-study-episodes":
+            since = arguments.closed_since
+            if since is not None:
+                if (
+                    since.utcoffset() is None
+                    or arguments.as_of.utcoffset() is None
+                    or since > arguments.as_of
+                ):
+                    raise ValueError("select an aware closure interval in time order")
+                since = since.astimezone(UTC)
+            policies = tuple(EVIDENCE_POLICIES)
+            if arguments.policy is not None:
+                if arguments.policy not in policies:
+                    raise ValueError("select a registered study policy")
+                policies = (arguments.policy,)
             result = list_study_episodes(
                 arguments.as_of,
                 lambda cutoff, limit, offset: lifecycle.closed_run_ids(
-                    tuple(EVIDENCE_POLICIES), cutoff, limit, offset
+                    policies, cutoff, limit, offset, since=since
                 ),
                 replay,
                 limit=arguments.limit,
                 offset=arguments.offset,
+                symbol=arguments.symbol,
             )
         else:
             result = replay(arguments.run_id, arguments.as_of)

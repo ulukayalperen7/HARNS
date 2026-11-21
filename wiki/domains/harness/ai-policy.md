@@ -887,7 +887,16 @@ first, breaking timestamp ties by run identity. It verifies each candidate befor
 returning its run ID, closing time, closure receipt, measured assessment and pinned
 disposition. Unavailable candidates
 are counted separately without returning their identifiers. Use `next_offset`
-with the same cutoff and limit for the next candidate page.
+with the same filters, cutoff and limit for the next candidate page.
+
+To find studies on a particular instrument, pass its ticker (for example,
+`--symbol EREGL` or `--symbol EREGL.IS`). The search matches any price
+snapshot in the verified study configuration, including peers and benchmarks.
+The optional `--closed-since` and required `--as-of` timestamps form an inclusive
+closure interval. Both require a UTC offset. `--policy` accepts the retained
+lifecycle name such as `fx_stock_analysis`. A symbol search scans up to 50
+candidates per call. An empty page can have a continuation when more candidates
+remain. Changing filter inputs starts a new search at offset zero.
 
 `replay-study-episode` is a read-only local CLI view of one authenticated, closed
 study with a registered evidence policy. Supply an aware cutoff explicitly:
@@ -918,9 +927,30 @@ The installed deterministic verifier must support the pinned policy and schema;
 this command does not retain or execute historical code environments. The pinned
 model profile can be replayed without the current model installation.
 
-This is local recorded-possession episode inspection, not certification of
-public-information availability or historical signal eligibility. Descriptive
-results remain `point_in_time_eligible=false`; review does not replace their
-measured assessment. Partial temporal retrieval, procedural policy execution,
-study policies without a registered evidence policy and outcome-linked episodes
-remain outside this slice.
+#### Recall measurements, decisions and methods
+
+The optional `--memory` argument to `replay-study-episode` selects a view of
+the same verified closure. Each view identifies the run, cutoff, closure
+receipt, measurement date or instant, measured assessment, evidence binding and
+pinned instrument/snapshot identities.
+
+| View | Retained content |
+|---|---|
+| `temporal` | Observations with their original measurement periods, units, support or contradiction, source references, assumptions and caveats |
+| `episodic` | Submitted request, financial run/report reference, verified interpretation, result digest and exact human disposition at closure |
+| `procedural` | Versioned workflow and rules, actual transition sequence including skipped stages, actors by role, study parameters, evidence selection rationale, interpretation instructions, settings and model identity |
+
+For example, list eligible EREGL studies at a given cutoff and then recall the
+method of a returned run:
+
+```sh
+uv run --locked harns --database /path/to/harns.sqlite list-study-episodes \
+  --symbol EREGL --policy fx_stock_analysis --as-of 2026-11-21T00:00:00+03:00
+uv run --locked harns --database /path/to/harns.sqlite replay-study-episode \
+  --run-id LIFECYCLE_UUID --as-of 2026-11-21T00:00:00+03:00 --memory procedural
+```
+
+Closure establishes local possession. Descriptive results retain
+`point_in_time_eligible=false`. Measurement time and closure time have distinct
+meanings. Partial pre-closure knowledge, subsequent outcomes, and execution of
+historical code environments are outside this recorded-possession contract.

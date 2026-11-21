@@ -260,6 +260,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     episode.add_argument("--run-id", type=UUID, required=True)
     episode.add_argument("--as-of", type=datetime.fromisoformat, required=True)
+    episode.add_argument("--memory", choices=("temporal", "episodic", "procedural"))
     _workspace_artifacts(episode)
     episode_list = commands.add_parser(
         "list-study-episodes", help="List verified closed study episodes visible at a cutoff"
@@ -267,6 +268,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     episode_list.add_argument("--as-of", type=datetime.fromisoformat, required=True)
     episode_list.add_argument("--limit", type=int, default=10)
     episode_list.add_argument("--offset", type=int, default=0)
+    episode_list.add_argument("--closed-since", type=datetime.fromisoformat)
+    episode_list.add_argument("--symbol")
+    episode_list.add_argument("--policy", help="Registered lifecycle policy name")
     _workspace_artifacts(episode_list)
 
     inspect_fx = commands.add_parser(

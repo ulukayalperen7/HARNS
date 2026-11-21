@@ -12,7 +12,7 @@ import pytest
 from harns.application.fx_stock_analysis import inspect_fx_stock_analysis, start_fx_stock_analysis
 from harns.application.fx_stock_requests import FxStockRequest
 from harns.application.local_runtime import interpretation_model_profile
-from harns.application.study_episode import replay_study_episode
+from harns.application.study_episode import list_study_episodes, replay_study_episode
 from harns.application.study_evidence import StudyEvidence
 from harns.application.study_interpretation import StudyInterpretation
 from harns.application.study_review import ReviewRequest, StudyReview
@@ -353,3 +353,143 @@ def test_cli_episode_list_merges_policies_with_exact_pagination(
     assert (ids(pair), pair["next_offset"]) == (expected[1:], None)
     assert ids(page(weekday_at, 20, 0)) == expected[1:]
     assert ids(page(weekday_at - timedelta(microseconds=1), 20, 0)) == expected[2:]
+
+
+def test_research_memory_preserves_recorded_facts_case_and_method(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, run_id, lifecycle, _, review, closed = _closed(
+        tmp_path / "artifacts", tmp_path / "harns.sqlite"
+    )
+    args = ("replay-study-episode", "--run-id", str(run_id), "--as-of")
+    at = closed.last_event_at
+    _, original = _episode_cli(capsys, tmp_path, *args, at.isoformat())
+    recalled = {}
+    for kind in ("temporal", "episodic", "procedural"):
+        code, view = _episode_cli(capsys, tmp_path, *args, at.isoformat(), "--memory", kind)
+        assert code == 0 and view["state"] == "verified" and view["memory"] == kind
+        assert view["closure"] == original["closure"]
+        assert view["point_in_time_eligible"] is False
+        assert view["measurement_as_of"] == original["evidence"]["bundle"]["as_of"]
+        assert [row["snapshot_id"] for row in view["sources"]] == original["study"]["source_run"][
+            "snapshot_ids"
+        ]
+        assert [row["symbol"] for row in view["sources"]] == ["SYNTH.IS"]
+        recalled[kind] = view
+        code, early = _episode_cli(
+            capsys, tmp_path, *args, (at - timedelta(microseconds=1)).isoformat(), "--memory", kind
+        )
+        assert code == 1 and early["reason"] == "episode_not_visible" and "sources" not in early
+
+    assert recalled["temporal"]["observations"] == original["evidence"]["bundle"]["evidence"]
+    assert recalled["temporal"]["caveats"] == original["evidence"]["bundle"]["caveats"]
+    assert recalled["episodic"]["closing_review"] == review
+    assert recalled["episodic"]["financial_run"] == original["study"]["source_run"]
+    procedure = recalled["procedural"]
+    assert procedure["workflow"] == original["study"]["run"]["policy"]
+    assert procedure["interpretation_request"] == original["interpretation"]["request"]
+    pinned = loads(
+        (tmp_path / "artifacts" / procedure["interpretation_request"]["key"]).read_bytes()
+    )
+    assert procedure["interpretation_instructions"] == pinned["messages"][0]["content"]
+    assert procedure["inference_settings"] == pinned["settings"]
+    assert [row["stage"] for row in procedure["transitions"]] == [
+        event.command.target for event in lifecycle.history(run_id)[1]
+    ]
+
+    ref = original["evidence"]["binding"]["evidence"]
+    (tmp_path / "artifacts" / ref["key"]).unlink()
+    code, invalid = _episode_cli(capsys, tmp_path, *args, at.isoformat(), "--memory", "procedural")
+    assert code == 1 and invalid["reason"] == "retained_episode_unavailable_or_invalid"
+    assert "transitions" not in invalid
+
+
+def test_memory_search_combines_inclusive_local_time_symbol_and_policy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    database = tmp_path / "harns.sqlite"
+    _, first, _, _, _, older = _closed(tmp_path / "artifacts", database)
+    _, middle, _ = _closed_weekday(tmp_path, monkeypatch)
+    _, last, _, _, _, newest = _closed(tmp_path / "artifacts", database)
+    local = timezone(timedelta(hours=3))
+    at = newest.last_event_at.astimezone(local)
+
+    def search(*options: str) -> dict[str, Any]:
+        code, view = _episode_cli(
+            capsys, tmp_path, "list-study-episodes", "--as-of", at.isoformat(), *options
+        )
+        assert code == 0
+        return view
+
+    options = ("--symbol", "synth", "--policy", "fx_stock_analysis", "--limit", "1")
+    page = search(*options, "--closed-since", older.last_event_at.astimezone(local).isoformat())
+    assert [r["run_id"] for r in page["episodes"]] == [str(last)]
+    assert [
+        r["run_id"] for r in search(*options, "--offset", str(page["next_offset"]))["episodes"]
+    ] == [str(first)]
+    assert [
+        r["run_id"]
+        for r in search(
+            "--symbol",
+            "SYNTH.IS",
+            "--policy",
+            "fx_stock_analysis",
+            "--closed-since",
+            middle.isoformat(),
+        )["episodes"]
+    ] == [str(last)]
+    assert search("--closed-since", at.isoformat())["episodes"][0]["run_id"] == str(last)
+    assert search("--symbol", "OTHER")["episodes"] == []
+    for extra in (
+        ("--policy", "unsupported"),
+        ("--symbol", "."),
+        ("--closed-since", "2020-01-01"),
+        ("--closed-since", (at + timedelta(microseconds=1)).isoformat()),
+    ):
+        code, invalid = _episode_cli(
+            capsys, tmp_path, "list-study-episodes", "--as-of", at.isoformat(), *extra
+        )
+        assert code == 1 and "episodes" not in invalid
+
+
+def test_sparse_symbol_search_continues_at_first_unscanned_candidate() -> None:
+    ids = tuple(uuid4() for _ in range(53))
+    cutoff = datetime.now(UTC)
+
+    def candidates(at: datetime, count: int, offset: int) -> tuple[UUID, ...]:
+        assert at == cutoff
+        return ids[offset : offset + count]
+
+    def replay(identity: UUID, at: datetime) -> dict[str, Any]:
+        if identity == ids[51]:
+            return {
+                "state": "unsafe_to_answer",
+                "reason": "retained_episode_unavailable_or_invalid",
+            }
+        return {
+            "state": "verified",
+            "sources": [{"symbol": "TARGET.IS" if identity in (ids[50], ids[52]) else "PEER.IS"}],
+            "run_id": str(identity),
+            "study": {"run": {"assessment": "INCONCLUSIVE"}},
+            "closure": {"at": at.isoformat(), "receipt": {}},
+            "closing_review": {"disposition": "REJECT"},
+        }
+
+    def page(offset: int) -> dict[str, Any]:
+        return list_study_episodes(
+            cutoff, candidates, replay, limit=1, offset=offset, symbol="target"
+        )
+
+    first = page(0)
+    assert (first["episodes"], first["next_offset"]) == ([], 50)
+    second = page(first["next_offset"])
+    assert ([row["run_id"] for row in second["episodes"]], second["next_offset"]) == (
+        [str(ids[50])],
+        51,
+    )
+    last = page(second["next_offset"])
+    assert (
+        [row["run_id"] for row in last["episodes"]],
+        last["unavailable_count"],
+        last["next_offset"],
+    ) == ([str(ids[52])], 1, None)
