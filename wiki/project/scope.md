@@ -1,6 +1,6 @@
 # HARNS — Vision and Scope
 
-**Status:** Reconciled planning baseline; implementation and external verification remain pending
+**Scope as of November 23, 2026.** [Implementation inventory](implementation-status.md) · [Course acceptance](course/overview.md)
 
 Owns project goals, course/personal scope and non-goals. Implementation order belongs to [ROADMAP](roadmap.md), and terminology to [DOMAIN_MODEL](../architecture/domain-model.md#canonical-terminology).
 
@@ -8,7 +8,7 @@ Owns project goals, course/personal scope and non-goals. Implementation order be
 
 HARNS is a modular, evidence-driven financial research and decision-support system.
 
-Its first implementation is being developed for the CSE-481 Engineering Economics course using BIST 100 data. However, the core architecture is intentionally designed so that the system can later support additional asset classes such as U.S. equities, cryptocurrencies, foreign exchange, gold, commodities, and ETFs without redesigning the research engine.
+The current desktop supports BIST equity research with index, issuer and macro evidence. The first course profile freezes 30 study instruments and their sector map. The platform objective is to reuse financial identities, calculations and evidence contracts for additional markets as suitable providers, units, calendars and historical data become available.
 
 HARNS is intended to become a long-lived personal financial research system rather than a one-semester disposable prototype. It is being developed collaboratively by two contributors, with a shared research core rather than separate implementations.
 
@@ -81,7 +81,7 @@ The course version uses the instructor's frozen 30-stock study cohort and simpli
 - human review,
 - and explainable research outputs.
 
-The user reports that an instructor announcement dated **2026-10-27** requires a group-developed LLM, permits fine-tuning an open-source model and includes testing the resulting model. HARNS treats a demonstrably group-developed, fine-tuned and evaluated model as **required course scope**, not an optional future enhancement. The original announcement is not available in the reviewed local references; exact testing procedures and any AI-assisted development restrictions remain unverified. See [course-source alignment](#course-reference-alignment) and [C19](open-questions.md#course-mvp).
+The instructor’s later requirements, as communicated by the team, require a fine-tuned open-weight model, disconnected local inference, base/tuned comparison and live unseen tool selection. The original notices are separate from the project PDF. Record group submission and AI-assistance questions for instructor confirmation. [Acceptance criteria](course/overview.md) · [Open questions](open-questions.md#course-mvp)
 
 The four mandatory research scenarios are:
 
@@ -246,7 +246,7 @@ This topic is tracked in [post-MVP open questions](open-questions.md#post-mvp).
 
 ## 12. AI and Machine Learning
 
-A **group-developed financial LLM is required for the course milestone** based on the user-reported announcement under [course-source alignment](#course-reference-alignment). The current candidate direction is to adapt an open-weight instruction model through supervised fine-tuning (for example, LoRA/QLoRA), rather than train a foundation model from scratch. Qwen3-4B-Instruct is the primary candidate; BIST-Financial-Qwen-7B remains an alternative subject to trainability, licensing, data quality and independent tests in [MODEL_TRAINING_AND_EVALUATION](../domains/harness/model-training-and-evaluation.md#3-model-candidates-and-selection).
+The group produced a QLoRA adapter for Qwen3.5-4B. This course profile pins the base and adapter for evaluation. The platform can evolve its model interfaces independently. [Measured pilot](../domains/harness/model-training-and-evaluation.md#measured-pilot)
 
 The model's intended role is to understand financial questions and source material, select or request approved analyses, compare supporting and contradictory evidence, communicate uncertainty, and produce structured explanations. It is **not** a replacement for the Python calculation and historical-evaluation layers.
 

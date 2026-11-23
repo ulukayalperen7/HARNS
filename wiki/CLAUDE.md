@@ -9,9 +9,7 @@ Supply the project context needed by an agent beginning or resuming work.
 
 - Find the relevant [owning contract](README.md) and source. Use the repository map
   when you need to locate an entry point.
-- Inspect the current branch and working tree before writing. Use the local Mac
-  workflow and isolated SQLite workspaces. Check sibling worktrees before
-  integrating parallel work.
+- Inspect the branch and working tree before writing. Follow the feature-branch and owner-review workflow in AGENTS.md. Verify on the development platform and identify any target-platform checks still pending.
 - Python owns financial calculations and evidence admission. Keep retained
   artifacts immutable and preserve the distinction between descriptive measurements,
   strict eligibility and verified model claims.
@@ -34,4 +32,4 @@ Supply the project context needed by an agent beginning or resuming work.
 
 ## Last updated
 
-2026-11-20
+2026-11-23

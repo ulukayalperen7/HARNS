@@ -1,6 +1,16 @@
 # HARNS — Architecture
 
-The Python core, React UI and native host share a local SQLite and artifact workspace.
+The Python core, React UI and native host share a device-local SQLite database and an immutable artifact directory. Three boundaries guide changes within the monolith.
+
+| Boundary | Responsibility and current implementation |
+| --- | --- |
+| Platform core | Instrument identities and dated provider aliases, versioned universe selections, source validation, deterministic scenarios and backtests, immutable publication and explicit replay. The current research workflows use BIST calendars and equity conventions. |
+| AI and harness | HARNS authorizes tools and state transitions, verifies claims against committed evidence and records review. A model may request analysis on demand. Market refresh and financial arithmetic can run independently. MCP exposes approved operations to clients. |
+| Course integration | The frozen cohort, scenario parameters, evaluation prompts, strategy profiles and reports belong to the experiment. The [course strategy comparison](../../src/harns/application/course_strategy_comparison.py) currently binds TUPRS, dates and snapshots directly. Preserve that reproducible case when adding parameterized workflows. |
+
+ADR 0003 selected shared PostgreSQL and private artifact storage. PR #50 introduced standalone SQLite support. PR #59 and [ADR 0008](../decisions/ADR-0008-local-first-monorepo.md) superseded 0003 and the intermediate desktop ADR 0007. SQLite supports offline use without a database service. Concurrent writers serialize on one host, and sharing results requires an explicit export or a consistent database-and-artifact backup. Cross-device collaboration, shared authorization and multi-user operations remain open product requirements.
+
+Keep snapshot publication and retrieval, artifact access and lifecycle transitions behind database-independent application contracts. `SnapshotRepository`, `ArtifactStore` and `LifecycleRepository` provide existing boundaries. The course strategy comparison imports concrete SQLite and local artifact stores, so replacing storage there still requires application changes. [Snapshot contracts](../../src/harns/application/snapshots.py) · [Lifecycle contract](../../src/harns/application/lifecycle.py) · [Workspace guarantees](../domains/market-data/sqlite-workspace.md)
 For implementation coverage and remaining research gates, see [course status](../project/implementation-status.md).
 
 Owns module boundaries and dependency direction. [DOMAIN_MODEL](domain-model.md#canonical-terminology) owns terminology; [DEVELOPMENT](../cross-cutting/development/local-development.md#documentation-ownership) identifies all document owners.
@@ -318,7 +328,7 @@ It owns:
 
 The harness should not contain financial formulas.
 
-Financial formulas belong in deterministic analytics. The course-developed fine-tuned model is a bounded reasoning dependency of the harness, never the owner of dataset publication, gate results or financial arithmetic. Remote inference failure produces an explicit recorded failure or unavailable explanation, not silent substitution with another model during an evaluated run.
+Financial formulas belong in deterministic analytics. The harness owns dataset publication and gate decisions. If the selected local model fails, record the failed or unavailable interpretation with its model identity.
 
 ---
 
@@ -433,7 +443,7 @@ The exact future design for personal execution tracking, broker synchronization,
 
 The **group-developed LLM** is in course scope based on the user-reported announcement; [course-source alignment](../project/scope.md#course-reference-alignment) records the verification limits. HARNS's planned compliance path is supervised fine-tuning (SFT) with LoRA/QLoRA of an open-weight instruct model on checked financial tasks. Qwen3-4B-Instruct is the current primary *candidate*; BIST-Financial-Qwen-7B continued fine-tuning is an *alternative* pending model/weights/data/license and compute validation. These are not claims of an already trained model.
 
-Model training and evaluation run outside the financial research core. Published base-model revision, dataset/split manifests, training configuration, adapter/checkpoint ID and held-out results identify a reproducible model version. HARNS invokes the selected **base or team fine-tuned model** through a single LLM provider contract, with authenticated remote inference as the collaborative default and optional local fallback. Provider selection must not bypass tools, evidence gates, or claim verification. Future GPT/Claude adapters are outside the course's own-model deliverable and should not be confused with it. [AI_AND_HARNESS](../domains/harness/ai-policy.md#22-course-llm-development-and-future-machine-learning) owns runtime control, while [MODEL_TRAINING_AND_EVALUATION](../domains/harness/model-training-and-evaluation.md) owns the proposed training protocol.
+Model training runs separately from research. The course runtime uses a pinned local base or group adapter with network access disabled for the demonstration. HARNS owns permission checks, evidence admission and verification regardless of model choice. Remote or cloud inference is a possible post-course integration. [Harness policy](../domains/harness/ai-policy.md) · [Training and evaluation](../domains/harness/model-training-and-evaluation.md)
 
 A **separate numerical/predictive machine learning model** is optional and should be integrated as another bounded analytical component.
 

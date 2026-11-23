@@ -1,6 +1,6 @@
 # HARNS development
 
-Develop and verify HARNS locally on macOS. The checkout contains the Python core,
+Develop on macOS or Windows. The core commands below apply to both. The native examples use a Mac shell. See the [Windows guide](../../domains/desktop/windows-acceptance.md) for PowerShell setup and outstanding offline acceptance. The checkout contains the Python core,
 React UI and native launcher. Use [the workspace map](../../architecture/file-structure.md)
 to locate the entry points.
 
@@ -82,8 +82,7 @@ an observation. Historical eligibility requires its own evidence.
 
 ## Git and collaboration
 
-- Work on local `main` with cohesive commits and verify on Mac. Use an isolated branch or
-  worktree when requested. Merge, push or open a pull request only with current authorization.
+- Use a feature branch from verified current `main`, make cohesive commits and open an authorized PR. The repository owner reviews and controls merges. Verify locally and distinguish host-specific acceptance from core checks.
 - Keep immutable source/report artifacts beside the SQLite workspace. Share permitted
   results through an explicit export or a consistent database-and-artifact backup.
 - Keep `local_reference/`, generated artifacts, personal data, credentials and model
