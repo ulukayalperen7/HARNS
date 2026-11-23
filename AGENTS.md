@@ -2,7 +2,7 @@
 
 ## Language
 
-Use the user's preferred language for conversation. Keep code, comments, documentation and commit messages in English.
+Use English for conversation and project work unless the user explicitly requests another language.
 
 ## Project Context
 
@@ -21,7 +21,7 @@ Treat accepted ADRs and current documentation as the source of truth. Do not inv
 - Apply SOLID, separation of concerns, and design patterns pragmatically. Avoid overengineering.
 - Keep financial calculations deterministic, testable, and independent of LLM reasoning.
 - Use provider adapters with explicit validation, provenance, and controlled fallback.
-- Never hardcode company-specific financial logic. Support configurable, versioned instrument universes.
+- Keep course cohorts, frozen cases and model settings in explicit profiles. General calculations accept instrument identities, versioned selections and research parameters.
 - Preserve historical research results, decisions, evidence, and data snapshots.
 - Keep current market state separate from immutable historical research records.
 - Invoke LLMs when reasoning or interpretation is requested, not on every data refresh.
@@ -33,10 +33,10 @@ Treat accepted ADRs and current documentation as the source of truth. Do not inv
 - Work incrementally within the explicitly requested scope.
 - Inspect existing code and relevant documentation before editing.
 - Prefer small, cohesive, testable changes.
-- Continue on local `main` unless the user requests an isolated branch or worktree.
+- Start implementation from current clean `main` on a feature branch. Submit a focused PR for owner review. Direct commits or pushes to `main` require explicit owner authorization.
 - Make meaningful commits at logical checkpoints.
-- Verify locally on macOS using the [development guide](wiki/cross-cutting/development/local-development.md). Use isolated SQLite workspaces and report the checks actually executed.
-- Do not merge, push, or make destructive Git changes unless authorized by the current task.
+- Develop on macOS or Windows. Follow the [development guide](wiki/cross-cutting/development/local-development.md), use isolated workspaces and report the platform, checks and limits actually verified.
+- Push only when authorized. The repository owner controls merges. Obtain agreement before changing architectural boundaries and preserve accepted ADR history.
 - Do not overwrite unrelated changes or another contributor's work.
 - Explain important design choices and report unresolved issues.
 
@@ -46,7 +46,7 @@ Treat accepted ADRs and current documentation as the source of truth. Do not inv
 - Never commit secrets, credentials, private datasets, model weights, or generated artifacts.
 - Do not modify unrelated documentation or reopen accepted decisions without a concrete reason.
 - Follow `wiki/project/roadmap.md` for project priorities, without treating milestones as rigid implementation dates.
-- Use `wiki/project/product-checklist.md` for the current product work and `wiki/project/implementation-status.md` for course acceptance gaps.
+- Use the [product checklist](wiki/project/product-checklist.md) for work, the [implementation inventory](wiki/project/implementation-status.md) for capabilities and the [course acceptance matrix](wiki/project/course/overview.md) for exam readiness.
 - Update the owning contract when behavior changes. Deliver session handoffs in the conversation.
 - Respect the separation between core financial development and independent LLM training.
 

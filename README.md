@@ -4,7 +4,7 @@
 
 <h1 align="center">HARNS</h1>
 
-<p align="center">A local research desktop for Borsa İstanbul equities.</p>
+<p align="center">Harnessed Analysis, Research &amp; Navigation System</p>
 
 <p align="center">
   <a href="https://github.com/ulukayalperen7/HARNS/releases/latest">Download for Mac</a> ·
@@ -12,7 +12,9 @@
   <a href="wiki/README.md">Project wiki</a>
 </p>
 
-HARNS was built for CSE-481 Engineering Economics to investigate historical questions about a cohort of 30 BIST stocks. Choose a question, a set of instruments and a cutoff date. Each study produces a report you can trace back to the prices, filings or exchange rates used in its calculations.
+HARNS is an extensible financial research and AI system. Its Python core turns dated market observations into reproducible studies, backtests and evidence for human review. The current desktop researches Borsa İstanbul equities. Its first application, CSE-481 Engineering Economics, uses a frozen cohort of 30 stocks. Each study records the instruments, cutoff, sources and limitations behind its results.
+
+USD/TRY is available as macroeconomic context. US equity, crypto, gold, ETF and tradable FX market integrations remain future work. Financial calculations run independently of the model. The course demonstration additionally requires the group’s fine-tuned local model to select tools and explain their evidence on unseen questions. [Course acceptance](wiki/project/course/overview.md)
 
 ## A question you can answer with HARNS
 

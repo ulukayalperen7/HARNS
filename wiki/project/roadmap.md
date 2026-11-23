@@ -23,12 +23,12 @@ Resolve Scenario 4 publication-history and course-policy questions alongside eva
 
 1. Define bounded tasks: financial text/disclosure understanding, interpretation of supplied structured evidence, and handling missing/contradictory claims. Do not train the model to memorize live prices or substitute for Python calculations.
 2. Inspect candidate datasets (for example, FinGPT, FinQA and Turkish KAP examples) for task fit, provenance, rights, annotation quality and duplicates. Create source-document-aware, where relevant time-aware, train/validation/held-out test splits **before** tuning.
-3. Run an unchanged base-model baseline on a frozen evaluation set. Qwen3-4B-Instruct is the primary model candidate; continued tuning of BIST-Financial-Qwen-7B is an alternative only if weights, permissions, compute and baseline results justify it.
-4. Fine-tune using a documented SFT + LoRA/QLoRA workflow if feasible on available GPU resources; record source model revision, training code/configuration, split manifests, adapter/checkpoint and failures. Do not assume free, persistent GPU access.
+3. Run an unchanged base on a frozen evaluation set. The recorded pilot used Qwen3.5-4B.
+4. Preserve the QLoRA pilot’s source revision, training code, split manifests, checkpoint and failure cases.
 5. Compare base and fine-tuned outputs on the **same held-out tasks**, including factual support, numerical claim discipline, structured-output validity and uncertainty handling. Report regressions as well as improvements.
-6. Expose the chosen version through the `LLMProvider` boundary for course integration. Use local MLX-LM training and fully local offline final inference; do not commit model weights or secrets to Git.
+6. Select the pinned adapter for the submitted offline runtime. Evaluate its choice of real tools and arguments on unseen questions.
 
-**Completion evidence:** a runnable model/adapter with reproducible training metadata, a frozen evaluation set, baseline-versus-tuned results and an endpoint or local serving procedure. [MODEL_TRAINING_AND_EVALUATION](../domains/harness/model-training-and-evaluation.md) owns the proposed training protocol; [AI_AND_HARNESS](../domains/harness/ai-policy.md#22-course-llm-development-and-future-machine-learning) owns runtime control.
+**Completion evidence:** a pinned adapter and dataset, matched base/tuned outputs and an end-to-end disconnected demonstration. [Training record](../domains/harness/model-training-and-evaluation.md) · [Remaining course gates](course/overview.md)
 
 ## First Vertical Slice
 
@@ -53,7 +53,7 @@ Scheduled BIST sessions and half-days for the covered period use pinned referenc
 
 ## Course MVP Expansion
 
-Only start each dependent part after its input contracts and prerequisites are verified. **M-LLM follows the deterministic core** using local MLX-LM training; final inference must work offline.
+Each milestone depends on verified inputs. The Kaggle training pilot and macOS inference probes have recorded results. The final presentation still requires a disconnected run on the selected computer.
 
 | Milestone | Prerequisites and implementation scope | Completion evidence |
 |---|---|---|

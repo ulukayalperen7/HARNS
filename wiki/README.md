@@ -1,6 +1,6 @@
 # HARNS wiki
 
-HARNS is a local financial research workspace for the CSE-481 BIST study cohort.
+HARNS is a financial research and AI platform. The current desktop applies its research core to BIST equities. The CSE-481 profile supplies the study cohort, experiment settings and evaluation cases. [Product scope](project/scope.md) · [Course acceptance matrix](project/course/overview.md)
 The wiki owns the project context, technical contracts and decisions. Code and tests
 verify implemented behavior.
 
@@ -10,7 +10,7 @@ verify implemented behavior.
 2. [Product checklist](project/product-checklist.md) for work and acceptance criteria.
 3. [Context map](architecture/context-map.md) and [repository layout](architecture/file-structure.md)
    to find the owning domain and its source.
-4. [Local development](cross-cutting/development/local-development.md) for Mac setup and checks.
+4. [Local development](cross-cutting/development/local-development.md) for core checks and platform-specific setup.
 
 ## Bounded contexts
 
@@ -41,4 +41,4 @@ verify implemented behavior.
 
 ## Last updated
 
-2026-11-20
+2026-11-23
