@@ -190,7 +190,7 @@ The [conversation-order checkpoint](https://huggingface.co/efekurucay/HARNS-Qwen
 
 ## 1. Purpose and Course Requirement
 
-Based on the user-reported **October 27, 2026** announcement, a group-developed, fine-tuned LLM is required course scope; [course-source alignment](../../project/scope.md#course-reference-alignment) records that the original announcement remains unavailable for verification. HARNS proposes to adapt an existing open-weight instruction model through **supervised fine-tuning (SFT)** with **LoRA/QLoRA**, then demonstrate its specific contribution with reproducible training artifacts and held-out tests.
+The integrated brief and later requirements communicated by the team govern course acceptance. Sections below include the original experiment design. The measured pilot above records the actual model, configuration and scores. The live assessment requires the tuned model to select real MCP tools and arguments on unseen questions while disconnected. [Acceptance matrix](../../project/course/overview.md)
 
 This is **model adaptation**, not foundation-model pretraining from scratch. The final report must identify the original model, all modifications made by the group, data used, training setup and measured results. The instructor's exact testing rubric and any restrictions on cloud-based AI development assistance remain subject to confirmation; neither code-generation assistance nor a particular hosting service is assumed to be authorized.
 
@@ -213,6 +213,8 @@ Financial sentiment classification and financial question-answering can serve as
 Python calculations, point-in-time filtering, scenario evaluation, risk gates and factual claim verification remain deterministic HARNS responsibilities.
 
 ## 3. Model Candidates and Selection
+
+The following candidates were considered during planning. The executed pilot pins Qwen3.5-4B in the [training record](#measured-pilot).
 
 | Candidate | Role | Decision status |
 |---|---|---|
@@ -335,7 +337,7 @@ Sequence:
 7. Evaluate validation behavior and select a documented checkpoint. Once selected, run the frozen held-out comparison without further tuning to that test.
 8. Store the adapter/checkpoint and its manifest privately. Publish the exact model version to HARNS through the model adapter; capture a working inference/demo procedure.
 
-**No training hyperparameters or GPU service are approved yet.** Google Colab or a similar environment may be assessed for a pilot, but free GPU availability, quotas, session length and suitability are not guaranteed. A persistent hosted GPU endpoint is not assumed to be free or necessary for the course demo.
+The [measured pilot](#measured-pilot) records the selected training configuration and the Kaggle T4 run. Continuing GPU availability is unverified.
 
 If the 4B model cannot be trained with available resources, record the failure and test a smaller compliant model or a documented reduced-length configuration. Do not claim that a quantized inference-only file is automatically a trainable QLoRA checkpoint.
 
@@ -387,7 +389,7 @@ A model improvement does not prove a profitable trading strategy; adding tools d
 
 ## 12. Runtime Integration and Shared Access
 
-Training is **offline and separate from the HARNS application**. The runtime calls a selected model through the existing [`LLMProvider` boundary](ai-policy.md#23-llm-provider-abstraction). An authenticated remote endpoint is the preferred direction for shared access by both contributors, **not a required microservice architecture or proof of deployment**.
+Training runs separately from the application. The course runtime selects the pinned local model through the [harness boundary](ai-policy.md#23-llm-provider-abstraction). The full submitted workflow must run with external networking disabled.
 
 At minimum, a serving integration should:
 
@@ -397,7 +399,7 @@ At minimum, a serving integration should:
 - log the endpoint/version used and preserve the relevant request/response artifacts subject to data rights;
 - surface model unavailability clearly; never silently substitute another model within an evaluated run;
 - verify factual/numerical claims and enforce all harness gates **after** generation;
-- provide a documented local/on-demand serving fallback if an always-on remote GPU is impractical.
+- verify offline startup and inference on the actual presentation computer.
 
 The fine-tuned model does **not** acquire live prices, search documents, perform backtests or fetch YouTube transcripts by itself. Those are separate approved data/retrieval/tools workflows. **Retrieval-augmented generation (RAG)** supplies relevant, permitted, timestamped source excerpts at inference; **fine-tuning** teaches response behavior and format. Neither permits bypassing the source/evidence policy.
 
@@ -437,9 +439,9 @@ Do **not** block the entire research-core implementation on these model choices;
 | Approved sources, licenses, annotation tasks and split design | [C17](../../project/open-questions.md#course-mvp) |
 | GPU availability, LoRA/QLoRA run configuration and checkpoint storage | [C18](../../project/open-questions.md#course-mvp) |
 | Held-out rubric, instructor testing and cloud-development restrictions | [C19](../../project/open-questions.md#course-mvp) |
-| Authenticated shared inference/deployment or local fallback | [C20](../../project/open-questions.md#course-mvp) |
+| Offline inference on presentation hardware | [C20](../../project/open-questions.md#course-mvp) |
 
-**First concrete action:** build a small, fully reviewed HARNS-specific evaluation set and run the unchanged primary candidate before training. This prevents choosing a model/dataset mix solely because it is large or popular.
+For the next live evaluation, freeze fresh questions and record the model’s original MCP choice, arguments, evidence and final state before inspecting results.
 
 ## 16. Technical References
 

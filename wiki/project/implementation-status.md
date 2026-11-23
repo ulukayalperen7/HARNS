@@ -1,5 +1,7 @@
 # Course implementation status
 
+For the November 30 requirements, evidence and open gates, see the [course acceptance matrix](course/overview.md). This page inventories implemented capabilities.
+
 The course scope covers deterministic workflows, a Kaggle QLoRA pilot and offline local inference. The native desktop uses React/TypeScript with a Python webview shell.
 Application and domain modules stay independent of presentation.
 

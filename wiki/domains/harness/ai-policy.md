@@ -694,11 +694,11 @@ This reduces uncontrolled overfitting.
 
 The group-developed LLM is in course scope based on the user-reported announcement; [course-source alignment](../../project/scope.md#course-reference-alignment) records the verification limits. Continuing training of an open-weight model is the proposed compliance path; the exact base model and training run remain provisional until feasibility and evaluation are checked. Using an unmodified cloud LLM alone is not the course-model deliverable.
 
-The current primary candidate is a Qwen3-4B-Instruct model trained further on a supervised financial task using SFT (supervised fine-tuning) and LoRA/QLoRA. BIST-Financial-Qwen-7B remains an alternative pending checks of its training-ready weights, data provenance and evaluation performance. These are candidates, not completed or approved training outcomes.
+The course pilot adapted Qwen3.5-4B with QLoRA. The [training record](model-training-and-evaluation.md#measured-pilot) identifies the base, adapter and measured outcomes.
 
 The initial learned task is **evidence-grounded financial interpretation**: extracting relevant information from financial text, interpreting approved structured research evidence, identifying conflicts and limitations, and producing schema-conforming explanations. The LLM does not learn live prices as a source of truth, replace deterministic calculations or directly execute trading decisions.
 
-Training and inference are separate operations. The trained model may be served by an authenticated remote inference endpoint so both contributors can use the same version; local inference remains a possible fallback. No model weights or large datasets should be committed to the Git repository.
+Training runs separately from inference. Provision the pinned weights, runtime and evidence on the presentation machine before the disconnected exam. The submitted model must choose its MCP tool and arguments, receive the authorized result and explain it. Preserve the original proposal and any rejection.
 
 A future numerical/predictive ML model is a different concern. Such a model may supply a [Model Signal](../../architecture/domain-model.md#42-model-signal) behind a bounded analytical interface, with its claims subject to historical evaluation, gates and human review. Numerical prediction ML remains optional and is **not** the required course LLM. The future signal-model problem, framework and schema remain [post-MVP decisions](../../project/open-questions.md#post-mvp).
 
@@ -724,7 +724,7 @@ OpenWeightModelAdapter  # base model, for a controlled baseline
 FineTunedModelAdapter   # team-developed model, primary course path
 ```
 
-Both may use the same authenticated remote inference gateway with different pinned model/adapter versions. Serving the model remotely changes deployment, not the calculation, evidence or harness contracts. A failed or unreachable model endpoint must be reported, not silently replaced by a different model in an evaluated run.
+Evaluate the local base and tuned profiles with explicit model identities and equivalent inputs. Record failure when the selected model is unavailable. A future remote integration requires a separate deployment decision.
 
 Later adapters can include OpenAI, Anthropic or other providers. They are outside the course's own-model deliverable and must be explicitly distinguished from it. The UI may allow an authorized user to select a configured model, but normal analysis still runs through the same approved tools, gates and verification. Adapter-specific prompt or output differences require tests; interchangeability is an interface goal, not a guarantee of identical answers.
 
