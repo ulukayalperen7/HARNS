@@ -258,6 +258,32 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(trace["executed"])
         self.assertNotIn("proposal", trace)
 
+    async def test_macro_refusal_survives_missing_or_denied_evidence(self):
+        self.scope["purpose"] = "macro_context_only"
+        self.model.generate = self.model_reply
+        trace = (await self.run_question("weekday"))["trace"]
+        self.assertEqual(trace["reason"], "scope_denied")
+        self.assertFalse(trace["executed"])
+        self.assertIsNone(trace["answer"])
+        self.assertIn("target prices", trace["refusal"])
+
+    async def test_preflight_checks_real_tools_and_enrollment_without_generation(self):
+        from experiments.acceptance.routing import bind_cases, preflight_cases
+
+        manifest = {"cases": [{"id": "combined", "question": "Compare weekday and reversal."}]}
+        self.scope["required_grants"] = [0, 1]
+        gold = {"scope": "combined", "steps": [{"grant": 0}, {"grant": 1}], "state": "INVESTIGATE"}
+        enrollment = {"scopes": {"combined": self.scope}, "expectations": {"combined": gold}}
+        cases = bind_cases(manifest, enrollment)
+        self.model.generate = lambda _: self.fail("Preflight must avoid generation")
+        async with Client(self.server) as client:
+            rows = await preflight_cases(cases, self.api, client)
+        self.assertEqual(rows[0]["candidate_tools"], ["start_technical", "start_weekday"])
+        self.assertGreater(rows[0]["first_prompt_bytes"], 0)
+        gold["steps"][1] = {"grant": 0}
+        with self.assertRaisesRegex(ValueError, "each required grant once"):
+            bind_cases(manifest, enrollment)
+
     def test_argument_and_protocol_rejections(self):
         attempt = uuid4()
         name = "start_weekday"

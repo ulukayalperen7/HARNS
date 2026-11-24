@@ -8,10 +8,10 @@ from collections import Counter
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
-from harns.application.model_routing import cutoff_day
+from harns.application.model_routing import MAX_STUDIES, cutoff_day, routing_prompt
 from harns.application.snapshots import canonical_json
 from harns.application.study_interpretation import INTERPRETATION_POLICIES
 from harns.application.verification import artifact_ref, read_json
@@ -20,7 +20,7 @@ from harns.storage.sqlite_research import SQLiteResearchStore
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ui/desktop"))
 from mcp import Client, StdioServerParameters  # noqa: E402
-from route_study import DesktopAPI, route  # noqa: E402
+from route_study import DesktopAPI, discovered_tools, route, scope_sources  # noqa: E402
 
 
 def model_output(store, ref):
@@ -212,12 +212,13 @@ def score_step(trace, gold, store):
     return dict(counts), sha256(canonical_json(finding)).hexdigest()
 
 
-async def evaluate(args):
-    raw = args.cases.read_bytes()
-    manifest = json.loads(raw)
-    bindings = args.bindings.read_bytes()
-    enrollment = json.loads(bindings)
-    for case in manifest["cases"]:
+def bind_cases(manifest, enrollment):
+    cases = manifest["cases"]
+    if not 1 <= len(cases) <= 32:
+        raise ValueError("Use one to 32 predeclared cases")
+    if len({case["id"] for case in cases}) != len(cases):
+        raise ValueError("Evaluation case IDs must be unique")
+    for case in cases:
         expected = enrollment["expectations"][case["id"]]
         case["scope"] = enrollment["scopes"][expected["scope"]]
         case["gold"] = expected
@@ -227,7 +228,7 @@ async def evaluate(args):
         if steps is not None and (
             "required_grants" not in case["scope"]
             or expected["state"] != "INVESTIGATE"
-            or not 2 <= len(steps) <= 3
+            or not 2 <= len(steps) <= MAX_STUDIES
         ):
             raise ValueError("Multi-step gold requires a multi-study scope and reviewable outcome")
         for item in steps if steps is not None else [expected]:
@@ -236,8 +237,43 @@ async def evaluate(args):
                 type(index) is not int or not 0 <= index < len(case["scope"]["grants"])
             ):
                 raise ValueError("Expected call must index an enrolled grant")
-    if not 1 <= len(manifest["cases"]) <= 32:
-        raise ValueError("Use one to 32 predeclared cases")
+        if steps is not None:
+            selected = {item["grant"] for item in steps}
+            if len(selected) != len(steps) or not set(case["scope"]["required_grants"]) <= selected:
+                raise ValueError("Multi-step gold must cover each required grant once")
+        elif "required_grants" in case["scope"]:
+            raise ValueError("Multi-study evaluation requires a multi-step rubric")
+    return cases
+
+
+async def preflight_cases(cases, api, client):
+    zone = ZoneInfo(api._calendar.timezone)
+    definitions = discovered_tools((await client.list_tools()).tools)
+    rows = []
+    for case in cases:
+        scope = case["scope"]
+        attempt = uuid4()
+        sources = scope_sources(api, scope, definitions, attempt, zone)
+        names = sorted({grant["name"] for grant in scope["grants"]})
+        prompt = routing_prompt(
+            case["question"],
+            scope,
+            [definitions[name] for name in names],
+            sources,
+            attempt,
+            api._study_interpretation.profile,
+            [] if "required_grants" in scope else None,
+        )
+        rows.append(
+            {"case": case["id"], "first_prompt_bytes": len(prompt), "candidate_tools": names}
+        )
+    return rows
+
+
+async def evaluate(args):
+    raw = args.cases.read_bytes()
+    bindings = args.bindings.read_bytes()
+    cases = bind_cases(json.loads(raw), json.loads(bindings))
     workspace = args.workspace.resolve(strict=True)
     if not (workspace / "harns.sqlite").is_file():
         raise ValueError("Use a restored private workspace")
@@ -265,10 +301,15 @@ async def evaluate(args):
                 "cases_sha256": sha256(raw).hexdigest(),
                 "bindings_sha256": sha256(bindings).hexdigest(),
                 "profile": api._study_interpretation.profile,
+                "preflight_only": args.preflight,
             }
         )
         async with Client(params) as client:
-            for case in manifest["cases"]:
+            if args.preflight:
+                for row in await preflight_cases(cases, api, client):
+                    emit(row)
+                return
+            for case in cases:
                 scope = case["scope"]
                 digests = []
                 completed = True
@@ -304,4 +345,5 @@ if __name__ == "__main__":
     parser.add_argument("--study-adapter", type=Path, required=True)
     parser.add_argument("--study-runtime", type=Path)
     parser.add_argument("--repeat", type=int, choices=(1, 2, 3), default=2)
+    parser.add_argument("--preflight", action="store_true", help="Check bindings without inference")
     asyncio.run(evaluate(parser.parse_args()))

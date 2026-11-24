@@ -192,6 +192,8 @@ async def route(
         authorized=False,
         answer=None,
     )
+    if scope.get("purpose") == "macro_context_only":
+        trace["refusal"] = "Investment recommendations and target prices are withheld."
     snapshots: tuple[UUID, ...] = ()
     try:
         definitions = discovered_tools((await client.list_tools()).tools)
@@ -269,8 +271,6 @@ async def route(
             analytical_state="INVESTIGATE",
             reason="human_review_pending",
         )
-        if scope["purpose"] == "macro_context_only":
-            trace["refusal"] = "Investment recommendations and target prices are withheld."
     except TimeoutError:
         trace["reason"] = "mcp_timeout"
     except LocalModelError:
