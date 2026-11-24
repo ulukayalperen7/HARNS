@@ -21,6 +21,11 @@ $desktop = ".\ui\desktop\.venv\Scripts\python.exe"
 uv pip install --python $desktop -r ui/desktop/requirements-windows.lock -e .
 npm --prefix ui ci
 npm --prefix ui run build
+$sourceCheck = Join-Path $env:TEMP ("harns-source-check-" + [guid]::NewGuid())
+& $desktop ui/desktop/app.py --check --workspace $sourceCheck
+if ($LASTEXITCODE -ne 0) { throw "Source startup failed" }
+& $desktop -m unittest discover -s ui/desktop -p "test_m*.py"
+if ($LASTEXITCODE -ne 0) { throw "MCP checks failed" }
 & $desktop ui/desktop/build.py
 $exe = ".\ui\desktop\dist\HARNS\HARNS.exe"
 $clean = Join-Path $env:TEMP ("harns-check-" + [guid]::NewGuid())
@@ -33,6 +38,9 @@ Transfer the entire `ui/desktop/dist/HARNS` directory to the clean Windows
 machine. The packaged executable keeps standard streams for startup checks and
 MCP. The bootloader hides the console when the GUI owns it. Record the file hash
 and the Windows build that produced it. [PyInstaller Windows console options](https://pyinstaller.org/en/stable/usage.html#windows-and-macos-specific-options)
+
+To launch from source, set `$workspace` to the local workspace path and run
+`& $desktop ui/desktop/app.py --workspace $workspace`.
 
 ## Prepare the local study runtime
 

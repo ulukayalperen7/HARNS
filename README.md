@@ -12,11 +12,13 @@
   <a href="wiki/README.md">Project wiki</a>
 </p>
 
-HARNS is an extensible financial research and AI system. Its Python core turns dated market observations into reproducible studies, backtests and evidence for human review. The current desktop researches Borsa İstanbul equities. Its first application, CSE-481 Engineering Economics, uses a frozen cohort of 30 stocks. Each study records the instruments, cutoff, sources and limitations behind its results.
+HARNS is an extensible financial research platform. Its Python core turns dated market observations into reproducible studies, backtests and evidence for human review. The current desktop researches Borsa İstanbul equities. Each study records its instruments, cutoff, sources and limitations.
 
-USD/TRY is available as macroeconomic context. US equity, crypto, gold, ETF and tradable FX market integrations remain future work. Financial calculations run independently of the model. The course demonstration additionally requires the group’s fine-tuned local model to select tools and explain their evidence on unseen questions. [Course acceptance](wiki/project/course/overview.md)
+USD/TRY is available as macroeconomic context. US equity, crypto, gold, ETF and tradable FX market integrations remain future work. Financial calculations run independently of the optional local model.
 
-## A question you can answer with HARNS
+## Course case study
+
+The first course application, CSE-481 Engineering Economics, uses a frozen cohort of 30 stocks. Its live acceptance includes showing that the fine-tuned local model can choose tools and explain verified evidence on unfamiliar questions. [Course acceptance](wiki/project/course/overview.md)
 
 **After ASELS touched its lower Bollinger band, how often did it close above the event-day price within five trading sessions?**
 
@@ -24,7 +26,7 @@ In the course study, **30 of 34** complete windows had at least one higher close
 
 ## Run your first study
 
-1. **Install the desktop app.** On an Apple Silicon Mac, open the DMG and drag HARNS into Applications. The v0.1.0 build is unsigned by Developer ID and has no Apple notarization. Windows x64 has a source build guide. [Mac release and checksums](https://github.com/ulukayalperen7/HARNS/releases/tag/v0.1.0) · [Windows setup](wiki/domains/desktop/windows-acceptance.md)
+1. **Install the desktop app.** Apple Silicon users can download the DMG and drag HARNS into Applications. The v0.1.0 build is unsigned by Developer ID and has no Apple notarization. Windows x64 users install and build from the source checkout. [Mac release and checksums](https://github.com/ulukayalperen7/HARNS/releases/tag/v0.1.0) · [Windows source installation](wiki/domains/desktop/windows-acceptance.md)
 2. **Save your inputs.** In **Markets**, select an instrument and use **Capture prices** to save a dated price snapshot. The app opens with a local workspace. Course research data and model weights are provisioned separately.
 3. **Open New study.** Select a study type, its required sources and the last date it may use. Run it, then open the report in **History** to inspect the measurements, missing observations and source records.
 

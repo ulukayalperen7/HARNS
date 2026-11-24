@@ -28,7 +28,7 @@ native-app delivery in the [product checklist](../product-checklist.md).
 
 ## Last updated
 
-2026-11-23
+2026-11-25
 
 ## November 30 acceptance matrix
 
@@ -71,6 +71,17 @@ The [five sample contracts](question-contracts.md) use an information cutoff of 
 | Human review, decision logging, memory and reproducible replay | [Review entry point](../../../ui/desktop/course_review.py) requires interactive macOS. The [FX closure](../../domains/harness/harness-comparison.md) records REQUEST_MORE_ANALYSIS. The [TUPRS review](brief-review.md) was delegated to Codex. | Partial / P0 | Have the actual reviewer record a digest-bound disposition and reason. Reopen the decision, evidence and report from a restored workspace without rerunning inference. |
 | Supply source, environment, sector map, feature dictionary, four reports, macro report, MCP, replay, backtests, harness comparison and technical presentation | [§36 inventory](brief-review.md), [dictionary](../../../src/harns/data/report_dictionary.json) and [packet procedure](../../../experiments/acceptance/forms.md). The delivery record describes a private packet, narrated rehearsal and report manifests. | Partial / P1 | Verify the packet on the presentation machine, demonstrate live, confirm submission format, time and receipt. |
 | Academic integrity and attribution | [Delivery attribution](delivery-report.md) identifies AI-assisted work. The team reports separate individual quiz notices about explaining and modifying code. | Unverified / P1 for group policy | Obtain group-specific guidance on permitted assistance, attribution and hand-in. Record who trained, reviewed or presented each item, and preserve any required prompts and outputs. [C19](../open-questions.md#course-mvp) |
+
+## Remaining acceptance gaps
+
+| Classification | Gap and evidence required |
+| --- | --- |
+| Code defect | The generalized router cannot fulfill a strategy backtest dependency. The existing MCP `run_backtest` takes only a study ID and uses the frozen October 2024 TUPRS strategy comparison. The generic SMA, sector, fundamental and macro runners have separate inputs and verifiers. A follow-up PR needs an identity-, rule-, cutoff- and ledger-bound strategy contract before exposing one to the model. Until then the router withholds strategy-dependent answers. The frozen strategy and Harness A–E experiments can be rehearsed independently. |
+| Code defect | Enrolled event studies can return independent results. Cross-study numerical conclusions, broader sector candidate adjudication and general-policy evidence retrieval still need registered evidence and claim policies. The existing weekday, reversal, disclosure and FX studies retain their own missing-data and risk gates. |
+| Data gap | Strict point-in-time prices and constituent history, comparable KAP quarterly EBITDA and debt ratios, and first-available macro/news context remain incomplete for unseen cases. An unavailable source or incomplete forward window is an exclusion. |
+| Environment blocker | Stage the pinned runtime, adapter and private workspace on the presentation machine. The inspected Windows host lacks the runtime and weights and falls below the estimated RAM for the pinned CPU worker. Native Windows packaging and genuine Windows generation remain unverified. [Owner setup](desktop-acceptance.md#owner-setup-for-live-routing) |
+| Live evaluation | Run both public manifests and fresh examiner prompts on the disconnected Mac. Record actual model choices, verified evidence, exclusions, refusal behavior, repeated findings and human review. Verify the handoff packet and submission receipt separately. |
+| Instructor clarification | Confirm group AI-assistance attribution, submission format and any remaining source or speech-selection approval. Individual quiz guidance remains distinct from the group hand-in. |
 
 ## Next implementation priorities
 
