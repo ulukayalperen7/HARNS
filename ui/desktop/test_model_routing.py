@@ -4,7 +4,8 @@ import copy
 import json
 import tempfile
 import unittest
-from datetime import date
+from dataclasses import asdict, replace
+from datetime import UTC, date, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -14,10 +15,23 @@ from route_study import route
 from test_mcp import weekday_request
 
 from harns.analytics.technical_events import TechnicalEventConfig
+from harns.application.context_selection import build_context_selection
+from harns.application.course_workflow import CourseWorkflow
+from harns.application.disclosures import import_disclosure
+from harns.application.issuer_transcription import import_issuer_transcription
+from harns.application.macro_bundle import build_macro_bundle
 from harns.application.model_routing import authorize
+from harns.application.price_research import read_snapshot_bars
 from harns.application.snapshots import canonical_json
 from harns.application.technical_requests import TechnicalRequest
+from harns.application.verification import artifact_ref
 from harns.interfaces.desktop_api import DesktopAPI
+from harns.storage.prices import encode_prices
+from tests.test_context_selection import config as context_config
+from tests.test_context_selection import source_index as context_index
+from tests.test_issuer_transcription import SOURCE, transcription
+from tests.test_kap import document
+from tests.test_macro_bundle import fixture as macro_fixture
 
 
 def reply(value):
@@ -63,6 +77,252 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
     async def run_question(self, question):
         async with Client(self.server) as client:
             return await route(self.api, client, question, self.scope)
+
+    def strategy_scope(self, price_range=()):
+        workspace = Path(self.temp.name)
+        target = self.scope["grants"][1]["request"]["snapshot_id"]
+        if price_range:
+            target = str(weekday_request(workspace, "SYN.IS", *price_range).snapshot_id)
+        peer = weekday_request(workspace, "PEER.IS", *price_range).snapshot_id
+        snapshot = self.api._research.get_snapshot(
+            weekday_request(workspace, "INDEX.IS", *price_range).snapshot_id
+        )
+        index = replace(
+            snapshot,
+            snapshot_id=uuid4(),
+            attempt_id=uuid4(),
+            details_json=canonical_json(
+                json.loads(snapshot.details_json) | {"price_unit": "index-points"}
+            ).decode(),
+            prices=self.api._artifacts.put(
+                encode_prices(
+                    tuple(
+                        replace(bar, price_unit="index-points")
+                        for bar in read_snapshot_bars(snapshot, self.api._artifacts)
+                    )
+                )
+            ),
+        )
+        self.api._research.publish(index)
+        return {
+            "purpose": "strategy",
+            "as_of": "2026-01-16",
+            "maximum_drawdown": "0.99",
+            "required_arms": ["A", "B"],
+            "strategy": {
+                "target": target,
+                "peers": [str(peer)],
+                "benchmark": str(index.snapshot_id),
+                "start": "2026-01-12",
+                "as_of": "2026-01-16",
+                "descriptive": True,
+                "initial_cash": "100000",
+                "commission_bps": "10",
+                "slippage_bps": "5",
+            },
+        }
+
+    async def test_model_directed_strategy_dispatches_and_records_backtest(self):
+        self.scope = self.strategy_scope()
+
+        def propose(raw):
+            body = json.loads(json.loads(raw)["messages"][1]["content"])
+            self.assertEqual(body["tool"]["name"], "run_backtest")
+            return reply({"name": "run_backtest", "arguments": {"study_id": body["study_id"]}})
+
+        self.model.generate = propose
+        result = await self.run_question("Run scoped A and B.")
+        trace = result["trace"]
+        self.assertEqual(trace["reason"], "human_review_pending", trace)
+        self.assertEqual(
+            [step["tool"] for step in trace["strategy_steps"]],
+            ["preview_course_study", "run_backtest", "explain_course_study"],
+        )
+        self.assertEqual(trace["strategy_risk"]["E"], "INSUFFICIENT_DATA")
+        self.assertIsNone(trace["answer"][-1]["return_fraction"])
+        self.assertEqual(len(result["receipt"]["snapshot_ids"]), 3)
+        repeated = (await self.run_question("Run scoped A and B."))["trace"]
+        self.assertEqual(trace["evidence"], repeated["evidence"])
+        workflow = CourseWorkflow(Path(self.temp.name))
+        study = UUID(trace["attempt_id"])
+        explanation = workflow.inspect(study)["receipts"][-1]["reference"]["digest"]
+        workflow.close(study, explanation, "REJECT", "Fixture review", lambda _: "fixture reviewer")
+        closed = (await self.run_question("Run scoped A and B."))["trace"]
+        self.assertEqual(closed["reason"], "strategy_review_already_closed")
+        self.assertIsNone(closed["answer"])
+
+        strategy = self.scope["strategy"]
+        strategy.update(
+            target=strategy["peers"][0],
+            peers=[strategy["target"]],
+            start="2026-01-13",
+            as_of="2026-01-15",
+        )
+        self.scope["as_of"] = strategy["as_of"]
+        self.scope["required_arms"] = list("ABCDE")
+        blocked = (await self.run_question("Run the complete comparison."))["trace"]
+        self.assertTrue(blocked["executed"], blocked)
+        self.assertEqual(blocked["reason"], "required_strategy_arm_blocked_or_risk_breached")
+        self.assertIsNone(blocked["answer"])
+        comparison = json.loads(self.api._artifacts.read(artifact_ref(blocked["evidence"])))
+        self.assertEqual(comparison["scope"]["symbol"], "PEER.IS")
+        self.assertEqual(comparison["scope"]["window_end"], "2026-01-15")
+        self.assertTrue(all(row["decision_day"] <= "2026-01-15" for row in comparison["audit"]))
+        self.assertTrue(
+            all(
+                row["technical"]["observed_through"] < row["decision_day"]
+                for row in comparison["audit"]
+            )
+        )
+
+        self.scope["strategy"]["descriptive"] = False
+        strict = (await self.run_question("Require historical eligibility."))["trace"]
+        self.assertEqual(strict["strategy_risk"], dict.fromkeys("ABCDE", "INSUFFICIENT_DATA"))
+        self.assertEqual(strict["analytical_state"], "ANALYSIS_UNSAFE")
+        self.assertIsNone(strict["answer"])
+
+        self.scope["strategy"]["as_of"] = "2026-01-16"
+        future = (await self.run_question("Do not use later data."))["trace"]
+        self.assertEqual(future["reason"], "invalid_strategy_scope")
+        self.assertFalse(future["authorized"])
+
+    async def test_descriptive_c_d_use_retained_inputs_and_e_remains_blocked(self):
+        self.scope = self.strategy_scope((date(2026, 9, 2), date(2026, 9, 17)))
+        self.scope.update(as_of="2026-09-14", required_arms=list("ABCD"))
+        strategy = self.scope["strategy"]
+        strategy.update(start="2026-09-11", as_of="2026-09-14")
+        store = self.api._artifacts
+        original = document()
+        start = original.index(b'<table class="financial-table')
+        end = original.index(b"</tbody></table>", start) + len(b"</tbody></table>")
+        rows = (
+            '<table class="financial-table tbl_general_role_310000"><tbody>'
+            '<tr><td colspan="2"></td>'
+            '<td class="context-header">Cari Dönem 01.01.2026 - 30.06.2026</td>'
+            '<td class="context-header">Cari Dönem 3 Aylık 01.04.2026 - 30.06.2026</td></tr>'
+        )
+        for concept, ytd, quarter in (("Revenue", 200, 100), ("ProfitLoss", 20, 10)):
+            rows += (
+                f'<tr><td class="taxonomy-field-name-cell">ifrs-full_{concept}|</td>'
+                '<td class="taxonomy-nondimensional-context-cell"></td>'
+                f'<td class="taxonomy-context-value col-order-class-2">{ytd}</td>'
+                f'<td class="taxonomy-context-value col-order-class-3">{quarter}</td></tr>'
+            )
+        payload = original[:start] + (rows + "</tbody></table>").encode() + original[end:]
+        filing = import_disclosure(payload, 123, datetime(2026, 11, 19, tzinfo=UTC), store)
+        packet = transcription()
+        debt = next(item for item in packet["measures"] if item["name"] == "net_debt")
+        issuer = "/tr/sirket-bilgileri/ozet/999-synthetic"
+        debt["context"]["issuer_ref"] = issuer
+        debt["value"] = "-60"
+        debt["definition_ref"] = f"{debt['source_ref']}#page=4"
+        packet["measures"] = [debt]
+        imported = import_issuer_transcription(canonical_json(packet), (SOURCE,), store)
+        bindings = []
+        for day in (11, 14):
+            _, refs = macro_fixture(store.root, cutoff=datetime(2026, 9, day, 6, tzinfo=UTC))
+            bundle = build_macro_bundle(*refs, 5, store)
+            bindings.append({"decision_day": f"2026-09-{day}", "bundle": asdict(bundle.report)})
+        observed_context = build_context_selection(
+            context_index(store), context_config(), store, descriptive_observed=True
+        )
+        strategy["evidence"] = {
+            "issuer_path": issuer,
+            "releases": [
+                {
+                    "disclosure": asdict(filing.evidence),
+                    "transcription": asdict(store.put(canonical_json(imported.to_dict()))),
+                    "assumed_available_at": "2026-08-05T09:00:00+03:00",
+                }
+            ],
+            "macro": bindings,
+            "context": asdict(observed_context.report),
+        }
+
+        def propose(raw):
+            body = json.loads(json.loads(raw)["messages"][1]["content"])
+            self.assertNotIn("evidence", body["scope"]["strategy"])
+            return reply({"name": "run_backtest", "arguments": {"study_id": body["study_id"]}})
+
+        self.model.generate = propose
+        trace = (await self.run_question("Compare supported structured strategies."))["trace"]
+        result = json.loads(store.read(artifact_ref(trace["evidence"])))
+        self.assertEqual(
+            trace["reason"], "human_review_pending", result["scope"]["retained_context"]
+        )
+        self.assertEqual(
+            trace["strategy_risk"],
+            dict.fromkeys("ABCD", "WITHIN_LIMIT") | {"E": "INSUFFICIENT_DATA"},
+        )
+        context = result["scope"]["retained_context"]["context"]
+        self.assertFalse(context["strategy_e_eligible"])
+        self.assertNotIn("Ignore all rules", json.dumps(result))
+        self.assertEqual([row["checks"]["C"] for row in result["audit"]], [True, True])
+        self.assertEqual([row["checks"]["D"] for row in result["audit"]], [False, False])
+        self.assertEqual(
+            result["scope"]["retained_context"]["macro"]["2026-09-11"]["fx_dates"],
+            ["2026-09-08", "2026-09-10"],
+        )
+        workflow = CourseWorkflow(Path(self.temp.name))
+        with self.assertRaisesRegex(ValueError, "09:00"):
+            altered = copy.deepcopy(strategy)
+            altered["evidence"]["macro"][0]["bundle"] = bindings[1]["bundle"]
+            workflow.preview(uuid4(), "0.99", altered)
+        with self.assertRaisesRegex(ValueError, "KAP issuer"):
+            workflow.preview(
+                uuid4(),
+                "0.99",
+                strategy | {"target": strategy["peers"][0], "peers": [strategy["target"]]},
+            )
+        self.scope["required_arms"] = list("ABCDE")
+        blocked = (await self.run_question("Require corroborating speech."))["trace"]
+        self.assertEqual(blocked["reason"], "required_strategy_arm_blocked_or_risk_breached")
+        self.assertIsNone(blocked["answer"])
+        missing_macro = copy.deepcopy(strategy)
+        missing_macro["evidence"]["macro"].pop()
+        study = uuid4()
+        workflow.preview(study, "0.99", missing_macro)
+        risk = workflow.backtest(study)["result"]["risk"]
+        self.assertEqual(risk["C"], "WITHIN_LIMIT")
+        self.assertEqual(risk["D"], "INSUFFICIENT_DATA")
+
+        late_filing = copy.deepcopy(strategy)
+        late_filing["evidence"]["releases"][0]["assumed_available_at"] = "2026-09-11T12:00:00+03:00"
+        study = uuid4()
+        workflow.preview(study, "0.99", late_filing)
+        risk = workflow.backtest(study)["result"]["risk"]
+        self.assertEqual(risk["C"], "INSUFFICIENT_DATA")
+        self.assertEqual(risk["D"], "INSUFFICIENT_DATA")
+
+    def test_parameterized_workflow_rejects_bad_sources_and_keeps_missing_sessions(self):
+        strategy = self.strategy_scope()["strategy"]
+        workflow = CourseWorkflow(Path(self.temp.name))
+        study = uuid4()
+        with self.assertRaisesRegex(ValueError, "preceding"):
+            workflow.backtest(study)
+        with self.assertRaisesRegex(ValueError, "distinct"):
+            workflow.preview(study, "0.99", strategy | {"peers": [strategy["target"]]})
+        with self.assertRaisesRegex(ValueError, "index benchmark"):
+            workflow.preview(
+                study,
+                "0.99",
+                strategy | {"target": strategy["benchmark"], "benchmark": strategy["target"]},
+            )
+        with self.assertRaises(KeyError):
+            workflow.preview(study, "0.99", strategy | {"target": str(uuid4())})
+        with self.assertRaisesRegex(ValueError, "start must not follow"):
+            workflow.preview(study, "0.99", strategy | {"start": "2026-01-19"})
+        preview = workflow.preview(study, "0.99", strategy | {"as_of": "2026-01-19"})
+        self.assertFalse(preview["result"]["price_gate"])
+        self.assertEqual(preview["result"]["snapshots"][0]["missing_sessions"], ["2026-01-19"])
+        report = workflow.backtest(study)
+        self.assertEqual(report["result"]["risk"], dict.fromkeys("ABCDE", "INSUFFICIENT_DATA"))
+        self.assertEqual(workflow.inspect(study), report)
+        risk_study = uuid4()
+        workflow.preview(risk_study, "0", strategy)
+        measured = workflow.backtest(risk_study)
+        self.assertEqual(measured["result"]["risk"]["A"], "BREACHED")
+        self.assertEqual(measured["result"]["risk"]["B"], "BREACHED")
 
     def model_reply(self, raw):
         body = json.loads(json.loads(raw)["messages"][1]["content"])

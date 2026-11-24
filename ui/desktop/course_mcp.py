@@ -27,6 +27,60 @@ _HISTORY = schema(
         "end": {"type": "string", "format": "date"},
     }
 )
+_DATE = {"type": "string", "format": "date"}
+_DECIMAL = {"type": "string", "maxLength": 32}
+_REF = schema(
+    {
+        "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "key": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "size": {"type": "integer", "minimum": 1, "maximum": 16 * 1024 * 1024},
+    }
+)
+_EVIDENCE = schema(
+    {
+        "issuer_path": {"type": ["string", "null"], "maxLength": 512},
+        "releases": {
+            "type": "array",
+            "maxItems": 12,
+            "items": schema(
+                {
+                    "disclosure": _REF,
+                    "transcription": _REF,
+                    "assumed_available_at": {"type": "string", "format": "date-time"},
+                }
+            ),
+        },
+        "macro": {
+            "type": "array",
+            "maxItems": 266,
+            "items": schema(
+                {
+                    "decision_day": _DATE,
+                    "bundle": _REF,
+                }
+            ),
+        },
+        "context": {"anyOf": [_REF, {"type": "null"}]},
+    }
+)
+_STRATEGY = schema(
+    {
+        "target": _ID,
+        "peers": {"type": "array", "items": _ID, "minItems": 1, "maxItems": 8, "uniqueItems": True},
+        "benchmark": _ID,
+        "start": _DATE,
+        "as_of": _DATE,
+        "initial_cash": _DECIMAL,
+        "commission_bps": _DECIMAL,
+        "slippage_bps": _DECIMAL,
+        "descriptive": {"type": "boolean"},
+    }
+)
+_STRATEGY["properties"]["evidence"] = _EVIDENCE
+_PREVIEW_REQUIRED = {
+    **_STUDY,
+    "maximum_drawdown": {"type": "string", "pattern": r"^(0(\.[0-9]{1,8})?|1(\.0{1,8})?)$"},
+}
 _EVIDENCE_READS = {
     "calculate_indicators": (
         "Read pre-window RSI, Bollinger, ATR, Supertrend, Ichimoku and trend indicator values."
@@ -61,12 +115,8 @@ SCHEMAS = {
     **{name: schema(_STUDY) for name in _EVIDENCE_READS},
     "get_stock_history": _HISTORY,
     "get_index_history": _HISTORY,
-    "preview_course_study": schema(
-        {
-            **_STUDY,
-            "maximum_drawdown": {"type": "string", "pattern": r"^(0(\.[0-9]{1,8})?|1(\.0{1,8})?)$"},
-        }
-    ),
+    "preview_course_study": schema(_PREVIEW_REQUIRED | {"strategy": _STRATEGY})
+    | {"required": list(_PREVIEW_REQUIRED)},
     "run_backtest": schema(_STUDY),
     "explain_course_study": schema(_STUDY),
     "inspect_course_study": schema(_STUDY),
@@ -96,10 +146,10 @@ DESCRIPTIONS = {
     "get_news_events": (
         "Read one verified news import item with originally declared publication metadata."
     ),
-    "preview_course_study": "Verify the pinned course inputs, commit pre-window evidence and "
-    "preview five rules. Set a maximum drawdown fraction before evaluating outcomes.",
-    "run_backtest": "Run all five course strategies and evaluate risk against the committed "
-    "preview. Requires a completed preview. Writes a retained historical simulation.",
+    "preview_course_study": "Commit the frozen course inputs or an explicit price-snapshot "
+    "strategy request. Set a maximum drawdown fraction before evaluating outcomes.",
+    "run_backtest": "Run the eligible strategy arms and record metrics, exclusions and risk "
+    "against the committed preview. Requires a completed preview.",
     "explain_course_study": "Generate evidence-bound return and risk explanations after the "
     "backtest and open local human review.",
     "inspect_course_study": "Replay the linked study receipts, current state and allowed next "
@@ -139,7 +189,10 @@ def call(service: CourseWorkflow, name: str, args: dict[str, Any]) -> dict[str, 
             elif name in _EVIDENCE_READS:
                 data = service.evidence_section(study, name)
             elif name == "preview_course_study":
-                data = service.preview(study, args["maximum_drawdown"])
+                if "strategy" in args:
+                    data = service.preview(study, args["maximum_drawdown"], args["strategy"])
+                else:
+                    data = service.preview(study, args["maximum_drawdown"])
             elif name == "run_backtest":
                 data = service.backtest(study)
             elif name == "explain_course_study":

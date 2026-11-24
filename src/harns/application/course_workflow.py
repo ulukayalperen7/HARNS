@@ -20,6 +20,11 @@ from harns.application.course_strategy_comparison import INDEX
 from harns.application.price_research import read_snapshot_bars
 from harns.application.research import CompletedRun
 from harns.application.snapshots import ArtifactRef, canonical_json
+from harns.application.strategy_comparison import (
+    StrategyComparisonRequest,
+    compare_strategies,
+    prepare_strategy_comparison,
+)
 from harns.application.verification import artifact_ref, read_json, retain_verified
 from harns.data.bist_calendar import bist_calendar
 from harns.domain.reference import identifier
@@ -51,6 +56,31 @@ ACTIONS = tuple(PHASES)
 
 def stage_evidence(phase: str, result: dict[str, Any]) -> dict[str, Any]:
     if phase == "preview_course_study":
+        if result.get("workflow") == "parameterized_strategy_comparison":
+            limits = result["context_limits"]
+            context = result.get("retained_context", {})
+            return dict(
+                zip(
+                    PREVIEW,
+                    (
+                        {"target": result["symbol"], "peers": result["peer_symbols"]},
+                        result["snapshots"],
+                        {"eligible": result["price_gate"], "point_in_time_certified": False},
+                        {"rule": result["arm_rules"]["A"]},
+                        {"rule": result["arm_rules"]["B"]},
+                        {"status": "separate_event_studies_required"},
+                        context.get("releases") or {"unavailable": limits["C"]},
+                        context.get("macro") or {"unavailable": limits["D"]},
+                        context.get("context") or {"unavailable": limits["E"]},
+                        result["evidence"],
+                        {
+                            "arm_rules": result["arm_rules"],
+                            "maximum_drawdown": result["maximum_drawdown"],
+                        },
+                    ),
+                    strict=True,
+                )
+            )
         features = result["features"]
         patterns = result["patterns"]
         return {
@@ -197,6 +227,17 @@ class CourseWorkflow:
         if not chain:
             raise ValueError("Preview the study before inspecting its evidence")
         preview = chain[0][1]["result"]
+        if preview.get("workflow") == "parameterized_strategy_comparison":
+            if name == "build_evidence_bundle":
+                values = read_json(self.store.read(artifact_ref(preview["evidence"])))
+            elif name == "check_data_quality":
+                values = {
+                    key: preview[key]
+                    for key in ("snapshots", "price_gate", "point_in_time_certified")
+                }
+            else:
+                raise ValueError("That evidence section requires the frozen course profile")
+            return {"study_id": str(study), "preview": asdict(chain[0][0].report), "values": values}
         patterns = preview["patterns"]
         features = preview["features"]
         value: Any
@@ -265,13 +306,17 @@ class CourseWorkflow:
         if not isinstance(metadata, dict):
             raise ValueError("Invalid snapshot metadata")
         if index:
+            expected = preview["prices"][preview["benchmark"]] if "benchmark" in preview else INDEX
             if (
-                str(snapshot_id) != INDEX
-                or snapshot.symbol != "XU100.IS"
+                str(snapshot_id) != expected
+                or ("benchmark" not in preview and snapshot.symbol != "XU100.IS")
                 or metadata.get("price_unit") != "index-points"
             ):
-                raise ValueError("The course index comparator requires its pinned XU100 snapshot")
-        elif str(snapshot_id) not in preview["prices"].values():
+                comparator = "benchmark" if "benchmark" in preview else "XU100"
+                raise ValueError(f"The index comparator requires its pinned {comparator} snapshot")
+        elif str(snapshot_id) not in preview["prices"].values() or (
+            "benchmark" in preview and metadata.get("price_unit") != "quote-per-share"
+        ):
             raise ValueError("Choose an equity snapshot in the study universe")
         rows = {bar.session_date: bar for bar in read_snapshot_bars(snapshot, self.store)}
         days = bist_calendar().sessions(start, end + timedelta(days=1))
@@ -445,7 +490,9 @@ class CourseWorkflow:
             ],
         }
 
-    def preview(self, study: UUID, maximum_drawdown: str) -> dict[str, Any]:
+    def preview(
+        self, study: UUID, maximum_drawdown: str, strategy: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         limit = Decimal(maximum_drawdown)
         if not limit.is_finite() or not 0 <= limit <= 1:
             raise ValueError("Maximum drawdown must be a fraction between zero and one")
@@ -456,6 +503,19 @@ class CourseWorkflow:
                 prepared_course_evidence,
             )
 
+            if strategy is not None:
+                parameters = StrategyComparisonRequest.from_dict(strategy)
+                inputs = prepare_strategy_comparison(
+                    parameters, self.store, self.repository, bist_calendar()
+                )
+                return {
+                    **inputs.evidence,
+                    "arm_rules": ARM_RULES,
+                    "maximum_drawdown": str(limit),
+                    "evidence": asdict(
+                        retain_verified(canonical_json(inputs.evidence), self.store)
+                    ),
+                }
             evidence = prepared_course_evidence(self.workspace)
             patterns = self._patterns(
                 evidence["prices"],
@@ -470,7 +530,10 @@ class CourseWorkflow:
                 "evidence": asdict(retain_verified(canonical_json(evidence), self.store)),
             }
 
-        return self._append(study, ACTIONS[0], {"maximum_drawdown": str(limit)}, calculate)
+        request: dict[str, Any] = {"maximum_drawdown": str(limit)}
+        if strategy is not None:
+            request["strategy"] = strategy
+        return self._append(study, ACTIONS[0], request, calculate)
 
     def backtest(self, study: UUID) -> dict[str, Any]:
         def calculate(chain: Any) -> dict[str, Any]:
@@ -480,11 +543,21 @@ class CourseWorkflow:
             )
 
             preview = chain[0][1]["result"]
-            if canonical_json(prepared_course_evidence(self.workspace)) != self.store.read(
-                artifact_ref(preview["evidence"])
-            ):
+            strategy = chain[0][1]["request"].get("strategy")
+            if strategy is None:
+                evidence = prepared_course_evidence(self.workspace)
+            else:
+                parameters = StrategyComparisonRequest.from_dict(strategy)
+                inputs = prepare_strategy_comparison(
+                    parameters, self.store, self.repository, bist_calendar()
+                )
+                evidence = inputs.evidence
+            if canonical_json(evidence) != self.store.read(artifact_ref(preview["evidence"])):
                 raise ValueError("Course inputs changed after the preview")
-            comparison = compare_course_strategies(self.workspace)
+            if strategy is None:
+                comparison = compare_course_strategies(self.workspace)
+            else:
+                comparison = compare_strategies(inputs, parameters)
             if comparison["preview_sha256"] != preview["evidence"]["digest"]:
                 raise ValueError("Backtest inputs differ from the committed evidence")
             arms = comparison["arms"]
@@ -495,6 +568,9 @@ class CourseWorkflow:
             limit = Decimal(preview["maximum_drawdown"])
             risk = {}
             for name, values in metrics.items():
+                if values is None:
+                    risk[name] = "INSUFFICIENT_DATA"
+                    continue
                 raw = values["max_drawdown"]
                 if raw is None or values["total_return"] is None:
                     risk[name] = "INSUFFICIENT_DATA"
@@ -503,13 +579,19 @@ class CourseWorkflow:
                 if not magnitude.is_finite() or not 0 <= magnitude <= 1:
                     raise ValueError("Invalid drawdown fraction")
                 risk[name] = "BREACHED" if magnitude > limit else "WITHIN_LIMIT"
-            return {
+            result: dict[str, Any] = {
                 "comparison": asdict(reference),
                 "metrics": metrics,
                 "risk": risk,
                 "maximum_drawdown": str(limit),
                 "use": "educational_historical_comparison",
             }
+            if strategy is not None:
+                result["data_limits"] = {
+                    arm: row.get("blocked_reasons", []) for arm, row in arms.items()
+                }
+                result["point_in_time_certified"] = False
+            return result
 
         return self._append(study, ACTIONS[1], {}, calculate)
 
@@ -519,8 +601,10 @@ class CourseWorkflow:
             claims = [
                 {
                     "strategy": name,
-                    "return_fraction": evaluation["metrics"][name]["total_return"],
-                    "maximum_drawdown_fraction": evaluation["metrics"][name]["max_drawdown"],
+                    "return_fraction": (evaluation["metrics"][name] or {}).get("total_return"),
+                    "maximum_drawdown_fraction": (evaluation["metrics"][name] or {}).get(
+                        "max_drawdown"
+                    ),
                     "risk_decision": evaluation["risk"][name],
                 }
                 for name in "ABCDE"

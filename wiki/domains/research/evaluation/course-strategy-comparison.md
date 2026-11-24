@@ -51,3 +51,54 @@ cmp "$private/comparison.json" "$private/replay.json"
 Omit `--archive` during staging to request absent bytes from the pinned public URLs. If a provider changes the bytes, exact replay requires the retained source artifact. The per-document normalized extract must also match its pinned digest. The retained result records the 51 sources, feature inputs, decisions, fills, daily equity, metrics and passive benchmark legs. An independent cash-and-quantity calculation using the original BIST opens and closes reproduced all 95 arm-by-session equity marks and all 27 fills. The complete second run matched the original JSON bytes (SHA-256 including the terminal newline, `b6567cae80b8ad164785bb4c7ae6f139864f554504cc15341b402293f60c924e`). The first-morning preview is hash-linked to the measured report.
 
 The reports attest to dated publisher releases and exchange sessions. They do not certify the historical identity of every archive byte, cutoff-time provider revisions, or formal approval of a commentary substitution. Strict historical certification remains separate. [Regime and full-cohort analyses](market-regimes.md)
+
+## Parameterized price arms
+
+The existing MCP workflow accepts a `strategy` object on `preview_course_study`.
+Set `target` and `benchmark` to snapshot UUIDs and `peers` to one to eight
+distinct equity snapshot UUIDs. The caller declares peers explicitly. Use members
+of the intended frozen universe and preserve that selection in the study record.
+The benchmark must use index points. All inputs must match the TRY BIST daily
+price contract. The request also accepts `start`, `as_of`, `initial_cash`,
+`commission_bps`, `slippage_bps`, and an explicit `descriptive` flag. Cash and
+costs are decimal strings. The workflow requires six scheduled sessions before
+the window and complete in-window coverage. It retains source fingerprints,
+quality exclusions, benchmark comparisons, decisions, fills and risk outcomes.
+
+Run `preview_course_study`, `run_backtest`, then `explain_course_study` with the
+same study UUID. The preview records the requested drawdown limit. In descriptive
+mode A and B use the same five-session rules and execution engine as the frozen
+experiment. The benchmark comparisons include target buy-and-hold, gross index
+return and equal-cash peer sleeves. Pending final-session signals remain in the
+ledger without a fill beyond the cutoff.
+
+The optional `strategy.evidence` object provides `issuer_path`, `releases`,
+`macro`, and `context`. Each reference uses the retained `key`, `digest`, and
+`size` contract. Empty arrays and a null context declare unavailable sources.
+
+- C takes each release's KAP `disclosure` evidence reference, issuer
+  `transcription` manifest reference and offset-aware `assumed_available_at`.
+  HARNS checks the KAP issuer path and ticker against the enrolled target. It
+  reproduces the standalone-quarter TRY consolidated net margin and requires a
+  single matching period-end net-debt measure with a pinned definition page.
+  Negative net debt represents net cash. The selected release must be available
+  from a previous day, and the transcription cannot precede the displayed KAP
+  publication under the market clock assumption. A positive margin or an EBITDA
+  leverage ratio alone supplies incomplete evidence.
+- D takes `macro` rows with `decision_day` and `bundle`. The existing macro
+  verifier must reproduce a descriptive bundle at 09:00 Istanbul for each
+  decision session. The rule uses prior-day policy and inflation evidence and
+  the last two paired prior-day USD/EUR indicative buying fixings. The latest
+  fixing must be within five calendar days. D applies the frozen repo-versus-CPI,
+  Fed upper bound and FX-change thresholds after C.
+- E accepts an optional retained `context` selection report for provenance.
+  The current context pipeline produces observed source claims. E requires a
+  verified, time-bound easing decision and a corroborated, approved speech claim
+  with its reported change and conditional policy path. The claim-verification
+  and approval contract is still missing. Context references never activate E.
+
+Unknown evidence on any decision withholds the affected arm and its dependent
+arms. Valid evidence that fails a rule produces a normal decision to stay out
+or exit. Strict mode withholds all arms because the current source contracts
+lack certified historical availability. Omit `strategy` to replay the original
+frozen profile.
