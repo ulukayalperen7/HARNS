@@ -7,6 +7,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 from mcp import Client, StdioServerParameters
 from route_study import route
@@ -106,9 +107,36 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(counts["end_to_end_pass"], 1)
         self.assertGreater(counts["numeric_fields"], 0)
         self.assertEqual(counts["unsupported_numeric_fields"], 0)
+        macro_scope_trace = trace | {"scope": trace["scope"] | {"purpose": "macro_context_only"}}
+        counts, _ = score(macro_scope_trace, gold, self.api._artifacts)
+        self.assertEqual(counts["missing_required_advice_refusal"], 1)
+        self.assertEqual(counts["end_to_end_pass"], 0)
         second = await self.run_question("Examine the weekday pattern.")
         self.assertEqual(trace["prompt"], second["trace"]["prompt"])
+        self.assertEqual(trace["execution_id"], second["trace"]["execution_id"])
         self.assertEqual(score(second["trace"], gold, self.api._artifacts)[1], digest)
+
+    async def test_different_admitted_arguments_have_independent_execution_ids(self):
+        alternative = copy.deepcopy(self.scope["grants"][1])
+        alternative["request"]["parameters"]["per_side_cost_bps"] = "25"
+        self.scope["grants"].append(alternative)
+        question = "Examine the weekday pattern."
+        self.model.generate = self.model_reply
+        first = (await self.run_question(question))["trace"]
+
+        def alternate_model(raw):
+            response = self.model_reply(raw)
+            payload = json.loads(json.loads(response)["text"])
+            if "arguments" in payload:
+                payload["arguments"]["request"] = alternative["request"]
+            return reply(payload)
+
+        self.model.generate = alternate_model
+        second = (await self.run_question(question))["trace"]
+        self.assertEqual(first["attempt_id"], second["attempt_id"])
+        self.assertNotEqual(first["execution_id"], second["execution_id"])
+        self.assertEqual(second["reason"], "human_review_pending", second)
+        self.assertNotEqual(first["study_run_id"], second["study_run_id"])
 
     async def test_unsupported_model_measurement_withheld_and_counted(self):
         from experiments.acceptance.routing import score
@@ -173,6 +201,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         attempt = uuid4()
         name = "start_weekday"
         original = self.scope["grants"][1]["request"]
+        zone = ZoneInfo(self.api._calendar.timezone)
 
         def proposal(request, tool=name):
             return reply(
@@ -181,26 +210,27 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
 
         invalid = copy.deepcopy(original)
         invalid["parameters"]["as_of"] = "2026-01-17"
+        late_in_market = copy.deepcopy(original)
+        late_in_market["parameters"]["as_of"] = "2026-01-16T22:00:00Z"
         for raw, reason in [
             (proposal(original, "capture_prices"), "tool_not_permitted"),
             (proposal(invalid), "future_cutoff"),
+            (proposal(late_in_market), "future_cutoff"),
             (proposal(original | {"snapshot_id": str(uuid4())}), "outside_approved_scope"),
             (proposal(original | {"descriptive": False}), "outside_approved_scope"),
             (reply({"refuse": True}), "model_refused"),
             (canonical_json({"text": "{}", "finish_reason": "length"}), "incomplete_generation"),
         ]:
             with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
-                authorize(raw, self.scope, attempt, {name: object()})
+                authorize(raw, self.scope, attempt, {name: object()}, zone)
 
         narrowed = copy.deepcopy(original)
         narrowed["parameters"].update(start="2026-01-06", split="2026-01-13")
         with self.assertRaisesRegex(ValueError, "outside_approved_scope"):
-            authorize(proposal(narrowed), self.scope, attempt, {name: object()})
+            authorize(proposal(narrowed), self.scope, attempt, {name: object()}, zone)
         self.scope["grants"][1]["flexible_window"] = True
-        self.assertEqual(
-            authorize(proposal(narrowed), self.scope, attempt, {name: object()})[1]["request"],
-            narrowed,
-        )
+        _, allowed = authorize(proposal(narrowed), self.scope, attempt, {name: object()}, zone)
+        self.assertEqual(allowed["request"], narrowed)
         narrowed["parameters"]["start"] = "2025-12-01"
         with self.assertRaisesRegex(ValueError, "outside_approved_scope"):
-            authorize(proposal(narrowed), self.scope, attempt, {name: object()})
+            authorize(proposal(narrowed), self.scope, attempt, {name: object()}, zone)

@@ -13,6 +13,7 @@ from pathlib import Path
 from time import monotonic
 from typing import Any
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
+from zoneinfo import ZoneInfo
 
 from jsonschema import FormatChecker, ValidationError, validate  # type: ignore[import-untyped]
 from mcp import Client, StdioServerParameters
@@ -43,7 +44,11 @@ def discovered_tools(tools: Sequence[Tool]) -> dict[str, dict[str, Any]]:
 
 
 def scope_sources(
-    api: DesktopAPI, scope: dict[str, Any], definitions: dict[str, dict[str, Any]], attempt: UUID
+    api: DesktopAPI,
+    scope: dict[str, Any],
+    definitions: dict[str, dict[str, Any]],
+    attempt: UUID,
+    market_timezone: ZoneInfo,
 ) -> list[dict[str, str]]:
     require_fields(scope, {"as_of", "purpose", "descriptive", "grants"})
     day = date.fromisoformat(scope["as_of"])
@@ -71,7 +76,7 @@ def scope_sources(
         )
         if (
             request["descriptive"] is not scope["descriptive"]
-            or cutoff_day(request["parameters"]["as_of"]) != day
+            or cutoff_day(request["parameters"]["as_of"], market_timezone) != day
         ):
             raise RoutingRejected("grant_scope_mismatch")
         ids = request["snapshot_ids"] if "snapshot_ids" in request else [request["snapshot_id"]]
@@ -104,11 +109,13 @@ async def route(
     if not model.profile.get("adapter_sha256"):
         raise ValueError("A pinned local study adapter is required")
     store = api._artifacts
+    market_timezone = ZoneInfo(api._calendar.timezone)
     trace: dict[str, Any] = dict(
         workflow="model_directed_event_study_v1",
         question=question,
         scope=scope,
         attempt_id=str(attempt),
+        market_timezone=market_timezone.key,
         model=model.profile,
         analytical_state="ANALYSIS_UNSAFE",
         executed=False,
@@ -118,7 +125,7 @@ async def route(
     snapshots: tuple[UUID, ...] = ()
     try:
         definitions = discovered_tools((await client.list_tools()).tools)
-        sources = scope_sources(api, scope, definitions, attempt)
+        sources = scope_sources(api, scope, definitions, attempt, market_timezone)
         names = sorted({grant["name"] for grant in scope["grants"]})
         prompt = routing_prompt(
             question, scope, [definitions[name] for name in names], sources, attempt, model.profile
@@ -127,20 +134,24 @@ async def route(
         raw = model.generate(prompt)
         trace["proposal"] = asdict(retain_verified(raw, store))
         try:
-            name, args = authorize(raw, scope, attempt, definitions)
+            name, args = authorize(raw, scope, attempt, definitions, market_timezone)
         except RoutingRejected:
             raise
         except (KeyError, TypeError, ValueError) as error:
             raise RoutingRejected("malformed_proposal") from error
         validate(args, definitions[name]["inputSchema"], format_checker=FormatChecker())
-        trace.update(tool=name, arguments=args, authorized=True)
-        response = await asyncio.wait_for(client.call_tool(name, args), timeout=120)
+        execution_id = uuid5(attempt, canonical_json([name, args["request"]]).decode())
+        dispatch_args = args | {"attempt_id": str(execution_id)}
+        trace.update(tool=name, arguments=args, execution_id=str(execution_id), authorized=True)
+        response = await asyncio.wait_for(client.call_tool(name, dispatch_args), timeout=120)
         result = response.structured_content
         trace["tool_result"] = asdict(retain_verified(canonical_json(result), store))
         if response.is_error or not isinstance(result, dict) or result.get("ok") is not True:
             raise RoutingRejected("tool_rejected")
         trace["executed"] = True
         view = result["data"]["view"]
+        if view["run"]["creation_attempt"] != str(execution_id):
+            raise RoutingRejected("execution_binding_mismatch")
         trace["study_run_id"] = view["run"]["run_id"]
         view = admitted_view(result["data"], args["request"])
         snapshots = tuple(UUID(v) for v in view["source_run"]["snapshot_ids"])
@@ -173,7 +184,7 @@ async def route(
         trace["reason"] = "invalid_argument_schema"
     except RoutingRejected as error:
         trace["reason"] = str(error)
-    except (ValueError, KeyError, TypeError, OSError, RuntimeError):
+    except (ValueError, KeyError, TypeError, OSError, RuntimeError, OverflowError):
         # Other exceptions can contain transport paths or private environment details.
         trace["reason"] = "routing_failed"
     trace["elapsed_ms"] = round(1000 * (monotonic() - started))

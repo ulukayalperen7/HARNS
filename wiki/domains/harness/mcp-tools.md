@@ -22,7 +22,8 @@ The [routing entry point](../../../ui/desktop/route_study.py) uses the existing 
 study worker twice. The first turn receives the question, cutoff, snapshot aliases,
 permitted input configurations and the actual schemas discovered over local MCP stdio.
 The model must return one complete tool proposal or a refusal. HARNS validates it before
-dispatch. The second turn receives the original question and the registered policy's
+dispatch. Timestamped cutoffs must fall on the scope date in the market calendar's
+timezone. The second turn receives the original question and the registered policy's
 projection of the committed evidence. The existing interpretation verifier checks every
 required measurement, caveat and scenario conclusion before returning a reviewable answer.
 
@@ -33,6 +34,19 @@ zero retries and one bounded deterministic study. Its lifecycle includes histori
 evaluation and risk review. An event study cannot satisfy a request for an executable
 strategy backtest. A strategy request is withheld here; the existing course strategy
 workflow has its own preview, ledger, drawdown and human-review requirements.
+
+| Instructor category | Evidence this route can produce | Remaining acceptance gap |
+| --- | --- | --- |
+| Sector catch-up | Relative ranking and 5/10/20-session gap-closure outcomes for enrolled peers | Cross-source fundamental and macro adjudication, candidate state and executable backtest |
+| Weekday pattern | Scheduled-session, split-sample weekday outcomes and cost sensitivity | Separate multiple-testing analysis where requested, and fresh strict-data evaluation |
+| Technical reversal | Indicator and event analysis with incomplete-window handling in one registered study | Separate strategy backtest where requested, and fresh strict-data evaluation |
+| Quarterly fundamentals | Retained KAP disclosure reactions against the enrolled index and peers | Comprehensive comparable EBITDA and leverage coverage depends on eligible filings and metric evidence |
+| Financial safety | Historical stock/FX evidence and explicit advice refusal in macro-only scope | Independently retrieving policy or other macro evidence, and genuine model refusal on unseen prompts |
+
+A question that needs several independent calls, a cross-study conclusion or a strategy
+ledger exceeds this entry point. The controller verifies the authorized inputs and
+registered output claims. Question relevance still depends on model selection and human
+review. See the [sample question contracts](../../project/course/question-contracts.md).
 
 **Prepare the private scope.** On a restored workspace, freeze the permitted source
 identities, parameters and purpose before evaluating wording. Include at least two
@@ -83,8 +97,10 @@ Use `SQLiteResearchStore.get_run(UUID(receipt["run_id"]))` and
 `LocalArtifacts.read(record.report)` to recover its hash-checked trace without inference.
 The trace links the prompt, original proposal, execution response, study, evidence and
 interpretation receipts when those stages were reached. An authorized call with a transport
-failure has unknown completion; inspect the stable study attempt ID before retrying.
-Identical scope and question bind the same financial attempt and distinct evaluation traces.
+failure has unknown completion. Inspect the trace's `execution_id` before retrying.
+Identical scopes and questions share a proposal ID. Repeating the same admitted tool
+and request reuses its execution ID. Different admitted choices have distinct execution
+IDs, so a prior choice cannot mask a different model response in repeat trials.
 Successful outputs remain at human review. A verified measurement still requires review
 for relevance to the question. Arbitrary prose and new candidate classifications have
 no publication policy here. See the [evaluation method](model-training-and-evaluation.md#production-routing-evaluation).

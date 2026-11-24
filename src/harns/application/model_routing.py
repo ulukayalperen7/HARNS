@@ -1,7 +1,7 @@
 """Authority for a single model-proposed event study in an operator-frozen scope."""
 
 from collections.abc import Mapping
-from datetime import date, datetime
+from datetime import date, datetime, tzinfo
 from typing import Any
 from uuid import UUID
 
@@ -36,14 +36,14 @@ PROMPT = (
 )
 
 
-def cutoff_day(value: object) -> date:
+def cutoff_day(value: object, market_timezone: tzinfo) -> date:
     raw = require_string(value)
     if len(raw) == 10:
         return date.fromisoformat(raw)
     instant = datetime.fromisoformat(raw)
     if instant.utcoffset() is None:
         raise RoutingRejected("cutoff_requires_offset")
-    return instant.date()
+    return instant.astimezone(market_timezone).date()
 
 
 def routing_prompt(
@@ -84,7 +84,7 @@ def routing_prompt(
     return payload
 
 
-def _matches_grant(request: dict[str, Any], grant: dict[str, Any]) -> bool:
+def _matches_grant(request: dict[str, Any], grant: dict[str, Any], deadline: date) -> bool:
     pinned = grant["request"]
     if not grant.get("flexible_window"):
         return canonical_json(request) == canonical_json(pinned)
@@ -95,7 +95,7 @@ def _matches_grant(request: dict[str, Any], grant: dict[str, Any]) -> bool:
     start = date.fromisoformat(require_string(parameters["start"]))
     split = date.fromisoformat(require_string(parameters["split"]))
     if not (
-        date.fromisoformat(limits["start"]) <= start < split <= cutoff_day(limits["as_of"])
+        date.fromisoformat(limits["start"]) <= start < split <= deadline
         and date.fromisoformat(limits["split"]) <= split
     ):
         return False
@@ -106,7 +106,11 @@ def _matches_grant(request: dict[str, Any], grant: dict[str, Any]) -> bool:
 
 
 def authorize(
-    raw: bytes, scope: dict[str, Any], attempt: UUID, discovered: Mapping[str, object]
+    raw: bytes,
+    scope: dict[str, Any],
+    attempt: UUID,
+    discovered: Mapping[str, object],
+    market_timezone: tzinfo,
 ) -> tuple[str, dict[str, Any]]:
     if len(raw) > 32768:
         raise RoutingRejected("proposal_too_large")
@@ -127,7 +131,8 @@ def authorize(
     params = request.get("parameters")
     if not isinstance(params, dict):
         raise RoutingRejected("invalid_parameters")
-    if cutoff_day(params.get("as_of")) > date.fromisoformat(scope["as_of"]):
+    deadline = date.fromisoformat(scope["as_of"])
+    if cutoff_day(params.get("as_of"), market_timezone) > deadline:
         raise RoutingRejected("future_cutoff")
     if scope["purpose"] == "macro_context_only" and name != "start_fx_stock":
         raise RoutingRejected("scope_denied")
@@ -135,7 +140,7 @@ def authorize(
         raise RoutingRejected(
             "backtest_required" if scope["purpose"] == "strategy" else "scope_denied"
         )
-    if not any(c["name"] == name and _matches_grant(request, c) for c in scope["grants"]):
+    if not any(c["name"] == name and _matches_grant(request, c, deadline) for c in scope["grants"]):
         raise RoutingRejected("outside_approved_scope")
     return name, dict(arguments)
 
