@@ -72,10 +72,33 @@ experiment. The benchmark comparisons include target buy-and-hold, gross index
 return and equal-cash peer sleeves. Pending final-session signals remain in the
 ledger without a fill beyond the cutoff.
 
-The generalized workflow records C, D and E as insufficient data. Their frozen
-rules require issuer-bound net cash and quarterly margin, comparable dated repo,
-CPI, Fed and FX observations, and corroborating published speech. The generic
-fundamental and macro runners use different rule contracts. Adding equivalent
-retained evidence for the frozen rules is a separate implementation. Strict mode
-also withholds A and B because the current snapshots lack certified historical
-price availability. Omit `strategy` to replay the original frozen profile.
+The optional `strategy.evidence` object provides `issuer_path`, `releases`,
+`macro`, and `context`. Each reference uses the retained `key`, `digest`, and
+`size` contract. Empty arrays and a null context declare unavailable sources.
+
+- C takes each release's KAP `disclosure` evidence reference, issuer
+  `transcription` manifest reference and offset-aware `assumed_available_at`.
+  HARNS checks the KAP issuer path and ticker against the enrolled target. It
+  reproduces the standalone-quarter TRY consolidated net margin and requires a
+  single matching period-end net-debt measure with a pinned definition page.
+  Negative net debt represents net cash. The selected release must be available
+  from a previous day, and the transcription cannot precede the displayed KAP
+  publication under the market clock assumption. A positive margin or an EBITDA
+  leverage ratio alone supplies incomplete evidence.
+- D takes `macro` rows with `decision_day` and `bundle`. The existing macro
+  verifier must reproduce a descriptive bundle at 09:00 Istanbul for each
+  decision session. The rule uses prior-day policy and inflation evidence and
+  the last two paired prior-day USD/EUR indicative buying fixings. The latest
+  fixing must be within five calendar days. D applies the frozen repo-versus-CPI,
+  Fed upper bound and FX-change thresholds after C.
+- E accepts an optional retained `context` selection report for provenance.
+  The current context pipeline produces observed source claims. E requires a
+  verified, time-bound easing decision and a corroborated, approved speech claim
+  with its reported change and conditional policy path. The claim-verification
+  and approval contract is still missing. Context references never activate E.
+
+Unknown evidence on any decision withholds the affected arm and its dependent
+arms. Valid evidence that fails a rule produces a normal decision to stay out
+or exit. Strict mode withholds all arms because the current source contracts
+lack certified historical availability. Omit `strategy` to replay the original
+frozen profile.
