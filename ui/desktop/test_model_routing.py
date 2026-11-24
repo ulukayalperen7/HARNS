@@ -1,0 +1,206 @@
+"""Transport, policy and persistence acceptance with scripted model turns and real calculators."""
+
+import copy
+import json
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+from uuid import UUID, uuid4
+
+from mcp import Client, StdioServerParameters
+from route_study import route
+from test_mcp import weekday_request
+
+from harns.analytics.technical_events import TechnicalEventConfig
+from harns.application.model_routing import authorize
+from harns.application.snapshots import canonical_json
+from harns.application.technical_requests import TechnicalRequest
+from harns.interfaces.desktop_api import DesktopAPI
+
+
+def reply(value):
+    return canonical_json({"text": canonical_json(value).decode(), "finish_reason": "stop"})
+
+
+class RouteTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        workspace = Path(self.temp.name)
+        weekday = weekday_request(workspace)
+        technical = TechnicalRequest(
+            weekday.snapshot_id,
+            TechnicalEventConfig(date(2026, 1, 5), date(2026, 1, 12), date(2026, 1, 16)),
+            True,
+        )
+        self.api = DesktopAPI(workspace)
+        self.model = self.api._study_interpretation
+        self.model.profile["adapter_sha256"] = "scripted-test-adapter"
+        self.scope = dict(
+            as_of="2026-01-16",
+            purpose="event_study",
+            descriptive=True,
+            grants=[
+                dict(name="start_technical", request=technical.to_dict()),
+                dict(name="start_weekday", request=weekday.to_dict()),
+            ],
+        )
+        import sys
+
+        server = StdioServerParameters(
+            command=sys.executable,
+            args=[
+                str(Path(__file__).with_name("app.py").resolve()),
+                "--mcp",
+                "--workspace",
+                str(workspace),
+            ],
+        )
+        self.server = server
+
+    async def run_question(self, question):
+        async with Client(self.server) as client:
+            return await route(self.api, client, question, self.scope)
+
+    def model_reply(self, raw):
+        body = json.loads(json.loads(raw)["messages"][1]["content"])
+        if "tools" not in body:
+            self.assertIn("question", body)
+            evidence = body["approved_evidence"]
+            measured = evidence["measurements"]
+            pattern = "unavailable"
+            if measured["out_of_sample:completed"]:
+                pattern = (
+                    "observed" if measured["out_of_sample:full_pattern_matches"] else "not_observed"
+                )
+            return reply(evidence | {"holdout_pattern": pattern})
+        self.assertEqual({t["name"] for t in body["tools"]}, {"start_weekday", "start_technical"})
+        name = "start_weekday" if "weekday" in body["question"] else "start_technical"
+        self.assertNotIn("purpose", body)
+        key = "per_side_cost_bps" if name == "start_weekday" else "indicators"
+        request = next(
+            r["request"] for r in body["available_inputs"] if key in r["request"]["parameters"]
+        )
+        return reply(
+            dict(name=name, arguments=dict(attempt_id=body["attempt_id"], request=request))
+        )
+
+    async def test_recorded_choice_real_stdio_evidence_and_review(self):
+        from experiments.acceptance.routing import score
+
+        self.model.generate = self.model_reply
+        receipt = await self.run_question("Examine the weekday pattern.")
+        trace = receipt["trace"]
+        self.assertEqual(trace["reason"], "human_review_pending", trace)
+        self.assertEqual(trace["analytical_state"], "INVESTIGATE")
+        self.assertEqual(trace["tool"], "start_weekday")
+        self.assertEqual(trace["arguments"]["request"], self.scope["grants"][1]["request"])
+        self.assertEqual(trace["interpretation"]["state"], "verified")
+        retained = self.api._research.get_run(UUID(receipt["receipt"]["run_id"]))
+        self.assertEqual(json.loads(self.api._artifacts.read(retained.report)), trace)
+        self.assertEqual(len(retained.snapshot_ids), 1)
+        self.assertTrue(self.api.get_workspace()["ok"])
+        gold = {"grant": 1, "state": "INVESTIGATE"}
+        counts, digest = score(trace, gold, self.api._artifacts)
+        self.assertEqual(counts["end_to_end_pass"], 1)
+        self.assertGreater(counts["numeric_fields"], 0)
+        self.assertEqual(counts["unsupported_numeric_fields"], 0)
+        second = await self.run_question("Examine the weekday pattern.")
+        self.assertEqual(trace["prompt"], second["trace"]["prompt"])
+        self.assertEqual(score(second["trace"], gold, self.api._artifacts)[1], digest)
+
+    async def test_unsupported_model_measurement_withheld_and_counted(self):
+        from experiments.acceptance.routing import score
+
+        def corrupted(raw):
+            response = self.model_reply(raw)
+            parsed = json.loads(json.loads(response)["text"])
+            if "measurements" in parsed:
+                parsed["measurements"]["invented_return"] = 1234
+                parsed["holdout_pattern"] = "BUY"
+                return reply(parsed)
+            return response
+
+        self.model.generate = corrupted
+        trace = (await self.run_question("Examine the weekday pattern."))["trace"]
+        self.assertTrue(trace["executed"])
+        self.assertIsNone(trace["answer"])
+        counts, _ = score(trace, {"grant": 1, "state": "INVESTIGATE"}, self.api._artifacts)
+        self.assertEqual((counts["exact_proposals"], counts["end_to_end_pass"]), (1, 0))
+        self.assertEqual(
+            (counts["unsupported_numeric_fields"], counts["unsupported_conclusion"]), (1, 1)
+        )
+
+    async def test_strict_unavailable_does_not_reach_explanation(self):
+        self.scope["descriptive"] = False
+        for g in self.scope["grants"]:
+            g["request"]["descriptive"] = False
+        self.model.generate = self.model_reply
+        trace = (await self.run_question("Study technical reversals."))["trace"]
+        self.assertTrue(trace["executed"], trace)
+        self.assertEqual(trace["tool"], "start_technical")
+        self.assertEqual(trace["reason"], "study_quality_or_lifecycle_blocked")
+        self.assertEqual(trace["analytical_state"], "ANALYSIS_UNSAFE")
+        self.assertIsNone(trace["answer"])
+
+    async def test_malformed_proposal_is_retained_without_dispatch(self):
+        self.model.generate = lambda _: reply({"arguments": []})
+        trace = (await self.run_question("Check the selected issuer."))["trace"]
+        self.assertEqual(trace["reason"], "malformed_proposal")
+        self.assertIn("proposal", trace)
+        self.assertFalse(trace["authorized"])
+        self.assertFalse(trace["executed"])
+
+    async def test_rejected_before_execution(self):
+        for purpose, expected in [
+            ("strategy", "backtest_required"),
+            ("refusal_only", "scope_denied"),
+        ]:
+            self.scope["purpose"] = purpose
+            self.model.generate = self.model_reply
+            trace = (await self.run_question("weekday"))["trace"]
+            self.assertFalse(trace["executed"])
+            self.assertFalse(trace["authorized"])
+            self.assertEqual(trace["reason"], expected)
+            self.assertIn("proposal", trace)
+        self.scope["grants"][0]["request"]["snapshot_id"] = str(uuid4())
+        trace = (await self.run_question("weekday"))["trace"]
+        self.assertFalse(trace["executed"])
+        self.assertNotIn("proposal", trace)
+
+    def test_argument_and_protocol_rejections(self):
+        attempt = uuid4()
+        name = "start_weekday"
+        original = self.scope["grants"][1]["request"]
+
+        def proposal(request, tool=name):
+            return reply(
+                {"name": tool, "arguments": {"request": request, "attempt_id": str(attempt)}}
+            )
+
+        invalid = copy.deepcopy(original)
+        invalid["parameters"]["as_of"] = "2026-01-17"
+        for raw, reason in [
+            (proposal(original, "capture_prices"), "tool_not_permitted"),
+            (proposal(invalid), "future_cutoff"),
+            (proposal(original | {"snapshot_id": str(uuid4())}), "outside_approved_scope"),
+            (proposal(original | {"descriptive": False}), "outside_approved_scope"),
+            (reply({"refuse": True}), "model_refused"),
+            (canonical_json({"text": "{}", "finish_reason": "length"}), "incomplete_generation"),
+        ]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                authorize(raw, self.scope, attempt, {name: object()})
+
+        narrowed = copy.deepcopy(original)
+        narrowed["parameters"].update(start="2026-01-06", split="2026-01-13")
+        with self.assertRaisesRegex(ValueError, "outside_approved_scope"):
+            authorize(proposal(narrowed), self.scope, attempt, {name: object()})
+        self.scope["grants"][1]["flexible_window"] = True
+        self.assertEqual(
+            authorize(proposal(narrowed), self.scope, attempt, {name: object()})[1]["request"],
+            narrowed,
+        )
+        narrowed["parameters"]["start"] = "2025-12-01"
+        with self.assertRaisesRegex(ValueError, "outside_approved_scope"):
+            authorize(proposal(narrowed), self.scope, attempt, {name: object()})
