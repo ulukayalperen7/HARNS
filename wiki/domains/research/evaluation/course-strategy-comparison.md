@@ -51,3 +51,31 @@ cmp "$private/comparison.json" "$private/replay.json"
 Omit `--archive` during staging to request absent bytes from the pinned public URLs. If a provider changes the bytes, exact replay requires the retained source artifact. The per-document normalized extract must also match its pinned digest. The retained result records the 51 sources, feature inputs, decisions, fills, daily equity, metrics and passive benchmark legs. An independent cash-and-quantity calculation using the original BIST opens and closes reproduced all 95 arm-by-session equity marks and all 27 fills. The complete second run matched the original JSON bytes (SHA-256 including the terminal newline, `b6567cae80b8ad164785bb4c7ae6f139864f554504cc15341b402293f60c924e`). The first-morning preview is hash-linked to the measured report.
 
 The reports attest to dated publisher releases and exchange sessions. They do not certify the historical identity of every archive byte, cutoff-time provider revisions, or formal approval of a commentary substitution. Strict historical certification remains separate. [Regime and full-cohort analyses](market-regimes.md)
+
+## Parameterized price arms
+
+The existing MCP workflow accepts a `strategy` object on `preview_course_study`.
+Set `target` and `benchmark` to snapshot UUIDs and `peers` to one to eight
+distinct equity snapshot UUIDs. The caller declares peers explicitly. Use members
+of the intended frozen universe and preserve that selection in the study record.
+The benchmark must use index points. All inputs must match the TRY BIST daily
+price contract. The request also accepts `start`, `as_of`, `initial_cash`,
+`commission_bps`, `slippage_bps`, and an explicit `descriptive` flag. Cash and
+costs are decimal strings. The workflow requires six scheduled sessions before
+the window and complete in-window coverage. It retains source fingerprints,
+quality exclusions, benchmark comparisons, decisions, fills and risk outcomes.
+
+Run `preview_course_study`, `run_backtest`, then `explain_course_study` with the
+same study UUID. The preview records the requested drawdown limit. In descriptive
+mode A and B use the same five-session rules and execution engine as the frozen
+experiment. The benchmark comparisons include target buy-and-hold, gross index
+return and equal-cash peer sleeves. Pending final-session signals remain in the
+ledger without a fill beyond the cutoff.
+
+The generalized workflow records C, D and E as insufficient data. Their frozen
+rules require issuer-bound net cash and quarterly margin, comparable dated repo,
+CPI, Fed and FX observations, and corroborating published speech. The generic
+fundamental and macro runners use different rule contracts. Adding equivalent
+retained evidence for the frozen rules is a separate implementation. Strict mode
+also withholds A and B because the current snapshots lack certified historical
+price availability. Omit `strategy` to replay the original frozen profile.

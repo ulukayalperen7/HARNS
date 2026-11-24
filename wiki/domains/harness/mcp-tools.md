@@ -33,8 +33,8 @@ reads remain tied to its frozen strategy study. The default scope permits one st
 An event-study scope with `required_grants` allows up to three distinct enrolled grants,
 one call per turn, and zero retries. Each lifecycle includes historical
 evaluation and risk review. An event study cannot satisfy a request for an executable
-strategy backtest. A strategy request is withheld here; the existing course strategy
-workflow has its own preview, ledger, drawdown and human-review requirements.
+strategy backtest. Use the dedicated strategy scope below for an enrolled backtest
+with its own preview, ledger, drawdown and human-review requirements.
 
 | Instructor category | Evidence this route can produce | Remaining acceptance gap |
 | --- | --- | --- |
@@ -116,6 +116,16 @@ for relevance to the question. Arbitrary prose and new candidate classifications
 no publication policy here. See the [evaluation method](model-training-and-evaluation.md#production-routing-evaluation).
 
 ## Tool surface
+
+For a parameterized price backtest through the model router, supply a scope
+with `purpose: "strategy"`, `as_of`, `maximum_drawdown`, `required_arms`
+and the [strategy request](../research/evaluation/course-strategy-comparison.md#parameterized-price-arms)
+under `strategy`. Omit event-study grants. The model can propose the enrolled
+`run_backtest` call or refuse. HARNS owns the preceding preview, receipt
+verification, risk gate and review preparation. For an A/B question declare
+`required_arms: ["A","B"]`. A full A–E request must declare all five arms.
+HARNS retains blocked comparison evidence and withholds conclusions whenever a
+required arm is unavailable or breaches the risk limit.
 
 The general research tools include `get_workspace`, `get_disclosure_catalog`, `get_research_context_catalog`, `capture_prices`, `quarantine_prices`,
 `start_weekday`, `start_technical`, `start_catchup`, `start_disclosure_reaction`, `start_fx_stock`, `review_scenario`, `inspect_run`,

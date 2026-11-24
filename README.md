@@ -12,7 +12,7 @@
   <a href="wiki/README.md">Project wiki</a>
 </p>
 
-HARNS is an extensible financial research platform. Its Python core turns dated market observations into reproducible studies, backtests and evidence for human review. The current desktop researches Borsa İstanbul equities. Each study records its instruments, cutoff, sources and limitations.
+HARNS is a financial research and AI platform. Its Python core turns dated market observations into reproducible studies, backtests and evidence for human review. The current market implementation covers Borsa İstanbul equities. Each study records its instruments, cutoff, sources and limitations.
 
 USD/TRY is available as macroeconomic context. US equity, crypto, gold, ETF and tradable FX market integrations remain future work. Financial calculations run independently of the optional local model.
 
