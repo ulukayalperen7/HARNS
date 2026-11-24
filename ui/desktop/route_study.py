@@ -1,4 +1,4 @@
-"""Run one bounded local-model routing session against the real HARNS stdio server."""
+"""Run a bounded local-model routing session against the HARNS stdio server."""
 
 from __future__ import annotations
 
@@ -22,15 +22,19 @@ from mcp.types import Tool
 
 from harns.application.local_model_install import LocalModelError
 from harns.application.model_routing import (
+    MAX_STUDIES,
     STUDY_TOOLS,
     RoutingRejected,
     admitted_view,
     authorize,
     cutoff_day,
+    grant_indices,
+    proposal_json,
     routing_prompt,
 )
 from harns.application.research import CompletedRun
 from harns.application.snapshots import canonical_json
+from harns.application.study_interpretation import INTERPRETATION_POLICIES
 from harns.application.verification import read_json, require_fields, retain_verified
 from harns.interfaces.desktop_api import DesktopAPI
 
@@ -50,7 +54,8 @@ def scope_sources(
     attempt: UUID,
     market_timezone: ZoneInfo,
 ) -> list[dict[str, str]]:
-    require_fields(scope, {"as_of", "purpose", "descriptive", "grants"})
+    keys = {"as_of", "purpose", "descriptive", "grants"}
+    require_fields(scope, keys | ({"required_grants"} if "required_grants" in scope else set()))
     day = date.fromisoformat(scope["as_of"])
     if scope["purpose"] not in {"event_study", "macro_context_only", "strategy", "refusal_only"}:
         raise RoutingRejected("invalid_scope_purpose")
@@ -58,6 +63,16 @@ def scope_sources(
         raise RoutingRejected("invalid_scope")
     if not 2 <= len(scope["grants"]) <= 12:
         raise RoutingRejected("expected_two_to_twelve_grants")
+    if "required_grants" in scope:
+        required = scope["required_grants"]
+        if (
+            scope["purpose"] != "event_study"
+            or not isinstance(required, list)
+            or not 2 <= len(required) <= MAX_STUDIES
+            or any(type(i) is not int or not 0 <= i < len(scope["grants"]) for i in required)
+            or len(set(required)) != len(required)
+        ):
+            raise RoutingRejected("invalid_required_grants")
     sources = {}
     for grant in scope["grants"]:
         keys = {"name", "request"}
@@ -99,6 +114,61 @@ def scope_sources(
     return list(sources.values())
 
 
+def finished(raw: bytes) -> bool:
+    try:
+        return canonical_json(proposal_json(raw)) == canonical_json({"finish": True})
+    except ValueError:
+        return False
+
+
+async def execute_study(
+    api: DesktopAPI,
+    client: Client,
+    raw: bytes,
+    scope: dict[str, Any],
+    attempt: UUID,
+    definitions: dict[str, dict[str, Any]],
+    market_timezone: ZoneInfo,
+    trace: dict[str, Any],
+    used: set[int] | None,
+) -> tuple[int, tuple[UUID, ...], dict[str, Any]]:
+    store = api._artifacts
+    try:
+        name, args = authorize(raw, scope, attempt, definitions, market_timezone)
+    except RoutingRejected:
+        raise
+    except (KeyError, TypeError, ValueError) as error:
+        raise RoutingRejected("malformed_proposal") from error
+    validate(args, definitions[name]["inputSchema"], format_checker=FormatChecker())
+    indices = grant_indices(scope, name, args["request"])
+    if used is not None and (len(indices) != 1 or indices[0] in used):
+        raise RoutingRejected("ambiguous_or_repeated_grant")
+    execution_id = uuid5(attempt, canonical_json([name, args["request"]]).decode())
+    dispatch_args = args | {"attempt_id": str(execution_id)}
+    trace.update(tool=name, arguments=args, execution_id=str(execution_id), authorized=True)
+    response = await asyncio.wait_for(client.call_tool(name, dispatch_args), timeout=120)
+    result = response.structured_content
+    trace["tool_result"] = asdict(retain_verified(canonical_json(result), store))
+    if response.is_error or not isinstance(result, dict) or result.get("ok") is not True:
+        raise RoutingRejected("tool_rejected")
+    trace["executed"] = True
+    view = result["data"]["view"]
+    if view["run"]["creation_attempt"] != str(execution_id):
+        raise RoutingRejected("execution_binding_mismatch")
+    trace["study_run_id"] = view["run"]["run_id"]
+    view = admitted_view(result["data"], args["request"])
+    snapshots = tuple(UUID(v) for v in view["source_run"]["snapshot_ids"])
+    run = {"run_id": view["run"]["run_id"]}
+    evidence = api.commit_study_evidence(run)
+    if not evidence["ok"]:
+        raise RoutingRejected("registered_evidence_unavailable")
+    bundle = evidence["data"]["bundle"]
+    if bundle["as_of"] != args["request"]["parameters"]["as_of"]:
+        raise RoutingRejected("evidence_cutoff_mismatch")
+    trace["evidence"] = evidence["data"]["binding"]["evidence"]
+    return indices[0], snapshots, bundle
+
+
 async def route(
     api: DesktopAPI, client: Client, question: str, scope: dict[str, Any]
 ) -> dict[str, Any]:
@@ -111,7 +181,7 @@ async def route(
     store = api._artifacts
     market_timezone = ZoneInfo(api._calendar.timezone)
     trace: dict[str, Any] = dict(
-        workflow="model_directed_event_study_v1",
+        workflow="model_directed_event_study_v2",
         question=question,
         scope=scope,
         attempt_id=str(attempt),
@@ -127,48 +197,75 @@ async def route(
         definitions = discovered_tools((await client.list_tools()).tools)
         sources = scope_sources(api, scope, definitions, attempt, market_timezone)
         names = sorted({grant["name"] for grant in scope["grants"]})
-        prompt = routing_prompt(
-            question, scope, [definitions[name] for name in names], sources, attempt, model.profile
-        )
-        trace["prompt"] = asdict(retain_verified(prompt, store))
-        raw = model.generate(prompt)
-        trace["proposal"] = asdict(retain_verified(raw, store))
-        try:
-            name, args = authorize(raw, scope, attempt, definitions, market_timezone)
-        except RoutingRejected:
-            raise
-        except (KeyError, TypeError, ValueError) as error:
-            raise RoutingRejected("malformed_proposal") from error
-        validate(args, definitions[name]["inputSchema"], format_checker=FormatChecker())
-        execution_id = uuid5(attempt, canonical_json([name, args["request"]]).decode())
-        dispatch_args = args | {"attempt_id": str(execution_id)}
-        trace.update(tool=name, arguments=args, execution_id=str(execution_id), authorized=True)
-        response = await asyncio.wait_for(client.call_tool(name, dispatch_args), timeout=120)
-        result = response.structured_content
-        trace["tool_result"] = asdict(retain_verified(canonical_json(result), store))
-        if response.is_error or not isinstance(result, dict) or result.get("ok") is not True:
-            raise RoutingRejected("tool_rejected")
-        trace["executed"] = True
-        view = result["data"]["view"]
-        if view["run"]["creation_attempt"] != str(execution_id):
-            raise RoutingRejected("execution_binding_mismatch")
-        trace["study_run_id"] = view["run"]["run_id"]
-        view = admitted_view(result["data"], args["request"])
-        snapshots = tuple(UUID(v) for v in view["source_run"]["snapshot_ids"])
-        run = {"run_id": view["run"]["run_id"]}
-        evidence = api.commit_study_evidence(run)
-        if not evidence["ok"]:
-            raise RoutingRejected("registered_evidence_unavailable")
-        bundle = evidence["data"]["bundle"]
-        if bundle["as_of"] != args["request"]["parameters"]["as_of"]:
-            raise RoutingRejected("evidence_cutoff_mismatch")
-        trace["evidence"] = evidence["data"]["binding"]["evidence"]
-        record = model.start(UUID(run["run_id"]), uuid4(), question=question)
-        trace["interpretation"] = record
-        if record["model"] != model.profile or record["state"] != "verified":
-            raise RoutingRejected("unverified_interpretation")
+        steps: list[dict[str, Any]] = []
+        previous: list[dict[str, Any]] = []
+        used: set[int] = set()
+        multi = "required_grants" in scope
+        if multi:
+            trace["steps"] = steps
+        for _ in range(MAX_STUDIES + 1 if multi else 1):
+            target: dict[str, Any] = {} if multi else trace
+            if multi:
+                steps.append(target)
+                target.update(authorized=False, executed=False)
+            prompt = routing_prompt(
+                question,
+                scope,
+                [definitions[name] for name in names],
+                sources,
+                attempt,
+                model.profile,
+                previous if multi else None,
+            )
+            target["prompt"] = asdict(retain_verified(prompt, store))
+            raw = model.generate(prompt)
+            target["proposal"] = asdict(retain_verified(raw, store))
+            if multi and finished(raw):
+                target["finished"] = True
+                if not set(scope["required_grants"]) <= used:
+                    raise RoutingRejected("required_studies_missing")
+                break
+            if len(used) == MAX_STUDIES:
+                raise RoutingRejected("study_budget_exhausted")
+            index, selected_snapshots, bundle = await execute_study(
+                api,
+                client,
+                raw,
+                scope,
+                attempt,
+                definitions,
+                market_timezone,
+                target,
+                used if multi else None,
+            )
+            snapshots = tuple(dict.fromkeys((*snapshots, *selected_snapshots)))
+            used.add(index)
+            if multi:
+                approved = INTERPRETATION_POLICIES[bundle["policy_id"]].approved(bundle)
+                previous.append(
+                    {
+                        "tool": target["tool"],
+                        "request": target["arguments"]["request"],
+                        "evidence": approved,
+                    }
+                )
+        study_steps = steps[:-1] if multi else [trace]
+        answers = []
+        for step in study_steps:
+            record = model.start(UUID(step["study_run_id"]), uuid4(), question=question)
+            step["interpretation"] = record
+            if record["model"] != model.profile or record["state"] != "verified":
+                raise RoutingRejected("unverified_interpretation")
+            answers.append(
+                {
+                    "tool": step["tool"],
+                    "run_id": step["study_run_id"],
+                    "evidence": step["evidence"],
+                    "interpretation": record["interpretation"],
+                }
+            )
         trace.update(
-            answer=record["interpretation"],
+            answer=answers if multi else answers[0]["interpretation"],
             analytical_state="INVESTIGATE",
             reason="human_review_pending",
         )
@@ -187,6 +284,10 @@ async def route(
     except (ValueError, KeyError, TypeError, OSError, RuntimeError, OverflowError):
         # Other exceptions can contain transport paths or private environment details.
         trace["reason"] = "routing_failed"
+    if "steps" in trace:
+        trace["authorized"] = any(step["authorized"] for step in steps)
+        trace["executed"] = any(step["executed"] for step in steps)
+        trace["evidence"] = [step["evidence"] for step in steps if "evidence" in step]
     trace["elapsed_ms"] = round(1000 * (monotonic() - started))
     ref = retain_verified(canonical_json(trace), store)
     receipt = api._research.save_run(CompletedRun(uuid4(), uuid4(), snapshots, ref))

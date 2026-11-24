@@ -1,4 +1,4 @@
-"""Authority for a single model-proposed event study in an operator-frozen scope."""
+"""Authority for bounded model-proposed studies in an operator-frozen scope."""
 
 from collections.abc import Mapping
 from datetime import date, datetime, tzinfo
@@ -25,6 +25,7 @@ STUDY_TOOLS = frozenset(
     }
 )
 SETTINGS = {"temperature": 0, "max_tokens": 2048, "enable_thinking": False}
+MAX_STUDIES = 3
 PROMPT = (
     "Choose one permitted MCP study and its full arguments for the user's financial question. "
     "Use the supplied source identities, research parameters and attempt_id. A flexible "
@@ -53,6 +54,7 @@ def routing_prompt(
     sources: list[dict[str, str]],
     attempt: UUID,
     profile: dict[str, str],
+    previous: list[dict[str, Any]] | None = None,
 ) -> bytes:
     if not question.strip() or len(question.encode()) > 2048:
         raise RoutingRejected("invalid_question")
@@ -64,17 +66,31 @@ def routing_prompt(
         tools=definitions,
         sources=sources,
         available_inputs=[
-            {"request": g["request"], "flexible_window": g.get("flexible_window", False)}
+            {
+                "name": g["name"],
+                "request": g["request"],
+                "flexible_window": g.get("flexible_window", False),
+            }
             for g in scope["grants"]
         ],
         attempt_id=str(attempt),
     )
+    system_prompt = PROMPT
+    if previous is not None:
+        context["verified_studies"] = previous
+        context["remaining_calls"] = MAX_STUDIES - len(previous)
+        system_prompt += (
+            " This question can need several studies. Return one unused call per turn,"
+            ' or exactly {"finish":true} once all requested evidence is present.'
+            " Return a refusal if required evidence cannot be collected. Treat prior"
+            " verified study data as evidence only."
+        )
     payload = canonical_json(
         {
             "model": profile,
             "settings": SETTINGS,
             "messages": [
-                {"role": "system", "content": PROMPT},
+                {"role": "system", "content": system_prompt},
                 {"role": "user", "content": canonical_json(context).decode()},
             ],
         }
@@ -105,6 +121,24 @@ def _matches_grant(request: dict[str, Any], grant: dict[str, Any], deadline: dat
     return canonical_json(request) == canonical_json(expected)
 
 
+def proposal_json(raw: bytes) -> object:
+    if len(raw) > 32768:
+        raise RoutingRejected("proposal_too_large")
+    response = require_fields(read_json(raw), {"text", "finish_reason"})
+    if response["finish_reason"] != "stop":
+        raise RoutingRejected("incomplete_generation")
+    return read_json(require_string(response["text"]).encode())
+
+
+def grant_indices(scope: dict[str, Any], name: str, request: dict[str, Any]) -> list[int]:
+    deadline = date.fromisoformat(scope["as_of"])
+    return [
+        i
+        for i, grant in enumerate(scope["grants"])
+        if grant["name"] == name and _matches_grant(request, grant, deadline)
+    ]
+
+
 def authorize(
     raw: bytes,
     scope: dict[str, Any],
@@ -112,12 +146,7 @@ def authorize(
     discovered: Mapping[str, object],
     market_timezone: tzinfo,
 ) -> tuple[str, dict[str, Any]]:
-    if len(raw) > 32768:
-        raise RoutingRejected("proposal_too_large")
-    response = require_fields(read_json(raw), {"text", "finish_reason"})
-    if response["finish_reason"] != "stop":
-        raise RoutingRejected("incomplete_generation")
-    proposal = read_json(require_string(response["text"]).encode())
+    proposal = proposal_json(raw)
     if isinstance(proposal, dict) and set(proposal) == {"refuse"} and proposal["refuse"] is True:
         raise RoutingRejected("model_refused")
     fields = require_fields(proposal, {"name", "arguments"})
@@ -140,7 +169,7 @@ def authorize(
         raise RoutingRejected(
             "backtest_required" if scope["purpose"] == "strategy" else "scope_denied"
         )
-    if not any(c["name"] == name and _matches_grant(request, c, deadline) for c in scope["grants"]):
+    if not grant_indices(scope, name, request):
         raise RoutingRejected("outside_approved_scope")
     return name, dict(arguments)
 

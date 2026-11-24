@@ -16,13 +16,15 @@ the base and 56/85 with the adapter on the scoped-read benchmark. The tuned mode
 zero correct future-data refusals in ten cases. Neither these results nor a scripted
 stdio test establishes live routing performance.
 
-The [runner](../../../experiments/acceptance/routing.py) executes the same local routing
-entry point as a single question. It reloads each receipt from SQLite and scores the
+The [runner](../../../experiments/acceptance/routing.py) uses the same controller as the
+interactive routing command. It reloads each receipt from SQLite and scores the
 original proposals and responses from hash-checked artifacts. The [public question
 set](../../../experiments/acceptance/routing-cases.json) contains five sample categories,
 five alternative company/date or language formulations and three denial probes. These
 are now public regression questions. Reserve fresh examiner wording separately. An
 unavailable issuer or filing remains unavailable. Never insert substitute market values.
+The independent [variant prompts](../../../experiments/acceptance/routing-variants.json)
+add multi-study questions and denial probes. These prompts have no reported model scores.
 
 Before inspecting model outputs, freeze a private JSON bindings file with two objects:
 
@@ -34,6 +36,9 @@ Before inspecting model outputs, freeze a private JSON bindings file with two ob
   selects the expected tool and exact arguments. For a flexible window, include its
   full expected `request`. Use `grant: null` when the model should refuse. A mixed
   advice/FX question may require a valid FX call and the deterministic advice refusal.
+  For a reviewable multi-study case supply `"steps":[{"grant":0},{"grant":1}]`
+  instead of a single grant. The evaluator accepts either order and requires exact
+  proposals, explicit completion, and independently verified answers for every step.
   Review this rubric independently of the runtime permissions and keep it out of the prompt.
 
 ```shell
@@ -41,6 +46,11 @@ python experiments/acceptance/routing.py PRIVATE_RESTORE experiments/acceptance/
 ```
 
 On Windows add the same `--study-runtime` argument as the single-question command.
+On the provisioned Mac run the command with the pinned MLX runtime already installed
+and `PINNED_LOCAL_ADAPTER` set to the converted adapter directory containing
+`adapters.safetensors` and `adapter_config.json`. Use an existing restored private
+workspace, disconnect external networking, and run the variant manifest separately
+with its own frozen bindings and a fresh output path.
 The output pins the model profile and both manifest digests. One to three runs per
 case are supported. Report numerators and denominators; a zero denominator is
 unmeasured. Separate the following three outcomes in the presentation.

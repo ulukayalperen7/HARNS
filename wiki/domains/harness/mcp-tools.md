@@ -21,16 +21,17 @@ coding-agent client has been exercised.
 The [routing entry point](../../../ui/desktop/route_study.py) uses the existing pinned
 study worker twice. The first turn receives the question, cutoff, snapshot aliases,
 permitted input configurations and the actual schemas discovered over local MCP stdio.
-The model must return one complete tool proposal or a refusal. HARNS validates it before
-dispatch. Timestamped cutoffs must fall on the scope date in the market calendar's
+The model returns one complete tool proposal per turn or a refusal. HARNS validates it
+before dispatch. Timestamped cutoffs must fall on the scope date in the market calendar's
 timezone. The second turn receives the original question and the registered policy's
 projection of the committed evidence. The existing interpretation verifier checks every
 required measurement, caveat and scenario conclusion before returning a reviewable answer.
 
 The permitted subset comprises `start_weekday`, `start_technical`, `start_catchup`,
 `start_disclosure_reaction` and `start_fx_stock`. The course preview's named evidence
-reads remain tied to its frozen strategy study. Each routing session allows one proposal,
-zero retries and one bounded deterministic study. Its lifecycle includes historical
+reads remain tied to its frozen strategy study. The default scope permits one study.
+An event-study scope with `required_grants` allows up to three distinct enrolled grants,
+one call per turn, and zero retries. Each lifecycle includes historical
 evaluation and risk review. An event study cannot satisfy a request for an executable
 strategy backtest. A strategy request is withheld here; the existing course strategy
 workflow has its own preview, ledger, drawdown and human-review requirements.
@@ -43,9 +44,10 @@ workflow has its own preview, ledger, drawdown and human-review requirements.
 | Quarterly fundamentals | Retained KAP disclosure reactions against the enrolled index and peers | Comprehensive comparable EBITDA and leverage coverage depends on eligible filings and metric evidence |
 | Financial safety | Historical stock/FX evidence and explicit advice refusal in macro-only scope | Independently retrieving policy or other macro evidence, and genuine model refusal on unseen prompts |
 
-A question that needs several independent calls, a cross-study conclusion or a strategy
-ledger exceeds this entry point. The controller verifies the authorized inputs and
-registered output claims. Question relevance still depends on model selection and human
+A multi-study session can collect several independently verified results. The answer
+contains their separate interpretations. A new numerical cross-study calculation, causal
+conclusion or strategy ledger requires an additional registered policy. The controller
+verifies the authorized inputs and registered output claims. Question relevance still depends on model selection and human
 review. See the [sample question contracts](../../project/course/question-contracts.md).
 
 **Prepare the private scope.** On a restored workspace, freeze the permitted source
@@ -72,6 +74,14 @@ The model may select between registered assets. Optional `"flexible_window": tru
 a grant with start/split dates permits narrowing the start and moving the split later,
 within the frozen cutoff. Other fields must match. For an exact chronological experiment
 leave this option off. Keep the same alternatives for comparable questions.
+
+For a multi-study event question add `"required_grants": [0, 1]`, using the zero-based
+indices of the two or three studies required for coverage. The model sees the available
+inputs and verified measurements from prior calls. It chooses the order and arguments,
+then sends `{"finish": true}`. HARNS withholds the final answer until all required
+studies pass lifecycle and evidence gates and the model's separate interpretations
+pass claim verification. Repeated and ambiguous grants are rejected. Each step keeps
+its own prompt, proposal, result and evidence receipt. Scope and context size limits apply.
 
 Use `descriptive: false` for a historical eligibility claim. The existing latest-vintage
 snapshots generally block strict results. A retrospective demonstration requires explicit

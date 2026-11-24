@@ -58,6 +58,18 @@ generation memory. This is a capacity estimate, not a measured Windows minimum.
 [Qwen base revision](https://huggingface.co/Qwen/Qwen3.5-4B/tree/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a)
 and [training artifact identity](../harness/model-training-and-evaluation.md#measured-pilot).
 
+The application bundle contains the desktop launcher, UI assets and Python application.
+Provision the study environment and weights separately. For an offline wheelhouse,
+create the same target venv and install its pinned lock with
+`uv pip install --python $python --no-index --find-links $wheelhouse -r ui/desktop/requirements-windows-study.lock`.
+The worker validates both adapter files (1,015 bytes for the configuration and
+3,674,248 bytes for the weights) and the nine base files in its pinned manifest.
+Use a machine with RAM above the FP32 estimate and disk for both staged and temporary
+weights. The inspected i7-12700H Windows development host has about 16 GiB RAM, Iris Xe
+integrated graphics and 25 GiB free disk. Its pinned runtime and weights were absent.
+Use the already provisioned Mac for disconnected routing acceptance.
+[Pinned files and hashes](../../../src/harns/application/windows_study_runtime.py)
+
 ## Offline run
 
 Use separate restored copies of the same acceptance workspace for forms, base and

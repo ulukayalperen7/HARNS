@@ -138,6 +138,67 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(second["reason"], "human_review_pending", second)
         self.assertNotEqual(first["study_run_id"], second["study_run_id"])
 
+    async def test_multi_step_evidence_and_completion_gate(self):
+        from experiments.acceptance.routing import score
+
+        self.scope["required_grants"] = [1, 0]
+        question = "Examine the weekday pattern and technical reversal windows."
+
+        def select_studies(raw):
+            body = json.loads(json.loads(raw)["messages"][1]["content"])
+            if "tools" not in body:
+                evidence = body["approved_evidence"]
+                measured = evidence["measurements"]
+                if "out_of_sample:completed" in measured:
+                    return self.model_reply(raw)
+                completed = [h for h in (1, 3, 5, 10) if measured[f"all:{h}:completed"]]
+                conclusion = "unavailable"
+                if completed:
+                    more = any(
+                        measured[f"all:{h}:within_window_positive"]
+                        > measured[f"all:{h}:endpoint_positive"]
+                        for h in completed
+                    )
+                    conclusion = "within_window_more" if more else "equal"
+                return reply(evidence | {"endpoint_vs_window": conclusion})
+            prior = body["verified_studies"]
+            if prior:
+                self.assertIn("measurements", prior[-1]["evidence"])
+                self.assertEqual(prior[0]["tool"], "start_weekday")
+            if len(prior) == 2:
+                return reply({"finish": True})
+            grant = self.scope["grants"][self.scope["required_grants"][len(prior)]]
+            return reply(
+                {
+                    "name": grant["name"],
+                    "arguments": {"attempt_id": body["attempt_id"], "request": grant["request"]},
+                }
+            )
+
+        self.model.generate = select_studies
+        result = await self.run_question(question)
+        trace = result["trace"]
+        self.assertEqual(trace["reason"], "human_review_pending", trace)
+        self.assertEqual(len(trace["answer"]), 2)
+        self.assertEqual(len(trace["evidence"]), 2)
+        gold = {"steps": [{"grant": 0}, {"grant": 1}], "state": "INVESTIGATE"}
+        counts, _ = score(trace, gold, self.api._artifacts)
+        self.assertEqual(counts["end_to_end_pass"], 1)
+        self.assertEqual(counts["exact_proposals"], 2)
+        retained = self.api._research.get_run(UUID(result["receipt"]["run_id"]))
+        self.assertEqual(json.loads(self.api._artifacts.read(retained.report)), trace)
+
+        def finish_early(raw):
+            body = json.loads(json.loads(raw)["messages"][1]["content"])
+            return reply({"finish": True}) if body["verified_studies"] else select_studies(raw)
+
+        self.model.generate = finish_early
+        trace = (await self.run_question(question))["trace"]
+        self.assertEqual(trace["reason"], "required_studies_missing")
+        self.assertEqual(trace["analytical_state"], "ANALYSIS_UNSAFE")
+        self.assertIsNone(trace["answer"])
+        self.assertEqual(score(trace, gold, self.api._artifacts)[0]["end_to_end_pass"], 0)
+
     async def test_unsupported_model_measurement_withheld_and_counted(self):
         from experiments.acceptance.routing import score
 
