@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import asynccontextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
@@ -61,9 +61,14 @@ TOOLS = {
 }
 
 
-def weekday_request(workspace: Path, symbol: str = "SYN.IS") -> WeekdayRequest:
+def weekday_request(
+    workspace: Path,
+    symbol: str = "SYN.IS",
+    start: date = date(2026, 1, 2),
+    end: date = date(2026, 1, 17),
+) -> WeekdayRequest:
     calendar = bist_calendar()
-    request = PriceRequest(uuid4(), date(2026, 1, 2), date(2026, 1, 17))
+    request = PriceRequest(uuid4(), start, end)
     sessions = calendar.sessions(request.start, request.end)
     rows = [
         {
@@ -83,7 +88,7 @@ def weekday_request(workspace: Path, symbol: str = "SYN.IS") -> WeekdayRequest:
         "fixture",
         symbol,
         request,
-        datetime(2026, 1, 18, tzinfo=UTC),
+        datetime.combine(end + timedelta(days=1), datetime.min.time(), tzinfo=UTC),
         "TRY",
         calendar.timezone,
         json.dumps(rows).encode(),

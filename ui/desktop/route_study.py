@@ -179,7 +179,14 @@ async def route_strategy(
                                 "inputSchema": backtest.input_schema,
                             },
                             "study_id": str(attempt),
-                            "scope": scope,
+                            "scope": scope
+                            | {
+                                "strategy": {
+                                    key: value
+                                    for key, value in scope["strategy"].items()
+                                    if key != "evidence"
+                                }
+                            },
                         }
                     ).decode(),
                 },

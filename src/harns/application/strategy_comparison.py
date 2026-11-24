@@ -18,6 +18,7 @@ from harns.application.course_strategy_comparison import (
 )
 from harns.application.price_research import load_price_research
 from harns.application.snapshots import ArtifactStore, SnapshotRepository, canonical_json
+from harns.application.strategy_evidence import StrategyEvidence, prepare_context
 from harns.application.verification import require_decimal, require_fields, require_string
 from harns.domain.calendar import MarketCalendar
 from harns.domain.prices import PriceBar
@@ -32,6 +33,7 @@ class StrategyComparisonRequest:
     benchmark: UUID
     execution: DailyBacktestConfig
     descriptive: bool
+    evidence: StrategyEvidence | None = None
 
     def __post_init__(self) -> None:
         for identity in self.snapshot_ids:
@@ -51,6 +53,7 @@ class StrategyComparisonRequest:
 
     @classmethod
     def from_dict(cls, payload: object) -> Self:
+        optional = {"evidence"} if isinstance(payload, dict) and "evidence" in payload else set()
         value = require_fields(
             payload,
             {
@@ -63,7 +66,8 @@ class StrategyComparisonRequest:
                 "commission_bps",
                 "slippage_bps",
                 "descriptive",
-            },
+            }
+            | optional,
         )
         peers, descriptive = value["peers"], value["descriptive"]
         if not isinstance(peers, list) or type(descriptive) is not bool:
@@ -81,6 +85,7 @@ class StrategyComparisonRequest:
                 None,
             ),
             descriptive,
+            StrategyEvidence.from_dict(value["evidence"]) if optional else None,
         )
 
 
@@ -105,7 +110,7 @@ def prepare_strategy_comparison(
     if len(prior) != 6 or len(window) < 2:
         raise ValueError("Six prior exchange sessions and at least two in-window sessions required")
     sessions = prior + window
-    admitted = []
+    admitted: list[dict[str, Any]] = []
     quotes = {}
     for identity in request.snapshot_ids:
         inputs = load_price_research(
@@ -174,6 +179,13 @@ def prepare_strategy_comparison(
             "E": "matching_macro_and_corroborating_speech_unavailable",
         },
     }
+    if request.evidence is not None:
+        evidence["version"] = 2
+        evidence["evidence_bindings"] = asdict(request.evidence)
+        if request.descriptive and not blocked:
+            evidence["retained_context"] = prepare_context(
+                request.evidence, window, calendar.timezone, target, artifacts
+            )
     return StrategyInputs(evidence, sessions, quotes)
 
 
@@ -195,14 +207,38 @@ def compare_strategies(
         target_bars = quotes[target]
         index_bars = quotes[evidence["benchmark"]]
         stock_quotes = {symbol: quotes[symbol] for symbol in (target, *peers)}
-        signals: dict[str, dict[date, CloseSignal]] = {"A": {}, "B": {}}
+        retained = evidence.get("retained_context")
+        signals: dict[str, dict[date, CloseSignal]] = {arm: {} for arm in "ABCD"}
+        unavailable: set[str] = set()
         for offset, day in enumerate(sessions[6:], start=6):
             features = lagged_price_features(
                 sessions[offset - 6 : offset], stock_quotes, target, peers
             )
-            checks = price_rule_checks(features)
-            audit.append({"decision_day": day, "technical": features, "checks": checks})
-            for arm, admitted in (("A", checks["A"]), ("B", checks["A"] and checks["B"])):
+            checks: dict[str, bool | None] = dict(price_rule_checks(features))
+            row = {"decision_day": day, "technical": features, "checks": checks}
+            if retained is not None:
+                candidates = [
+                    item
+                    for item in retained["releases"]
+                    if date.fromisoformat(item["available_at_assumption"][:10]) < day
+                ]
+                filing: dict[str, Any] = max(
+                    candidates, key=lambda item: item["available_at_assumption"], default={}
+                )
+                macro = retained["macro"].get(str(day), {})
+                row["retained_evidence"] = {
+                    "disclosure_id": filing.get("disclosure_id"),
+                    "macro_bundle": macro.get("bundle"),
+                }
+                checks.update(C=filing.get("check"), D=macro.get("check"))
+            audit.append(row)
+            admitted = True
+            for arm in "ABCD":
+                condition = checks.get(arm)
+                if condition is None:
+                    unavailable.update("CD" if arm == "C" else arm)
+                    break
+                admitted = admitted and condition
                 signals[arm][day] = CloseSignal(enter=admitted, exit=not admitted)
         hold = strategy_ledger(run_buy_and_hold(target_bars, sessions, config), config.initial_cash)
         index_return = index_bars[sessions[-1]].close / index_bars[sessions[6]].open - 1
@@ -221,6 +257,8 @@ def compare_strategies(
             "peer_sleeves": legs,
         }
         for arm, entries in signals.items():
+            if arm in unavailable:
+                continue
             ledger = strategy_ledger(
                 run_daily_backtest(target_bars, entries, sessions, config), config.initial_cash
             )

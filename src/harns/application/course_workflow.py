@@ -58,6 +58,7 @@ def stage_evidence(phase: str, result: dict[str, Any]) -> dict[str, Any]:
     if phase == "preview_course_study":
         if result.get("workflow") == "parameterized_strategy_comparison":
             limits = result["context_limits"]
+            context = result.get("retained_context", {})
             return dict(
                 zip(
                     PREVIEW,
@@ -68,9 +69,9 @@ def stage_evidence(phase: str, result: dict[str, Any]) -> dict[str, Any]:
                         {"rule": result["arm_rules"]["A"]},
                         {"rule": result["arm_rules"]["B"]},
                         {"status": "separate_event_studies_required"},
-                        {"unavailable": limits["C"]},
-                        {"unavailable": limits["D"]},
-                        {"unavailable": limits["E"]},
+                        context.get("releases") or {"unavailable": limits["C"]},
+                        context.get("macro") or {"unavailable": limits["D"]},
+                        context.get("context") or {"unavailable": limits["E"]},
                         result["evidence"],
                         {
                             "arm_rules": result["arm_rules"],

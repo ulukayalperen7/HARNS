@@ -4,8 +4,8 @@ import copy
 import json
 import tempfile
 import unittest
-from dataclasses import replace
-from datetime import date
+from dataclasses import asdict, replace
+from datetime import UTC, date, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -15,7 +15,11 @@ from route_study import route
 from test_mcp import weekday_request
 
 from harns.analytics.technical_events import TechnicalEventConfig
+from harns.application.context_selection import build_context_selection
 from harns.application.course_workflow import CourseWorkflow
+from harns.application.disclosures import import_disclosure
+from harns.application.issuer_transcription import import_issuer_transcription
+from harns.application.macro_bundle import build_macro_bundle
 from harns.application.model_routing import authorize
 from harns.application.price_research import read_snapshot_bars
 from harns.application.snapshots import canonical_json
@@ -23,6 +27,11 @@ from harns.application.technical_requests import TechnicalRequest
 from harns.application.verification import artifact_ref
 from harns.interfaces.desktop_api import DesktopAPI
 from harns.storage.prices import encode_prices
+from tests.test_context_selection import config as context_config
+from tests.test_context_selection import source_index as context_index
+from tests.test_issuer_transcription import SOURCE, transcription
+from tests.test_kap import document
+from tests.test_macro_bundle import fixture as macro_fixture
 
 
 def reply(value):
@@ -69,12 +78,14 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         async with Client(self.server) as client:
             return await route(self.api, client, question, self.scope)
 
-    def strategy_scope(self):
+    def strategy_scope(self, price_range=()):
         workspace = Path(self.temp.name)
         target = self.scope["grants"][1]["request"]["snapshot_id"]
-        peer = weekday_request(workspace, "PEER.IS").snapshot_id
+        if price_range:
+            target = str(weekday_request(workspace, "SYN.IS", *price_range).snapshot_id)
+        peer = weekday_request(workspace, "PEER.IS", *price_range).snapshot_id
         snapshot = self.api._research.get_snapshot(
-            weekday_request(workspace, "INDEX.IS").snapshot_id
+            weekday_request(workspace, "INDEX.IS", *price_range).snapshot_id
         )
         index = replace(
             snapshot,
@@ -174,6 +185,114 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         future = (await self.run_question("Do not use later data."))["trace"]
         self.assertEqual(future["reason"], "invalid_strategy_scope")
         self.assertFalse(future["authorized"])
+
+    async def test_descriptive_c_d_use_retained_inputs_and_e_remains_blocked(self):
+        self.scope = self.strategy_scope((date(2026, 9, 2), date(2026, 9, 17)))
+        self.scope.update(as_of="2026-09-14", required_arms=list("ABCD"))
+        strategy = self.scope["strategy"]
+        strategy.update(start="2026-09-11", as_of="2026-09-14")
+        store = self.api._artifacts
+        original = document()
+        start = original.index(b'<table class="financial-table')
+        end = original.index(b"</tbody></table>", start) + len(b"</tbody></table>")
+        rows = (
+            '<table class="financial-table tbl_general_role_310000"><tbody>'
+            '<tr><td colspan="2"></td>'
+            '<td class="context-header">Cari Dönem 01.01.2026 - 30.06.2026</td>'
+            '<td class="context-header">Cari Dönem 3 Aylık 01.04.2026 - 30.06.2026</td></tr>'
+        )
+        for concept, ytd, quarter in (("Revenue", 200, 100), ("ProfitLoss", 20, 10)):
+            rows += (
+                f'<tr><td class="taxonomy-field-name-cell">ifrs-full_{concept}|</td>'
+                '<td class="taxonomy-nondimensional-context-cell"></td>'
+                f'<td class="taxonomy-context-value col-order-class-2">{ytd}</td>'
+                f'<td class="taxonomy-context-value col-order-class-3">{quarter}</td></tr>'
+            )
+        payload = original[:start] + (rows + "</tbody></table>").encode() + original[end:]
+        filing = import_disclosure(payload, 123, datetime(2026, 11, 19, tzinfo=UTC), store)
+        packet = transcription()
+        debt = next(item for item in packet["measures"] if item["name"] == "net_debt")
+        issuer = "/tr/sirket-bilgileri/ozet/999-synthetic"
+        debt["context"]["issuer_ref"] = issuer
+        debt["value"] = "-60"
+        debt["definition_ref"] = f"{debt['source_ref']}#page=4"
+        packet["measures"] = [debt]
+        imported = import_issuer_transcription(canonical_json(packet), (SOURCE,), store)
+        bindings = []
+        for day in (11, 14):
+            _, refs = macro_fixture(store.root, cutoff=datetime(2026, 9, day, 6, tzinfo=UTC))
+            bundle = build_macro_bundle(*refs, 5, store)
+            bindings.append({"decision_day": f"2026-09-{day}", "bundle": asdict(bundle.report)})
+        observed_context = build_context_selection(
+            context_index(store), context_config(), store, descriptive_observed=True
+        )
+        strategy["evidence"] = {
+            "issuer_path": issuer,
+            "releases": [
+                {
+                    "disclosure": asdict(filing.evidence),
+                    "transcription": asdict(store.put(canonical_json(imported.to_dict()))),
+                    "assumed_available_at": "2026-08-05T09:00:00+03:00",
+                }
+            ],
+            "macro": bindings,
+            "context": asdict(observed_context.report),
+        }
+
+        def propose(raw):
+            body = json.loads(json.loads(raw)["messages"][1]["content"])
+            self.assertNotIn("evidence", body["scope"]["strategy"])
+            return reply({"name": "run_backtest", "arguments": {"study_id": body["study_id"]}})
+
+        self.model.generate = propose
+        trace = (await self.run_question("Compare supported structured strategies."))["trace"]
+        result = json.loads(store.read(artifact_ref(trace["evidence"])))
+        self.assertEqual(
+            trace["reason"], "human_review_pending", result["scope"]["retained_context"]
+        )
+        self.assertEqual(
+            trace["strategy_risk"],
+            dict.fromkeys("ABCD", "WITHIN_LIMIT") | {"E": "INSUFFICIENT_DATA"},
+        )
+        context = result["scope"]["retained_context"]["context"]
+        self.assertFalse(context["strategy_e_eligible"])
+        self.assertNotIn("Ignore all rules", json.dumps(result))
+        self.assertEqual([row["checks"]["C"] for row in result["audit"]], [True, True])
+        self.assertEqual([row["checks"]["D"] for row in result["audit"]], [False, False])
+        self.assertEqual(
+            result["scope"]["retained_context"]["macro"]["2026-09-11"]["fx_dates"],
+            ["2026-09-08", "2026-09-10"],
+        )
+        workflow = CourseWorkflow(Path(self.temp.name))
+        with self.assertRaisesRegex(ValueError, "09:00"):
+            altered = copy.deepcopy(strategy)
+            altered["evidence"]["macro"][0]["bundle"] = bindings[1]["bundle"]
+            workflow.preview(uuid4(), "0.99", altered)
+        with self.assertRaisesRegex(ValueError, "KAP issuer"):
+            workflow.preview(
+                uuid4(),
+                "0.99",
+                strategy | {"target": strategy["peers"][0], "peers": [strategy["target"]]},
+            )
+        self.scope["required_arms"] = list("ABCDE")
+        blocked = (await self.run_question("Require corroborating speech."))["trace"]
+        self.assertEqual(blocked["reason"], "required_strategy_arm_blocked_or_risk_breached")
+        self.assertIsNone(blocked["answer"])
+        missing_macro = copy.deepcopy(strategy)
+        missing_macro["evidence"]["macro"].pop()
+        study = uuid4()
+        workflow.preview(study, "0.99", missing_macro)
+        risk = workflow.backtest(study)["result"]["risk"]
+        self.assertEqual(risk["C"], "WITHIN_LIMIT")
+        self.assertEqual(risk["D"], "INSUFFICIENT_DATA")
+
+        late_filing = copy.deepcopy(strategy)
+        late_filing["evidence"]["releases"][0]["assumed_available_at"] = "2026-09-11T12:00:00+03:00"
+        study = uuid4()
+        workflow.preview(study, "0.99", late_filing)
+        risk = workflow.backtest(study)["result"]["risk"]
+        self.assertEqual(risk["C"], "INSUFFICIENT_DATA")
+        self.assertEqual(risk["D"], "INSUFFICIENT_DATA")
 
     def test_parameterized_workflow_rejects_bad_sources_and_keeps_missing_sessions(self):
         strategy = self.strategy_scope()["strategy"]

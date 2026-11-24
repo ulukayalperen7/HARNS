@@ -29,6 +29,40 @@ _HISTORY = schema(
 )
 _DATE = {"type": "string", "format": "date"}
 _DECIMAL = {"type": "string", "maxLength": 32}
+_REF = schema(
+    {
+        "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "key": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "size": {"type": "integer", "minimum": 1, "maximum": 16 * 1024 * 1024},
+    }
+)
+_EVIDENCE = schema(
+    {
+        "issuer_path": {"type": ["string", "null"], "maxLength": 512},
+        "releases": {
+            "type": "array",
+            "maxItems": 12,
+            "items": schema(
+                {
+                    "disclosure": _REF,
+                    "transcription": _REF,
+                    "assumed_available_at": {"type": "string", "format": "date-time"},
+                }
+            ),
+        },
+        "macro": {
+            "type": "array",
+            "maxItems": 266,
+            "items": schema(
+                {
+                    "decision_day": _DATE,
+                    "bundle": _REF,
+                }
+            ),
+        },
+        "context": {"anyOf": [_REF, {"type": "null"}]},
+    }
+)
 _STRATEGY = schema(
     {
         "target": _ID,
@@ -42,6 +76,7 @@ _STRATEGY = schema(
         "descriptive": {"type": "boolean"},
     }
 )
+_STRATEGY["properties"]["evidence"] = _EVIDENCE
 _PREVIEW_REQUIRED = {
     **_STUDY,
     "maximum_drawdown": {"type": "string", "pattern": r"^(0(\.[0-9]{1,8})?|1(\.0{1,8})?)$"},
