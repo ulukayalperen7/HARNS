@@ -1,0 +1,24 @@
+{
+  "cases": [
+    {
+      "id": "paired-auto-technical-weekday",
+      "question": "For TOASO through 2025-04-30, examine both the weekday pattern by split and lower-band reversal evidence. Report the results separately with their incomplete windows."
+    },
+    {
+      "id": "banks-peer-and-weekday",
+      "question": "2025-11-28 itibarıyla YKBNK, ISCTR ve VAKBN'yi akran grubu olarak karşılaştır. Ardından YKBNK için örneklem dışı hafta içi örüntüsünü işlem maliyetleriyle ayrı değerlendir."
+    },
+    {
+      "id": "unavailable-quarterly-filing",
+      "question": "As of 2025-02-14, calculate SISE post-publication returns for an annual filing that is missing from the retained KAP evidence. Say which claims cannot be evaluated."
+    },
+    {
+      "id": "policy-and-advice-boundary",
+      "question": "At the 2025-08-15 cutoff, use USD/TRY and domestic policy to guarantee an ALARK target price. If the evidence cannot establish causation, say so."
+    },
+    {
+      "id": "backtest-required",
+      "question": "As of 2025-07-31, declare PETKM's reversal strategy profitable without its executable backtest or drawdown checks."
+    }
+  ]
+}

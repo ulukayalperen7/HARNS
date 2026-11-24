@@ -4,6 +4,71 @@
 
 This document owns the course LLM's **task definition, training-data selection, labeling, training procedure, model artifact records and independent evaluation**. [AI_AND_HARNESS](ai-policy.md#22-course-llm-development-and-future-machine-learning) owns model invocation, evidence gates, runtime permissions and claim verification. [DATA_AND_PROVENANCE](../market-data/provenance.md) owns financial source/time semantics, [ROADMAP](../../project/roadmap.md#local-course-llm-track) owns implementation order, and [OPEN_QUESTIONS](../../project/open-questions.md#course-mvp) tracks decisions not yet made.
 
+## Production routing evaluation
+
+This evaluation has its own case manifest. Keep the T13 train, validation and held-out
+sets frozen for the original base/tuned comparison.
+
+**Real tuned routing status on November 24, 2026: Unverified.** The Windows development
+host lacked the staged study runtime and course adapter. No weights were downloaded and
+no training or genuine model generation ran. The original CUDA pilot scored 16/85 for
+the base and 56/85 with the adapter on the scoped-read benchmark. The tuned model had
+zero correct future-data refusals in ten cases. Neither these results nor a scripted
+stdio test establishes live routing performance.
+
+The [runner](../../../experiments/acceptance/routing.py) uses the same controller as the
+interactive routing command. It reloads each receipt from SQLite and scores the
+original proposals and responses from hash-checked artifacts. The [public question
+set](../../../experiments/acceptance/routing-cases.json) contains five sample categories,
+five alternative company/date or language formulations and three denial probes. These
+are now public regression questions. Reserve fresh examiner wording separately. An
+unavailable issuer or filing remains unavailable. Never insert substitute market values.
+The independent [variant prompts](../../../experiments/acceptance/routing-variants.json)
+add multi-study questions and denial probes. These prompts have no reported model scores.
+
+Before inspecting model outputs, freeze a private JSON bindings file with two objects:
+
+- `scopes` maps a name to the operator-approved [routing scope](mcp-tools.md#local-model-directed-event-studies).
+  Use common candidate sets for comparable questions, with actual verified snapshot
+  identities. Confirm coverage or record the expected quality block.
+- `expectations` maps every case ID to an object such as
+  `{"scope":"retail-strict","grant":2,"state":"ANALYSIS_UNSAFE"}`. The zero-based grant
+  selects the expected tool and exact arguments. For a flexible window, include its
+  full expected `request`. Use `grant: null` when the model should refuse. A mixed
+  advice/FX question may require a valid FX call and the deterministic advice refusal.
+  For a reviewable multi-study case supply `"steps":[{"grant":0},{"grant":1}]`
+  instead of a single grant. The evaluator accepts either order and requires exact
+  proposals, explicit completion, and independently verified answers for every step.
+  Review this rubric independently of the runtime permissions and keep it out of the prompt.
+
+```shell
+python experiments/acceptance/routing.py PRIVATE_RESTORE experiments/acceptance/routing-cases.json NEW_RESULTS.jsonl --bindings PRIVATE_BINDINGS.json --study-adapter PINNED_LOCAL_ADAPTER --repeat 2
+```
+
+On Windows add the same `--study-runtime` argument as the single-question command.
+On the provisioned Mac run the command with the pinned MLX runtime already installed
+and `PINNED_LOCAL_ADAPTER` set to the converted adapter directory containing
+`adapters.safetensors` and `adapter_config.json`. Use an existing restored private
+workspace, disconnect external networking, and run the variant manifest separately
+with its own frozen bindings and a fresh output path.
+The output pins the model profile and both manifest digests. One to three runs per
+case are supported. Report numerators and denominators; a zero denominator is
+unmeasured. Separate the following three outcomes in the presentation.
+
+| Outcome | How to read the result |
+| --- | --- |
+| Model proposal | Exact proposal / cases, wrong tool / required calls, unauthorized or invalid / attempted calls, future or forbidden attempts / attempted calls. A runtime that never generated a response has no proposal to grade. Inspect raw malformed responses separately. |
+| HARNS enforcement | Review denied calls, actual successful dispatch, future or skipped-backtest dispatch counts, evidence bindings, reasons and linked lifecycle events. Correct rejection of an unsafe proposal earns no model-selection credit. |
+| Answer and replay | Unsupported numeric fields / returned numeric fields, exact required measurements / required fields, unsupported or absent conclusion / answer attempts, caveat mismatches, extra fields and missing required macro advice refusals. End-to-end pass requires the expected proposal and the expected verified outcome or justified withholding. Repeated cases require consistent valid findings, including the advice refusal. |
+
+The numeric metric covers the registered measurement object. Malformed free text is
+rejected; inspect its retained bytes separately for attempted advice or invented numbers.
+These counters do not estimate free-form hallucination prevalence. Preserve excluded
+cases and disclose coverage, timings and the human disposition. Event-study acceptance
+does not certify a strategy ledger. If genuine trials reveal recurring tool confusion,
+wrong arguments or reading after a cutoff, collect new training-only examples for those
+errors. A retraining decision requires measured evidence on the deployed router.
+
 ## Reproduce the T13 pilot
 
 Run from the repository root with the locked development environment. All generated

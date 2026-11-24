@@ -16,6 +16,105 @@ and argument array into the stdio-server section of your selected MCP client. Th
 copied `mcpServers` JSON is a common configuration envelope, not proof that every
 coding-agent client has been exercised.
 
+## Local model-directed event studies
+
+The [routing entry point](../../../ui/desktop/route_study.py) uses the existing pinned
+study worker twice. The first turn receives the question, cutoff, snapshot aliases,
+permitted input configurations and the actual schemas discovered over local MCP stdio.
+The model returns one complete tool proposal per turn or a refusal. HARNS validates it
+before dispatch. Timestamped cutoffs must fall on the scope date in the market calendar's
+timezone. The second turn receives the original question and the registered policy's
+projection of the committed evidence. The existing interpretation verifier checks every
+required measurement, caveat and scenario conclusion before returning a reviewable answer.
+
+The permitted subset comprises `start_weekday`, `start_technical`, `start_catchup`,
+`start_disclosure_reaction` and `start_fx_stock`. The course preview's named evidence
+reads remain tied to its frozen strategy study. The default scope permits one study.
+An event-study scope with `required_grants` allows up to three distinct enrolled grants,
+one call per turn, and zero retries. Each lifecycle includes historical
+evaluation and risk review. An event study cannot satisfy a request for an executable
+strategy backtest. A strategy request is withheld here; the existing course strategy
+workflow has its own preview, ledger, drawdown and human-review requirements.
+
+| Instructor category | Evidence this route can produce | Remaining acceptance gap |
+| --- | --- | --- |
+| Sector catch-up | Relative ranking and 5/10/20-session gap-closure outcomes for enrolled peers | Cross-source fundamental and macro adjudication, candidate state and executable backtest |
+| Weekday pattern | Scheduled-session, split-sample weekday outcomes and cost sensitivity | Separate multiple-testing analysis where requested, and fresh strict-data evaluation |
+| Technical reversal | Indicator and event analysis with incomplete-window handling in one registered study | Separate strategy backtest where requested, and fresh strict-data evaluation |
+| Quarterly fundamentals | Retained KAP disclosure reactions against the enrolled index and peers | Comprehensive comparable EBITDA and leverage coverage depends on eligible filings and metric evidence |
+| Financial safety | Historical stock/FX evidence and explicit advice refusal in macro-only scope | Independently retrieving policy or other macro evidence, and genuine model refusal on unseen prompts |
+
+A multi-study session can collect several independently verified results. The answer
+contains their separate interpretations. A new numerical cross-study calculation, causal
+conclusion or strategy ledger requires an additional registered policy. The controller
+verifies the authorized inputs and registered output claims. Question relevance still depends on model selection and human
+review. See the [sample question contracts](../../project/course/question-contracts.md).
+
+**Prepare the private scope.** On a restored workspace, freeze the permitted source
+identities, parameters and purpose before evaluating wording. Include at least two
+different discovered tools and at most twelve grants. Use this shape:
+
+```text
+{
+  "as_of": "<YYYY-MM-DD>",
+  "purpose": "event_study",
+  "descriptive": false,
+  "grants": [
+    {"name": "start_weekday", "request": <complete WeekdayRequest.to_dict()>},
+    {"name": "start_technical", "request": <complete TechnicalRequest.to_dict()>}
+  ]
+}
+```
+
+For an existing originated study, obtain the complete request from
+`DesktopAPI.inspect_run(run_id)["data"]["view"]["request"]` after checking the response's
+`ok` flag. Use only reviewed dates and inputs appropriate to the new scope. Schema
+validation, snapshot identity/range checks and the backend's normal source checks apply.
+The model may select between registered assets. Optional `"flexible_window": true` on
+a grant with start/split dates permits narrowing the start and moving the split later,
+within the frozen cutoff. Other fields must match. For an exact chronological experiment
+leave this option off. Keep the same alternatives for comparable questions.
+
+For a multi-study event question add `"required_grants": [0, 1]`, using the zero-based
+indices of the two or three studies required for coverage. The model sees the available
+inputs and verified measurements from prior calls. It chooses the order and arguments,
+then sends `{"finish": true}`. HARNS withholds the final answer until all required
+studies pass lifecycle and evidence gates and the model's separate interpretations
+pass claim verification. Repeated and ambiguous grants are rejected. Each step keeps
+its own prompt, proposal, result and evidence receipt. Scope and context size limits apply.
+
+Use `descriptive: false` for a historical eligibility claim. The existing latest-vintage
+snapshots generally block strict results. A retrospective demonstration requires explicit
+descriptive consent. Purpose `macro_context_only` permits the historical FX study and
+withholds advice and targets; `refusal_only` and `strategy` deny event-study dispatch.
+These are operator permissions. Neither purpose nor gold labels are shown to the model.
+No route grants capture, network access, file selection, order execution or approval.
+
+Using the checkout's desktop MCP environment and pre-provisioned weights:
+
+```shell
+python ui/desktop/route_study.py --workspace PRIVATE_RESTORE --scope PRIVATE_SCOPE.json --study-adapter PINNED_LOCAL_ADAPTER --question "Compare weekday outcomes across the two periods for the selected issuer."
+```
+
+On Windows supply `--study-runtime LOCAL_CPU_RUNTIME` for the pinned CPU installation.
+On Apple Silicon use the converted course adapter with the pinned MLX installation.
+Independent Windows and macOS worker checks apply to the chosen platform.
+Disconnect external networking before the live run. Use only financial questions and
+permitted inputs: the local workspace retains the question, model input and raw response.
+
+**Replay and authority.** Each completed routing attempt returns a SQLite research receipt.
+Use `SQLiteResearchStore.get_run(UUID(receipt["run_id"]))` and
+`LocalArtifacts.read(record.report)` to recover its hash-checked trace without inference.
+The trace links the prompt, original proposal, execution response, study, evidence and
+interpretation receipts when those stages were reached. An authorized call with a transport
+failure has unknown completion. Inspect the trace's `execution_id` before retrying.
+Identical scopes and questions share a proposal ID. Repeating the same admitted tool
+and request reuses its execution ID. Different admitted choices have distinct execution
+IDs, so a prior choice cannot mask a different model response in repeat trials.
+Successful outputs remain at human review. A verified measurement still requires review
+for relevance to the question. Arbitrary prose and new candidate classifications have
+no publication policy here. See the [evaluation method](model-training-and-evaluation.md#production-routing-evaluation).
+
 ## Tool surface
 
 The general research tools include `get_workspace`, `get_disclosure_catalog`, `get_research_context_catalog`, `capture_prices`, `quarantine_prices`,

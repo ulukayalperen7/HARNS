@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -21,6 +22,7 @@ from harns.application.technical_requests import TechnicalRequest
 from harns.application.weekday_requests import WeekdayRequest
 from harns.data.providers import ProviderError
 from harns.interfaces import desktop_api
+from harns.interfaces import study_evidence as composition
 from harns.interfaces.cli import main
 from harns.interfaces.desktop_api import DesktopAPI
 from harns.storage.sqlite_connection import connect
@@ -322,6 +324,7 @@ def test_native_interpretation_reads_the_latest_attempt_without_running_the_mode
             return _response(_valid_reply(request))
         return canonical_json({"text": "Unverified model text", "finish_reason": "stop"})
 
+    monkeypatch.setattr(composition, "sys", SimpleNamespace(platform="darwin"))
     monkeypatch.setattr(desktop_api, "run_interpretation_model", generate)
     _, _, snapshot, fx_ref, config = fx_stock_inputs(tmp_path / "artifacts")
     api = DesktopAPI(tmp_path)
@@ -378,6 +381,7 @@ def test_review_requires_native_auth_and_preserves_the_measured_result(
             during_auth()
         return account if authorized else None
 
+    monkeypatch.setattr(composition, "sys", SimpleNamespace(platform="darwin"))
     monkeypatch.setattr(
         desktop_api, "run_interpretation_model", lambda raw: _response(_valid_reply(raw))
     )

@@ -1,5 +1,68 @@
 # Desktop and release acceptance
 
+## Owner setup for live routing
+
+1. Use Apple Silicon with macOS 14 or later. Check out the PR head. While connected,
+   provision the desktop dependencies and UI with the native launcher guide. In the
+   desktop model settings, provision the pinned managed MLX runtime and base model
+   if absent. The model is `mlx-community/Qwen3.5-4B-4bit` revision
+   `0e7ffd5c629ef7719d4cbc04069232580bfa9d9c`, with MLX-LM 0.32.2 and Python
+   3.13.18. The managed profile is under `~/Library/Application Support/HARNS/runtime/mlx`.
+   The managed interpreter is `python/bin/python3.13` within that profile.
+   Its `model/` contains the configuration, tokenizer, license and weight files
+   from the pinned manifest, including the 3,034,300,695-byte `model.safetensors`.
+   Stage the converted LoRA directory with `adapters.safetensors` and
+   `adapter_config.json`. HARNS verifies both file hashes. The Mac DMG bundles the
+   app, UI and Python application resources. Provision weights, adapter and private
+   research data separately. [Native installation](../../domains/desktop/native-launcher.md) ·
+   [Base file manifest](../../../src/harns/application/local_model_install.py) ·
+   [Adapter manifest](../../../src/harns/application/local_runtime.py)
+2. Restore a quiescent workspace with its `harns.sqlite` and complete
+   `artifacts/` directory. Work in the restore. Freeze eligible input scopes and
+   expected tool calls separately for each manifest. Preserve the case and binding
+   hashes. Treat absent or ineligible evidence as a block or exclusion.
+   [Backup and restore](#backup-and-restore) ·
+   [Binding format](../../domains/harness/model-training-and-evaluation.md#production-routing-evaluation)
+3. Disconnect outbound networking and retain local loopback. From the root, set
+   `RESTORED_WORKSPACE`, `MLX_ADAPTER`, `BINDINGS`, `PREFLIGHT_JSONL` and
+   `RESULTS_JSONL` to local paths. Use new output paths. Preflight reads the
+   MCP registry and bound snapshot metadata and checks the first prompt size.
+   Then run actual inference and retain the original JSONL and referenced workspace.
+
+```sh
+PY=ui/desktop/.venv/bin/python
+CASES=experiments/acceptance/routing-cases.json
+"$PY" experiments/acceptance/routing.py "$RESTORED_WORKSPACE" "$CASES" "$PREFLIGHT_JSONL" \
+  --bindings "$BINDINGS" --study-adapter "$MLX_ADAPTER" --preflight
+"$PY" experiments/acceptance/routing.py "$RESTORED_WORKSPACE" "$CASES" "$RESULTS_JSONL" \
+  --bindings "$BINDINGS" --study-adapter "$MLX_ADAPTER" --repeat 2
+```
+
+Repeat with `routing-variants.json` and a private fresh-prompt manifest, each
+with its own bindings and outputs. The live JSONL contains per-case counts,
+totals and SQLite receipt IDs. Replay those receipts through the linked artifacts.
+Have the reviewer inspect the displayed evidence and record the disposition.
+Preflight measures staging and binding readiness only. It leaves model hashes,
+generation, later prompt sizes and source eligibility to the actual run.
+
+For the separate frozen Strategy A–E rehearsal, use the restored course workspace
+and run `"$PY" experiments/strategy-evaluation/compare_arms.py "$RESTORED_WORKSPACE"`
+redirected to a private report path. This replay expects retained source bytes.
+For the separate Harness A–E comparison, use a retained FX study run ID and its
+exact timestamped cutoff. The runner writes one file per arm and `summary.json`.
+[Strategy recipe](../../domains/research/evaluation/course-strategy-comparison.md) ·
+[Harness recipe](../../domains/harness/harness-comparison.md)
+
+For Windows x64, the pinned CPU worker requires `Qwen/Qwen3.5-4B` revision
+`851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` and the original PEFT
+`adapter_model.safetensors` and `adapter_config.json`. The Windows guide lists
+the nine model files, checksums, dependency lock and provisioning commands.
+Reserve roughly 19 GB RAM for FP32 weights plus OS and inference overhead, and
+9.34 GB for each of the staged and temporary model copies. The course worker
+uses the CPU. The inspected 16 GiB Iris Xe machine is suitable for controller
+checks, with genuine inference and native packaging still unverified.
+[Windows installation and smoke tests](../../domains/desktop/windows-acceptance.md)
+
 ## Backup and restore
 
 Use a quiescent research workspace with the retained SQLite database and the

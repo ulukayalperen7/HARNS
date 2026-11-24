@@ -21,6 +21,11 @@ $desktop = ".\ui\desktop\.venv\Scripts\python.exe"
 uv pip install --python $desktop -r ui/desktop/requirements-windows.lock -e .
 npm --prefix ui ci
 npm --prefix ui run build
+$sourceCheck = Join-Path $env:TEMP ("harns-source-check-" + [guid]::NewGuid())
+& $desktop ui/desktop/app.py --check --workspace $sourceCheck
+if ($LASTEXITCODE -ne 0) { throw "Source startup failed" }
+& $desktop -m unittest discover -s ui/desktop -p "test_m*.py"
+if ($LASTEXITCODE -ne 0) { throw "MCP checks failed" }
 & $desktop ui/desktop/build.py
 $exe = ".\ui\desktop\dist\HARNS\HARNS.exe"
 $clean = Join-Path $env:TEMP ("harns-check-" + [guid]::NewGuid())
@@ -33,6 +38,9 @@ Transfer the entire `ui/desktop/dist/HARNS` directory to the clean Windows
 machine. The packaged executable keeps standard streams for startup checks and
 MCP. The bootloader hides the console when the GUI owns it. Record the file hash
 and the Windows build that produced it. [PyInstaller Windows console options](https://pyinstaller.org/en/stable/usage.html#windows-and-macos-specific-options)
+
+To launch from source, set `$workspace` to the local workspace path and run
+`& $desktop ui/desktop/app.py --workspace $workspace`.
 
 ## Prepare the local study runtime
 
@@ -57,6 +65,18 @@ inference may require roughly 19 GB for weights, plus operating-system, prompt a
 generation memory. This is a capacity estimate, not a measured Windows minimum.
 [Qwen base revision](https://huggingface.co/Qwen/Qwen3.5-4B/tree/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a)
 and [training artifact identity](../harness/model-training-and-evaluation.md#measured-pilot).
+
+The application bundle contains the desktop launcher, UI assets and Python application.
+Provision the study environment and weights separately. For an offline wheelhouse,
+create the same target venv and install its pinned lock with
+`uv pip install --python $python --no-index --find-links $wheelhouse -r ui/desktop/requirements-windows-study.lock`.
+The worker validates both adapter files (1,015 bytes for the configuration and
+3,674,248 bytes for the weights) and the nine base files in its pinned manifest.
+Use a machine with RAM above the FP32 estimate and disk for both staged and temporary
+weights. The inspected i7-12700H Windows development host has about 16 GiB RAM, Iris Xe
+integrated graphics and 25 GiB free disk. Its pinned runtime and weights were absent.
+Use the already provisioned Mac for disconnected routing acceptance.
+[Pinned files and hashes](../../../src/harns/application/windows_study_runtime.py)
 
 ## Offline run
 
