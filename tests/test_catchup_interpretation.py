@@ -13,6 +13,7 @@ import pytest
 
 from harns.application.snapshots import canonical_json
 from harns.interfaces import desktop_api
+from harns.interfaces import study_evidence as composition
 from harns.interfaces.desktop_api import DesktopAPI
 from tests.test_catchup_analysis import inputs
 
@@ -38,6 +39,8 @@ def _catchup_run(
     cutoff: int = 27,
     partitioned: bool = False,
 ) -> tuple[DesktopAPI, dict[str, str], dict[str, Any]]:
+    # These cases exercise the MLX interpretation contract on every test host.
+    monkeypatch.setattr(composition, "sys", SimpleNamespace(platform="darwin"))
     monkeypatch.setattr(desktop_api, "run_interpretation_model", generate)
     api = DesktopAPI(tmp_path, authenticate_review=lambda _reason: ACCOUNT)
     _, research, request, sessions = inputs(tmp_path / "artifacts")
@@ -276,7 +279,6 @@ def test_windows_desktop_selects_offline_cpu_worker_and_replays_on_mac(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import harns.application.windows_study_runtime as windows_runtime
-    from harns.interfaces import study_evidence as composition
 
     api, scope, _ = _catchup_run(tmp_path, monkeypatch, lambda raw: _response(_valid_reply(raw)))
     assert api.commit_study_evidence(scope)["ok"]

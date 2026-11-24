@@ -7,6 +7,7 @@ from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -17,6 +18,7 @@ from harns.application.snapshots import canonical_json
 from harns.application.study_evidence import MAX_EVIDENCE_BYTES
 from harns.application.technical_requests import TechnicalRequest
 from harns.interfaces import desktop_api
+from harns.interfaces import study_evidence as composition
 from harns.interfaces.desktop_api import DesktopAPI
 from tests.test_desktop_api import weekday_payload
 from tests.test_technical_requests import config as technical_config
@@ -41,6 +43,8 @@ def _technical_run(
     horizons: tuple[int, ...] = (1, 3, 5, 10),
     base_config: TechnicalEventConfig | None = None,
 ) -> tuple[DesktopAPI, dict[str, str], dict[str, Any]]:
+    # These cases exercise the MLX interpretation contract on every test host.
+    monkeypatch.setattr(composition, "sys", SimpleNamespace(platform="darwin"))
     monkeypatch.setattr(desktop_api, "run_interpretation_model", generate)
     weekday = weekday_payload(tmp_path)
     base = base_config or technical_config()
