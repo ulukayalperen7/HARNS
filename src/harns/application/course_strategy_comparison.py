@@ -146,17 +146,22 @@ def _bars(sources: _Sources, observed: date, instruments: dict[str, UUID]) -> di
     return rows
 
 
-def _features(days: tuple[date, ...], quotes: dict[str, dict[date, PriceBar]]) -> dict[str, Any]:
+def lagged_price_features(
+    days: tuple[date, ...],
+    quotes: dict[str, dict[date, PriceBar]],
+    target: str,
+    peers: tuple[str, ...],
+) -> dict[str, Any]:
     if len(days) != 6:
         raise ValueError("Six consecutive exchange sessions required")
     change = {s: b[days[-1]].close / b[days[0]].close - 1 for s, b in quotes.items()}
     return {
         "observed_through": days[-1],
-        "close": quotes[TARGET][days[-1]].close,
-        "sma5": mean(quotes[TARGET][d].close for d in days[-5:]),
-        "return5": change[TARGET],
-        "peer_median_return5": median(change[p] for p in PEERS),
-        "peer_returns5": {p: change[p] for p in PEERS},
+        "close": quotes[target][days[-1]].close,
+        "sma5": mean(quotes[target][d].close for d in days[-5:]),
+        "return5": change[target],
+        "peer_median_return5": median(change[p] for p in peers),
+        "peer_returns5": {p: change[p] for p in peers},
     }
 
 
@@ -190,7 +195,11 @@ def _prepare(
         "price_source": "BIST daily exchange bulletins",
         "decision_as_of": str(WINDOW_START) + "T09:00:00+03:00",
         "sources": dict(sources.used),
-        "features": {**_features(warmup[-6:], quotes), **context, "fx": fx},
+        "features": {
+            **lagged_price_features(warmup[-6:], quotes, TARGET, PEERS),
+            **context,
+            "fx": fx,
+        },
     }
     return json.loads(canonical_json(preview)), sources, ids, quotes
 
@@ -200,7 +209,7 @@ def prepared_course_evidence(workspace: Path) -> dict[str, Any]:
         return _prepare(workspace)[0]
 
 
-def _ledger(result: DailyBacktestResult, initial: Decimal = CONFIG.initial_cash) -> dict[str, Any]:
+def strategy_ledger(result: DailyBacktestResult, initial: Decimal) -> dict[str, Any]:
     raw = json.loads(canonical_json(asdict(result)))
     vectors = performance_ledger(raw, initial)
     if vectors is None:
@@ -231,8 +240,7 @@ def _rule_checks(
     fx_change: dict[str, Decimal],
 ) -> dict[str, bool]:
     return {
-        "A": technical["close"] > technical["sma5"],
-        "B": technical["return5"] >= technical["peer_median_return5"],
+        **price_rule_checks(technical),
         "C": Decimal(features["filing"]["net_profit_margin"]) > 0
         and features["filing"]["net_cash"],
         "D": repo_percent > Decimal(features["cpi"]["annual_percent"])
@@ -241,6 +249,13 @@ def _rule_checks(
         "E": int(features["decision"]["change_bp"]) < 0
         and features["speech"]["reported_change_bp"] == features["decision"]["change_bp"]
         and features["speech"]["forward_path_conditional"],
+    }
+
+
+def price_rule_checks(technical: dict[str, Any]) -> dict[str, bool]:
+    return {
+        "A": technical["close"] > technical["sma5"],
+        "B": technical["return5"] >= technical["peer_median_return5"],
     }
 
 
@@ -258,7 +273,7 @@ def _compare(workspace: Path) -> dict[str, Any]:
         if day < WINDOW_START:
             continue
         # Decide from the prior exchange session. Observe this day's bars after the decision.
-        technical = _features(sessions[i - 6 : i], quotes)
+        technical = lagged_price_features(sessions[i - 6 : i], quotes, TARGET, PEERS)
         previous = sessions[i - 1]
         if previous not in fx_history and f"fx-{previous}" in sources.index:
             fx_history[previous] = _quotes(sources, previous, day)
@@ -290,28 +305,32 @@ def _compare(workspace: Path) -> dict[str, Any]:
             quotes[s][day] = bar
     ledgers = {}
     for arm, signals in arms.items():
-        ledgers[arm] = _ledger(run_daily_backtest(quotes[TARGET], signals, sessions, CONFIG))
+        ledgers[arm] = strategy_ledger(
+            run_daily_backtest(quotes[TARGET], signals, sessions, CONFIG), CONFIG.initial_cash
+        )
         ledgers[arm]["decisions"] = [
             {"decision_day": d, "long": sig.enter} for d, sig in signals.items()
         ]
-    hold = _ledger(run_buy_and_hold(quotes[TARGET], sessions, CONFIG))
+    hold = strategy_ledger(run_buy_and_hold(quotes[TARGET], sessions, CONFIG), CONFIG.initial_cash)
     repo = SQLiteResearchStore(workspace / "harns.sqlite")
     index = repo.get_snapshot(UUID(INDEX))
     if index.symbol != "XU100.IS":
         raise ValueError("Unexpected benchmark")
     index_bars = {bar.session_date: bar for bar in read_snapshot_bars(index, sources.store)}
-    index_net = _ledger(run_buy_and_hold(index_bars, sessions, CONFIG))
+    index_net = strategy_ledger(run_buy_and_hold(index_bars, sessions, CONFIG), CONFIG.initial_cash)
     gross_index = index_bars[WINDOW_END].close / index_bars[WINDOW_START].open - 1
     allocation = replace(CONFIG, initial_cash=CONFIG.initial_cash / len(PEERS))
     legs = {
-        p: _ledger(run_buy_and_hold(quotes[p], sessions, allocation), allocation.initial_cash)
+        p: strategy_ledger(
+            run_buy_and_hold(quotes[p], sessions, allocation), allocation.initial_cash
+        )
         for p in PEERS
     }
     peer_return = mean(leg["metrics"]["total_return"] for leg in legs.values())
     late = replace(CONFIG, start=date(2024, 10, 21))
     for arm, signals in arms.items():
-        ledgers[arm]["second_half"] = _ledger(
-            run_daily_backtest(quotes[TARGET], signals, sessions, late)
+        ledgers[arm]["second_half"] = strategy_ledger(
+            run_daily_backtest(quotes[TARGET], signals, sessions, late), late.initial_cash
         )
         total_return = ledgers[arm]["metrics"]["total_return"]
         ledgers[arm]["benchmark_differences"] = {
