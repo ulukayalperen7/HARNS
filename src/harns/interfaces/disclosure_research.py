@@ -9,7 +9,13 @@ from uuid import uuid4
 
 from harns.analytics.disclosure import DisclosureReactionConfig
 from harns.application.disclosure_issuer import IssuerEvidenceBinding
-from harns.application.disclosure_research import ReactionAssumptions, run_disclosure_reaction
+from harns.application.disclosure_requests import BoundedDisclosureArtifacts
+from harns.application.disclosure_research import (
+    ReactionAssumptions,
+    read_disclosure_evidence,
+    require_disclosure_ticker,
+    run_disclosure_reaction,
+)
 from harns.application.research import ResearchRepository, replay_run
 from harns.application.snapshots import ArtifactRef, ArtifactStore
 from harns.data.bist_calendar import bist_calendar
@@ -52,10 +58,15 @@ def run_reaction(
     config = DisclosureReactionConfig(
         selected[0], selected[1], selected[2:], arguments.as_of, tuple(arguments.horizons)
     )
+    refs = tuple(read_manifest(path) for path in arguments.disclosure_manifest)
+    bounded = BoundedDisclosureArtifacts(artifacts)
+    for ref in refs:
+        source, _ = read_disclosure_evidence(ref, bounded)
+        require_disclosure_ticker(source, config.symbol)
     run = run_disclosure_reaction(
         arguments.attempt_id or uuid4(),
         identities,
-        tuple(read_manifest(path) for path in arguments.disclosure_manifest),
+        refs,
         config,
         artifacts,
         repository,

@@ -8,7 +8,7 @@ import json
 import sys
 from collections.abc import Sequence
 from dataclasses import asdict
-from datetime import date
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from time import monotonic
 from typing import Any
@@ -21,6 +21,7 @@ from mcp.shared.exceptions import MCPError
 from mcp.types import Tool
 
 from harns.application.course_workflow import CourseWorkflow
+from harns.application.disclosure_research import _wall_time
 from harns.application.local_model_install import LocalModelError
 from harns.application.model_routing import (
     MAX_STUDIES,
@@ -39,6 +40,7 @@ from harns.application.snapshots import canonical_json
 from harns.application.strategy_comparison import StrategyComparisonRequest
 from harns.application.study_interpretation import INTERPRETATION_POLICIES
 from harns.application.verification import read_json, require_fields, retain_verified
+from harns.domain.calendar import MarketCalendar
 from harns.interfaces.desktop_api import DesktopAPI
 
 
@@ -48,6 +50,34 @@ def discovered_tools(tools: Sequence[Tool]) -> dict[str, dict[str, Any]]:
         for item in tools
         if item.name in STUDY_TOOLS
     }
+
+
+def last_price_session(
+    name: str, request: dict[str, Any], calendar: MarketCalendar, timezone: ZoneInfo
+) -> date:
+    parameters = request["parameters"]
+    raw = parameters["as_of"]
+    day = cutoff_day(raw, timezone)
+    sessions = calendar.sessions(calendar.coverage.start, day + timedelta(days=1))
+    if sessions and sessions[-1] == day and name in {"start_disclosure_reaction", "start_fx_stock"}:
+        if not request["descriptive"]:
+            sessions = sessions[:-1]
+        else:
+            half_day = calendar.is_half_day(day)
+            if name == "start_disclosure_reaction":
+                clocks = parameters["assumptions"]
+                clock = clocks["half_close" if half_day else "full_close"]
+            else:
+                clock = parameters[
+                    "assumed_half_close_time" if half_day else "assumed_full_close_time"
+                ]
+            if _wall_time(
+                datetime.combine(day, time.fromisoformat(clock)), timezone
+            ) > datetime.fromisoformat(raw):
+                sessions = sessions[:-1]
+    if not sessions:
+        raise RoutingRejected("no_completed_price_session")
+    return sessions[-1]
 
 
 def scope_sources(
@@ -97,6 +127,13 @@ def scope_sources(
             or cutoff_day(request["parameters"]["as_of"], market_timezone) != day
         ):
             raise RoutingRejected("grant_scope_mismatch")
+        price_end = last_price_session(name, request, api._calendar, market_timezone)
+        start = date.fromisoformat(request["parameters"].get("start", price_end.isoformat()))
+        if start > price_end:
+            raise RoutingRejected("snapshot_interval_unavailable")
+        sessions = api._calendar.sessions(start, price_end + timedelta(days=1))
+        if not sessions:
+            raise RoutingRejected("snapshot_interval_unavailable")
         ids = request["snapshot_ids"] if "snapshot_ids" in request else [request["snapshot_id"]]
         for identity in ids:
             try:
@@ -108,8 +145,7 @@ def scope_sources(
             details = json.loads(snap.details_json)
             first = date.fromisoformat(details["start"])
             last = date.fromisoformat(details["end_exclusive"])
-            start = request["parameters"].get("start", scope["as_of"])
-            if not first <= date.fromisoformat(start) <= day < last:
+            if not first <= sessions[0] <= price_end < last:
                 raise RoutingRejected("snapshot_interval_unavailable")
             sources[identity] = dict(
                 snapshot_id=identity, symbol=snap.symbol, instrument_id=str(snap.instrument_id)

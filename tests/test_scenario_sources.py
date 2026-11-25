@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import shutil
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -11,6 +12,7 @@ from uuid import uuid4
 
 import pytest
 
+from experiments.acceptance.reports import strict_status
 from harns.analytics.catchup import CatchUpConfig
 from harns.analytics.indicators import IndicatorConfig
 from harns.analytics.trend import TrendConfig
@@ -21,6 +23,7 @@ from harns.application.snapshots import canonical_json
 from harns.application.technical_event_research import run_technical_events
 from harns.application.weekday_research import run_weekday
 from harns.data.bist_calendar import bist_calendar
+from harns.storage.sqlite_research import SQLiteResearchStore
 from tests.test_disclosure_issuer import binding
 from tests.test_disclosure_research import inputs as disclosure_inputs
 from tests.test_fx_stock_research import inputs as fx_inputs
@@ -29,6 +32,31 @@ from tests.test_technical_event_research import config as technical_config
 from tests.test_weekday_research import inputs as weekday_inputs
 
 KINDS = ("catch-up", "weekday", "technical-events", "disclosure-reaction", "fx-stock")
+
+
+def test_strict_status_reproduces_all_four_blocks_without_publishing(tmp_path: Path) -> None:
+    workspace = tmp_path / "restored"
+    workspace.mkdir()
+    repository = SQLiteResearchStore(workspace / "harns.sqlite")
+    repository.migrate()
+    rows = []
+    for role, kind in enumerate(KINDS[:4], start=1):
+        store, memory, run, _ = source(tmp_path / kind, kind, descriptive=False)
+        shutil.copytree(store.root, workspace / "artifacts", dirs_exist_ok=True)
+        for snapshot in memory.records.values():
+            repository.publish(snapshot)
+        repository.save_run(run)
+        rows.append({"scenario": role, "run_id": str(run.run_id)})
+    selection = tmp_path / "selections" / "strict"
+    selection.mkdir(parents=True)
+    (selection / "index.json").write_bytes(canonical_json({"scenario_runs": rows}))
+    before = (workspace / "harns.sqlite").read_bytes()
+    artifacts = sorted((workspace / "artifacts").iterdir())
+    statuses = strict_status(workspace, selection.parent)
+    assert [row["scenario"] for row in statuses] == list(KINDS[:4])
+    assert all(not row["measurements_available"] and row["blocked_reasons"] for row in statuses)
+    assert (workspace / "harns.sqlite").read_bytes() == before
+    assert sorted((workspace / "artifacts").iterdir()) == artifacts
 
 
 def source(

@@ -65,6 +65,23 @@ def inputs(
     )
 
 
+def test_new_disclosure_study_rejects_filing_for_another_ticker(tmp_path: Path) -> None:
+    artifacts, research, request = inputs(tmp_path)
+    foreign = import_disclosure(
+        document().replace(b">SYN</a>", b">OTHER</a>"),
+        123,
+        datetime(2026, 11, 19, tzinfo=UTC),
+        artifacts,
+    )
+    request = replace(request, disclosure_refs=(foreign.evidence,))
+    lifecycle = RecipeMemory()
+    with pytest.raises(ValueError, match="enrolled target ticker"):
+        start_disclosure_reaction_analysis(
+            uuid4(), request, artifacts, research, lifecycle, calendar=bist_calendar()
+        )
+    assert not research.runs and not lifecycle.events
+
+
 @pytest.mark.parametrize("mode", [True, False])
 @pytest.mark.parametrize("with_issuer", [True, False])
 def test_run_pins_inputs_reproduces_bytes_and_keeps_quarterly_claims_unadjudicated(

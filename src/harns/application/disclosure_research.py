@@ -80,6 +80,12 @@ def read_disclosure_evidence(
     return source, capture
 
 
+def require_disclosure_ticker(source: DisclosureEvidence, symbol: str) -> None:
+    labels = {label.casefold() for label in source.issuer_labels}
+    if symbol.casefold().removesuffix(".is") not in labels:
+        raise ValueError("KAP issuer filing does not identify the enrolled target ticker")
+
+
 @dataclass(frozen=True)
 class DisclosureResearchInput:
     prices: tuple[PriceResearchInput, ...]
