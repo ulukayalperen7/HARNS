@@ -18,7 +18,11 @@ from harns.application.disclosure_requests import (
     DisclosureReactionRequest,
     prepare_disclosure_reaction,
 )
-from harns.application.disclosure_research import publish_prepared_disclosure_reaction
+from harns.application.disclosure_research import (
+    publish_prepared_disclosure_reaction,
+    read_disclosure_evidence,
+    require_disclosure_ticker,
+)
 from harns.application.lifecycle import (
     REVIEW_CLOSURE_ACTOR,
     STAGES,
@@ -344,6 +348,11 @@ def start_prepared_disclosure_reaction_analysis(
     *,
     calendar: MarketCalendar,
 ) -> HarnessRun:
+    if lifecycle.find_creation(attempt_id) is None:
+        bounded = BoundedDisclosureArtifacts(artifacts)
+        for ref in request.disclosure_refs:
+            source, _ = read_disclosure_evidence(ref, bounded)
+            require_disclosure_ticker(source, inputs.config.symbol)
     configuration = retain_verified(
         disclosure_reaction_configuration(request, inputs, calendar), artifacts
     )

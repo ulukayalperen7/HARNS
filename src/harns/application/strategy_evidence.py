@@ -8,7 +8,11 @@ from zoneinfo import ZoneInfo
 from harns.analytics.arithmetic import financial_arithmetic
 from harns.analytics.fundamentals import calculate_reported_metrics
 from harns.application.context_selection import load_context_selection
-from harns.application.disclosure_research import _wall_time, read_disclosure_evidence
+from harns.application.disclosure_research import (
+    _wall_time,
+    read_disclosure_evidence,
+    require_disclosure_ticker,
+)
 from harns.application.issuer_transcription import load_issuer_transcription, parse_issuer_measure
 from harns.application.macro_bundle import load_macro_bundle
 from harns.application.macro_context import load_macro_context
@@ -80,10 +84,9 @@ def issuer_check(
     release: IssuerRelease, issuer: str | None, symbol: str, zone: ZoneInfo, store: ArtifactStore
 ) -> dict[str, Any]:
     source, capture = read_disclosure_evidence(release.disclosure, store)
-    if source.issuer_path != issuer or symbol.removesuffix(".IS").casefold() not in {
-        label.casefold() for label in source.issuer_labels
-    }:
-        raise ValueError("KAP issuer path or ticker differs from the enrolled issuer")
+    if source.issuer_path != issuer:
+        raise ValueError("KAP issuer path differs from the enrolled issuer")
+    require_disclosure_ticker(source, symbol)
     available = release.assumed_available_at.astimezone(zone)
     published = _wall_time(datetime.fromisoformat(source.reported_local_time), zone)
     if available < published:

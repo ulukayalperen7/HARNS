@@ -23,6 +23,50 @@ from harns.storage.sqlite_research import SQLiteResearchStore
 KINDS = {1: "catch-up", 2: "weekday", 3: "technical-events", 4: "disclosure-reaction"}
 
 
+def strict_status(workspace: Path, selections: Path) -> list[dict[str, object]]:
+    """Reproduce selected strict reports in place, keeping availability separate from results."""
+    database = workspace / "harns.sqlite"
+    if not database.is_file():
+        raise ValueError("Open an existing restored research workspace")
+    repo = SQLiteResearchStore(database)
+    store = LocalArtifacts(workspace / "artifacts", create=False)
+    with (selections / "strict" / "index.json").open("rb") as stream:
+        payload = stream.read(MAX_INDEX_BYTES + 1)
+    if len(payload) > MAX_INDEX_BYTES:
+        raise ValueError("Strict report index exceeds size limit")
+    rows = json.loads(payload)["scenario_runs"]
+    if sorted(row["scenario"] for row in rows) != sorted(KINDS):
+        raise ValueError("Each of the four strict scenario roles must occur once")
+    calendar = bist_calendar()
+    results = []
+    for row in sorted(rows, key=lambda item: item["scenario"]):
+        role = row["scenario"]
+        identity = UUID(row["run_id"])
+        run = repo.get_run(identity)
+        if run.report.size > 16 * 1024 * 1024:
+            raise ValueError("Scenario report exceeds size limit")
+        raw_cutoff = json.loads(store.read(run.report))["parameters"]["as_of"]
+        cutoff = datetime.fromisoformat(raw_cutoff) if role == 4 else date.fromisoformat(raw_cutoff)
+        _, report = reproduce_scenario_source(
+            KINDS[role], identity, cutoff, False, store, repo, calendar=calendar
+        )
+        blockers = report["blocked_reasons"]
+        measured = report["measurements"] is not None
+        if measured and (blockers or report["analytical_state"] == "ANALYSIS_UNSAFE"):
+            raise ValueError("Strict report has measurements despite a blocked state")
+        results.append(
+            {
+                "scenario": KINDS[role],
+                "run_id": str(identity),
+                "report_sha256": run.report.digest,
+                "as_of": cutoff.isoformat(),
+                "measurements_available": measured,
+                "blocked_reasons": blockers,
+            }
+        )
+    return results
+
+
 def export(workspace: Path, selections: Path, output: Path) -> dict[str, str]:
     digests = {}
     with TemporaryDirectory(prefix="harns-reports-") as staging:
@@ -81,6 +125,16 @@ if __name__ == "__main__":
     parser.add_argument(
         "selections", type=Path, help="directory with strict/index.json and descriptive/index.json"
     )
-    parser.add_argument("output", type=Path)
+    parser.add_argument("output", type=Path, nargs="?")
+    parser.add_argument("--strict-status", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(export(args.workspace, args.selections, args.output), sort_keys=True))
+    result: object
+    if args.strict_status:
+        if args.output is not None:
+            parser.error("--strict-status prints JSON to stdout without exporting a package")
+        result = strict_status(args.workspace, args.selections)
+    else:
+        if args.output is None:
+            parser.error("output is required when exporting report packages")
+        result = export(args.workspace, args.selections, args.output)
+    print(json.dumps(result, sort_keys=True))

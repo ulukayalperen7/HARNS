@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from mcp import Client, StdioServerParameters
-from route_study import route
+from route_study import discovered_tools, last_price_session, route, scope_sources
 from test_mcp import weekday_request
 
 from harns.analytics.technical_events import TechnicalEventConfig
@@ -77,6 +77,41 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
     async def run_question(self, question):
         async with Client(self.server) as client:
             return await route(self.api, client, question, self.scope)
+
+    async def test_weekend_enrollment_uses_last_scheduled_session(self):
+        self.scope["as_of"] = "2026-01-18"
+        for grant in self.scope["grants"]:
+            grant["request"]["parameters"]["as_of"] = self.scope["as_of"]
+            grant["request"]["parameters"]["start"] = "2026-01-01"
+        async with Client(self.server) as client:
+            definitions = discovered_tools((await client.list_tools()).tools)
+        zone = ZoneInfo(self.api._calendar.timezone)
+        sources = scope_sources(self.api, self.scope, definitions, uuid4(), zone)
+        self.assertEqual(len(sources), 1)
+
+    def test_intraday_and_half_session_enrollment_use_completed_price_grid(self):
+        calendar = self.api._calendar
+        zone = ZoneInfo(calendar.timezone)
+        parameters = {
+            "as_of": "2024-04-09T12:39:59+03:00",
+            "assumptions": {"full_close": "18:10", "half_close": "12:40"},
+        }
+        request = {"parameters": parameters, "descriptive": True}
+        self.assertEqual(
+            last_price_session("start_disclosure_reaction", request, calendar, zone),
+            date(2024, 4, 8),
+        )
+        parameters["as_of"] = "2024-04-09T12:40:00+03:00"
+        self.assertEqual(
+            last_price_session("start_disclosure_reaction", request, calendar, zone),
+            date(2024, 4, 9),
+        )
+        self.assertEqual(
+            last_price_session(
+                "start_disclosure_reaction", request | {"descriptive": False}, calendar, zone
+            ),
+            date(2024, 4, 8),
+        )
 
     def strategy_scope(self, price_range=()):
         workspace = Path(self.temp.name)

@@ -1,5 +1,60 @@
 # Fixed-cohort data and calculation readiness
 
+## Strict acceptance status
+
+The historical evidence review after PR #85 found no restored private workspace
+or eligible source archives at the checked local locations. The last retained
+course evidence reported four strict blocks. No new real strict measurements
+were produced in this review.
+
+| Scenario | Strict disposition | Required evidence |
+| --- | --- | --- |
+| Sector catch-up | Withheld | Original-time target and peer daily prices, dated sector membership, compatible adjustment factors and complete recovery windows |
+| Weekday patterns | Withheld | A complete eligible stock series aligned to full and half sessions, including the declared split and required prior closes |
+| Technical reversals | Withheld | Eligible OHLCV and warm-up history, comparable price and volume basis, and completed forward-return sessions |
+| Quarterly fundamentals | Withheld | Issuer-bound original KAP vintage and availability instant, comparable standalone-quarter EBITDA and revenue, same-period net debt and trailing EBITDA, plus a matching equity, sector and index session grid |
+| Strategy A–E | Withheld in strict mode | Certified price vintages, decision-time issuer/macro records, and approved corroboration for the contextual rule |
+
+### What the changes address
+
+- **Code defects.** Enrollment checks price coverage on scheduled sessions.
+  A cutoff on a nontrading day or before the assumed closing time may use the
+  preceding completed session. Strict timestamped requests keep the current
+  session excluded. New CLI and MCP disclosure studies require a ticker label
+  matching the target in the reproduced KAP evidence. Stored replay uses the
+  original report contract.
+- **Missing local/private archives.** Restore the original SQLite workspace,
+  immutable artifacts and report selections to rerun the four retained course
+  outputs offline. The frozen TUPRS Strategy A–E needs its independently pinned
+  market, filing, macro and speech archive as well.
+- **Unavailable external evidence.** The official April 9 bulletin is useful
+  for coverage and identity checks. Its nominal session prices require a
+  comparable corporate-action and adjustment basis before any series can
+  replace provider gaps. Original price vintages and issuer publication and
+  revision records are still needed. FX fixing and effective-policy records
+  need independently demonstrated availability. Inflation needs release and
+  vintage evidence for the selected observation.
+- **Unsupported methodology.** A source-reported leverage ratio cannot stand in
+  for a recomputed, comparable ratio. Quarter EBITDA is never annualized into
+  trailing EBITDA. Selection of a timestamped transcript still supplies an
+  observed claim. Generalized E requires a verified policy decision and an
+  approved corroborating speech claim bound to that decision. The frozen
+  TUPRS experiment uses a separate declared descriptive contract.
+
+### Reproduce strict outcomes on a restored workspace
+
+Supply the retained `strict/index.json` selection with one originating financial
+run for each of the four roles. The command reproduces each report from its
+pinned inputs, fails on a missing or altered report, and emits the cutoff,
+receipt digest, measurement availability and reasons. It publishes no research
+records. An all-withheld result verifies exclusion behavior.
+
+```sh
+uv run --locked python experiments/acceptance/reports.py PRIVATE_WORKSPACE PRIVATE_SELECTIONS --strict-status
+```
+
+### Prior descriptive cohort results
+
 Executed against the declared 30-stock course selection over 2024-01-01–2026-09-10,
 with chronological split 2026-01-01. Captures/normalized inputs, calculation reports
 and generated proof indexes remain private local artifacts, outside Git.
