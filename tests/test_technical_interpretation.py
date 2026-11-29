@@ -122,10 +122,15 @@ def test_technical_interpretation_review_and_closure(
     assert started["ok"], started
     result = started["data"]
     assert (result["state"], result["reason"]) == ("verified", None)
+    assert result["prompt_version"] == "technical-study-endpoint-vs-window/2"
     assert result["interpretation"]["endpoint_vs_window"] == "within_window_more"
     assert result["request"]["size"] <= 16384
     request = json.loads((tmp_path / "artifacts" / result["request"]["digest"]).read_bytes())
     approved = json.loads(request["messages"][1]["content"])
+    system = request["messages"][0]["content"]
+    assert "Copy all 67 measurement entries" in system
+    assert f"array of {len(approved['caveats'])} integer indexes" in system
+    assert request["schema_version"] == "technical-study-interpretation/1"
     assert len(approved["measurements"]) == 67
     assert all(type(value) is int for value in approved["measurements"].values())
     assert approved["measurements"]["all:10:completed"] == 3
@@ -159,6 +164,8 @@ def test_technical_interpretation_review_and_closure(
     [
         ("number", "claims_differ_from_evidence"),
         ("omitted", "claims_differ_from_evidence"),
+        ("omit_other_cohorts", "claims_differ_from_evidence"),
+        ("missing_label", "invalid_model_response"),
         ("type", "claims_differ_from_evidence"),
         ("caveat", "claims_differ_from_evidence"),
         ("caveat_type", "claims_differ_from_evidence"),
@@ -176,6 +183,12 @@ def test_technical_interpretation_rejects_changed_claims(
             measurements["all:5:completed"] += 1
         elif mutation == "omitted":
             del measurements["all:5:endpoint_positive"]
+        elif mutation == "omit_other_cohorts":
+            answer["measurements"] = {
+                key: value for key, value in measurements.items() if key.startswith("all:")
+            }
+        elif mutation == "missing_label":
+            del answer["endpoint_vs_window"]
         elif mutation == "type":
             measurements["all:5:completed"] = float(measurements["all:5:completed"])
         elif mutation == "caveat":

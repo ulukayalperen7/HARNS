@@ -12,6 +12,7 @@ from unittest.mock import patch
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
+from jsonschema import FormatChecker, validate
 from mcp import Client, StdioServerParameters
 from route_study import discovered_tools, last_price_session, route, scope_sources
 from test_mcp import weekday_request
@@ -394,14 +395,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual({t["name"] for t in body["tools"]}, {"start_weekday", "start_technical"})
         name = "start_weekday" if "weekday" in body["question"] else "start_technical"
         self.assertNotIn("purpose", body)
-        key = "per_side_cost_bps" if name == "start_weekday" else "indicators"
-        return reply(
-            next(
-                row["call_example"]
-                for row in body["available_inputs"]
-                if key in row["call_example"]["arguments"]["request"]["parameters"]
-            )
-        )
+        return reply(next(call for call in body["available_inputs"] if call["name"] == name))
 
     def durable_grant(self, name, *, filing_cutoff=None):
         artifacts = self.api._workspace / "artifacts"
@@ -447,7 +441,13 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                 def select(raw, tool_name=name):
                     body = json.loads(json.loads(raw)["messages"][1]["content"])
                     if "tools" in body:
-                        return reply(body["available_inputs"][0]["call_example"])
+                        return reply(
+                            next(
+                                call
+                                for call in body["available_inputs"]
+                                if call["name"] == tool_name
+                            )
+                        )
                     approved = body["approved_evidence"]
                     measurements = approved["measurements"]
                     if tool_name == "start_fx_stock":
@@ -630,14 +630,14 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         zone = ZoneInfo(self.api._calendar.timezone)
         attempt = uuid4()
         sources = scope_sources(self.api, self.scope, registered, attempt, zone)
-        for disclosure_id in range(200, 250):
+        for disclosure_id in range(200, 262):
             if (
                 len(
                     routing_prompt(
                         question, self.scope, definitions, sources, attempt, self.model.profile, []
                     )
                 )
-                >= 14900
+                >= 14000
             ):
                 break
             notice = import_disclosure(
@@ -669,17 +669,18 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             self.assertLessEqual(len(raw), MAX_ROUTING_PROMPT_BYTES)
             self.assertEqual(len(body["tools"]), 4)
             if not prior:
-                self.assertGreaterEqual(len(raw), 14900)
+                self.assertGreaterEqual(len(raw), 14000)
             if prior:
                 self.assertEqual(prior[0]["tool"], "start_technical")
                 self.assertIn("assessment", prior[-1])
                 self.assertEqual(
-                    [row["grant_index"] for row in body["available_inputs"]],
-                    list(range(len(prior), 4)),
+                    {row["name"] for row in body["available_inputs"]},
+                    {grant["name"] for grant in self.scope["grants"][len(prior) :]},
                 )
             if len(prior) == 2:
                 return reply({"finish": True})
-            return reply(body["available_inputs"][0]["call_example"])
+            name = self.scope["grants"][len(prior)]["name"]
+            return reply(next(call for call in body["available_inputs"] if call["name"] == name))
 
         self.model.generate = select_studies
         result = await self.run_question(question)
@@ -706,6 +707,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             self.api._artifacts.read(artifact_ref(trace["steps"][0]["interpretation"]["request"]))
         )
         old_context = json.loads(old_followup["messages"][1]["content"])
+        old_context["tools"] = definitions
         old_context["verified_studies"] = [
             {
                 "tool": trace["steps"][0]["tool"],
@@ -732,7 +734,11 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         def unauthorized_next(raw):
             body = json.loads(json.loads(raw)["messages"][1]["content"])
             return (
-                reply(body["available_inputs"][-1]["call_example"])
+                reply(
+                    next(
+                        call for call in body["available_inputs"] if call["name"] == "start_catchup"
+                    )
+                )
                 if body["verified_studies"]
                 else select_studies(raw)
             )
@@ -763,7 +769,9 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         filing["request"]["disclosure_refs"] = [
             asdict(self.api._artifacts.put(canonical_json({"fixture": i}))) for i in range(64)
         ]
-        self.scope["grants"].append(filing)
+        alternate = copy.deepcopy(filing)
+        alternate["request"]["parameters"]["compare_issuer_periods"] = True
+        self.scope["grants"].extend((filing, alternate))
         self.scope["required_grants"] = [0, 1]
         self.model.generate = lambda _: self.fail("Oversized scope must precede inference")
         trace = (await self.run_question("Review both scoped studies."))["trace"]
@@ -814,6 +822,65 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(trace["authorized"])
         self.assertFalse(trace["executed"])
 
+    async def test_rotated_tool_menu_has_bare_valid_examples_even_with_uneven_grants(self):
+        other = copy.deepcopy(self.scope["grants"][1])
+        other["request"]["parameters"]["per_side_cost_bps"] = "25"
+        other["flexible_window"] = True
+        self.scope["grants"].insert(0, other)
+        async with Client(self.server) as client:
+            definitions = discovered_tools((await client.list_tools()).tools)
+        live = {name: definitions[name] for name in ("start_technical", "start_weekday")}
+        first_tools = set()
+        zone = ZoneInfo(self.api._calendar.timezone)
+        for position in range(2):
+            attempt = UUID(int=uuid4().int // 2 * 2 + position)
+            source = scope_sources(self.api, self.scope, live, attempt, zone)
+            raw = routing_prompt(
+                "Review defined evidence.",
+                self.scope,
+                list(live.values()),
+                source,
+                attempt,
+                self.model.profile,
+            )
+            body = json.loads(json.loads(raw)["messages"][1]["content"])
+            tools = body["tools"]
+            first_tools.add(tools[0]["name"])
+            calls = body["available_inputs"]
+            self.assertEqual([call["name"] for call in calls[:2]], [tool["name"] for tool in tools])
+            self.assertEqual(len(calls), 3)
+            for tool in tools:
+                self.assertEqual(
+                    set(tool), {"name", "purpose", "argument_fields", "request_fields"}
+                )
+                self.assertEqual(
+                    tool["argument_fields"], live[tool["name"]]["inputSchema"]["required"]
+                )
+                self.assertEqual(
+                    tool["request_fields"],
+                    live[tool["name"]]["inputSchema"]["properties"]["request"]["required"],
+                )
+            for call in calls:
+                self.assertEqual(set(call), {"name", "arguments"})
+                validate(
+                    call["arguments"],
+                    live[call["name"]]["inputSchema"],
+                    format_checker=FormatChecker(),
+                )
+                self.assertEqual(
+                    authorize(reply(call), self.scope, attempt, live, zone),
+                    (call["name"], call["arguments"]),
+                )
+            (index,) = body["may_narrow_window"]
+            self.assertEqual(calls[index]["arguments"]["request"], other["request"])
+            for extra in (
+                calls[index] | {"flexible_window": True},
+                calls[index] | {"arguments": calls[index]["arguments"] | {"flexible_window": True}},
+            ):
+                with self.assertRaises(ValueError):
+                    authorize(reply(extra), self.scope, attempt, live, zone)
+        self.assertEqual(first_tools, set(live))
+
     async def test_valid_grant_for_wrong_tool_or_instrument_never_executes(self):
         # A different snapshot is also a valid, enrolled request for the same tool.
         another = copy.deepcopy(self.scope["grants"][1])
@@ -835,7 +902,15 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             def propose(raw, i=index):
                 user = json.loads(json.loads(raw)["messages"][1]["content"])
                 self.assertNotIn("question_binding", user)
-                return reply(user["available_inputs"][i]["call_example"])
+                grant = self.scope["grants"][i]
+                return reply(
+                    next(
+                        call
+                        for call in user["available_inputs"]
+                        if call["name"] == grant["name"]
+                        and call["arguments"]["request"] == grant["request"]
+                    )
+                )
 
             self.model.generate = propose
             trace = (await self.run_question("Examine the weekday pattern.", [1]))["trace"]
@@ -917,10 +992,13 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         invalid["parameters"]["as_of"] = "2026-01-17"
         late_in_market = copy.deepcopy(original)
         late_in_market["parameters"]["as_of"] = "2026-01-16T22:00:00Z"
+        different_past_cutoff = copy.deepcopy(original)
+        different_past_cutoff["parameters"]["as_of"] = "2026-01-15"
         for raw, reason in [
             (proposal(original, "capture_prices"), "tool_not_permitted"),
             (proposal(invalid), "future_cutoff"),
             (proposal(late_in_market), "future_cutoff"),
+            (proposal(different_past_cutoff), "outside_approved_scope"),
             (proposal(original | {"snapshot_id": str(uuid4())}), "outside_approved_scope"),
             (proposal(original | {"descriptive": False}), "outside_approved_scope"),
             (reply({"refuse": True}), "model_refused"),
