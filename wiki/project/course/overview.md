@@ -95,7 +95,8 @@ with their documented assumptions and exclusions.
 | --- | --- | --- |
 | Financial Strategy A–E | Frozen TUPRS ledgers share one period, benchmark and cost basis. B–E made identical trades. [Results](delivery-report.md#same-window-ae-backtest) | Exercise parameterized A–D on an unseen eligible window. Generalized E requires verified approved contextual evidence. [Strategy contract](../../domains/research/evaluation/course-strategy-comparison.md#parameterized-price-arms) |
 | Harness A–E | One matched EREGL case exercises tools, ordered state, evidence gates and replayed review. [Results](../../domains/harness/harness-comparison.md) | Run matched unseen cases. Record incorrect values and calls, unsupported claims, rule violations, evidence coverage, repeatability, ledger correctness, call counts and latency. |
-| Base vs fine-tuned | Recorded synthetic held-out comparison and offline Mac interpretation probes include regressions. [Results](../../domains/harness/model-training-and-evaluation.md#measured-pilot) | Validate complete examples across the four scenarios against production schemas and measure genuine tool selection in the disconnected demo. |
+| Base vs course-pilot | On the synthetic `read_study` benchmark, the CUDA base passed 16/85 cases and course-pilot passed 56/85. [Pilot results](../../domains/harness/model-training-and-evaluation.md#measured-pilot) | These scores apply only to the synthetic contract. |
+| Production MCP routing | Course-pilot passed 1/5 public and 1/5 fresh private categories (safety in both). The experimental routing adapter passed 0/5 public and 2/5 private (filing and safety). The private filing used TUPRS evidence shared with training. [Routing results](../../domains/harness/model-training-and-evaluation.md#production-routing-evaluation) | Course-pilot remains the submission checkpoint. Verify the fresh scenarios offline on the presentation computer. |
 
 ## Supporting material
 
