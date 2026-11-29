@@ -11,7 +11,13 @@ from pathlib import Path
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
-from harns.application.model_routing import MAX_STUDIES, cutoff_day, routing_prompt
+from harns.application.model_routing import (
+    MAX_STUDIES,
+    cutoff_day,
+    proposal_json,
+    question_grants,
+    routing_prompt,
+)
 from harns.application.snapshots import canonical_json
 from harns.application.study_interpretation import INTERPRETATION_POLICIES
 from harns.application.verification import artifact_ref, read_json
@@ -28,9 +34,8 @@ def model_output(store, ref):
         return None
     raw = store.read(artifact_ref(ref))
     try:
-        envelope = read_json(raw)
-        value = read_json(envelope["text"].encode())
-        if isinstance(value, dict) and envelope["finish_reason"] == "stop":
+        value = proposal_json(raw)
+        if isinstance(value, dict):
             return value
     except (ValueError, KeyError, TypeError, AttributeError):
         pass
@@ -220,7 +225,10 @@ def bind_cases(manifest, enrollment):
         raise ValueError("Evaluation case IDs must be unique")
     for case in cases:
         expected = enrollment["expectations"][case["id"]]
-        case["scope"] = enrollment["scopes"][expected["scope"]]
+        case["scope"] = enrollment["scopes"][expected["scope"]] | {
+            "question_binding": enrollment["authorizations"][case["id"]]
+        }
+        question_grants(case["question"], case["scope"])
         case["gold"] = expected
         if expected["state"] not in {"ANALYSIS_UNSAFE", "INVESTIGATE"}:
             raise ValueError("Unknown expected analytical state")

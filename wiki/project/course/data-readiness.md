@@ -18,6 +18,25 @@ close times, and issuer and peer bindings.
 
 ### Source and admission rules
 
+The current price publisher deliberately sets `SnapshotManifest.point_in_time_eligible`
+to false. `load_price_research` therefore blocks every current strict price-backed
+study, even when the dates and symbols enrolled correctly. For a future strict
+publication, retain independently verifiable as-traded issuer and peer identities,
+effective sector membership, original-session bars and availability timestamps,
+corporate-action and adjustment vintages, full/half-session close instants and any
+exceptional closure records. Bind those records to the exact input snapshots in a
+verified publication contract. Changing manifest metadata alone cannot satisfy the gate.
+
+The disclosure loader also adds explicit strict blockers. It needs issuer-bound original
+KAP file bytes, first publication and revision history, timestamped session closes,
+dated peer and index identity, and issuer attachments with comparable standalone-quarter
+EBITDA/revenue and period-matched net debt and trailing EBITDA. The FX study requires
+original TCMB fixing vintages and known-at timestamps on the same completed stock
+sessions. The effective-policy and CPI source rows need decision-time publication and
+vintage proof for strategy admission. These records need code that verifies and binds
+the proof at admission. Current reports intentionally withhold. No eligibility rule was
+changed by the routing repair.
+
 - **Enrollment.** Enrollment checks price coverage on scheduled sessions.
   A cutoff on a nontrading day or before the assumed closing time may use the
   preceding completed session. Strict timestamped requests keep the current
