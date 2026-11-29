@@ -26,7 +26,7 @@ from evaluate import stage_adapter  # noqa: E402
 from supplied import evaluate  # noqa: E402
 
 NETWORK = (
-    '(version 1)(allow default)(deny network-outbound)'
+    "(version 1)(allow default)(deny network-outbound)"
     '(allow network-outbound (remote ip "localhost:*"))'
 )
 

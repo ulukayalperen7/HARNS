@@ -288,26 +288,6 @@ acceptance belong to T16.
 uv run --locked python experiments/model-training/local_probe.py "$pilot/dataset" "$run/result-repeat" "$run/offline-repeat"
 ```
 
-### Turkish wording and conversation order
-
-The [public course adapter](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/course-pilot) is distributed under Apache-2.0. PEFT weights and the upstream base revision are pinned. Course records, prompts and raw teacher outputs are private. Codex 6.1 Sol and Claude Opus 5.5 each matched five supplied-evidence training examples exactly. They serve as references for inspecting behavior. The HARNS controller supplies the financial targets.
-
-Run the following from the repository root, with private source and destination directories. The notebook builder checks the parent digest, uses the T13 split and writes the gold answers outside the notebook. The conversation-order candidate includes both orders of each permitted-read/refusal pair. Both candidates use the same parent, learning rate, seed, validation split and shuffled evaluation prompts. The second candidate reuses the first run's predictions for the common parent.
-
-```sh
-python experiments/model-training/robustness.py "$pilot" "$parent/adapter" "$template" "$run"
-python experiments/model-training/robustness.py "$pilot" "$parent/adapter" "$template" "$order_run" --conversation-order
-python experiments/model-training/robustness_score.py "$run/gold.json" "$result"
-python experiments/model-training/local_robustness.py "$mlx_adapter" "$native_base_run" "$local_run" --native
-python experiments/model-training/local_robustness.py "$mlx_adapter" "$native_base_run" "$holdout" --holdout
-```
-
-The synthetic benchmark has 85 frozen pilot prompts plus 50 control/challenge pairs covering ten new underlying studies. A pair changes Turkish phrasing and JSON field order together. The separate MLX probe reverses a research question and an advice request for each of five study types. It preserves the model's actual preceding answer and checks the next action. The additional order holdout uses independently worded questions and synthetic 2034 scopes. These probes measure inference context sensitivity. They do not estimate variance across training seeds.
-
-The [wording checkpoint](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/turkish-wording) completed 127 updates on 253 examples. Held-out exact answers rose from 56/85 to 61/85. Controls fell from 45/50 to 40/50, challenge prompts rose from 42/50 to 43/50, and paired success fell from 40/50 to 37/50. Native input replay fell from 3/5 to 2/5. Neither the pilot nor this checkpoint routed any of the five held-out research questions correctly after an advice request, although each routed all five correctly when asked first. This checkpoint is an experimental artifact.
-
-The [conversation-order checkpoint](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/64f6e6d87a3540f1c178b1f896d07feb77a59bb8) scored 62/85 on the frozen pilot, 38/50 on controls and 41/50 on wording challenges. Both formulations passed in 32/50 pairs, compared with 40/50 for the course adapter. On the independent five-question order probe, correct research calls after an advice request rose from 0/5 to 4/5. Both adapters passed 3/5 native evidence interpretations. The public course adapter remains the desktop comparison checkpoint.
-
 ## 1. Purpose and Course Requirement
 
 The integrated brief and later requirements communicated by the team govern course acceptance. The [measured pilot](#measured-pilot) records the model, configuration and scores. The live assessment requires the tuned model to select real MCP tools and arguments on unseen questions while disconnected. [Acceptance matrix](../../project/course/overview.md)
