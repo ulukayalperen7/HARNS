@@ -441,7 +441,10 @@ The exact future design for personal execution tracking, broker synchronization,
 
 ## 19. Course LLM and Future ML Extension
 
-The **group-developed LLM** is in course scope based on the user-reported announcement; [course-source alignment](../project/scope.md#course-reference-alignment) records the verification limits. HARNS's planned compliance path is supervised fine-tuning (SFT) with LoRA/QLoRA of an open-weight instruct model on checked financial tasks. Qwen3-4B-Instruct is the current primary *candidate*; BIST-Financial-Qwen-7B continued fine-tuning is an *alternative* pending model/weights/data/license and compute validation. These are not claims of an already trained model.
+The course profile pins the Qwen3.5-4B base and a group-trained QLoRA adapter.
+The [measured pilot](../domains/harness/model-training-and-evaluation.md#measured-pilot)
+records their identities and results. The
+[course acceptance page](../project/course/overview.md) tracks the live routing requirement.
 
 Model training runs separately from research. The course runtime uses a pinned local base or group adapter with network access disabled for the demonstration. HARNS owns permission checks, evidence admission and verification regardless of model choice. Remote or cloud inference is a possible post-course integration. [Harness policy](../domains/harness/ai-policy.md) · [Training and evaluation](../domains/harness/model-training-and-evaluation.md)
 

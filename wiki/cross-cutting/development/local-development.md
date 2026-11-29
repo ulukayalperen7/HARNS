@@ -40,7 +40,7 @@ Run the checks relevant to the edited layer. Run the integrated set before
 handing off changes that cross the bridge or affect a release:
 
 ```shell
-uv run --locked pytest -q
+uv run --locked python -m pytest -q
 uv run --locked ruff check src tests ui/desktop
 uv run --locked ruff format --check src tests ui/desktop
 uv run --locked mypy

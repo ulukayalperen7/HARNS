@@ -2,10 +2,11 @@
 
 ## Strict acceptance status
 
-The historical evidence review after PR #85 found no restored private workspace
-or eligible source archives at the checked local locations. The last retained
-course evidence reported four strict blocks. No new real strict measurements
-were produced in this review.
+On November 29, 2026, the read-only status command reproduced the four strict
+reports on a restored private workspace using the final course selections. All
+four withheld measurements because point-in-time eligibility was unverified.
+The quarterly report also withheld on publication and revision history, session
+close times, and issuer and peer bindings.
 
 | Scenario | Strict disposition | Required evidence |
 | --- | --- | --- |
@@ -15,26 +16,26 @@ were produced in this review.
 | Quarterly fundamentals | Withheld | Issuer-bound original KAP vintage and availability instant, comparable standalone-quarter EBITDA and revenue, same-period net debt and trailing EBITDA, plus a matching equity, sector and index session grid |
 | Strategy A–E | Withheld in strict mode | Certified price vintages, decision-time issuer/macro records, and approved corroboration for the contextual rule |
 
-### What the changes address
+### Source and admission rules
 
-- **Code defects.** Enrollment checks price coverage on scheduled sessions.
+- **Enrollment.** Enrollment checks price coverage on scheduled sessions.
   A cutoff on a nontrading day or before the assumed closing time may use the
   preceding completed session. Strict timestamped requests keep the current
   session excluded. New CLI and MCP disclosure studies require a ticker label
   matching the target in the reproduced KAP evidence. Stored replay uses the
   original report contract.
-- **Missing local/private archives.** Restore the original SQLite workspace,
+- **Replay inputs.** Restore the original SQLite workspace,
   immutable artifacts and report selections to rerun the four retained course
   outputs offline. The frozen TUPRS Strategy A–E needs its independently pinned
   market, filing, macro and speech archive as well.
-- **Unavailable external evidence.** The official April 9 bulletin is useful
+- **External evidence.** The official April 9 bulletin is useful
   for coverage and identity checks. Its nominal session prices require a
   comparable corporate-action and adjustment basis before any series can
   replace provider gaps. Original price vintages and issuer publication and
   revision records are still needed. FX fixing and effective-policy records
   need independently demonstrated availability. Inflation needs release and
   vintage evidence for the selected observation.
-- **Unsupported methodology.** A source-reported leverage ratio cannot stand in
+- **Methodology.** A source-reported leverage ratio cannot stand in
   for a recomputed, comparable ratio. Quarter EBITDA is never annualized into
   trailing EBITDA. Selection of a timestamped transcript still supplies an
   observed claim. Generalized E requires a verified policy decision and an

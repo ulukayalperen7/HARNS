@@ -692,8 +692,6 @@ This reduces uncontrolled overfitting.
 
 ## 22. Course LLM Development and Future Machine Learning
 
-The group-developed LLM is in course scope based on the user-reported announcement; [course-source alignment](../../project/scope.md#course-reference-alignment) records the verification limits. Continuing training of an open-weight model is the proposed compliance path; the exact base model and training run remain provisional until feasibility and evaluation are checked. Using an unmodified cloud LLM alone is not the course-model deliverable.
-
 The course pilot adapted Qwen3.5-4B with QLoRA. The [training record](model-training-and-evaluation.md#measured-pilot) identifies the base, adapter and measured outcomes.
 
 The initial learned task is **evidence-grounded financial interpretation**: extracting relevant information from financial text, interpreting approved structured research evidence, identifying conflicts and limitations, and producing schema-conforming explanations. The LLM does not learn live prices as a source of truth, replace deterministic calculations or directly execute trading decisions.

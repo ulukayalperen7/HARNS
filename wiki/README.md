@@ -1,44 +1,35 @@
 # HARNS wiki
 
-HARNS is a financial research and AI platform. The current desktop applies its research core to BIST equities. The CSE-481 profile supplies the study cohort, experiment settings and evaluation cases. [Product scope](project/scope.md) · [Course acceptance matrix](project/course/overview.md)
-The wiki owns the project context, technical contracts and decisions. Code and tests
-verify implemented behavior.
+HARNS runs reproducible BIST research in a local desktop workspace. Python calculates
+the results and checks evidence. Local models can explain bounded results. The CSE-481
+course profile supplies a fixed cohort, study questions and evaluation cases.
 
-## Where to start
+## Start here
 
-1. [Repository instructions](../AGENTS.md) and [session rules](CLAUDE.md).
-2. [Product checklist](project/product-checklist.md) for work and acceptance criteria.
-3. [Context map](architecture/context-map.md) and [repository layout](architecture/file-structure.md)
-   to find the owning domain and its source.
-4. [Local development](cross-cutting/development/local-development.md) for core checks and platform-specific setup.
+| Need | Page |
+| --- | --- |
+| Run, develop or test HARNS | [Local development](cross-cutting/development/local-development.md) |
+| See what the app supports | [Implementation status](project/implementation-status.md) |
+| Prepare CSE-481 hand-in or live demo | [Course acceptance](project/course/overview.md) |
+| Pick up product work | [Product checklist](project/product-checklist.md) |
+| Find code or tests | [Repository map](architecture/file-structure.md) |
 
-## Bounded contexts
+## Technical contracts
 
 | Context | Owns |
 | --- | --- |
-| [Market data](domains/market-data/overview.md) | Sources, identity, calendar, provenance, publication and workspace storage |
-| [Research](domains/research/overview.md) | Deterministic scenarios, event studies, strategy backtests, evaluation and retained reports |
-| [Harness](domains/harness/overview.md) | Controlled tools, local models, evidence, operations, review and replay |
-| [Desktop](domains/desktop/overview.md) | Research workspace UI, typed bridge, native host and packaging |
+| [Market data](domains/market-data/overview.md) | Sources, identity, calendar, provenance and SQLite storage |
+| [Research](domains/research/overview.md) | Deterministic studies, backtests, evaluation and reports |
+| [Harness](domains/harness/overview.md) | Controlled tools, models, evidence, review and replay |
+| [Desktop](domains/desktop/overview.md) | React workspace, bridge, native host and packaging |
 
-## Architecture and cross-cutting patterns
+[System architecture](architecture/system.md) · [Context map](architecture/context-map.md) ·
+[Domain model](architecture/domain-model.md) · [Accepted decisions](decisions/INDEX.md) ·
+[Design system](cross-cutting/ui/design-system.md)
 
-- [System architecture](architecture/system.md) and [domain model](architecture/domain-model.md)
-- [Design system](cross-cutting/ui/design-system.md) and [local development](cross-cutting/development/local-development.md)
-- [Architecture decisions](decisions/INDEX.md)
+## Project and maintenance
 
-## Project and course
+[Scope](project/scope.md) · [Roadmap](project/roadmap.md) · [Open decisions](project/open-questions.md)
 
-- [Scope](project/scope.md), [roadmap](project/roadmap.md), [product checklist](project/product-checklist.md),
-  [implementation status](project/implementation-status.md) and [open questions](project/open-questions.md)
-- [Course acceptance](project/course/overview.md) — study cohort, source readiness, question contracts and rehearsal evidence
-
-## Wiki maintenance
-
-- [Context quality](architecture/context-quality.md) sets the page standard.
-- [Wiki authoring](WIKI-CREATOR.md) defines where to add and maintain information.
-- [Page template](_templates/PAGE.md) and [ADR template](_templates/ADR.md) are available for new material.
-
-## Last updated
-
-2026-11-23
+[Repository instructions](../AGENTS.md) · [Context quality](architecture/context-quality.md) ·
+[Wiki authoring](WIKI-CREATOR.md)

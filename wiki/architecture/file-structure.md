@@ -20,96 +20,20 @@ Find runtime code, tests, current documentation and local-only material in one c
 | [`experiments/`](../../experiments/) | Strategy evaluation, dataset and baseline preparation, model training, MCP clients and end-to-end acceptance |
 | [`wiki/`](../README.md) | Technical contracts, course status and accepted ADRs |
 
-## Wiki tree
+## Wiki locations
 
-```text
-wiki/
-  CLAUDE.md
-  README.md
-  WIKI-CREATOR.md
-  _templates/
-    ADR.md
-    PAGE.md
-  architecture/
-    context-map.md
-    context-quality.md
-    domain-model.md
-    file-structure.md
-    system.md
-  cross-cutting/
-    development/
-      local-development.md
-    ui/
-      design-system.md
-  decisions/
-    ADR-0001-python-modular-monolith-with-inward-dependencies.md
-    ADR-0002-provider-independent-canonical-data-contracts.md
-    ADR-0003-local-storage-and-immutable-dataset-publication.md
-    ADR-0004-separate-scenarios-strategies-and-historical-evaluation.md
-    ADR-0005-harns-owned-harness-and-controlled-ai-boundary.md
-    ADR-0006-immutable-research-history-and-explicit-replay.md
-    ADR-0007-local-desktop-workspaces.md
-    ADR-0008-local-first-monorepo.md
-    INDEX.md
-  domains/
-    desktop/
-      bridge.md
-      frontend.md
-      native-launcher.md
-      overview.md
-    harness/
-      ai-policy.md
-      local-chat.md
-      mcp-client-validation.md
-      mcp-tools.md
-      model-training-and-evaluation.md
-      overview.md
-      runtime.md
-      scenario-recipes.md
-      study-operations.md
-      workflow-control.md
-    market-data/
-      bist-bulletins.md
-      context-ingestion.md
-      data-dictionary.md
-      disclosure-evidence.md
-      issuer-metrics.md
-      macro-context.md
-      overview.md
-      provenance.md
-      sqlite-workspace.md
-    research/
-      commands.md
-      methodology.md
-      overview.md
-      report-packages.md
-      backtesting/
-        engine.md
-        portfolio-risk.md
-      evaluation/
-        market-regimes.md
-        statistics.md
-        strategy-metrics.md
-        strategy-stability.md
-      events/
-        outcome-rates.md
-        technical-analysis.md
-        technical-events.md
-        technical-indicators.md
-        weekday-analysis.md
-  project/
-    implementation-status.md
-    open-questions.md
-    product-checklist.md
-    roadmap.md
-    scope.md
-    course/
-      cohort-and-index.md
-      data-readiness.md
-      deterministic-acceptance.md
-      overview.md
-      question-contracts.md
-```
+The [wiki index](../README.md) links the current documentation. Each domain has
+an `overview.md` that routes readers to its contracts.
+
+| Location | Contents |
+| --- | --- |
+| `architecture/` | System boundaries, domain model and repository map |
+| `cross-cutting/` | Development and design guidance |
+| `decisions/` | ADR index and decision records |
+| `domains/` | Market data, research, harness and desktop contracts |
+| `project/` | Product scope, current work and open decisions |
+| `project/course/` | CSE-481 question contracts, acceptance and evidence |
+| `_templates/` | Wiki page and ADR templates |
 
 ## Local-only paths
 
@@ -144,7 +68,7 @@ and [ignore rules](../../.gitignore).
 
 ## Verification checklist
 
-- The listed runtime roots exist and the wiki tree matches the checkout.
+- The listed runtime and wiki roots exist and link to the owning entry points.
 - Current setup commands refer to the monorepo and use the same source revision.
 
 ## Related docs
@@ -153,4 +77,4 @@ and [ignore rules](../../.gitignore).
 
 ## Last updated
 
-2026-11-20
+2026-11-29
