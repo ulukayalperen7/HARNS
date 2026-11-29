@@ -20,8 +20,13 @@ coding-agent client has been exercised.
 
 The [routing entry point](../../../ui/desktop/route_study.py) uses the existing pinned
 study worker twice. The first turn receives the question, cutoff, snapshot aliases,
-permitted input configurations and the actual schemas discovered over local MCP stdio.
-The prompt shows complete call envelopes instantiated from the schema-validated grants.
+permitted input configurations and a tool menu derived from the schemas discovered over
+local MCP stdio. The compact menu lists each purpose and required envelope/request fields
+once. Tool order rotates deterministically per attempt and examples are interleaved by
+tool so repeated grants do not take up the first round. Every example is a complete
+call envelope instantiated from a schema-validated grant. Window adjustment permissions
+appear in a separate position list. The full discovered schemas and unchanged operator
+bindings still govern dispatch, including exact snapshot references and cutoff.
 The menu includes distractors. The model returns one complete tool proposal per turn or a
 refusal. HARNS validates it before dispatch. The parser accepts one complete JSON object,
 including a single enclosing JSON fence. It rejects prose, duplicate keys, multiple
@@ -29,6 +34,9 @@ objects, incomplete generations and unsupported schemas. Timestamped cutoffs mus
 timezone. The second turn receives the original question and the registered policy's
 projection of the committed evidence. The existing interpretation verifier checks every
 required measurement, caveat and scenario conclusion before returning a reviewable answer.
+The technical, weekday and disclosure interpretation prompts at version 2 give the exact
+measurement and caveat counts and clarify which subset determines the conclusion label.
+The response schema and evidence checks are unchanged. Version 1 requests still replay.
 
 The permitted subset comprises `start_weekday`, `start_technical`, `start_catchup`,
 `start_disclosure_reaction` and `start_fx_stock`. The course preview's named evidence
@@ -39,7 +47,7 @@ evaluation and risk review. An event study cannot satisfy a request for an execu
 strategy backtest. Use the dedicated strategy scope below for an enrolled backtest
 with its own preview, ledger, drawdown and human-review requirements.
 
-Later routing turns retain the discovered tool contracts and indexed examples for
+Later routing turns retain the tool menu and complete examples for
 unused grants. A completed grant appears as a compact result with its run ID,
 instruments, executed window, assessment, eligibility and committed-evidence digest.
 Full measurements and caveats remain in the retained evidence and are independently

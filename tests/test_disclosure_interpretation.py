@@ -142,7 +142,7 @@ def test_disclosure_interpretation_review_and_closure(
     assert interpretation["ok"], interpretation
     result = interpretation["data"]
     assert (result["state"], result["reason"]) == ("verified", None)
-    assert result["prompt_version"] == "disclosure-reaction-benchmark-majority/1"
+    assert result["prompt_version"] == "disclosure-reaction-benchmark-majority/2"
     assert result["interpretation"]["majority_above_benchmark"] in {
         "all_horizons",
         "some_horizons",
@@ -153,6 +153,9 @@ def test_disclosure_interpretation_review_and_closure(
     request = json.loads(raw_request)
     measured = json.loads(request["messages"][1]["content"])["measurements"]
     assert len(measured) <= 70 and all(type(value) is int for value in measured.values())
+    assert f"Copy all {len(measured)} measurement entries" in request["messages"][0]["content"]
+    assert "A tie is not a majority" in request["messages"][0]["content"]
+    assert request["schema_version"] == "disclosure-reaction-interpretation/1"
 
     review = attempt | {
         "review_id": str(uuid4()),

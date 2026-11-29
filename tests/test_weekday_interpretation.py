@@ -9,6 +9,7 @@ from uuid import uuid4
 
 import pytest
 
+from harns.application import study_interpretation
 from harns.application.snapshots import canonical_json
 from harns.interfaces import desktop_api
 from harns.interfaces import study_evidence as composition
@@ -53,8 +54,9 @@ def _weekday_run(
     return api, {"run_id": started["data"]["view"]["run"]["run_id"]}
 
 
+@pytest.mark.parametrize("legacy_prompt", [False, True])
 def test_weekday_interpretation_review_and_closure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, legacy_prompt: bool
 ) -> None:
     api, run_scope = _weekday_run(tmp_path, monkeypatch, lambda raw: _response(_valid_reply(raw)))
     committed = api.commit_study_evidence(run_scope)
@@ -62,15 +64,23 @@ def test_weekday_interpretation_review_and_closure(
     assert committed["data"]["binding"]["policy_id"] == "weekday_descriptive_measurement"
 
     attempt = run_scope | {"attempt_id": str(uuid4())}
-    interpretation = api.start_study_interpretation(attempt)
+    with monkeypatch.context() as recording:
+        if legacy_prompt:
+            recording.setattr(study_interpretation, "_LABEL_RULES", {})
+        interpretation = api.start_study_interpretation(attempt)
     assert interpretation["ok"], interpretation
     result = interpretation["data"]
     assert (result["state"], result["reason"]) == ("verified", None)
-    assert result["prompt_version"] == "weekday-study-holdout/1"
+    assert result["prompt_version"] == (
+        "weekday-study-holdout/1" if legacy_prompt else "weekday-study-holdout/2"
+    )
     pattern = result["interpretation"]["holdout_pattern"]
     assert pattern in {"observed", "not_observed", "unavailable"}
     request = json.loads((tmp_path / "artifacts" / result["request"]["digest"]).read_bytes())
     assert request["settings"]["max_tokens"] == 2048
+    if not legacy_prompt:
+        assert '"out_of_sample:full_pattern_matches"' in request["messages"][0]["content"]
+        assert request["schema_version"] == "weekday-study-interpretation/1"
 
     review = attempt | {
         "review_id": str(uuid4()),

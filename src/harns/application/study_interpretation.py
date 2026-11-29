@@ -352,6 +352,32 @@ def _policy(bundle: dict[str, Any]) -> InterpretationPolicy:
     return policy
 
 
+_LABEL_RULES = {
+    "endpoint_vs_window": (
+        'Use only keys prefixed with "all:" to choose the label. For horizons 1, 3, 5 and 10, '
+        'skip a horizon whose "all:<horizon>:completed" is 0. If none remain, use "unavailable". '
+        "If any remaining horizon has within_window_positive > endpoint_positive "
+        'at that same horizon, use "within_window_more". Otherwise use "equal". '
+        "Still copy every cohort and horizon in measurements."
+    ),
+    "holdout_pattern": (
+        'Read "out_of_sample:completed" first. If it is 0 use "unavailable". '
+        'Otherwise use "observed" only if "out_of_sample:full_pattern_matches" is greater '
+        'than 0. Use "not_observed" when it is 0. Research-period counts and '
+        "positive endpoints do not choose the label. Copy both periods in measurements."
+    ),
+    "majority_above_benchmark": (
+        'For horizons 1, 5 and 20, skip any horizon whose "h<horizon>:completed" is 0. '
+        'If none remain use "unavailable". At each remaining horizon compare '
+        '"h<horizon>:benchmark_difference:positive" with '
+        '"h<horizon>:benchmark_difference:nonpositive". A tie is not a majority. '
+        'Use "all_horizons" when positive is greater at every remaining horizon, '
+        '"no_horizon" when it is greater at none, and "some_horizons" otherwise. '
+        "Do not use peer-relative counts or pool counts across horizons."
+    ),
+}
+
+
 @dataclass(frozen=True)
 class InterpretationAttempt:
     attempt_id: UUID
@@ -389,9 +415,24 @@ def _request(
     question: str | None = None,
 ) -> bytes:
     policy = _policy(bundle)
-    system_prompt = policy.system_prompt
+    approved = policy.approved(bundle)
+    rule = _LABEL_RULES.get(policy.conclusion)
+    revised = policy.prompt_version.removesuffix("/1") + "/2" if rule else policy.prompt_version
     if prompt_version is None:
-        prompt_version = policy.prompt_version
+        prompt_version = revised
+    system_prompt = policy.system_prompt
+    if rule is not None and prompt_version == revised:
+        system_prompt = (
+            "Return exactly one JSON object. No prose or Markdown fences. "
+            f'The only top-level keys are "{policy.conclusion}", "measurements", and "caveats". '
+            f"Copy all {len(approved['measurements'])} measurement entries verbatim from the "
+            "approved input. Keep JSON numbers, strings and nulls in their original types. "
+            "Preserve exact key spelling, including prefixes and punctuation. "
+            f"Copy the complete caveats array of {len(approved['caveats'])} integer indexes "
+            "in order. Do not replace either field with a summary, subset, or prose. "
+            f"Choose the string for {policy.conclusion} with this rule. {rule} "
+            "Check that every measurement key and every caveat index is present before finishing."
+        )
     elif prompt_version != policy.prompt_version:
         if (
             bundle["policy_id"] != catchup_evidence.POLICY_ID
@@ -399,7 +440,6 @@ def _request(
         ):
             raise ValueError("Unknown retained interpretation prompt version.")
         system_prompt = _CATCHUP_PROMPT
-    approved = policy.approved(bundle)
     if question is not None:
         if not isinstance(question, str) or not 0 < len(question.encode()) <= 2048:
             raise ValueError("Invalid routed question.")
