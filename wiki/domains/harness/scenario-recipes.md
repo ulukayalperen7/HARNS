@@ -76,8 +76,7 @@ or integrity failure records sanitized FAILED diagnostics, without fabricating a
 assessment. Metadata/storage interruption preserves the last committed prefix for resume;
 the program cannot claim a failure was persisted when storage itself is unavailable.
 Cancellation stops new dependent steps and retains committed history. A losing concurrent
-tool failure cannot downgrade a completed recipe or a previously committed successful
-step. An interrupted active prefix can be retried without being falsely finalized; review
+tool failure cannot downgrade a completed recipe or a successful step with a committed receipt. An interrupted active prefix can be retried without being falsely finalized; review
 returns exit2 until it reaches a completed or cancelled outcome.
 
 Successful inspection verifies both the lifecycle chain and its semantic correspondence
@@ -95,19 +94,10 @@ configuration64KiB and transcripts4MiB. Full measurements remain separately addr
 rather than copied into receipts. CLI review exits0 for available descriptive results,
 1 for blocked/cancelled and2 for failure/invalid inputs; inspection exits0 for a valid view.
 
-## Executed verification
+## Verification
 
-Fourteen retained real-source cases cover the five sample-question kinds and four
-catch-up chronology variants. Seven strict reviews remain quality-blocked; seven
-descriptive reviews remain INCONCLUSIVE / INVESTIGATE. All stop at human review with
-154 lifecycle events in total. Reopened-store retries preserve the same headers/events;
-source report bytes and financial snapshot/run counts remain unchanged. These results
-verify control and reproduction, without establishing historical source eligibility.
-
-## Scope
-
-This binds [durable lifecycle control](workflow-control.md#durable-lifecycle-foundation)
-to retained financial studies in the [HARNS harness plan](runtime.md).
-New financial-request execution, semantic evidence commitment, authenticated review/closure,
-the own-model loop and external MCP clients remain separate milestones. Client hooks or
-role assertions cannot weaken the controls when those adapters are introduced.
+The [recipe tests](../../../tests/test_scenario_recipes.py) and
+[CLI tests](../../../tests/test_scenario_recipe_cli.py) exercise source binding,
+quality stops, retry and inspection. These recipes review retained calculations.
+[Study operations](study-operations.md) originate studies, and the
+[review service](ai-policy.md#19-human-review) owns authenticated closure for eligible runs.

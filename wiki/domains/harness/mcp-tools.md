@@ -18,8 +18,8 @@ coding-agent client has been exercised.
 
 ## Local model-directed event studies
 
-The [routing entry point](../../../ui/desktop/route_study.py) uses the existing pinned
-study worker twice. The first turn receives the question, cutoff, snapshot aliases,
+The [routing entry point](../../../ui/desktop/route_study.py) uses the pinned
+study worker for tool selection and interpretation. A routing turn receives the question, cutoff, snapshot aliases,
 permitted input configurations and a tool menu derived from the schemas discovered over
 local MCP stdio. The compact menu lists each purpose and required envelope/request fields
 once. Tool order rotates deterministically per attempt and examples are interleaved by
@@ -31,7 +31,7 @@ The menu includes distractors. The model returns one complete tool proposal per 
 refusal. HARNS validates it before dispatch. The parser accepts one complete JSON object,
 including a single enclosing JSON fence. It rejects prose, duplicate keys, multiple
 objects, incomplete generations and unsupported schemas. Timestamped cutoffs must fall on the scope date in the market calendar's
-timezone. The second turn receives the original question and the registered policy's
+timezone. The interpretation turn receives the original question and the registered policy's
 projection of the committed evidence. The existing interpretation verifier checks every
 required measurement, caveat and scenario conclusion before returning a reviewable answer.
 The technical, weekday and disclosure interpretation prompts at version 2 give the exact
@@ -208,10 +208,9 @@ References: [official MCP Python SDK](https://github.com/modelcontextprotocol/py
 
 ## Large retained results
 
-Full technical inspection can exceed a client's model-context text limit. A successful MCP
-result and a truncated model-visible view are distinct outcomes. The tested pi direct
-view shortened a2.17MB report; code mode accessed its complete structuredContent and
-returned the24 selected rows, matching the direct baseline in both tested models.
+Full technical inspection can exceed a client's model-context limit even when the
+server returns the complete structured result. [Client evidence](mcp-client-validation.md)
+
 For weekday and technical studies, call `get_measurement_catalog` with the lifecycle
 `run_id` and use its `report_digest` in `get_measurement_summaries`. Send
 `filters` containing `family`, `cohort`, `period` and `horizon`. Use null for
@@ -285,46 +284,11 @@ test reviewer.
 
 ### Executed course comparison
 
-The production stdio exercise on 21 November 2026 issued 25 calls across three
-independent client sessions. The initialized study `90edd04b-e2b8-409e-9994-43a146b984cf`
-fixed a maximum drawdown of 5%. A breached the threshold; B, C, D and E each stayed
-within it. All five ledgers carry the same pre-window evidence digest
-`4f35aae668bfa48c18083d9c8060ac8d2903854378e0ee4532d86ab7e0926148`.
-HARNS retained the full comparison as
-`859ff11ed43bcfb46d0673c9f450c62cdace89081842051aa7926cb0bed2f372`.
-The supplementary warmup used 189 scheduled sessions, with one missing equity bar.
+The course runner checks stage order, risk-limit binding, pre-window reads and replay
+after reconnect. The retained TUPRS episode has a delegated technical review. The
+presenter did not record a device-authenticated disposition for that episode.
+[Workflow runner](../../../experiments/acceptance/course_workflow.py) ·
+[Course result and review](../../project/course/delivery-report.md#integrated-strategy-workflow)
 
-Calling for either a backtest or an explanation before preview failed. A changed
-risk limit and a price read extending to the first execution day also failed.
-The runner independently checked the returned price ranges, sector ordering, issuer-margin difference, policy and CPI observations, source cues, five explanations and risk decisions. It verified 15 ordered stage receipts against their content digests and predecessors. Local closure records stage 16. The repeated backtest returned the original receipt. A fresh server returned the
-same explanation and `HUMAN_REVIEW` state. The signed decision for this new study
-is pending. The private call journal is `t16/mcp-course-b4eF3a/stage-receipts/manifest.json`.
-Its corresponding workspace is `t16/mcp-course-b4eF3a/study/restored`.
-
-### Retained portfolio execution check
-
-The public CLI command below reproduces two retained strategy A performance runs
-and executes the shared-cash simulation. Use the private evaluation workspace
-whose SQLite file and adjacent artifact store contain the source runs.
-
-```sh
-harns --database "$WORKSPACE/harns.sqlite" strategy-portfolio \
-  --source-run 79ef9e99-626b-4503-b086-d45c03d78824 \
-  --source-run 242c3a23-0746-4977-b06e-bae714d71434 \
-  --shared-order-quantity 4 --shared-max-positions 1 --shared-partial-fills \
-  --max-closing-positions 1 --descriptive
-```
-
-On BIMAS and CCOLA, the full shared account produced 673 equity marks, 29 order
-decisions and 16 execution records. On 22 April 2024 an accepted four-unit order
-filled three units at the next scheduled open on 24 April; the stored reason is
-`reservation_limited`. The shared account stayed within its one-position limit.
-The separately evaluated fixed sleeves breached the one-position closing policy,
-producing `BLOCKED_BY_RISK_POLICY`. The run ID is
-`b30e234b-0664-4e44-b058-020771387426`.
-
-Repeating with ASELS and AKBNK yielded `BLOCKED_BY_DATA_QUALITY` because execution
-sessions were missing. The complete OOS partition still records 172 marks, eight
-decisions and five executions. The run ID is `d31518b5-f407-4915-b90a-b62893d8a1bb`.
-Both reports replay in the isolated `t12/evaluation/regime-workspace` with
-`harns --database "$WORKSPACE/harns.sqlite" replay RUN_ID`.
+For the CLI study of retained portfolio orders, fills and risk limits, use the
+[shared-cash portfolio contract](../research/backtesting/portfolio-risk.md#shared-cash-portfolio-simulation).

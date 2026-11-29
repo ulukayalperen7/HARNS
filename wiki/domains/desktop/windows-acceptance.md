@@ -3,8 +3,8 @@
 The Windows application uses pywebview and WebView2. Study interpretations can run on
 the CPU with the upstream Qwen model and the original Kaggle PEFT adapter. Chat model
 management and device-owner review authentication have separate platform contracts.
-A Windows native acceptance run is pending. The package and study-runtime dependency
-sets were resolved for CPython 3.13.18 and Windows x64 using uv 0.13.8 on macOS.
+The package and study runtime have separate Windows x64 dependency locks. The
+[release checklist](../../project/product-checklist.md#desktop-release-verification) tracks clean-host offline acceptance.
 
 ## Build on Windows
 
@@ -60,9 +60,9 @@ Copy the two files from the privately retained `kaggle-result/adapter` into a lo
 adapter directory: `adapter_model.safetensors` and `adapter_config.json`.
 At each interpretation HARNS copies the pinned model files into a private temporary
 directory while verifying their contents. Their total size is 9,342,815,919 bytes.
-Allow this additional temporary disk space for each concurrent invocation. FP32
-inference may require roughly 19 GB for weights, plus operating-system, prompt and
-generation memory. This is a capacity estimate, not a measured Windows minimum.
+Allow temporary disk space for each concurrent invocation and sufficient RAM for
+FP32 weights, operating system, prompt and generation buffers.
+
 [Qwen base revision](https://huggingface.co/Qwen/Qwen3.5-4B/tree/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a)
 and [training artifact identity](../harness/model-training-and-evaluation.md#measured-pilot).
 
@@ -72,10 +72,8 @@ create the same target venv and install its pinned lock with
 `uv pip install --python $python --no-index --find-links $wheelhouse -r ui/desktop/requirements-windows-study.lock`.
 The worker validates both adapter files (1,015 bytes for the configuration and
 3,674,248 bytes for the weights) and the nine base files in its pinned manifest.
-Use a machine with RAM above the FP32 estimate and disk for both staged and temporary
-weights. The inspected i7-12700H Windows development host has about 16 GiB RAM, Iris Xe
-integrated graphics and 25 GiB free disk. Its pinned runtime and weights were absent.
-Use the already provisioned Mac for disconnected routing acceptance.
+Verify available memory and disk on the target computer before offline acceptance.
+
 [Pinned files and hashes](../../../src/harns/application/windows_study_runtime.py)
 
 ## Offline run

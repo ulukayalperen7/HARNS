@@ -69,6 +69,6 @@ indicator/calculation versions, calendar and input snapshot. Repeated identical 
 IDs reuse the published run; changed outputs/configurations conflict. `replay` displays
 the original stored artifact without provider/model calls. Reports are bounded16MiB.
 
-This completes the declared event-family calculation catalogue; source identity/price
-coverage, additional regime/stability evaluation, broader course reports and strategy
-performance remain separate work. No harness integration or model training is included.
+The [controlled technical study](technical-analysis.md) binds the catalogue to a
+lifecycle run. The [course statistics](../evaluation/statistics.md) document
+regime comparisons and sample limitations.

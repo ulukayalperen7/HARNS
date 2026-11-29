@@ -44,15 +44,10 @@ uv run --locked python -m pytest -q
 uv run --locked ruff check src tests ui/desktop
 uv run --locked ruff format --check src tests ui/desktop
 uv run --locked mypy
-npm --prefix ui ci
-npm --prefix ui run lint
-npm --prefix ui test
-npm --prefix ui run build
-uv export --locked --only-dev --no-hashes | uv pip install --python ui/desktop/.venv -c - pytest
-ui/desktop/.venv/bin/python -m unittest discover -s ui/desktop -p 'test_*.py'
-workspace="$(mktemp -d /tmp/harns-desktop-check.XXXXXX)"
-ui/desktop/.venv/bin/python ui/desktop/app.py --check --workspace "$workspace"
 ```
+
+For changes spanning the bridge, also run the [frontend checks](../../domains/desktop/frontend.md#run-and-verify)
+and the [native startup and host tests](../../domains/desktop/native-launcher.md#develop-and-build).
 
 Use isolated SQLite databases and artifacts. For schema changes, include a populated
 upgrade case and leave published migration bytes intact. For financial changes,
@@ -96,8 +91,6 @@ an observation. Historical eligibility requires its own evidence.
 
 ## Documentation ownership
 
-Use the [technical index](../../README.md) to find the owner of a contract. Update the owner
-when behavior changes and reference it from the wiki where it helps navigation.
-The [product checklist](../../project/product-checklist.md) owns task status. The [ADR index](../../decisions/INDEX.md)
-owns accepted architectural decisions. The [wiki authoring guide](../../WIKI-CREATOR.md)
-covers handoff and context updates.
+Use the [ownership table](../../architecture/context-quality.md#context-ownership)
+to locate the authoritative contract or checklist. The [wiki authoring guide](../../WIKI-CREATOR.md)
+covers relative links, source anchors and verification.

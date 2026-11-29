@@ -15,8 +15,8 @@ for the declared delivery scope.
 | C6 | What parameters, split dates, minimum samples and uncertainty rules will be declared for new study cases? | New scenario evaluation |
 | C7 | What sizing, tradability, costs, capital limits, stops and benchmark assumptions are appropriate for new strategy profiles? | New strategy evaluation |
 | C9 | Can the pinned Qwen3.5-4B adapter select among the actual MCP tools and supply valid scopes on fresh questions? Which schema and context limits affect that choice? | Unseen routing rehearsal |
-| C10 | Which presentation computer and submission format will the instructor accept, and who will administer unseen questions? | Final delivery rehearsal |
-| C12 | How will source reliability be represented at source/item level, and who may override it? Which claim types/rounding tolerances and evidence-selection criteria are required by each scenario? | Context commitment and explanation verification |
+| C10 | Which presentation computer will the presenters use, and who will administer unseen questions? | Final delivery rehearsal |
+| C12 | How will source reliability be represented at source/item level, and who may override it? Which additional claim types or tolerances require a new registered evidence policy? | Context commitment and explanation verification |
 | C13 | Do reviewers need additional dispositions beyond accept, reject and request more analysis? How would they fit the append-only and linked-run contract? | Expanding the review interface |
 | C14 | What matched unseen inputs, model settings and rubric should be used to extend the [recorded harness A–E experiment](../domains/harness/harness-comparison.md)? | Broader harness evaluation |
 | C15 | Does the instructor require the separate six-stock trading challenge as an additional HARNS deliverable? Its local assignment rules are verified, but inclusion in the integrated project is not established. | Course deliverable freeze; do not replace the 30-stock cohort |
@@ -25,9 +25,7 @@ for the declared delivery scope.
 | C18 | Can the presenters reproduce the recorded Kaggle QLoRA pilot from the retained training configuration, manifests and pinned checkpoint? | Model handoff |
 | C19 | Confirm group-project rules for AI-assisted code, synthetic labels, attribution, retained prompts and individual explanation or modification of code. The individual quiz notices apply to quiz submissions. Record the instructor’s group-project guidance and attribute student, tool and delegated review work accurately. | Group submission and live assessment |
 | C20 | How will both contributors reproduce the same pinned local inference revision and group adapter, including offline startup, resource limits and repeatable commands? | Group-model demonstration |
-| C21 | The assignment screen shows November 30, 2026 at 23:59. What package format does the instructor accept, and what receipt confirms submission? | Hand-in |
-
-Provider availability, data/model licenses, actual historical coverage, storage quotas, GPU access and current instrument/index membership have not been established merely by reading plans or model/dataset cards. Failed feasibility requires an explicit source/scope/configuration decision, not fabricated data or unsupported claims of model improvement.
+| C21 | What deadline and package format does the instructor accept, and what receipt confirms submission? | Hand-in |
 
 ## Post-MVP
 

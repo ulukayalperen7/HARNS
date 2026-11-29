@@ -64,9 +64,9 @@ The study form asks for its sample split and mode.
 
 ## Local persistence
 
-On macOS the default workspace is `~/Library/Application Support/HARNS`. It contains `harns.sqlite` and content-addressed `artifacts/`. The webview uses a nonpersistent session so bundled UI assets load without a retained browser cache. A trusted launcher `--workspace /absolute/local/path` override supports testing. The browser cannot choose arbitrary filesystem paths. The desktop initializes SQLite in that workspace. CLI commands use the same database path by default.
-
-Keep the database and artifacts together; follow the consistent backup guidance in [SQLite storage](../market-data/sqlite-workspace.md). Empty workspaces display empty catalogs. Generated workspaces, captures, model weights and bundles stay outside Git.
+The launcher selects the workspace and initializes SQLite. The browser cannot
+supply arbitrary file paths. Empty workspaces display empty catalogs.
+[Workspace selection](native-launcher.md#develop-and-build) · [Storage and backup](../market-data/sqlite-workspace.md#backup-and-restore)
 
 ## Bounded bridge
 
@@ -107,7 +107,7 @@ own tool catalog.
 | `start_study_interpretation(payload)` | Exact lifecycle `run_id` and `attempt_id`. Run the local model over committed registered study evidence and retain the checked outcome. An existing attempt replays. |
 | `get_study_reviews(payload)` | Exact lifecycle `run_id`. Read up to 20 newest review records and availability of the native review action. |
 | `record_study_review(payload)` | Exact lifecycle, interpretation attempt, review and previous-review identities, disposition and note. The native macOS launcher supplies device authentication. Accepted records append independently of the research lifecycle. |
-| `close_study_run(payload)` | Exact lifecycle `run_id` and latest `review_id`. Authenticates the recorded reviewer and closes a pending descriptive FX run. Returns the verified retained report. Repeating the closing review reopens the same receipt. |
+| `close_study_run(payload)` | Exact lifecycle `run_id` and latest `review_id`. Authenticates the recorded reviewer and closes an eligible descriptive run under its registered evidence policy. Returns the verified retained report. Repeating the closing review reopens the same receipt. |
 | `start_weekday(payload)` | Exactly `attempt_id`, strict `request`; delegates controlled origination and returns verified view, report HTML and lifecycle events. |
 | `review_scenario(payload)` | Exactly `attempt_id`, `source_run_id`, `kind`, exact `as_of`, boolean `descriptive`; delegates registered retained-scenario control. |
 | `inspect_run(run_id)` | UUID of a supported lifecycle; verifies the result and actual lifecycle events without publication. |
@@ -126,11 +126,6 @@ See [weekday requests](../research/events/weekday-analysis.md), [technical reque
 
 ## Build and delivery
 
-Install the core from this checkout and the native dependencies in the desktop Python environment. Follow the [desktop build instructions](native-launcher.md) to build the frontend and run `ui/desktop/build.py`. On Apple Silicon the output is `ui/desktop/dist/HARNS-macos-arm64.dmg`. The image contains the app and Applications shortcut.
-
-`--check` validates bundled assets and initializes an actual workspace without opening a GUI. A startup check alone does not prove native research execution. Developer ID signing/notarization and other-platform desktop packages require separate verification. Live acquisition requires network access; retained research does not call a cloud AI service.
-
-## Scope limits
-
-Controlled calculations include FX-stock, disclosure reaction, catch-up, weekday and technical research. The descriptive FX-stock, weekday, technical, disclosure reaction and catch-up evidence policies support committed measurements, verified structured claims, local interpretation and device-authenticated review and closure, and History presents each of them. The [course acceptance page](../../project/course/overview.md) tracks strict source
-eligibility and live tool selection with the trained adapter.
+Use the [native launcher instructions](native-launcher.md) for build, packaging and
+startup checks. [Desktop acceptance](../../project/course/desktop-acceptance.md)
+records native research coverage and release limits.

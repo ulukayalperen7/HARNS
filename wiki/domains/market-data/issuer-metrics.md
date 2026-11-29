@@ -67,8 +67,9 @@ publication = publish_issuer_metrics(
 report_bytes = artifacts.read(publication.report)
 ```
 
-Automatic PDF extraction, historical source selection, independently verified issuer
-definitions, full EBITDA reconciliation and complete Scenario 4 integration remain separate work.
+The import accepts explicit transcriptions. Source definitions, accounting
+comparability and publication-time eligibility require independent evidence.
+[Disclosure study attachments](../research/commands.md#optional-issuer-evidence)
 
 ## Local transcription command
 
@@ -286,7 +287,7 @@ The generated inventory stays outside Git.
 
 ## Official presentation-availability acquisition inventory
 
-Reviewed on 20 November 2026 against the issuer's
+The inventory binds each selected filing to the issuer's
 [financial reports](https://www.tupras.com.tr/tr/finansal-bilgiler),
 [earnings presentations](https://www.tupras.com.tr/tr/yatirimci-iliskileri-sunumlar) and
 [announcements](https://www.tupras.com.tr/tr/duyuru-ve-yayinlar). Each selected KAP

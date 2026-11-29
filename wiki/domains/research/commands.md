@@ -1,12 +1,8 @@
 # Deterministic price research
 
-**Status:** Local snapshot publication and a price-only catch-up event study are implemented.
-Strict historical eligibility, reference-data persistence and
-the complete four-scenario system remain incomplete.
-
-This document owns commands and operational limits for this slice. Architecture,
-financial/time semantics and research assessment values remain owned by ARCHITECTURE,
-DATA_AND_PROVENANCE, RESEARCH_AND_BACKTESTING and DOMAIN_MODEL.
+Use the CLI to capture prices, originate a deterministic study and reopen its retained
+result. Strict and descriptive modes apply the same calendar and source identity
+checks. [Calculation rules](methodology.md) · [Source admission](../market-data/provenance.md)
 
 ## Prerequisites
 
@@ -100,12 +96,8 @@ retain unavailable bounds. No universal sample threshold, p-value, independence,
 effect or candidate certification follows. Common dates/peers and selected events can be
 dependent. The inspected2026 partition is chronological OOS, not an untouched holdout.
 
-Executed fixed retail-group proof over2024-01-01–2026-09-10 with split2026-01-01 retains
-20-session lookback,5% lag and5/10/20-session horizons. Target-excluded references select
-32 IS/11 OOS events; inclusive selected-group medians select22/5. Counts combine the three
-targets, not independent observations. Both strict paths remain blocked. Four stored
-study/report packages preserve source JSON, retry identity and read-only source replay;
-actual captures, returns and generated exports remain private outside Git.
+The [five-question rehearsal](../../project/course/deterministic-acceptance.md)
+records the course selection separately from this command's supported parameters.
 
 ## Strict and descriptive modes
 
@@ -169,8 +161,7 @@ partial windows are explicit exclusions/incomplete outcomes. The full weekday gr
 comes from the independent calendar even where source rows are absent. The calculator's
 [selection/outcome and cost rules](methodology.md#implemented-weekday-calculation-core)
 apply unchanged. Successful descriptive output remains INCONCLUSIVE / INVESTIGATE.
-Multi-stock/regime comparisons, statistical robustness and strict temporal eligibility
-remain incomplete.
+See [course statistics](evaluation/statistics.md) for regime comparisons and sample limitations.
 
 ## Stored technical reversal research
 
@@ -200,9 +191,9 @@ and exit codes. Operational errors do not publish completed results.
 
 Successful descriptive output remains INCONCLUSIVE / INVESTIGATE. Counts and endpoint
 hit rates do not imply independent observations, significance, achievable fills or
-profitability. The broader [22-family technical catalogue](events/technical-events.md) is implemented
-separately; statistical/regime evaluation, source/time
-verification and MCP exposure remain pending.
+profitability. The [technical event catalogue](events/technical-events.md) and its
+[controlled study](events/technical-analysis.md) define the event families exposed
+through the desktop and MCP.
 
 ## Explicit missing-OHLC quarantine
 
@@ -270,37 +261,11 @@ It verifies the report's hash/size and fails if the report is missing/corrupt. S
 replay can succeed when price inputs are unavailable; recomputation requires their exact
 artifacts. Neither operation silently replaces a snapshot from Yahoo.
 
-## Storage protocol and tests
-
-The SQLite adapter runs checksum-pinned migrations within a write transaction.
-Concurrent matching attempts resolve to the same published identity. Conflicts fail.
-Database triggers guard published rows. Run records and their input links commit together.
-
-Artifacts use SHA-256 keys, temporary files, exclusive atomic links and read
-verification. POSIX publication syncs file and directory entries. A failure before
-metadata commit can leave an unreferenced file. Preserve files referenced by saved
-snapshots and runs.
-
-See [local verification](../../cross-cutting/development/local-development.md#verification-on-macos)
-for the test command. Integration fixtures create isolated SQLite files. Tests cover corrupt/missing
-artifacts, rejected captures, interrupted publication, hand-checked returns, incomplete
-windows, future-bar invariance and replay.
-
 ## Source readiness
 
-The 18 November 2026 local demonstration captures BIMAS and MAVI with 673 bars each
-for the supplied period. MGROS is archived as rejected for missing OHLC on 9 April 2024.
-The original three-stock request remains blocked in both modes. Explicit MGROS quarantine
-publishes 672 usable rows with the same raw artifact and one recorded exclusion. Selecting
-that derivative with BIMAS/MAVI produces a descriptive INVESTIGATE report with 41 events
-and 21 excluded signal dates. Strict mode remains ANALYSIS_UNSAFE. Matching-attempt retries
-and stored replay return identical reports. These are price-only pilot measurements,
-not complete scenario evidence or validated trading returns.
-
-The missing day is an official half-day session, not a full holiday. Scheduled dates and
-half-days have a bounded source-backed reference. Source repair, exceptional closures,
-session-end timing, corporate-action factors and historical identity/publication
-verification remain the next data work. The slice does not claim Phase 4 or course completion.
+The [SQLite contract](../market-data/sqlite-workspace.md) owns publication and backup.
+The [course data record](../../project/course/data-readiness.md) identifies the scheduled
+gaps, source bases and availability evidence for the frozen selection.
 
 ## Scheduled calendar sources
 
@@ -316,16 +281,9 @@ references, not downloaded documents or market prices.
 - [Borsa İstanbul 2025 equity holiday notice](https://www.borsaistanbul.com/files/pay-piyasasi-2025-yili-tatil-tablosu.pdf)
 - [Borsa İstanbul 2026 equity holiday notice](https://www.borsaistanbul.com/files/pay-piyasasi-2026-yili-tatil-tablosu.pdf)
 
-Checked locally on 18 November 2026. The derived planned counts are 250 / 251 / 251
-sessions for 2024 / 2025 / 2026, including their weekday half-days. There are 673 scheduled
-sessions from 1 January 2024 through 10 September 2026. These counts are not an audit
-that every session actually occurred without exceptional interruption.
-
-Comparing the 31 retained cohort/index captures against that period finds no missing or
-unexpected date labels, but 22 responses contain null OHLC on scheduled sessions. This
-distinguishes missing source prices from holidays without filling them. Current live
-BIMAS/MAVI captures pin the same calendar hash; strict retail research still blocks MGROS,
-and the explicit two-stock descriptive run has 32 events with identical retry/replay.
+An annual notice establishes a scheduled session. It cannot establish whether an
+exceptional closure occurred, the actual close time or the availability of a
+particular instrument's prices.
 
 ## Disclosure reaction workflow
 
@@ -343,11 +301,8 @@ strictly blocked study retains null measurements and summaries. Report-package v
 display the stored summary without recalculating it. Source data and generated outputs
 remain private outside Git.
 
-Executed11-disclosure TUPRS proof retains all33 original1/5/20-session price outcomes;
-nine mean/median pairs independently match the retained outcome JSON. Strict summaries
-remain null. Both21-file packages preserve source JSON, exact source replay and idempotent
-exports. This is descriptive arithmetic verification, not comparable earnings grouping
-or historical source certification.
+The [quarterly release study](evaluation/quarterly-releases.md) owns the course
+filing windows and their coverage.
 
 `disclosure-reaction` joins saved `import-kap` manifests to pinned stock/index/peer
 snapshots. Use the same artifact root for source captures/evidence, prices and reports.

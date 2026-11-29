@@ -2,11 +2,8 @@
 
 ## Strict acceptance status
 
-On November 29, 2026, the read-only status command reproduced the four strict
-reports on a restored private workspace using the final course selections. All
-four withheld measurements because point-in-time eligibility was unverified.
-The quarterly report also withheld on publication and revision history, session
-close times, and issuer and peer bindings.
+The retained strict course reports withhold measurements on the restored final
+selections. The following evidence is required to admit each study.
 
 | Scenario | Strict disposition | Required evidence |
 | --- | --- | --- |
@@ -34,8 +31,7 @@ EBITDA/revenue and period-matched net debt and trailing EBITDA. The FX study req
 original TCMB fixing vintages and known-at timestamps on the same completed stock
 sessions. The effective-policy and CPI source rows need decision-time publication and
 vintage proof for strategy admission. These records need code that verifies and binds
-the proof at admission. Current reports intentionally withhold. No eligibility rule was
-changed by the routing repair.
+the proof at admission. The current reports withhold the affected measurements.
 
 - **Enrollment.** Enrollment checks price coverage on scheduled sessions.
   A cutoff on a nontrading day or before the assumed closing time may use the
@@ -73,7 +69,7 @@ records. An all-withheld result verifies exclusion behavior.
 uv run --locked python experiments/acceptance/reports.py PRIVATE_WORKSPACE PRIVATE_SELECTIONS --strict-status
 ```
 
-### Prior descriptive cohort results
+### Descriptive cohort results
 
 Executed against the declared 30-stock course selection over 2024-01-01–2026-09-10,
 with chronological split 2026-01-01. Captures/normalized inputs, calculation reports
@@ -112,16 +108,9 @@ rows. The other nine records retain all 673 scheduled rows. The reviewed BIST ca
 lists April 9 as a scheduled half-day. The provider gaps alone cannot establish an
 exceptional closure or supply compatible replacement prices.
 
-Six additional latest-vintage Yahoo/yfinance queries checked ASELS, THYAO and control
-BIMAS with both 2024-04-08–2024-04-16 and 2024-04-09–2024-04-10 end-exclusive windows.
-Adjustment, repair and rounding were disabled; actions and missing rows were retained.
-ASELS and THYAO each returned one April9 row with incomplete OHLC in the wider query
-and `YFPricesMissingError` in the single-session query. BIMAS returned complete April9
-OHLC in both windows. Thus narrowing the request did not recover the two sampled gaps;
-this check does not isolate Yahoo from SDK behavior or verify the other19 affected series.
-Private records preserve query windows and either capture time, returned rows and metadata,
-or the error category.
-No source rows, calendar entries or published snapshots were replaced.
+Sampled requeries for ASELS and THYAO did not recover the missing session. The
+BIMAS control contains prices for that date. Neither the cause nor compatible
+replacement prices can be inferred from those queries.
 
 ## Research use of the chronological test partition
 
@@ -162,24 +151,12 @@ descriptive event proportions or nominal intervals.
 Bartlett covariance lag and past-only same-stock benchmark conditions. This is a separate
 bounded diagnostic, not verification of stationarity or general market-regime inference.
 
-Harness integration and local LLM work are scheduled separately by the user. This
-readiness record covers deterministic services and executed data checks, not those phases.
-
 ## Authoritative acquisition routes and unresolved gates
 
-A November 20, 2026 source review confirms the exchange's
-[2024 equity-market holiday schedule](https://www.borsaistanbul.com/files/duyuru-22379_ENG.pdf)
-explicitly schedules April 9 as a half-day. The missing OHLC observations cannot be
-reclassified as an exchange holiday from the Yahoo result.
-
-The exchange [market-data page](https://www.borsaistanbul.com/en/market-data) routes
-historical files to DataStore. Its
-[historical-data sales page](https://www.borsaistanbul.com/veriler/gecmise-donuk-veri-satisi)
-identifies DataStore for historical and selected reference data. The public
-[DataStore landing page](https://datastore.borsaistanbul.com/) provided no readable product
-rows in this review. No account entitlement, purchased file, exact OHLC product coverage,
-price-adjustment definition or redistribution permission is established. This is an
-authoritative acquisition route to evaluate, not a connected fallback provider.
+The exchange [equity holiday schedule](https://www.borsaistanbul.com/files/duyuru-22379_ENG.pdf)
+lists April 9 as a half-day. The [exchange data service](https://datastore.borsaistanbul.com/)
+is a potential source for historical and reference records. A replacement still requires
+compatible units, adjustment basis, dated instrument identity and authorized access.
 
 | Required evidence | Retained local evidence | Remaining acquisition/validation |
 |---|---|---|
@@ -198,8 +175,7 @@ actual application database or retained research run is modified by this review.
 
 ## Project decision for the course delivery
 
-The project owner delegated the source and scope decision on 2026-11-21.
-Use the following two items for the course context demonstration. This is an
+The course context demonstration uses the following two items. This is an
 item-level project selection. Publisher identity alone does not grant approval
 to other releases, channels, captions or third-party uploads.
 
@@ -208,7 +184,7 @@ to other releases, channels, captions or third-party uploads.
 | [18 September 2024 FOMC statement](https://www.federalreserve.gov/newsevents/pressreleases/monetary20240918a.htm) | Descriptive source context. The Board declares 14:00 EDT (18:00 UTC). The private extraction reproduces one source item. |
 | [18 September 2024 FOMC press conference](https://www.federalreserve.gov/monetarypolicy/fomcpresconf20240918.htm) | Inspect the provenance and cue timing of the 1,149 retained captions. Caption release time and first vintage are unknown. Exclude caption text from historical decisions. |
 
-T10 and T11 deliver the descriptive calculations and the strict blocked outcomes.
+The delivery includes descriptive calculations and strict blocked outcomes.
 Certification of the original filing/price vintages, historical availability clocks
 and independent leverage inputs is outside this delivery. Keep the 9 April 2024
 half-day scheduled. Preserve all 21 missing OHLC observations and each affected
@@ -219,8 +195,7 @@ Strategy E delivers a context admission result for this source pair. A historica
 P&L comparison using this statement/caption pair is unavailable because the captures lack
 the required first-vintage and corroboration evidence. The EREGL ledger therefore has no E return. The separate TUPRS strategy
 window uses its own dated evidence and assumptions. A blocked strict run counts as a
-successful exclusion check only. The course plan requires no external reply to apply
-these decisions. Reopening historical admission requires new source evidence.
+successful exclusion check only. Reopening historical admission requires new source evidence.
 
 Run the item-level acceptance check with the two retained manifests and source index
 as described in [the context contract](../../domains/market-data/context-ingestion.md#course-source-selection).

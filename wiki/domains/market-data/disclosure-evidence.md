@@ -1,10 +1,9 @@
 # Local financial disclosure evidence
 
-**Status:** Offline KAP financial HTML evidence import and bounded source-reported
-monetary observations and derived operating/net profit margins are implemented. Canonical
-facts, verified accounting comparability, EBITDA/leverage ratios, revision/as-of selection
-and complete Scenario 4 coverage are not.
-Stored descriptive price-reaction research requires explicit clock assumptions.
+The offline KAP HTML importer retains source-reported monetary observations and
+derives bounded operating and net profit margins. Issuer-defined EBITDA and leverage
+use a separate [measurement contract](issuer-metrics.md). A displayed local clock
+alone cannot establish first-vintage availability.
 
 ## Operation
 
@@ -116,29 +115,11 @@ downloads; this does not establish redistribution or model-training rights.
 
 The [Tüpraş summary page](https://www.kap.org.tr/tr/sirket-finansal-bilgileri/4028e4a140f2ed720140f37f139c01bc)
 warns about delayed updates and comparative-period changes not represented by its summary.
-Individual filings are necessary for historical work. Two bounded public-page checks,
-[2025 six-month report](https://www.kap.org.tr/tr/Bildirim/1467923) and
-[2026 six-month report](https://www.kap.org.tr/tr/Bildirim/1643116), each retain 5 tables
-and 738 direct source rows after normal browser rendering. Displayed local times are
-2025-07-29 18:33:39 and 2026-08-04 18:24:32, without timezone/availability certification.
-This verifies those shapes only, not every issuer, filing or correction.
-
-Horizon completeness needs actual disclosure evidence and a declared event anchor.
-The BIST scheduled grid has 27 sessions after the displayed 4 August 2026 date through
-10 September 2026; its 20th date is 1 September. That count does not establish price
-availability or eligible entry. Do not label every Q2 window incomplete merely because
-the course example says it may be incomplete.
-
-Next: broader verified mappings and period/accounting/revision compatibility,
-explicit EBITDA/net-debt definitions, canonical publication and cutoff-controlled price
-reaction workflow. The [pure price-reaction core](../research/methodology.md#implemented-disclosure-price-reaction-core)
-requires explicit session closes and eligible publication/known-time event inputs; it does
-not infer them from this evidence-only import. The
-[stored descriptive workflow](../research/commands.md#disclosure-reaction-workflow)
-uses explicit clock assumptions while preserving unknown source times and false
-eligibility. Instructor acceptance of official/free sources instead of Fintables and
-authorized retention/reuse remain open in [C4](../../project/open-questions.md#course-mvp).
-Local captures/full evidence stay outside Git.
+Individual filings supply the context for [derived margins](#derived-margins-and-period-differences).
+The [price-reaction workflow](../research/commands.md#disclosure-reaction-workflow)
+accepts pinned filing evidence and explicit session-close assumptions for descriptive
+research. Strict eligibility requires independent publication and revision evidence.
+[Course source decisions](../../project/course/data-readiness.md#strict-acceptance-status)
 
 ## TUPRS publication and document versions
 

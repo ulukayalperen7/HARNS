@@ -7,7 +7,7 @@ change the plan. Matching completed requests return retained receipts without re
 the handler. A blocked/inconclusive gate stops dependent execution; exceptions produce a
 sanitized FAILED receipt and preserve earlier outputs. Cancellation stops new work.
 
-Parameters are limited to64KiB, outputs256KiB and plans32 steps. Receipts retain tool and
+Parameters are limited to 64 KiB, outputs to 256 KiB and plans to 32 steps. Receipts retain tool and
 version, parameter digest, output artifact and gate/reason. Artifacts must match their
 declared size/digest; reentrant execution is rejected. This is a single-threaded control
 primitive with deterministic immutable transcripts, not a concurrent/resumable session.
@@ -41,16 +41,14 @@ automatically approved. No model, network or database call occurs.
 compares the complete transcript reference. A failure transcript certifies no source
 contents. Successful reproduction certifies consistency, not truth or source authenticity.
 
-This does not implement the canonical persisted ResearchRun lifecycle, human approvals,
-evidence commitment, a general scenario tool catalogue, MCP or Strategy E backtests.
-Those adapters must consume the same application controls; they cannot treat this audit's
-operational result as an upgraded research assessment.
+The context audit returns an admission decision. [Study evidence](ai-policy.md#12-evidence-model)
+has a separate commitment and verification path.
 
 ## Durable lifecycle foundation
 
 `application.lifecycle` journals trusted stage transitions separately from the in-process
-tool controller. A run pins configuration, named policy and transition-rules version1;
-unsupported rule versions cannot be silently replayed. `storage.lifecycle` atomically
+tool controller. A run pins configuration, named policy and transition-rules version 1;
+unsupported rule versions cannot be silently replayed. [The SQLite lifecycle repository](../../../src/harns/storage/sqlite_lifecycle.py) atomically
 appends the event and updates the header with a short SQLite write transaction and revision checks.
 Creation/transition attempt IDs share one lifecycle namespace; snapshot/calculation attempts
 remain separate. Same-request event retries return their original event after later progress.
@@ -59,9 +57,10 @@ A matching creation retry returns the current progressed header without resettin
 Stage order is fixed. Policy omissions and quality-blocked dependencies use exact explicit
 skip reasons. A block skips dependent analysis/history/AI/claims even when normally required.
 Risk review can discover a later data block while preserving completed measurements and
-events. Recorded assessment cannot be upgraded after a block. Normal progression stops
-at HUMAN_REVIEW_PENDING; the human-review closure adapter is pending. FAILED/CANCELLED
-are terminal, with prior artifacts retained.
+events. Recorded assessment cannot be upgraded after a block. A recipe can finish at `HUMAN_REVIEW_PENDING`. The separate
+[review service](ai-policy.md#19-human-review) can close an eligible study using
+the latest verified review and device-owner authentication. Failed and cancelled
+runs retain their artifacts.
 
 ```sh
 harns harness-history --run-id HARNESS_RUN_UUID --artifacts EXISTING_PRIVATE_DIRECTORY
@@ -69,14 +68,13 @@ harns harness-history --run-id HARNESS_RUN_UUID --artifacts EXISTING_PRIVATE_DIR
 
 Inspection verifies configuration/stage artifact sizes and hashes and reproduces the
 versioned transition chain against a coherent repeatable-read, read-only database snapshot.
-Configuration is bounded64KiB JSON, stage artifacts16MiB. An absent artifact directory is
+Configuration is bounded to 64 KiB of JSON, stage artifacts to 16 MiB. An absent artifact directory is
 rejected. No tools, model, recomputation, migration or lifecycle mutation are invoked.
 
 Actor fields are audit attribution from trusted application composition, not authenticated
 external permissions. No lifecycle mutation API is exposed through CLI or MCP. Journal
 integrity does not establish financial truth, evidence approval or exactly-once tool effects.
-The [HARNS-owned harness design](runtime.md) records the staged own-runtime and
-external-client architecture and its primary-source research.
+[Runtime boundaries](runtime.md) describe the application and its external callers.
 
 ## Registered scenario reviews
 

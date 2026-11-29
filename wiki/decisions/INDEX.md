@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Architecture Decision Records (ADRs) document significant architectural decisions, why they were made, the alternatives considered, and their consequences. The current design contracts belong to the [owning documents](../cross-cutting/development/local-development.md#documentation-ownership); ADRs record the reasoning behind those contracts.
+Architecture Decision Records (ADRs) document significant architectural decisions, why they were made, the alternatives considered, and their consequences. The current design contracts belong to the [owning documents](../architecture/context-quality.md#context-ownership); ADRs record the reasoning behind those contracts.
 
 ## Process
 
