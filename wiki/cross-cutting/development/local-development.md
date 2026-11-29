@@ -48,6 +48,7 @@ npm --prefix ui ci
 npm --prefix ui run lint
 npm --prefix ui test
 npm --prefix ui run build
+uv export --locked --only-dev --no-hashes | uv pip install --python ui/desktop/.venv -c - pytest
 ui/desktop/.venv/bin/python -m unittest discover -s ui/desktop -p 'test_*.py'
 workspace="$(mktemp -d /tmp/harns-desktop-check.XXXXXX)"
 ui/desktop/.venv/bin/python ui/desktop/app.py --check --workspace "$workspace"

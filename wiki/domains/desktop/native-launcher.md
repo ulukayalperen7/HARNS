@@ -31,10 +31,12 @@ the native window loads. Startup performs no reverse DNS lookup. The static
 server disables caching and directory listings, stays within the bundled asset
 directory, and stops when the window loop exits.
 
-Verify initialization without opening a window:
+Verify initialization without opening a window. The routing tests reuse core
+fixtures that import pytest, so install its locked development version before discovery.
 
 ```sh
 ui/desktop/.venv/bin/python ui/desktop/app.py --check --workspace /tmp/harns-desktop-check
+uv export --locked --only-dev --no-hashes | uv pip install --python ui/desktop/.venv -c - pytest
 ui/desktop/.venv/bin/python -m unittest discover -s ui/desktop -p 'test_*.py'
 ```
 
