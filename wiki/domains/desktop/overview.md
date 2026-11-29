@@ -2,7 +2,7 @@
 
 ## Purpose and scope
 
-Own the Mac research workspace, its React client, Python bridge and application
+Own the desktop research workspace, its React client, Python bridge and application
 packaging. Financial authority stays in [research](../research/overview.md) and
 the [harness](../harness/overview.md).
 
@@ -13,6 +13,7 @@ the [harness](../harness/overview.md).
 | [Desktop features and bridge](bridge.md) | Find a user flow or its validated Python API |
 | [Frontend development](frontend.md) | Run and check the React client |
 | [Native launcher and packaging](native-launcher.md) | Install the same-revision core, use an isolated workspace or build a DMG |
+| [Windows acceptance](windows-acceptance.md) | Build and stage Windows x64 offline inference and see what remains to verify |
 | [Design system](../../cross-cutting/ui/design-system.md) | Apply shared navigation, layout, status and interaction rules |
 
 ## Rules and verification
@@ -28,4 +29,4 @@ the affected user flow with isolated workspace data before handoff.
 
 ## Last updated
 
-2026-11-20
+2026-11-29

@@ -281,11 +281,8 @@ verification. POSIX publication syncs file and directory entries. A failure befo
 metadata commit can leave an unreferenced file. Preserve files referenced by saved
 snapshots and runs.
 
-```shell
-uv run --locked pytest -q
-```
-
-Integration fixtures create isolated SQLite files. Tests cover corrupt/missing
+See [local verification](../../cross-cutting/development/local-development.md#verification-on-macos)
+for the test command. Integration fixtures create isolated SQLite files. Tests cover corrupt/missing
 artifacts, rejected captures, interrupted publication, hand-checked returns, incomplete
 windows, future-bar invariance and replay.
 

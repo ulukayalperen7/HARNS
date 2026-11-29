@@ -255,7 +255,7 @@ The [conversation-order checkpoint](https://huggingface.co/efekurucay/HARNS-Qwen
 
 ## 1. Purpose and Course Requirement
 
-The integrated brief and later requirements communicated by the team govern course acceptance. Sections below include the original experiment design. The measured pilot above records the actual model, configuration and scores. The live assessment requires the tuned model to select real MCP tools and arguments on unseen questions while disconnected. [Acceptance matrix](../../project/course/overview.md)
+The integrated brief and later requirements communicated by the team govern course acceptance. The [measured pilot](#measured-pilot) records the model, configuration and scores. The live assessment requires the tuned model to select real MCP tools and arguments on unseen questions while disconnected. [Acceptance matrix](../../project/course/overview.md)
 
 This is **model adaptation**, not foundation-model pretraining from scratch. The final report must identify the original model, all modifications made by the group, data used, training setup and measured results. The instructor's exact testing rubric and any restrictions on cloud-based AI development assistance remain subject to confirmation; neither code-generation assistance nor a particular hosting service is assumed to be authorized.
 
@@ -277,20 +277,11 @@ Financial sentiment classification and financial question-answering can serve as
 
 Python calculations, point-in-time filtering, scenario evaluation, risk gates and factual claim verification remain deterministic HARNS responsibilities.
 
-## 3. Model Candidates and Selection
+## 3. Model Selection
 
-The following candidates were considered during planning. The executed pilot pins Qwen3.5-4B in the [training record](#measured-pilot).
-
-| Candidate | Role | Decision status |
-|---|---|---|
-| [`Qwen/Qwen3-4B-Instruct-2507`](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) | Leading candidate for an unchanged baseline and team-developed adapter | **Candidate**, subject to available hardware, compatible training code and baseline quality |
-| [`finansai/BIST-Financial-Qwen-7B`](https://huggingface.co/finansai/BIST-Financial-Qwen-7B) | Alternative Turkish/BIST-specialized baseline and possible continued training | **Alternative only**; verify usable training-ready weights, model origin, data rights and compute cost |
-
-The candidate pages advertise Apache-2.0 model licenses. Record the actual model repository revision and check inherited dependencies and permitted use before training. A model-card license is not sufficient evidence that every upstream training sample is freely reusable.
-
-Choose a model using the same small baseline tasks, Turkish financial comprehension, structured output quality, license suitability, fine-tuning feasibility, inference hardware and actual available cost. **Do not choose by parameter count alone.** If 4B is infeasible, a smaller compatible instruct model may be evaluated and documented as a new candidate rather than silently substituted.
-
-The original model must never be presented as the group's own pretrained model. HARNS's deliverable is its **documented additional adaptation and evaluation**.
+The [measured pilot](#measured-pilot) pins Qwen3.5-4B and the group-produced adapter.
+Compare any future replacement on the same tasks and record its revision, license,
+structured-output quality, training feasibility and inference requirements.
 
 ## 4. Candidate Training Data (Not Yet Approved)
 
@@ -478,42 +469,17 @@ The fine-tuned model does **not** acquire live prices, search documents, perform
 - Attribute upstream models, libraries, training corpora and AI development assistance in the form required by the instructor. Preserve materially used prompts/outputs as required by the course policy and permitted by source rights.
 - Do not report base-model behavior as the group's adaptation, or claim training, improvement, deployment or instructor approval before it has been demonstrated.
 
-## 14. Minimum Course Deliverables for the LLM Track
+## 14. Course Handoff
 
-A complete model-track submission should make the following independently inspectable:
-
-- [ ] Final selected base model and pinned revision, with license/usage assessment.
-- [ ] Short documented task and annotation policy, plus permitted source inventory.
-- [ ] Frozen training/validation/held-out test manifests and leakage/deduplication notes.
-- [ ] Runnable training procedure with pinned environment and recorded configuration.
-- [ ] Group-produced model adapter/checkpoint with identity, artifact hash and access instructions.
-- [ ] Unchanged base-model outputs and fine-tuned-model outputs on the **same** held-out set.
-- [ ] Quantitative scores, sample sizes, error examples, regressions and limitations.
-- [ ] Runnable authorized inference/demo path and HARNS integration with source/evidence gates.
-- [ ] Required attribution and course AI-use documentation.
-
-The exact final format and scoring required by the instructor must still be confirmed. These are engineering acceptance criteria, not invented grading rules.
-
-## 15. Open Decisions and Next Actions
-
-Do **not** block the entire research-core implementation on these model choices; the [local course LLM track](../../project/roadmap.md#local-course-llm-track) can proceed independently.
-
-| Decision | Existing register |
-|---|---|
-| Exact base-model revision, output/schema compatibility | [C9](../../project/open-questions.md#course-mvp) |
-| Approved sources, licenses, annotation tasks and split design | [C17](../../project/open-questions.md#course-mvp) |
-| GPU availability, LoRA/QLoRA run configuration and checkpoint storage | [C18](../../project/open-questions.md#course-mvp) |
-| Held-out rubric, instructor testing and cloud-development restrictions | [C19](../../project/open-questions.md#course-mvp) |
-| Offline inference on presentation hardware | [C20](../../project/open-questions.md#course-mvp) |
-
-For the next live evaluation, freeze fresh questions and record the model’s original MCP choice, arguments, evidence and final state before inspecting results.
+The [reproduction record](#reproduce-the-kaggle-qlora-pilot) links the pinned
+environment, frozen splits, adapter and held-out outputs. The
+[course acceptance checklist](../../project/course/overview.md#delivery-and-demo-checklist)
+owns presentation-machine verification, source approval and attribution requirements.
 
 ## 16. Technical References
 
-Model and datasets (candidate pages, not evidence of successful HARNS training):
+Sources for evaluating additional datasets:
 
-- [Qwen3-4B-Instruct-2507 model card](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507)
-- [BIST-Financial-Qwen-7B model card](https://huggingface.co/finansai/BIST-Financial-Qwen-7B)
 - [Turkish KAP financial sentiment dataset](https://huggingface.co/datasets/furkanyllmz/kap-turkish-financial-sentiment)
 - [FinGPT sentiment training dataset](https://huggingface.co/datasets/FinGPT/fingpt-sentiment-train)
 - [FinQA dataset](https://huggingface.co/datasets/ibm-research/finqa)

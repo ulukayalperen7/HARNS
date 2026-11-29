@@ -1,44 +1,25 @@
 # Context quality
 
-## Purpose and scope
+Read the smallest set of sources that can change the task. Use the wiki index to find
+the owning contract, then inspect relevant code, tests, ADRs or retained evidence.
 
-Keep the session reading path short and make each project claim traceable to its owner.
+## Context ownership
+
+| Question | Owner |
+| --- | --- |
+| What can the product do? | [Implementation status](../project/implementation-status.md) |
+| What product work is pending? | [Product checklist](../project/product-checklist.md) |
+| What does the course still require? | [Course acceptance](../project/course/overview.md) |
+| What decision needs input? | [Open decisions](../project/open-questions.md) |
+| What evidence supports a claim? | The linked domain contract, experiment or retained report |
 
 ## Rules
 
-- Remove material that cannot change a decision, locate an owner, explain a constraint,
-  or verify a result. Delete duplicate or superseded context from the working tree.
-- Use system temporary directories for reproducible builds and checks. Keep retained
-  research inputs and outputs only when they are needed for verification or recovery.
-- Link facts that can be recovered directly from code, a test, a retained report or an
-  owning document. Add a summary only where it helps decide what to do.
-- Separate proposals, implemented behavior, executed validation and unresolved evidence.
-  A passing test supports the behavior it exercises. Course acceptance requires the
-  recorded scenario, source, model and delivery evidence.
-- Include inputs, execution scope and limitations when reporting a number. Keep
-  private source payloads, credentials, weights and artifacts outside Git.
-- Keep live pages current. Capture material verification alongside the contract or
-  course acceptance case it supports. Use Git for superseded plans and dated
-  transcripts. Avoid parallel checklists.
-- Document one subject per page. Use English, relative source links and descriptive
-  file names. Update the index and the tree when page locations change.
-
-## Source anchors
-
-[Task criteria](../project/product-checklist.md), [deterministic acceptance](../project/course/deterministic-acceptance.md)
-and [provenance](../domains/market-data/provenance.md).
-
-## Verification checklist
-
-- Link code and contract claims to a path or section that exists.
-- Read the linked sources to check claims about status, API, date cutoffs and scope.
-- Trace each open task to its owner. Remove duplicate or superseded instructions from
-  the active reading path.
-
-## Related docs
-
-[Wiki authoring](../WIKI-CREATOR.md) · [Repository and wiki layout](file-structure.md).
-
-## Last updated
-
-2026-11-20
+- Keep one live owner per claim or task. Summarize only to help readers act or navigate.
+- State whether a claim describes a proposal, implementation, executed result or open gate.
+  For measured results, record inputs, execution scope and limitations at the owner.
+- Remove superseded instructions and duplicate checklists. Use Git for dated transcripts
+  and superseded plans. Preserve accepted ADRs and reproducible evidence.
+- Keep private sources, credentials, weights and artifacts outside Git. Use temporary
+  directories for disposable builds and isolated checks.
+- Verify links and source anchors when editing. See [wiki authoring](../WIKI-CREATOR.md).

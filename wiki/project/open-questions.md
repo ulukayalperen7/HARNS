@@ -1,39 +1,31 @@
 # HARNS — Open Questions
 
-**Status:** Reconciled unresolved-decision register; feasibility and external verification remain pending
-
-This file owns unresolved decisions only. Current policy and planned architectural direction belong to the authoritative documents linked from [documentation ownership](../cross-cutting/development/local-development.md#documentation-ownership). An open item is not an implementation decision or a claim that a service, dataset or model is already working.
-
-Time visibility, instrument identity, PriceBar semantics, immutable snapshot publication, initial return/corporate-action treatment, calendar/timezone policy and the frozen course cohort/sector-map policy are defined in [DATA_AND_PROVENANCE](../domains/market-data/provenance.md). Their concrete source coverage and implementation feasibility still need verification.
-
-The course workspace uses SQLite and immutable artifacts. The Qwen3.5-4B pilot has a pinned base, adapter and held-out comparison. The remaining questions concern production tool selection, source eligibility, hardware and acceptance by the instructor. [Measured pilot](../domains/harness/model-training-and-evaluation.md#measured-pilot) · [Course acceptance](course/overview.md)
-
-The [course source decision](course/data-readiness.md#project-decision-for-the-course-delivery) settles the April 9 replacement, strict historical coverage and commentary selection for delivery.
+This register owns unresolved decisions. See [course acceptance](course/overview.md)
+for the execution checklist and the [source decision](course/data-readiness.md#project-decision-for-the-course-delivery)
+for the declared delivery scope.
 
 ## Course MVP
 
 | ID | Remaining question / required decision | Resolve before |
 |---|---|---|
-| C1 | What exact experiment period and first-slice subset will be used? Freeze the supplied 30-stock cohort/sector map for that period, record membership-check evidence and any explicit approved peer extensions; how will sparse peer groups limit conclusions? | Reference data and first scenario configuration |
+| C1 | Which historical membership records and approved peer extensions support research beyond the [frozen cohort](course/cohort-and-index.md)? | Expanding the study universe |
 | C3 | Which additional authoritative records are needed for exceptional closures and session-close timing outside the supported calendar coverage? | Expanding or certifying the calendar |
 | C4 | The [TUPRS source matrix](../domains/market-data/issuer-metrics.md#official-presentation-availability-acquisition-inventory) records eleven periods. Can authoritative records establish first-release file identity, KAP clock semantics, revision histories and comparability? Which additional materials permit redistribution? The course delivery uses the bounded descriptive scope in the source decision. | Scenario 4 strict acceptance and course compliance |
-| C5 | Which exact macro series and releases are available with usable historical versions, including FX, domestic rates, Fed policy and inflation? | Macro integration |
-| C6 | What scenario parameters, horizons, chronological split dates, peer/event-count criteria, uncertainty method and assessment-strength rules will be frozen? No universal statistical threshold is selected. | Each scenario's evaluation; first slice needs its own values |
-| C7 | What first strategy rules/variants, sizing, tradability, stop/gap rules, capital limits, costs/slippage and benchmark portfolio assumptions will be used? | Position-based backtests; event-study-only M1 does not require these |
+| C5 | Which original macro releases and vintages cover the required FX, domestic rates, Fed policy and inflation series? | Strict macro admission |
+| C6 | What parameters, split dates, minimum samples and uncertainty rules will be declared for new study cases? | New scenario evaluation |
+| C7 | What sizing, tradability, costs, capital limits, stops and benchmark assumptions are appropriate for new strategy profiles? | New strategy evaluation |
 | C9 | Can the pinned Qwen3.5-4B adapter select among the actual MCP tools and supply valid scopes on fresh questions? Which schema and context limits affect that choice? | Unseen routing rehearsal |
 | C10 | Which presentation computer and submission format will the instructor accept, and who will administer unseen questions? | Final delivery rehearsal |
 | C12 | How will source reliability be represented at source/item level, and who may override it? Which claim types/rounding tolerances and evidence-selection criteria are required by each scenario? | Context commitment and explanation verification |
-| C13 | Which final human-review actions and notes are needed? How should optional modify/ignore actions map to the settled append-only/linked-run behavior? | Human-review interface |
-| C14 | Which fixed questions, snapshots, model versions/settings and scoring rubric will be used for **harness experiments A–E**? How will these results remain distinct from **strategy variants A–E** and the **base-versus-fine-tuned model evaluation**? Which materially used prompts/outputs must be retained for the course appendix under the instructor's rules? | Harness experiment and final report work |
+| C13 | Do reviewers need additional dispositions beyond accept, reject and request more analysis? How would they fit the append-only and linked-run contract? | Expanding the review interface |
+| C14 | What matched unseen inputs, model settings and rubric should be used to extend the [recorded harness A–E experiment](../domains/harness/harness-comparison.md)? | Broader harness evaluation |
 | C15 | Does the instructor require the separate six-stock trading challenge as an additional HARNS deliverable? Its local assignment rules are verified, but inclusion in the integrated project is not established. | Course deliverable freeze; do not replace the 30-stock cohort |
-| C16 | Which workspace backup/restore and research-export checks are required for the course handoff? | Release rehearsal and workspace recovery |
-| C17 | Which financial-language tasks and training examples are permitted and genuinely useful? Audit proposed Turkish KAP, FinGPT, FinQA and HARNS-authored sources for license, provenance, duplication and label quality; freeze document-/time-aware training, validation and held-out test splits. Do not assume example counts or model-generated labels are verified. | First training dataset and baseline evaluation |
+| C16 | Are there receipt, retention or packaging requirements for handing off the verified workspace backup and exports? | Release handoff |
+| C17 | Which additional source-grounded tasks and authorized corpora should extend the [frozen synthetic training pilot](../domains/harness/model-training-and-evaluation.md#measured-pilot)? | Expanding the training dataset |
 | C18 | Can the presenters reproduce the recorded Kaggle QLoRA pilot from the retained training configuration, manifests and pinned checkpoint? | Model handoff |
 | C19 | Confirm group-project rules for AI-assisted code, synthetic labels, attribution, retained prompts and individual explanation or modification of code. The individual quiz notices apply to quiz submissions. Record the instructor’s group-project guidance and attribute student, tool and delegated review work accurately. | Group submission and live assessment |
 | C20 | How will both contributors reproduce the same pinned local inference revision and group adapter, including offline startup, resource limits and repeatable commands? | Group-model demonstration |
-| C21 | Independently confirm the user-provided November 30, 2026 deadline, submission time and required submission format. Do not carry forward the old deadline's time without confirmation. | Submission planning and final packaging |
-
-Use the [product checklist](product-checklist.md) to prioritize source, model and delivery questions before their dependent experiments.
+| C21 | The assignment screen shows November 30, 2026 at 23:59. What package format does the instructor accept, and what receipt confirms submission? | Hand-in |
 
 Provider availability, data/model licenses, actual historical coverage, storage quotas, GPU access and current instrument/index membership have not been established merely by reading plans or model/dataset cards. Failed feasibility requires an explicit source/scope/configuration decision, not fabricated data or unsupported claims of model improvement.
 
@@ -46,7 +38,7 @@ Provider availability, data/model licenses, actual historical coverage, storage 
 | P3 | Broker/exchange account integration: supported read-only sources, reconciliation/deduplication and paper-trading sequence; no broker abstraction now |
 | P4 | ML: first justified problem, framework, feature/training/model versions and evaluation artifacts after deterministic baselines |
 | P5 | Agent framework/runtime: whether it improves orchestration/tracing while retaining HARNS-owned state, permissions and gates |
-| P6 | Rich UI/desktop workspace: frontend approach, charts, asset pages and natural-language assistant |
+| P6 | Which additional comparison views and financial screens justify expansion of the existing desktop workspace? |
 | P7 | API/hosted mode: need, use cases and access controls; revisit earlier only if the minimal course UI requires it |
 | P8 | Background/event processing: scheduling, durable events, retries and concurrency only when demanded; no standalone Kafka decision |
 | P9 | Future storage scaling, retention, additional workers and hosted collaboration if needed |
@@ -60,11 +52,3 @@ Provider availability, data/model licenses, actual historical coverage, storage 
 | P17 | Cross-market sector taxonomy and fuller historical membership: sources, mapping and coverage beyond the frozen course experiment |
 | P18 | Automatic monitoring of approved YouTube channels/new uploads, lawful transcript or audio acquisition, timestamped claim tracking and later outcome comparisons; not necessary for the small course speech-ingestion example |
 | P19 | More advanced retrieval (semantic/vector search, indexing and larger document corpora) only if basic source-aware search/filtering is insufficient; model fine-tuning is not a substitute for retrieval of fresh information |
-
-Watchlists, funds and other future capabilities remain in the [roadmap backlog](roadmap.md#post-course-capability-backlog); they are not current architecture obligations. The initial course needs real, cited news/speech ingestion where feasible; **continuous monitoring and advanced RAG infrastructure** are separate future capabilities.
-
-## Maintenance
-
-Review this register before dependent work, after contributor/instructor clarification and when a deferred capability becomes active. Once a decision is settled, record it in its authoritative document and remove or rewrite the open item. Follow the accepted [ADR records](../decisions/INDEX.md); this register does not silently supersede their decisions.
-
-HARNS remains the working name. Naming is not an architecture blocker. Review scheduling is maintenance guidance, not a product question.

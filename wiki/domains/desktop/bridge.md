@@ -132,4 +132,5 @@ Install the core from this checkout and the native dependencies in the desktop P
 
 ## Scope limits
 
-Controlled calculations include FX-stock, disclosure reaction, catch-up, weekday and technical research. The descriptive FX-stock, weekday, technical, disclosure reaction and catch-up evidence policies support committed measurements, verified structured claims, local interpretation and device-authenticated review and closure, and History presents each of them. Broader evidence and review coverage, strict historical source eligibility and model adaptation/evaluation remain open. See the [course acceptance status](../../project/implementation-status.md).
+Controlled calculations include FX-stock, disclosure reaction, catch-up, weekday and technical research. The descriptive FX-stock, weekday, technical, disclosure reaction and catch-up evidence policies support committed measurements, verified structured claims, local interpretation and device-authenticated review and closure, and History presents each of them. The [course acceptance page](../../project/course/overview.md) tracks strict source
+eligibility and live tool selection with the trained adapter.
