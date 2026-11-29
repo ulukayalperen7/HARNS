@@ -1,0 +1,142 @@
+"""Validate a recorded routing corpus and report its balance before any training run.
+
+Fails on: evaluation instruments in training prompts (except the declared shared one),
+duplicate examples, a validation question that also appears in training, assistant
+targets that are not a single JSON object, or prompts over the production cap.
+"""
+
+import argparse
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+# Instruments named by the public, variant and course evaluation suites.
+EVALUATION = {
+    "THYAO",
+    "ASELS",
+    "BIMAS",
+    "MGROS",
+    "MAVI",
+    "EREGL",
+    "FROTO",
+    "AKBNK",
+    "GARAN",
+    "KRDMD",
+    "TCELL",
+    "TOASO",
+    "YKBNK",
+    "ISCTR",
+    "VAKBN",
+    "SISE",
+    "ALARK",
+    "PETKM",
+    "TUPRS",
+    "XU100",
+}
+# The only retained KAP bundle; its grant also enrolls the index and two sector peers.
+SHARED = {"TUPRS", "XU100", "PETKM"}
+MAX_PROMPT_BYTES = 16384
+
+
+def label(row):
+    answer = json.loads(row["messages"][-1]["content"])
+    if row["kind"] == "routing":
+        if answer.get("refuse"):
+            return "refuse"
+        if answer.get("finish"):
+            return "finish"
+        return answer["name"]
+    return (
+        next(k for k in answer if k not in {"measurements", "caveats"})
+        + "="
+        + str(answer[next(k for k in answer if k not in {"measurements", "caveats"})])
+    )
+
+
+def symbols(row):
+    context = json.loads(row["messages"][1]["content"])
+    if row["kind"] == "routing":
+        return {s["symbol"].removesuffix(".IS") for s in context["sources"]}
+    text = row["messages"][1]["content"]
+    return {s for s in EVALUATION if s + ".IS" in text or f" {s} " in f" {row['question']} "}
+
+
+def report(directory):
+    rows = {}
+    for path in sorted(directory.glob("*.jsonl")):
+        rows[path.stem] = [json.loads(line) for line in path.open(encoding="utf8")]
+    problems = []
+    summary = {}
+    seen = Counter()
+    questions = {
+        split: {r["question"] for name, rs in rows.items() if name.endswith(split) for r in rs}
+        for split in ("train", "valid")
+    }
+    for overlap in sorted(questions["train"] & questions["valid"]):
+        problems.append(f"validation question also in training: {overlap}")
+    for name, items in rows.items():
+        labels = Counter()
+        positions = Counter()
+        sizes = []
+        for row in items:
+            key = json.dumps(row["messages"], sort_keys=True)
+            seen[key] += 1
+            try:
+                labels[label(row)] += 1
+            except (ValueError, KeyError, StopIteration):
+                problems.append(f"{name} case {row['case']}: target is not a valid object")
+                continue
+            size = len(json.dumps({"messages": row["messages"][:-1]}).encode())
+            sizes.append(size)
+            if row["kind"] == "routing" and size > MAX_PROMPT_BYTES:
+                problems.append(f"{name} case {row['case']}: prompt {size} bytes")
+            leaked = symbols(row) & EVALUATION
+            disclosure = (
+                "start_disclosure_reaction" in row["messages"][1]["content"]
+                or "majority_above_benchmark" in row["messages"][-1]["content"]
+            )
+            used_shared = leaked <= SHARED and disclosure
+            if leaked and not used_shared:
+                problems.append(
+                    f"{name} case {row['case']}: evaluation instruments {sorted(leaked)}"
+                )
+            if row["kind"] == "routing":
+                answer = json.loads(row["messages"][-1]["content"])
+                if "name" in answer:
+                    menu = json.loads(row["messages"][1]["content"])["available_inputs"]
+                    examples = [
+                        {"name": item["name"], "arguments": item["arguments"]} for item in menu
+                    ]
+                    positions[f"{examples.index(answer)}/{len(examples)}"] += 1
+        summary[name] = {
+            "examples": len(items),
+            "targets": dict(sorted(labels.items())),
+            "target_position/menu": dict(sorted(positions.items())),
+            "prompt_bytes": [min(sizes, default=0), max(sizes, default=0)],
+        }
+    duplicates = sum(count - 1 for count in seen.values() if count > 1)
+    if duplicates:
+        problems.append(f"{duplicates} duplicate examples")
+    return summary, problems
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("corpus", type=Path)
+    args = parser.parse_args()
+    summary, problems = report(args.corpus)
+    manifest = json.loads((args.corpus / "manifest.json").read_text())
+    print(
+        json.dumps(
+            {
+                "commit": manifest["commit"],
+                "outcomes": manifest["outcomes"],
+                "files": summary,
+                "problems": problems,
+            },
+            indent=1,
+            ensure_ascii=False,
+        )
+    )
+    sys.exit(1 if problems else 0)
