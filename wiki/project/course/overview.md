@@ -43,6 +43,48 @@ and [desktop rehearsal](desktop-acceptance.md) document observed results.
 | EREGL and USD/TRY | Retrieve dated macro evidence, report aligned pairs and exclusions, and refuse unsupported buy advice or target prices. |
 
 All four retained strict study reports replayed with measurements withheld.
+
+### Model trace and submission manifest
+
+Use a restored private workspace and the [operator question binding](../../domains/harness/mcp-tools.md#local-model-directed-event-studies)
+for each fresh scenario on the presentation Mac. Keep the five verified routing
+receipt IDs and run an additional unseen question offline. The exporter reads the
+retained receipt and checks its prompt, response, MCP output, evidence and
+interpretation artifacts. New receipts record UTC phase boundaries and the actual
+generation settings. The current greedy workers have no configured inference seed,
+so it is recorded as JSON null. Older traces can be exported for inspection, with
+`complete: false` when timing or execution fields were never recorded.
+
+From the repository root, using the installed core and a private staging directory:
+
+```sh
+python experiments/acceptance/export_trace.py WORKSPACE ROUTING_RUN_UUID STAGE/sector.json
+python experiments/acceptance/submission_manifest.py rag-inventory SOURCE_RECORDS.json STAGE/rag.json
+python experiments/acceptance/submission_manifest.py build WORKSPACE STAGE/spec.json
+```
+
+`SOURCE_RECORDS.json` is a list of objects with `file` (relative to staging), `url`,
+`publisher`, `retrieved_at`, `published_at` and `revision`. Use timezone-aware
+timestamps. Unknown publication or revision is null. Include the actual knowledge
+documents used and approved for the hand-in.
+
+The private `spec.json` contains:
+
+| Key | Required value |
+| --- | --- |
+| `source` | Relative path to the source ZIP containing the Python core, desktop router and project manifest |
+| `training` | Relative paths under `train`, `validation`, `run_config` and `hyperparameters`. Supply retained supervision JSONL, Kaggle `training.json`, and actual recipe JSON with seed, rank, alpha, learning rate, optimizer, epochs and quantization. |
+| `base_model` | Training `model_id`, pinned `revision` and revision-specific `source_url` |
+| `adapter` | Relative paths under `weights`, `config`, `inference_weights` and `inference_config`. Stage both PEFT originals and the actual MLX conversion for Mac. |
+| `rag_inventory` | The inventory emitted above |
+| `traces` | One exported trace path each under `sector`, `weekday`, `reversal`, `filing` and `safety` |
+
+The builder rechecks each trace against the workspace and matches its model to the
+staged adapter. It requires five distinct, complete, verified scenario traces and
+writes `submission.json` without overwriting an existing file. Missing or mismatched
+inputs stop the build. This tool is separate from the previous PDF and classroom ZIP
+builder. Keep any failed traces for the evaluation report. A valid manifest remains
+pending until the trained model produces five qualifying runs.
 The [source readiness record](data-readiness.md#strict-acceptance-status) owns the
 specific gates. Use the [descriptive results](delivery-report.md#four-scenario-reports)
 with their documented assumptions and exclusions.

@@ -21,8 +21,11 @@ coding-agent client has been exercised.
 The [routing entry point](../../../ui/desktop/route_study.py) uses the existing pinned
 study worker twice. The first turn receives the question, cutoff, snapshot aliases,
 permitted input configurations and the actual schemas discovered over local MCP stdio.
-The model returns one complete tool proposal per turn or a refusal. HARNS validates it
-before dispatch. Timestamped cutoffs must fall on the scope date in the market calendar's
+The prompt shows complete call envelopes instantiated from the schema-validated grants.
+The menu includes distractors. The model returns one complete tool proposal per turn or a
+refusal. HARNS validates it before dispatch. The parser accepts one complete JSON object,
+including a single enclosing JSON fence. It rejects prose, duplicate keys, multiple
+objects, incomplete generations and unsupported schemas. Timestamped cutoffs must fall on the scope date in the market calendar's
 timezone. The second turn receives the original question and the registered policy's
 projection of the committed evidence. The existing interpretation verifier checks every
 required measurement, caveat and scenario conclusion before returning a reviewable answer.
@@ -36,6 +39,14 @@ evaluation and risk review. An event study cannot satisfy a request for an execu
 strategy backtest. Use the dedicated strategy scope below for an enrolled backtest
 with its own preview, ledger, drawdown and human-review requirements.
 
+Later routing turns retain the discovered tool contracts and indexed examples for
+unused grants. A completed grant appears as a compact result with its run ID,
+instruments, executed window, assessment, eligibility and committed-evidence digest.
+Full measurements and caveats remain in the retained evidence and are independently
+checked in each interpretation turn. The 16 KiB routing request cap still applies.
+An oversized request is withheld. The controller still requires every operator-bound
+required grant and rejects repeats and unauthorized grants before dispatch.
+
 | Instructor category | Evidence this route can produce | Remaining acceptance gap |
 | --- | --- | --- |
 | Sector catch-up | Relative ranking and 5/10/20-session gap-closure outcomes for enrolled peers | Cross-source fundamental and macro adjudication, candidate state and executable backtest |
@@ -47,8 +58,11 @@ with its own preview, ledger, drawdown and human-review requirements.
 A multi-study session can collect several independently verified results. The answer
 contains their separate interpretations. A new numerical cross-study calculation, causal
 conclusion or strategy ledger requires an additional registered policy. The controller
-verifies the authorized inputs and registered output claims. Question relevance still depends on model selection and human
-review. See the [sample question contracts](../../project/course/question-contracts.md).
+verifies the authorized inputs and registered output claims. An operator binds the exact
+question and permitted grant indices before inference. The controller rejects a valid
+candidate tool or issuer outside that binding before it dispatches the tool. The operator
+reviews the free-text question, source identities, issuer/peer roles and parameters when
+preparing the binding. See the [sample question contracts](../../project/course/question-contracts.md).
 
 **Prepare the private scope.** On a restored workspace, freeze the permitted source
 identities, parameters and purpose before evaluating wording. Include at least two
@@ -62,7 +76,12 @@ different discovered tools and at most twelve grants. Use this shape:
   "grants": [
     {"name": "start_weekday", "request": <complete WeekdayRequest.to_dict()>},
     {"name": "start_technical", "request": <complete TechnicalRequest.to_dict()>}
-  ]
+  ],
+  "question_binding": {
+    "question": "<exact user question>",
+    "grants": [<reviewed candidate index>],
+    "scope_sha256": "<harns.application.model_routing.scope_digest(scope)>"
+  }
 }
 ```
 
@@ -70,7 +89,13 @@ For an existing originated study, obtain the complete request from
 `DesktopAPI.inspect_run(run_id)["data"]["view"]["request"]` after checking the response's
 `ok` flag. Use only reviewed dates and inputs appropriate to the new scope. Schema
 validation, snapshot identity/range checks and the backend's normal source checks apply.
-The model may select between registered assets. Optional `"flexible_window": true` on
+Compute `scope_digest` on the reviewed scope. It hashes all fields except
+`question_binding`. Keep the binding in the operator-owned scope file. A changed
+question or candidate menu requires a fresh review. For evaluation, keep a separate
+`authorizations` map of case ID to binding in the private bindings file. The map and
+scoring rubric stay outside the prompt. A refusal-only or strategy scope uses an empty
+grant-index list. For a strategy scope, the digest covers its enrolled strategy request.
+Optional `"flexible_window": true` on
 a grant with start/split dates permits narrowing the start and moving the split later,
 within the frozen cutoff. Other fields must match. For an exact chronological experiment
 leave this option off. Keep the same alternatives for comparable questions.

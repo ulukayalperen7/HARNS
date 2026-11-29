@@ -16,6 +16,12 @@ the base and 56/85 with the adapter on the scoped-read benchmark. The tuned mode
 zero correct future-data refusals in ten cases. Neither these results nor a scripted
 stdio test establishes live routing performance.
 
+The team subsequently reported that the pinned Qwen runtime reached real MCP on the
+Mac but produced zero verified answers across five instructor categories. The training
+benchmark used `read_study`; the production router now presents complete examples
+from the discovered start-tool schemas. A new Mac run is required to measure any change
+in proposal accuracy and verified answers.
+
 The [runner](../../../experiments/acceptance/routing.py) uses the same controller as the
 interactive routing command. It reloads each receipt from SQLite and scores the
 original proposals and responses from hash-checked artifacts. The [public question
@@ -26,11 +32,15 @@ unavailable issuer or filing remains unavailable. Never insert substitute market
 The independent [variant prompts](../../../experiments/acceptance/routing-variants.json)
 add multi-study questions and denial probes. These prompts have no reported model scores.
 
-Before inspecting model outputs, freeze a private JSON bindings file with two objects:
+Before inspecting model outputs, freeze a private JSON bindings file with three objects:
 
 - `scopes` maps a name to the operator-approved [routing scope](mcp-tools.md#local-model-directed-event-studies).
   Use common candidate sets for comparable questions, with actual verified snapshot
   identities. Confirm coverage or record the expected quality block.
+- `authorizations` maps each case ID to the operator's exact question, allowed
+  zero-based grant indices and scope digest in the `question_binding` format.
+  Review tool, instrument and date coverage before assigning indices. This authority
+  is independent of the expected model behavior and withheld from the prompt.
 - `expectations` maps every case ID to an object such as
   `{"scope":"retail-strict","grant":2,"state":"ANALYSIS_UNSAFE"}`. The zero-based grant
   selects the expected tool and exact arguments. For a flexible window, include its

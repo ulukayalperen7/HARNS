@@ -43,6 +43,14 @@ inspectable. Reproduction still requires the retained inputs and report artifact
 - `cancel_study_operation`: exact operation_id; cancels only before the dispatch signal.
 
 The external MCP entry points for FX-stock, catch-up and disclosure reaction use the same durable operation service.
+For these tools, the dispatched MCP `attempt_id` becomes the caller submission
+UUID. The router reopens the persisted submission, validates the kind and request,
+checks the dispatched operation, and matches its saved creation-attempt and
+lifecycle run to the response. Direct weekday and technical tools bind their
+creation attempt to the dispatched UUID. Both paths verify the returned ordered
+snapshot identities before committing evidence. Existing durable IDs and retry
+records retain their original meaning.
+
 Local chat uses a validated
 per-message scope over this service; model arguments cannot supply operation identities
 or alter the pinned request. Status inspection never dispatches a calculation.

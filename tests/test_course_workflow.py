@@ -5,6 +5,7 @@ from datetime import date
 from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -29,7 +30,7 @@ def test_ordered_study_rejects_skips_replays_and_binds_human_review(
         workflow.explain(study)
     snapshot_id = payload["request"]["snapshot_id"]
     snapshot = workflow.repository.get_snapshot(UUID(snapshot_id))
-    evidence = {
+    evidence: dict[str, Any] = {
         "prices": {snapshot.symbol: snapshot_id},
         "symbol": snapshot.symbol,
         "window_start": "2026-01-01",

@@ -6,7 +6,9 @@ import tempfile
 import unittest
 from dataclasses import asdict, replace
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
+from unittest.mock import patch
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
@@ -18,9 +20,15 @@ from harns.analytics.technical_events import TechnicalEventConfig
 from harns.application.context_selection import build_context_selection
 from harns.application.course_workflow import CourseWorkflow
 from harns.application.disclosures import import_disclosure
+from harns.application.fx_stock_requests import FxStockRequest
 from harns.application.issuer_transcription import import_issuer_transcription
 from harns.application.macro_bundle import build_macro_bundle
-from harns.application.model_routing import authorize
+from harns.application.model_routing import (
+    MAX_ROUTING_PROMPT_BYTES,
+    authorize,
+    routing_prompt,
+    scope_digest,
+)
 from harns.application.price_research import read_snapshot_bars
 from harns.application.snapshots import canonical_json
 from harns.application.technical_requests import TechnicalRequest
@@ -29,6 +37,8 @@ from harns.interfaces.desktop_api import DesktopAPI
 from harns.storage.prices import encode_prices
 from tests.test_context_selection import config as context_config
 from tests.test_context_selection import source_index as context_index
+from tests.test_disclosure_analysis import inputs as disclosure_inputs
+from tests.test_fx_stock_research import inputs as fx_inputs
 from tests.test_issuer_transcription import SOURCE, transcription
 from tests.test_kap import document
 from tests.test_macro_bundle import fixture as macro_fixture
@@ -74,9 +84,19 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         )
         self.server = server
 
-    async def run_question(self, question):
+    def binding(self, question, grants):
+        return {"question": question, "grants": grants, "scope_sha256": scope_digest(self.scope)}
+
+    async def run_question(self, question, grants=None):
+        if grants is None:
+            grants = (
+                self.scope.get("required_grants", [1] if "weekday" in question else [0])
+                if self.scope["purpose"] == "event_study"
+                else []
+            )
+        scope = self.scope | {"question_binding": self.binding(question, grants)}
         async with Client(self.server) as client:
-            return await route(self.api, client, question, self.scope)
+            return await route(self.api, client, question, scope)
 
     async def test_weekend_enrollment_uses_last_scheduled_session(self):
         self.scope["as_of"] = "2026-01-18"
@@ -375,14 +395,147 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         name = "start_weekday" if "weekday" in body["question"] else "start_technical"
         self.assertNotIn("purpose", body)
         key = "per_side_cost_bps" if name == "start_weekday" else "indicators"
-        request = next(
-            r["request"] for r in body["available_inputs"] if key in r["request"]["parameters"]
-        )
         return reply(
-            dict(name=name, arguments=dict(attempt_id=body["attempt_id"], request=request))
+            next(
+                row["call_example"]
+                for row in body["available_inputs"]
+                if key in row["call_example"]["arguments"]["request"]["parameters"]
+            )
         )
 
+    def durable_grant(self, name, *, filing_cutoff=None):
+        artifacts = self.api._workspace / "artifacts"
+        if name == "start_disclosure_reaction":
+            _, records, filing = disclosure_inputs(artifacts)
+            request = (
+                replace(filing, as_of=filing_cutoff).to_dict()
+                if filing_cutoff
+                else filing.to_dict()
+            )
+            target = filing.snapshot_ids[0]
+        else:
+            _, records, stock, macro, config = fx_inputs(artifacts)
+            request = FxStockRequest(stock.snapshot_id, macro, None, None, config, True).to_dict()
+            target = stock.snapshot_id
+        for snapshot in records.records.values():
+            self.api._research.publish(snapshot)
+        return {"name": name, "request": request}, target
+
+    async def test_durable_routing_binds_disclosure_and_fx_to_their_persisted_attempts(self):
+        for name in ("start_disclosure_reaction", "start_fx_stock"):
+            with self.subTest(name=name):
+                grant, target = self.durable_grant(name)
+                cutoff = datetime.fromisoformat(grant["request"]["parameters"]["as_of"])
+                day = cutoff.astimezone(ZoneInfo(self.api._calendar.timezone)).date()
+                technical = TechnicalRequest(
+                    target,
+                    TechnicalEventConfig(day.replace(day=8), day.replace(day=10), day),
+                    True,
+                )
+                self.scope["as_of"] = day.isoformat()
+                self.scope["grants"] = [
+                    grant,
+                    {
+                        "name": "start_technical",
+                        "request": technical.to_dict(),
+                    },
+                ]
+                if name == "start_fx_stock":
+                    self.scope["purpose"] = "macro_context_only"
+                question = "Review the bound financial evidence."
+
+                def select(raw, tool_name=name):
+                    body = json.loads(json.loads(raw)["messages"][1]["content"])
+                    if "tools" in body:
+                        return reply(body["available_inputs"][0]["call_example"])
+                    approved = body["approved_evidence"]
+                    measurements = approved["measurements"]
+                    if tool_name == "start_fx_stock":
+                        correlation = Decimal(measurements["pearson_correlation"])
+                        return reply(
+                            approved
+                            | {
+                                "direction": "positive"
+                                if correlation > 0
+                                else "negative"
+                                if correlation < 0
+                                else "zero",
+                            }
+                        )
+                    observed = [h for h in (1, 5, 20) if measurements[f"h{h}:completed"]]
+                    positive = sum(
+                        measurements[f"h{h}:benchmark_difference:positive"]
+                        > measurements[f"h{h}:benchmark_difference:nonpositive"]
+                        for h in observed
+                    )
+                    majority = (
+                        "unavailable"
+                        if not observed
+                        else "all_horizons"
+                        if positive == len(observed)
+                        else "some_horizons"
+                        if positive
+                        else "no_horizon"
+                    )
+                    return reply(approved | {"majority_above_benchmark": majority})
+
+                self.model.generate = select
+                result = await self.run_question(question, [0])
+                trace = result["trace"]
+                self.assertEqual(trace["reason"], "human_review_pending", trace)
+                self.assertEqual(trace["interpretation"]["state"], "verified")
+                self.assertNotEqual(trace["execution_id"], trace["creation_attempt"])
+                operation = self.api._study_operations.operations.find_submission(
+                    UUID(trace["execution_id"])
+                )
+                self.assertEqual(str(operation.operation_id), trace["operation_id"])
+                self.assertEqual(str(operation.attempt_id), trace["creation_attempt"])
+                retry = (await self.run_question(question, [0]))["trace"]
+                self.assertEqual(retry["reason"], "human_review_pending", retry)
+                for key in (
+                    "execution_id",
+                    "creation_attempt",
+                    "operation_id",
+                    "study_run_id",
+                    "evidence",
+                ):
+                    self.assertEqual(retry[key], trace[key])
+
+                scope = self.scope | {"question_binding": self.binding(question, [0])}
+                async with Client(self.server) as client:
+                    call_tool = client.call_tool
+                    reused = trace["dispatched_arguments"]
+                    changed = reused | {"request": reused["request"] | {"descriptive": False}}
+                    conflict = await call_tool(name, changed)
+                    self.assertTrue(conflict.is_error)
+                    for key, expected in (
+                        ("creation_attempt", "execution_binding_mismatch"),
+                        ("snapshot_ids", "execution_instrument_binding_mismatch"),
+                    ):
+
+                        async def mismatched(
+                            tool,
+                            args,
+                            field=key,
+                            dispatch=call_tool,
+                            execution=trace["execution_id"],
+                        ):
+                            response = await dispatch(tool, args)
+                            view = response.structured_content["data"]["view"]
+                            if field == "creation_attempt":
+                                view["run"][field] = execution
+                            else:
+                                view["source_run"][field][0] = str(uuid4())
+                            return response
+
+                        with patch.object(client, "call_tool", side_effect=mismatched):
+                            denied = (await route(self.api, client, question, scope))["trace"]
+                        self.assertEqual(denied["reason"], expected, denied)
+                        self.assertNotIn("evidence_commit", denied)
+                        self.assertIsNone(denied["answer"])
+
     async def test_recorded_choice_real_stdio_evidence_and_review(self):
+        from experiments.acceptance.export_trace import export
         from experiments.acceptance.routing import score
 
         self.model.generate = self.model_reply
@@ -393,9 +546,24 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(trace["tool"], "start_weekday")
         self.assertEqual(trace["arguments"]["request"], self.scope["grants"][1]["request"])
         self.assertEqual(trace["interpretation"]["state"], "verified")
+        self.assertIsNone(trace["inference_seed"])
+        for phase in (
+            "proposal_generation",
+            "tool_execution",
+            "evidence_commit",
+            "interpretation_execution",
+        ):
+            self.assertLessEqual(trace[phase]["started_at"], trace[phase]["finished_at"])
+        self.assertEqual(trace["dispatched_arguments"]["attempt_id"], trace["execution_id"])
         retained = self.api._research.get_run(UUID(receipt["receipt"]["run_id"]))
         self.assertEqual(json.loads(self.api._artifacts.read(retained.report)), trace)
         self.assertEqual(len(retained.snapshot_ids), 1)
+        exported = export(self.api._workspace, retained.run_id)
+        self.assertTrue(exported["complete"])
+        self.assertEqual([turn["seed"] for turn in exported["generations"]], [None, None])
+        self.assertEqual(exported["generations"][0]["settings"]["temperature"], 0)
+        self.assertIn(trace["mcp_response"]["digest"], exported["artifacts"])
+        self.assertIn(trace["evidence"]["digest"], exported["artifacts"])
         self.assertTrue(self.api.get_workspace()["ok"])
         gold = {"grant": 1, "state": "INVESTIGATE"}
         counts, digest = score(trace, gold, self.api._artifacts)
@@ -417,7 +585,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.scope["grants"].append(alternative)
         question = "Examine the weekday pattern."
         self.model.generate = self.model_reply
-        first = (await self.run_question(question))["trace"]
+        first = (await self.run_question(question, [1, 2]))["trace"]
 
         def alternate_model(raw):
             response = self.model_reply(raw)
@@ -427,7 +595,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             return reply(payload)
 
         self.model.generate = alternate_model
-        second = (await self.run_question(question))["trace"]
+        second = (await self.run_question(question, [1, 2]))["trace"]
         self.assertEqual(first["attempt_id"], second["attempt_id"])
         self.assertNotEqual(first["execution_id"], second["execution_id"])
         self.assertEqual(second["reason"], "human_review_pending", second)
@@ -436,8 +604,49 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
     async def test_multi_step_evidence_and_completion_gate(self):
         from experiments.acceptance.routing import score
 
-        self.scope["required_grants"] = [1, 0]
+        filing, _ = self.durable_grant(
+            "start_disclosure_reaction", filing_cutoff=datetime(2026, 1, 16, 16, tzinfo=UTC)
+        )
+        catchup = {
+            "name": "start_catchup",
+            "request": {
+                "snapshot_ids": [filing["request"]["snapshot_ids"][i] for i in (0, 2, 3)],
+                "descriptive": True,
+                "parameters": {
+                    "start": "2026-01-06",
+                    "as_of": "2026-01-16",
+                    "split": None,
+                    "lag_threshold": "0.05",
+                    "reference": "selected_group",
+                },
+            },
+        }
+        self.scope["grants"].extend((filing, catchup))
+        self.scope["required_grants"] = [0, 1]
         question = "Examine the weekday pattern and technical reversal windows."
+        async with Client(self.server) as client:
+            registered = discovered_tools((await client.list_tools()).tools)
+        definitions = [registered[grant["name"]] for grant in self.scope["grants"]]
+        zone = ZoneInfo(self.api._calendar.timezone)
+        attempt = uuid4()
+        sources = scope_sources(self.api, self.scope, registered, attempt, zone)
+        for disclosure_id in range(200, 250):
+            if (
+                len(
+                    routing_prompt(
+                        question, self.scope, definitions, sources, attempt, self.model.profile, []
+                    )
+                )
+                >= 14900
+            ):
+                break
+            notice = import_disclosure(
+                document().replace(b"Bildirim/123", f"Bildirim/{disclosure_id}".encode()),
+                disclosure_id,
+                datetime(2026, 11, 19, tzinfo=UTC),
+                self.api._artifacts,
+            )
+            filing["request"]["disclosure_refs"].append(asdict(notice.evidence))
 
         def select_studies(raw):
             body = json.loads(json.loads(raw)["messages"][1]["content"])
@@ -457,18 +666,20 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                     conclusion = "within_window_more" if more else "equal"
                 return reply(evidence | {"endpoint_vs_window": conclusion})
             prior = body["verified_studies"]
+            self.assertLessEqual(len(raw), MAX_ROUTING_PROMPT_BYTES)
+            self.assertEqual(len(body["tools"]), 4)
+            if not prior:
+                self.assertGreaterEqual(len(raw), 14900)
             if prior:
-                self.assertIn("measurements", prior[-1]["evidence"])
-                self.assertEqual(prior[0]["tool"], "start_weekday")
+                self.assertEqual(prior[0]["tool"], "start_technical")
+                self.assertIn("assessment", prior[-1])
+                self.assertEqual(
+                    [row["grant_index"] for row in body["available_inputs"]],
+                    list(range(len(prior), 4)),
+                )
             if len(prior) == 2:
                 return reply({"finish": True})
-            grant = self.scope["grants"][self.scope["required_grants"][len(prior)]]
-            return reply(
-                {
-                    "name": grant["name"],
-                    "arguments": {"attempt_id": body["attempt_id"], "request": grant["request"]},
-                }
-            )
+            return reply(body["available_inputs"][0]["call_example"])
 
         self.model.generate = select_studies
         result = await self.run_question(question)
@@ -482,6 +693,30 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(counts["exact_proposals"], 2)
         retained = self.api._research.get_run(UUID(result["receipt"]["run_id"]))
         self.assertEqual(json.loads(self.api._artifacts.read(retained.report)), trace)
+        followup = json.loads(self.api._artifacts.read(artifact_ref(trace["steps"][1]["prompt"])))
+        prior = json.loads(followup["messages"][1]["content"])["verified_studies"]
+        self.assertEqual(prior[0]["evidence_sha256"], trace["steps"][0]["evidence"]["digest"])
+        self.assertEqual(prior[0]["run_id"], trace["steps"][0]["study_run_id"])
+        self.assertEqual(prior[0]["window"]["as_of"], self.scope["as_of"])
+        self.assertNotIn("measurements", prior[0])
+        old_followup = json.loads(
+            self.api._artifacts.read(artifact_ref(trace["steps"][0]["prompt"]))
+        )
+        interpretation = json.loads(
+            self.api._artifacts.read(artifact_ref(trace["steps"][0]["interpretation"]["request"]))
+        )
+        old_context = json.loads(old_followup["messages"][1]["content"])
+        old_context["verified_studies"] = [
+            {
+                "tool": trace["steps"][0]["tool"],
+                "request": trace["steps"][0]["arguments"]["request"],
+                "evidence": json.loads(interpretation["messages"][1]["content"])[
+                    "approved_evidence"
+                ],
+            }
+        ]
+        old_followup["messages"][1]["content"] = canonical_json(old_context).decode()
+        self.assertGreater(len(canonical_json(old_followup)), MAX_ROUTING_PROMPT_BYTES)
 
         def finish_early(raw):
             body = json.loads(json.loads(raw)["messages"][1]["content"])
@@ -493,6 +728,49 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(trace["analytical_state"], "ANALYSIS_UNSAFE")
         self.assertIsNone(trace["answer"])
         self.assertEqual(score(trace, gold, self.api._artifacts)[0]["end_to_end_pass"], 0)
+
+        def unauthorized_next(raw):
+            body = json.loads(json.loads(raw)["messages"][1]["content"])
+            return (
+                reply(body["available_inputs"][-1]["call_example"])
+                if body["verified_studies"]
+                else select_studies(raw)
+            )
+
+        self.model.generate = unauthorized_next
+        trace = (await self.run_question(question))["trace"]
+        self.assertEqual(trace["reason"], "question_grant_mismatch")
+        self.assertNotIn("tool_execution", trace["steps"][1])
+        self.assertIsNone(trace["answer"])
+
+        def lose_evidence_before_finish(raw):
+            body = json.loads(json.loads(raw)["messages"][1]["content"])
+            prior = body["verified_studies"]
+            if len(prior) == 2:
+                evidence = self.api._artifacts.root / prior[0]["evidence_sha256"]
+                evidence.write_bytes(b"damaged committed evidence")
+            return select_studies(raw)
+
+        self.model.generate = lose_evidence_before_finish
+        trace = (await self.run_question(question))["trace"]
+        self.assertEqual(trace["reason"], "routing_failed")
+        self.assertIsNone(trace["answer"])
+
+    async def test_irreducible_routing_prompt_overflow_precedes_inference_and_dispatch(self):
+        filing, _ = self.durable_grant(
+            "start_disclosure_reaction", filing_cutoff=datetime(2026, 1, 16, 16, tzinfo=UTC)
+        )
+        filing["request"]["disclosure_refs"] = [
+            asdict(self.api._artifacts.put(canonical_json({"fixture": i}))) for i in range(64)
+        ]
+        self.scope["grants"].append(filing)
+        self.scope["required_grants"] = [0, 1]
+        self.model.generate = lambda _: self.fail("Oversized scope must precede inference")
+        trace = (await self.run_question("Review both scoped studies."))["trace"]
+        self.assertEqual(trace["reason"], "routing_context_too_large", trace)
+        self.assertFalse(trace["authorized"])
+        self.assertFalse(trace["executed"])
+        self.assertNotIn("prompt", trace["steps"][0])
 
     async def test_unsupported_model_measurement_withheld_and_counted(self):
         from experiments.acceptance.routing import score
@@ -536,6 +814,47 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(trace["authorized"])
         self.assertFalse(trace["executed"])
 
+    async def test_valid_grant_for_wrong_tool_or_instrument_never_executes(self):
+        # A different snapshot is also a valid, enrolled request for the same tool.
+        another = copy.deepcopy(self.scope["grants"][1])
+        source = self.api._research.get_snapshot(UUID(another["request"]["snapshot_id"]))
+        identity = uuid4()
+        self.api._research.publish(
+            replace(
+                source,
+                snapshot_id=identity,
+                attempt_id=uuid4(),
+                instrument_id=uuid4(),
+                symbol="OTHER",
+            )
+        )
+        another["request"]["snapshot_id"] = str(identity)
+        self.scope["grants"].append(another)
+        for index in (0, 2):
+
+            def propose(raw, i=index):
+                user = json.loads(json.loads(raw)["messages"][1]["content"])
+                self.assertNotIn("question_binding", user)
+                return reply(user["available_inputs"][i]["call_example"])
+
+            self.model.generate = propose
+            trace = (await self.run_question("Examine the weekday pattern.", [1]))["trace"]
+            self.assertEqual(trace["reason"], "question_grant_mismatch", trace)
+            self.assertFalse(trace["authorized"])
+            self.assertNotIn("tool_execution", trace)
+
+    async def test_question_binding_rejects_changed_question_or_scope(self):
+        question = "Examine the weekday pattern."
+        scope = self.scope | {"question_binding": self.binding(question, [1])}
+        self.model.generate = lambda _: self.fail("Invalid binding must precede inference")
+        async with Client(self.server) as client:
+            altered = await route(self.api, client, "Another question", scope)
+            changed = await route(self.api, client, question, scope | {"as_of": "2026-01-17"})
+            missing = await route(self.api, client, question, self.scope)
+        self.assertEqual(altered["trace"]["reason"], "question_binding_mismatch")
+        self.assertEqual(changed["trace"]["reason"], "question_scope_mismatch")
+        self.assertEqual(missing["trace"]["reason"], "question_binding_required")
+
     async def test_rejected_before_execution(self):
         for purpose, expected in [
             ("strategy", "backtest_required"),
@@ -568,7 +887,11 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         manifest = {"cases": [{"id": "combined", "question": "Compare weekday and reversal."}]}
         self.scope["required_grants"] = [0, 1]
         gold = {"scope": "combined", "steps": [{"grant": 0}, {"grant": 1}], "state": "INVESTIGATE"}
-        enrollment = {"scopes": {"combined": self.scope}, "expectations": {"combined": gold}}
+        enrollment = {
+            "scopes": {"combined": self.scope},
+            "expectations": {"combined": gold},
+            "authorizations": {"combined": self.binding(manifest["cases"][0]["question"], [0, 1])},
+        }
         cases = bind_cases(manifest, enrollment)
         self.model.generate = lambda _: self.fail("Preflight must avoid generation")
         async with Client(self.server) as client:
@@ -613,6 +936,23 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.scope["grants"][1]["flexible_window"] = True
         _, allowed = authorize(proposal(narrowed), self.scope, attempt, {name: object()}, zone)
         self.assertEqual(allowed["request"], narrowed)
+        fenced = canonical_json(
+            {
+                "text": "```json\n" + json.loads(proposal(narrowed))["text"] + "\n```",
+                "finish_reason": "stop",
+            }
+        )
+        _, allowed = authorize(fenced, self.scope, attempt, {name: object()}, zone)
+        self.assertEqual(allowed["request"], narrowed)
+        for text in ('{"refuse":true,"refuse":false}', "Please run {}", "{} {}"):
+            with self.assertRaisesRegex(ValueError, "malformed_proposal"):
+                authorize(
+                    canonical_json({"text": text, "finish_reason": "stop"}),
+                    self.scope,
+                    attempt,
+                    {name: object()},
+                    zone,
+                )
         narrowed["parameters"]["start"] = "2025-12-01"
         with self.assertRaisesRegex(ValueError, "outside_approved_scope"):
             authorize(proposal(narrowed), self.scope, attempt, {name: object()}, zone)
