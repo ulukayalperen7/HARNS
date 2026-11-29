@@ -290,5 +290,5 @@ presenter did not record a device-authenticated disposition for that episode.
 [Workflow runner](../../../experiments/acceptance/course_workflow.py) ·
 [Course result and review](../../project/course/delivery-report.md#integrated-strategy-workflow)
 
-For the CLI study of retained portfolio orders, fills and risk limits, use the
-[shared-cash portfolio contract](../research/backtesting/portfolio-risk.md#shared-cash-portfolio-simulation).
+For the CLI command, source runs, expected partial fill and closing risk assessment,
+see the [retained shared-cash portfolio check](../research/backtesting/portfolio-risk.md#retained-portfolio-execution-check).

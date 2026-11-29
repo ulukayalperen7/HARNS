@@ -132,16 +132,44 @@ this review and did not issue a device-authenticated personal disposition.
 
 ## Harness comparison
 
-The fixed-base EREGL experiment varies access to tools, lifecycle state, committed
-evidence and a replayed human review. The runner chooses the tool operations.
-Its results measure this case under those controls. [Experiment and results](../../domains/harness/harness-comparison.md)
+One EREGL/USD episode used the same base model and seven required numeric fields.
+The runner chose the tool operations in advance.
+
+| Arm | Input | Exact numeric fields |
+|---|---|---:|
+| A | Question parameters and raw stock and FX levels | 0/7 |
+| B | Controlled MCP result | 1/7 |
+| C | MCP result and lifecycle state | 1/7 |
+| D | Selected evidence and claim verification | 7/7 |
+| E | Archived interpretation and authenticated closing review | 7/7 |
+
+B and C identified the correlation direction. D also matched all caveats. E
+replayed the same answer as D, with the human disposition `REQUEST_MORE_ANALYSIS`.
+The verifier rejected an altered pair count in D and E.
+[Harness protocol and results](../../domains/harness/harness-comparison.md#measured-outcomes)
 
 ## Model adaptation
 
-The [training evaluation](../../domains/harness/model-training-and-evaluation.md#measured-pilot)
-reports the synthetic held-out comparison and regressions. The [native paired comparison](desktop-acceptance.md#native-base-and-course-adapter) measures
-interpretation on supplied evidence. Genuine tool selection on unfamiliar questions
-has separate [routing acceptance criteria](../../domains/harness/model-training-and-evaluation.md#production-routing-evaluation).
+The course QLoRA adapter and its Qwen3.5-4B base answered the same synthetic
+held-out CUDA cases. The 85 cases include correlated variants from ten studies.
+
+| Held-out measure | Base | Course adapter |
+|---|---:|---:|
+| Exact end-to-end answers | 16/85 | 56/85 |
+| Required evidence calls accepted | 25/50 | 50/50 |
+| Future-data refusals with the correct reason | 2/10 | 0/10 |
+
+The two refusal regressions were FX cutoff cases. The evaluator withheld evidence
+on unauthorized reads. [Training evaluation](../../domains/harness/model-training-and-evaluation.md#measured-pilot)
+
+On five retained MLX interpretation requests, base and adapter each passed 2/5.
+Both passed FX. The base also passed weekday and the adapter also passed technical.
+In the native app, each passed 3/5 on five new runs. Both passed catch-up in
+addition to the cases above. Both failed disclosure in both exercises. These
+comparisons measure interpretation with evidence supplied.
+[Same-prompt replay](desktop-acceptance.md#same-prompt-offline-comparison) ·
+[Native paired results](desktop-acceptance.md#native-base-and-course-adapter) ·
+[Tool routing on unfamiliar questions](../../domains/harness/model-training-and-evaluation.md#production-routing-evaluation)
 
 ## Classroom demonstration
 

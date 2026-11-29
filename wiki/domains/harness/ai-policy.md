@@ -101,9 +101,11 @@ and lifecycle history retain their identities.
 
 The same commands and desktop bridge actions commit the registered descriptive weekday
 evidence from a verified completed lifecycle. The policy keeps every summary field of
-both the discovery and holdout periods, with full-pattern matches and positive endpoints
-as supporting rows, failures and nonpositive endpoints as contradicting rows and the
-report warnings, exclusions, selection, outcome and cost policy as required context.
+both the discovery and holdout periods. Nonzero `full_pattern_matches` and `positive`
+endpoint counts are supporting evidence. Nonzero `full_pattern_failures` and
+`nonpositive` endpoint counts are contradicting evidence. Zero counts remain context,
+as do all other summary fields. The report warnings, exclusions, selection, outcome
+and cost policy are required context.
 Verification requires the complete committed bundle. Strict blocked weekday runs cannot
 commit evidence. A review closure keeps the run reproducible, so its evidence and
 interpretation remain readable after closing.

@@ -13,14 +13,31 @@ cutoff was rejected. For large technical reports, the client could truncate the
 model-visible text after the server returned the full structured result. Use the
 [bounded selectors](mcp-tools.md#large-retained-results) for row-level questions.
 
+### Check numeric fidelity with pi
+
+1. Point pi and a direct Python MCP SDK client at the same HARNS executable and
+   private workspace copy. In the SDK, call `inspect_run` for lifecycle run
+   `ea10e531-8235-4ba5-a165-f1ae1cab1277`. Check that `structuredContent.ok`
+   is true and use `structuredContent.data.view.result.measurements.summaries`
+   as the baseline.
+2. Select `bollinger_lower_touch` rows for the `all`,
+   `confirmed_rsi_trough_high_volume` and `bearish_supertrend_below_cloud` cohorts,
+   in both `in_sample` and `out_of_sample`, at horizons of 1, 3, 5 and 10 sessions.
+3. Make the same call in pi with MCP exposure set to `codemode`. Filter the full
+   `structuredContent` before returning the selected rows to the model. Compare
+   the model-visible rows and its returned JSON with the SDK selection by family,
+   cohort, period and horizon. Require all 24 combinations and exact field values,
+   including decimal strings, nulls, unknown and incomplete counts, and small-sample flags.
+
 To attribute a failure, compare the advertised schema, actual arguments, transport
 response, application envelope, retained publication and final model-visible text.
 A client's claim of a completed operation needs a matching server receipt.
 
 ## Client profiles and recovery
 
-The recovery exercise runs each coding-agent CLI with its provider model and the
-checkout's HARNS MCP subprocess on macOS. Each profile had its own synthetic price snapshot, fresh
+The [lost-acknowledgement runner](../../../experiments/mcp-clients/client_profile.py)
+checks recovery using each coding-agent CLI, its provider model and the checkout's
+HARNS MCP subprocess on macOS. Each profile had its own synthetic price snapshot, fresh
 SQLite workspace and caller-generated attempt ID. No provider acquisition was needed.
 
 | Client | Model | Source read and invalid date | Lost acknowledgement and recovery |

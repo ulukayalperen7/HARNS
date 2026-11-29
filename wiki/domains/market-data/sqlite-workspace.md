@@ -30,6 +30,14 @@ relations commit together; a lifecycle event and its updated header also commit 
 Five-second lock waits bound contention; unresolved storage contention is an explicit
 operational error and leaves retry behavior to the owning application operation.
 
+Before SQLite commits metadata that references an artifact, the
+[artifact store](../../../src/harns/storage/artifacts.py) writes the payload to a
+temporary file in the artifact directory, flushes it and calls `fsync` on the file.
+It publishes the SHA-256 name with an exclusive hard link, preserving any existing
+file at that name. On POSIX it then calls `fsync` on the directory. It reopens the
+digest path and verifies the size and SHA-256 even when the file already existed,
+then removes the temporary file.
+
 Published snapshots/results/input relations and lifecycle events have immutable guards.
 Lifecycle headers can advance only with the matching event and pinned identity; terminal
 headers cannot change. Existing fingerprints, attempt conflicts and event validation
@@ -54,23 +62,41 @@ transaction. A missing, altered or unknown migration fails verification.
 - SQLite indexes disclosure inputs and macro/context references. Financial documents
   and typed evidence stay in content-addressed artifacts. Selecting the same evidence
   for a run and policy preserves its first selection time. A different binding conflicts.
-- An interpretation reservation binds the attempt to its evidence. The result is
-  appended after inference, outside the write transaction. An authenticated review
-  pins that result and the preceding review. [Evidence, review and replay](../harness/ai-policy.md)
+- Interpretation uses two write transactions. `reserve` commits the attempt and its
+  evidence-bound request. Inference runs outside both transactions, then `finish`
+  appends the result reference in the second transaction. A crash between commits
+  leaves a readable reservation with `state` set to `unresolved` and `result` set to
+  `null`. An authenticated review pins the verified result and the preceding review.
+  [Interpretation storage](../../../src/harns/storage/sqlite_study_interpretations.py) ·
+  [Interpretation service](../../../src/harns/application/study_interpretation.py) ·
+  [Evidence, review and replay](../harness/ai-policy.md)
 - Watchlist entries, saved market filters and research holdings are mutable workspace
   records. They are included in the same database backup.
 
 ## Backup and restore
 
-Stop writers and supply the quiescent workspace and a new output directory outside it.
+Stop writers. The runner expects `PRIVATE_WORKSPACE/harns.sqlite` and an adjacent
+`PRIVATE_WORKSPACE/artifacts/`. If the CLI uses a custom `--artifacts` root, stage
+a consistent SQLite backup as `harns.sqlite` in a fresh source directory and copy
+the contents of the custom root into its `artifacts/` while writers are stopped.
+Use that staged directory as `PRIVATE_WORKSPACE`. Choose a new output directory
+outside the source. [CLI artifact path](../../../src/harns/interfaces/research.py)
 
 ```sh
 uv run --locked python experiments/acceptance/restore.py PRIVATE_WORKSPACE NEW_DIRECTORY
 ```
 
 The [restore runner](../../../experiments/acceptance/restore.py) uses SQLite's backup API,
-copies the artifact directory and creates a separate restored workspace. It checks
-database integrity, foreign keys and each restored file's SHA-256 against its name.
+copies only the adjacent `artifacts/` directory and creates `NEW_DIRECTORY/restored/`.
+It checks database integrity, foreign keys and the SHA-256 of each file present.
+Before accepting the backup, verify that the database's referenced artifacts reopen
+using only `restored/harns.sqlite` and `restored/artifacts/`. This command reopens
+one retained financial report from that copy.
+
+```sh
+harns --database NEW_DIRECTORY/restored/harns.sqlite replay FINANCIAL_RUN_UUID \
+  --artifacts NEW_DIRECTORY/restored/artifacts
+```
 
 ## Manual research portfolio
 

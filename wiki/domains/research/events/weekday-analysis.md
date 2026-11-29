@@ -56,7 +56,10 @@ cancelled workflow. This is not exactly-once execution of arbitrary external eff
 Study origination stops at `HUMAN_REVIEW_PENDING` and records omitted model stages.
 A source-quality block carries `BLOCKED_BY_DATA_QUALITY`. An available descriptive
 study carries `INCONCLUSIVE` and can proceed to the separate evidence and review
-operations. Completion of the financial calculation alone grants no review authority.
+operations. `result.stages` records the financial calculation history and includes
+`CLOSED` even for a blocked study. To verify authenticated human closure, check that
+`run.state` is `CLOSED` and inspect the closing review receipt pinned by the lifecycle
+event. [Human review](../../harness/ai-policy.md#19-human-review)
 
 Completed inspection reproduces the financial source and every registered stage proof
 without publishing artifacts, financial records or lifecycle events. Incomplete and
