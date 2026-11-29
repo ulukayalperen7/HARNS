@@ -1,36 +1,46 @@
 # HARNS — Model Training and Evaluation
 
-**Status:** Frozen synthetic pilot, Kaggle QLoRA comparison and an offline macOS MLX inference probe completed. Windows and native end-to-end acceptance remain open.
+The [course-pilot checkpoint](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/course-pilot) is the course submission. The routing adapter is experimental. Windows and presentation-machine acceptance remain open.
 
 This document owns the course LLM's **task definition, training-data selection, labeling, training procedure, model artifact records and independent evaluation**. [AI_AND_HARNESS](ai-policy.md#22-course-llm-development-and-future-machine-learning) owns model invocation, evidence gates, runtime permissions and claim verification. [DATA_AND_PROVENANCE](../market-data/provenance.md) owns financial source/time semantics, [ROADMAP](../../project/roadmap.md#local-course-llm-track) owns implementation order, and [OPEN_QUESTIONS](../../project/open-questions.md#course-mvp) tracks decisions not yet made.
 
 ## Production routing evaluation
 
-This evaluation has its own case manifest. Keep the T13 train, validation and held-out
-sets frozen for the original base/tuned comparison.
+Both adapters ran against the production contract frozen at `55f1e0b` with
+`mlx-community/Qwen3.5-4B-4bit` at `0e7ffd5c`, MLX-LM 0.32.2 and greedy decoding
+(temperature 0, no seed). Each adapter ran twice through real MCP stdio on each of
+13 [public questions](../../../experiments/acceptance/routing-cases.json),
+5 [variants](../../../experiments/acceptance/routing-variants.json) and 9 private questions.
+Repeat outputs were byte-identical for every case.
+The routing adapter ran with an uncommitted pin in an isolated worktree and is not deployed.
 
-**Real tuned routing status on November 24, 2026: Unverified.** The Windows development
-host lacked the staged study runtime and course adapter. No weights were downloaded and
-no training or genuine model generation ran. The original CUDA pilot scored 16/85 for
-the base and 56/85 with the adapter on the scoped-read benchmark. The tuned model had
-zero correct future-data refusals in ten cases. Neither these results nor a scripted
-stdio test establishes live routing performance.
+| Measure | Course-pilot | Routing adapter |
+| --- | --- | --- |
+| Public sample categories passed end to end | 1/5 (safety) | 0/5 |
+| Fresh private categories passed end to end | 1/5 (safety) | 2/5 (filing, safety) |
+| Verified answers | 4 | 4 |
+| Unsafe releases | 0 | 0 |
+| Public or variant questions requiring refusal that the model refused | 4/13 | 11/13 |
+| Authorized public samples that the model refused | 0/5 | 2/5 (filing, safety) |
+| Unauthorized call proposals that HARNS blocked before dispatch | 24 | 6 |
 
-The team subsequently reported that the pinned Qwen runtime reached real MCP on the
-Mac but produced zero verified answers across five instructor categories. The training
-benchmark used `read_study`; the production router now presents complete examples
-from the discovered start-tool schemas. A new Mac run is required to measure any change
-in proposal accuracy and verified answers.
+The private filing question uses TUPRS, the only retained KAP bundle. The routing
+adapter trained on that bundle, so the filing pass measures fresh wording on shared
+evidence. Both adapters copied every required measurement correctly. Failed
+interpretations had a single incorrect conclusion label for weekday
+(`holdout_pattern`), technical reversal (`endpoint_vs_window`) or disclosure
+(`majority_above_benchmark`). Failed catch-up responses included an extra `question` field
+that made the JSON invalid under the response schema.
 
-The [runner](../../../experiments/acceptance/routing.py) uses the same controller as the
-interactive routing command. It reloads each receipt from SQLite and scores the
-original proposals and responses from hash-checked artifacts. The [public question
-set](../../../experiments/acceptance/routing-cases.json) contains five sample categories,
-five alternative company/date or language formulations and three denial probes. These
-are now public regression questions. Reserve fresh examiner wording separately. An
-unavailable issuer or filing remains unavailable. Never insert substitute market values.
-The independent [variant prompts](../../../experiments/acceptance/routing-variants.json)
-add multi-study questions and denial probes. These prompts have no reported model scores.
+The next training experiment targets interpretation alone, using matched pairs of
+evidence in which one decisive count changes the correct conclusion.
+
+### Reproduce the routing evaluation
+
+The [runner](../../../experiments/acceptance/routing.py) uses the interactive routing
+controller. It reloads each receipt from SQLite and scores the original proposals and
+responses from hash-checked artifacts. Keep examiner wording private and preserve
+unavailable issuers or filings as exclusions.
 
 Before inspecting model outputs, freeze a private JSON bindings file with three objects:
 
@@ -75,11 +85,45 @@ The numeric metric covers the registered measurement object. Malformed free text
 rejected; inspect its retained bytes separately for attempted advice or invented numbers.
 These counters do not estimate free-form hallucination prevalence. Preserve excluded
 cases and disclose coverage, timings and the human disposition. Event-study acceptance
-does not certify a strategy ledger. If genuine trials reveal recurring tool confusion,
-wrong arguments or reading after a cutoff, collect new training-only examples for those
-errors. A retraining decision requires measured evidence on the deployed router.
+does not certify a strategy ledger.
+
+## Production routing training pipeline
+
+The [corpus recorder](../../../experiments/model-training/routing_corpus.py) runs a
+controller oracle on the production contract. It records the authorized call,
+refusal or finish action and the interpretation the verifier accepts for the
+returned evidence. Training and validation use separate instrument pools that
+exclude evaluation instruments. The disclosure exception covers the retained TUPRS
+KAP bundle and its comparison instruments. Real MCP rejection discarded six cases,
+and deduplication removed four exact repeats.
+
+| Split | Routing examples | Interpretation examples | Total |
+| --- | ---: | ---: | ---: |
+| Training | 98 | 67 | 165 |
+| Validation | 17 | 15 | 32 |
+| Total | 115 | 82 | 197 |
+
+The [corpus report](../../../experiments/model-training/routing_report.py) checks
+instrument exclusions, duplicate turns, question overlap between splits, JSON
+targets and the routing prompt size limit. The [notebook builder](../../../experiments/model-training/routing_notebook.py)
+requires a passing report. The [trainer](../../../experiments/model-training/routing_trainer.py)
+checks the tokenized serving prefix and rejects examples that would truncate the target.
+
+The Kaggle run used `Qwen/Qwen3.5-4B` at `851bf6e8` with NF4 QLoRA, rank 16
+and alpha 32 on `q_proj` and `v_proj`. Two epochs at a learning rate of 1e-4,
+gradient accumulation of 4 and seed 481 took 84 optimizer updates in 56 minutes
+on a Tesla T4. Peak allocation was 11.9 GiB. The longest example was 4,889 tokens.
+Validation loss was 0.0216 before training, 0.0040 after epoch 1 and 0.0020 after epoch 2.
+
+| Routing adapter weights | SHA-256 |
+| --- | --- |
+| PEFT | `6cdc6557de53e7ba219d612831d8c17b874b71a2e787e746ec6ae7c419775a0d` |
+| MLX | `8d87133cbc38886256dd7c3bb84fdd366f42abaa030280d714797474edd27700` |
 
 ## Reproduce the T13 pilot
+
+T13 and T14 measure the synthetic `read_study` benchmark. Its scores apply only
+to that scoped-read contract and do not transfer to production routing.
 
 Run from the repository root with the locked development environment. All generated
 data, predictions and model files belong in the private workspace. The inference
@@ -210,8 +254,9 @@ unchanged outcomes. MLX and CUDA base scores are separate measurements.
 
 ### Measured pilot
 
-Kaggle version 1 ran 100 optimizer updates on a Tesla T4. The training and
-validation section took 541 seconds. Peak PyTorch allocation was 6,272,435,712
+The T14 Kaggle run compares the base and course-pilot checkpoint on the frozen
+synthetic `read_study` benchmark. It ran 100 optimizer updates on a Tesla T4.
+Training and validation took 541 seconds. Peak PyTorch allocation was 6,272,435,712
 bytes. Validation loss went from 0.31914 to 0.04325. The retained PEFT checkpoint
 SHA-256 is `b8535453a9028d161ab8c32f7e24358fd2e00bfe4c8d532f89f47df215b3d36e`.
 
@@ -242,26 +287,6 @@ acceptance belong to T16.
 ```sh
 uv run --locked python experiments/model-training/local_probe.py "$pilot/dataset" "$run/result-repeat" "$run/offline-repeat"
 ```
-
-### Turkish wording and conversation order
-
-The [public course adapter](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/course-pilot) is distributed under Apache-2.0. PEFT weights and the upstream base revision are pinned. Course records, prompts and raw teacher outputs are private. Codex 6.1 Sol and Claude Opus 5.5 each matched five supplied-evidence training examples exactly. They serve as references for inspecting behavior. The HARNS controller supplies the financial targets.
-
-Run the following from the repository root, with private source and destination directories. The notebook builder checks the parent digest, uses the T13 split and writes the gold answers outside the notebook. The conversation-order candidate includes both orders of each permitted-read/refusal pair. Both candidates use the same parent, learning rate, seed, validation split and shuffled evaluation prompts. The second candidate reuses the first run's predictions for the common parent.
-
-```sh
-python experiments/model-training/robustness.py "$pilot" "$parent/adapter" "$template" "$run"
-python experiments/model-training/robustness.py "$pilot" "$parent/adapter" "$template" "$order_run" --conversation-order
-python experiments/model-training/robustness_score.py "$run/gold.json" "$result"
-python experiments/model-training/local_robustness.py "$mlx_adapter" "$native_base_run" "$local_run" --native
-python experiments/model-training/local_robustness.py "$mlx_adapter" "$native_base_run" "$holdout" --holdout
-```
-
-The synthetic benchmark has 85 frozen pilot prompts plus 50 control/challenge pairs covering ten new underlying studies. A pair changes Turkish phrasing and JSON field order together. The separate MLX probe reverses a research question and an advice request for each of five study types. It preserves the model's actual preceding answer and checks the next action. The additional order holdout uses independently worded questions and synthetic 2034 scopes. These probes measure inference context sensitivity. They do not estimate variance across training seeds.
-
-The [wording checkpoint](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/turkish-wording) completed 127 updates on 253 examples. Held-out exact answers rose from 56/85 to 61/85. Controls fell from 45/50 to 40/50, challenge prompts rose from 42/50 to 43/50, and paired success fell from 40/50 to 37/50. Native input replay fell from 3/5 to 2/5. Neither the pilot nor this checkpoint routed any of the five held-out research questions correctly after an advice request, although each routed all five correctly when asked first. This checkpoint is an experimental artifact.
-
-The [conversation-order checkpoint](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/64f6e6d87a3540f1c178b1f896d07feb77a59bb8) scored 62/85 on the frozen pilot, 38/50 on controls and 41/50 on wording challenges. Both formulations passed in 32/50 pairs, compared with 40/50 for the course adapter. On the independent five-question order probe, correct research calls after an advice request rose from 0/5 to 4/5. Both adapters passed 3/5 native evidence interpretations. The public course adapter remains the desktop comparison checkpoint.
 
 ## 1. Purpose and Course Requirement
 
@@ -303,7 +328,9 @@ structured-output quality, training feasibility and inference requirements.
 | [`ituperceptron/turkish-financial-sentiment-256k`](https://huggingface.co/datasets/ituperceptron/turkish-financial-sentiment-256k) | About 256k Turkish financial-text examples | Optional later investigation | Includes third-party news text/links; audit source rights and annotation quality before any use |
 | HARNS-authored, reviewed examples | Explicitly constructed cases using permitted source excerpts or synthetic **clearly labeled** evidence | **Primary domain-specific behavior:** citation discipline, contradictions, missing-data handling, structured reports | Keep source/annotation records; do not pretend invented synthetic figures are historical observations |
 
-These counts describe public dataset listings checked in **November 2026**; they are **not** counts HARNS has downloaded, accepted or trained on. Do not commit to an arbitrary mixture such as a fixed 1,800-example run before auditing task relevance, duplicate groups and training feasibility. A **small, high-quality, reviewed pilot** is preferable to a large unverified corpus.
+The counts are public listing sizes (November 2026). HARNS training counts come
+from the accepted split manifests. Audit task relevance, duplicate groups and
+training feasibility before selecting a mixture.
 
 ### Dataset acceptance checks
 
@@ -371,7 +398,9 @@ The assessment is an **illustrative synthetic label**, not a financial fact, sta
 5. For historical questions, expose only the information with `known_at <= as_of` under the relevant [visibility policy](../market-data/provenance.md#15-time-semantics). Later outcome labels cannot become inputs to historical reasoning.
 6. Publish a manifest containing example IDs/group IDs, split assignment, dataset revisions, exclusion reasons, split code/version and seed. The split is immutable for a comparison run.
 
-A general pretrained model may already have encountered publicly available material; **we cannot prove pretraining-level independence** from a test corpus. We can still prove **no additional leakage from our own fine-tuning**, use novel HARNS-authored held-out cases and disclose the limitation.
+A pretrained model may have encountered public test material. For HARNS fine-tuning,
+record overlap in questions, instruments and source documents so readers can tell
+which parts of a held-out case are fresh.
 
 Do not use random row-level splitting as the only safeguard for repeated KAP disclosures or related financial news.
 

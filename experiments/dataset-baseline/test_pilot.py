@@ -1,15 +1,18 @@
 """Regression checks for split isolation, retained bytes and model scoring."""
 
 import json
+import sys
 import unittest
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
-from audit import check_splits
-from corpus import cases, freeze
-from evaluate import parsed, trial
-from supervision import examples
+with patch.object(sys, "path", [str(Path(__file__).parent), *sys.path]):
+    from audit import check_splits
+    from corpus import cases, freeze
+    from evaluate import parsed, trial
+    from supervision import examples
 
 
 class PilotTest(unittest.TestCase):
