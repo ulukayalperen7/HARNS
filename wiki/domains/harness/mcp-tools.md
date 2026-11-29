@@ -39,6 +39,14 @@ evaluation and risk review. An event study cannot satisfy a request for an execu
 strategy backtest. Use the dedicated strategy scope below for an enrolled backtest
 with its own preview, ledger, drawdown and human-review requirements.
 
+Later routing turns retain the discovered tool contracts and indexed examples for
+unused grants. A completed grant appears as a compact result with its run ID,
+instruments, executed window, assessment, eligibility and committed-evidence digest.
+Full measurements and caveats remain in the retained evidence and are independently
+checked in each interpretation turn. The 16 KiB routing request cap still applies.
+An oversized request is withheld. The controller still requires every operator-bound
+required grant and rejects repeats and unauthorized grants before dispatch.
+
 | Instructor category | Evidence this route can produce | Remaining acceptance gap |
 | --- | --- | --- |
 | Sector catch-up | Relative ranking and 5/10/20-session gap-closure outcomes for enrolled peers | Cross-source fundamental and macro adjudication, candidate state and executable backtest |

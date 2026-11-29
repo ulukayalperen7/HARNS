@@ -136,6 +136,36 @@ class StudyOperations:
             },
         )
 
+    def verify_execution_binding(
+        self,
+        submission_id: UUID,
+        kind: str,
+        request: object,
+        operation_id: UUID,
+        run_id: UUID,
+        creation_attempt: UUID,
+    ) -> None:
+        """Bind a durable MCP response to the registered submission and dispatched run."""
+        operation = self.operations.find_submission(submission_id)
+        if (
+            operation is None
+            or operation.binding != (submission_id, kind, canonical_request(kind, request), None)
+            or operation.operation_id != operation_id
+            or operation.attempt_id != creation_attempt
+        ):
+            raise ValueError("operation execution binding mismatch")
+        receipt = self.operations.get(operation_id)
+        run = self.lifecycle.find_creation(creation_attempt)
+        if (
+            receipt.operation != operation
+            or receipt.signal is None
+            or receipt.signal.action != "dispatch"
+            or run is None
+            or run.run_id != run_id
+            or run.creation_attempt != creation_attempt
+        ):
+            raise ValueError("operation execution binding mismatch")
+
     def _verify_followup(self, kind: str, request_json: str, origin_json: str | None) -> None:
         origin = None if origin_json is None else read_json(origin_json.encode())
         if not isinstance(origin, dict) or "follow_up" not in origin:

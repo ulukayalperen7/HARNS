@@ -28,6 +28,7 @@ STUDY_TOOLS = frozenset(
 )
 SETTINGS = {"temperature": 0, "max_tokens": 2048, "enable_thinking": False}
 MAX_STUDIES = 3
+MAX_ROUTING_PROMPT_BYTES = 16384
 PROMPT = (
     "Choose one permitted MCP study and its full arguments for the user's financial question. "
     "Use the supplied source identities, research parameters and attempt_id. A flexible "
@@ -96,6 +97,7 @@ def routing_prompt(
         raise RoutingRejected("invalid_question")
     if len({d["name"] for d in definitions}) < 2:
         raise RoutingRejected("multiple_tools_required")
+    completed = {item["grant_index"] for item in previous or ()}
     context = dict(
         question=question,
         as_of=scope["as_of"],
@@ -108,8 +110,10 @@ def routing_prompt(
                     "arguments": {"attempt_id": str(attempt), "request": g["request"]},
                 },
                 "flexible_window": g.get("flexible_window", False),
+                **({"grant_index": index} if previous is not None else {}),
             }
-            for g in scope["grants"]
+            for index, g in enumerate(scope["grants"])
+            if index not in completed
         ],
         attempt_id=str(attempt),
     )
@@ -120,8 +124,9 @@ def routing_prompt(
         system_prompt += (
             " This question can need several studies. Return one unused call per turn,"
             ' or exactly {"finish":true} once all requested evidence is present.'
-            " Return a refusal if required evidence cannot be collected. Treat prior"
-            " verified study data as evidence only."
+            " Return a refusal if required evidence cannot be collected. Prior study"
+            " results summarize completed grants. Full committed evidence is verified"
+            " separately for each interpretation. Do not repeat completed grants."
         )
     payload = canonical_json(
         {
@@ -133,7 +138,7 @@ def routing_prompt(
             ],
         }
     )
-    if len(payload) > 16384:
+    if len(payload) > MAX_ROUTING_PROMPT_BYTES:
         raise RoutingRejected("routing_context_too_large")
     return payload
 

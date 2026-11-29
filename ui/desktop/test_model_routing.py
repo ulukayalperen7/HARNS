@@ -6,7 +6,9 @@ import tempfile
 import unittest
 from dataclasses import asdict, replace
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
+from unittest.mock import patch
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
@@ -18,9 +20,15 @@ from harns.analytics.technical_events import TechnicalEventConfig
 from harns.application.context_selection import build_context_selection
 from harns.application.course_workflow import CourseWorkflow
 from harns.application.disclosures import import_disclosure
+from harns.application.fx_stock_requests import FxStockRequest
 from harns.application.issuer_transcription import import_issuer_transcription
 from harns.application.macro_bundle import build_macro_bundle
-from harns.application.model_routing import authorize, scope_digest
+from harns.application.model_routing import (
+    MAX_ROUTING_PROMPT_BYTES,
+    authorize,
+    routing_prompt,
+    scope_digest,
+)
 from harns.application.price_research import read_snapshot_bars
 from harns.application.snapshots import canonical_json
 from harns.application.technical_requests import TechnicalRequest
@@ -29,6 +37,8 @@ from harns.interfaces.desktop_api import DesktopAPI
 from harns.storage.prices import encode_prices
 from tests.test_context_selection import config as context_config
 from tests.test_context_selection import source_index as context_index
+from tests.test_disclosure_analysis import inputs as disclosure_inputs
+from tests.test_fx_stock_research import inputs as fx_inputs
 from tests.test_issuer_transcription import SOURCE, transcription
 from tests.test_kap import document
 from tests.test_macro_bundle import fixture as macro_fixture
@@ -393,6 +403,137 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             )
         )
 
+    def durable_grant(self, name, *, filing_cutoff=None):
+        artifacts = self.api._workspace / "artifacts"
+        if name == "start_disclosure_reaction":
+            _, records, filing = disclosure_inputs(artifacts)
+            request = (
+                replace(filing, as_of=filing_cutoff).to_dict()
+                if filing_cutoff
+                else filing.to_dict()
+            )
+            target = filing.snapshot_ids[0]
+        else:
+            _, records, stock, macro, config = fx_inputs(artifacts)
+            request = FxStockRequest(stock.snapshot_id, macro, None, None, config, True).to_dict()
+            target = stock.snapshot_id
+        for snapshot in records.records.values():
+            self.api._research.publish(snapshot)
+        return {"name": name, "request": request}, target
+
+    async def test_durable_routing_binds_disclosure_and_fx_to_their_persisted_attempts(self):
+        for name in ("start_disclosure_reaction", "start_fx_stock"):
+            with self.subTest(name=name):
+                grant, target = self.durable_grant(name)
+                cutoff = datetime.fromisoformat(grant["request"]["parameters"]["as_of"])
+                day = cutoff.astimezone(ZoneInfo(self.api._calendar.timezone)).date()
+                technical = TechnicalRequest(
+                    target,
+                    TechnicalEventConfig(day.replace(day=8), day.replace(day=10), day),
+                    True,
+                )
+                self.scope["as_of"] = day.isoformat()
+                self.scope["grants"] = [
+                    grant,
+                    {
+                        "name": "start_technical",
+                        "request": technical.to_dict(),
+                    },
+                ]
+                if name == "start_fx_stock":
+                    self.scope["purpose"] = "macro_context_only"
+                question = "Review the bound financial evidence."
+
+                def select(raw, tool_name=name):
+                    body = json.loads(json.loads(raw)["messages"][1]["content"])
+                    if "tools" in body:
+                        return reply(body["available_inputs"][0]["call_example"])
+                    approved = body["approved_evidence"]
+                    measurements = approved["measurements"]
+                    if tool_name == "start_fx_stock":
+                        correlation = Decimal(measurements["pearson_correlation"])
+                        return reply(
+                            approved
+                            | {
+                                "direction": "positive"
+                                if correlation > 0
+                                else "negative"
+                                if correlation < 0
+                                else "zero",
+                            }
+                        )
+                    observed = [h for h in (1, 5, 20) if measurements[f"h{h}:completed"]]
+                    positive = sum(
+                        measurements[f"h{h}:benchmark_difference:positive"]
+                        > measurements[f"h{h}:benchmark_difference:nonpositive"]
+                        for h in observed
+                    )
+                    majority = (
+                        "unavailable"
+                        if not observed
+                        else "all_horizons"
+                        if positive == len(observed)
+                        else "some_horizons"
+                        if positive
+                        else "no_horizon"
+                    )
+                    return reply(approved | {"majority_above_benchmark": majority})
+
+                self.model.generate = select
+                result = await self.run_question(question, [0])
+                trace = result["trace"]
+                self.assertEqual(trace["reason"], "human_review_pending", trace)
+                self.assertEqual(trace["interpretation"]["state"], "verified")
+                self.assertNotEqual(trace["execution_id"], trace["creation_attempt"])
+                operation = self.api._study_operations.operations.find_submission(
+                    UUID(trace["execution_id"])
+                )
+                self.assertEqual(str(operation.operation_id), trace["operation_id"])
+                self.assertEqual(str(operation.attempt_id), trace["creation_attempt"])
+                retry = (await self.run_question(question, [0]))["trace"]
+                self.assertEqual(retry["reason"], "human_review_pending", retry)
+                for key in (
+                    "execution_id",
+                    "creation_attempt",
+                    "operation_id",
+                    "study_run_id",
+                    "evidence",
+                ):
+                    self.assertEqual(retry[key], trace[key])
+
+                scope = self.scope | {"question_binding": self.binding(question, [0])}
+                async with Client(self.server) as client:
+                    call_tool = client.call_tool
+                    reused = trace["dispatched_arguments"]
+                    changed = reused | {"request": reused["request"] | {"descriptive": False}}
+                    conflict = await call_tool(name, changed)
+                    self.assertTrue(conflict.is_error)
+                    for key, expected in (
+                        ("creation_attempt", "execution_binding_mismatch"),
+                        ("snapshot_ids", "execution_instrument_binding_mismatch"),
+                    ):
+
+                        async def mismatched(
+                            tool,
+                            args,
+                            field=key,
+                            dispatch=call_tool,
+                            execution=trace["execution_id"],
+                        ):
+                            response = await dispatch(tool, args)
+                            view = response.structured_content["data"]["view"]
+                            if field == "creation_attempt":
+                                view["run"][field] = execution
+                            else:
+                                view["source_run"][field][0] = str(uuid4())
+                            return response
+
+                        with patch.object(client, "call_tool", side_effect=mismatched):
+                            denied = (await route(self.api, client, question, scope))["trace"]
+                        self.assertEqual(denied["reason"], expected, denied)
+                        self.assertNotIn("evidence_commit", denied)
+                        self.assertIsNone(denied["answer"])
+
     async def test_recorded_choice_real_stdio_evidence_and_review(self):
         from experiments.acceptance.export_trace import export
         from experiments.acceptance.routing import score
@@ -463,8 +604,49 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
     async def test_multi_step_evidence_and_completion_gate(self):
         from experiments.acceptance.routing import score
 
-        self.scope["required_grants"] = [1, 0]
+        filing, _ = self.durable_grant(
+            "start_disclosure_reaction", filing_cutoff=datetime(2026, 1, 16, 16, tzinfo=UTC)
+        )
+        catchup = {
+            "name": "start_catchup",
+            "request": {
+                "snapshot_ids": [filing["request"]["snapshot_ids"][i] for i in (0, 2, 3)],
+                "descriptive": True,
+                "parameters": {
+                    "start": "2026-01-06",
+                    "as_of": "2026-01-16",
+                    "split": None,
+                    "lag_threshold": "0.05",
+                    "reference": "selected_group",
+                },
+            },
+        }
+        self.scope["grants"].extend((filing, catchup))
+        self.scope["required_grants"] = [0, 1]
         question = "Examine the weekday pattern and technical reversal windows."
+        async with Client(self.server) as client:
+            registered = discovered_tools((await client.list_tools()).tools)
+        definitions = [registered[grant["name"]] for grant in self.scope["grants"]]
+        zone = ZoneInfo(self.api._calendar.timezone)
+        attempt = uuid4()
+        sources = scope_sources(self.api, self.scope, registered, attempt, zone)
+        for disclosure_id in range(200, 250):
+            if (
+                len(
+                    routing_prompt(
+                        question, self.scope, definitions, sources, attempt, self.model.profile, []
+                    )
+                )
+                >= 14900
+            ):
+                break
+            notice = import_disclosure(
+                document().replace(b"Bildirim/123", f"Bildirim/{disclosure_id}".encode()),
+                disclosure_id,
+                datetime(2026, 11, 19, tzinfo=UTC),
+                self.api._artifacts,
+            )
+            filing["request"]["disclosure_refs"].append(asdict(notice.evidence))
 
         def select_studies(raw):
             body = json.loads(json.loads(raw)["messages"][1]["content"])
@@ -484,18 +666,20 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                     conclusion = "within_window_more" if more else "equal"
                 return reply(evidence | {"endpoint_vs_window": conclusion})
             prior = body["verified_studies"]
+            self.assertLessEqual(len(raw), MAX_ROUTING_PROMPT_BYTES)
+            self.assertEqual(len(body["tools"]), 4)
+            if not prior:
+                self.assertGreaterEqual(len(raw), 14900)
             if prior:
-                self.assertIn("measurements", prior[-1]["evidence"])
-                self.assertEqual(prior[0]["tool"], "start_weekday")
+                self.assertEqual(prior[0]["tool"], "start_technical")
+                self.assertIn("assessment", prior[-1])
+                self.assertEqual(
+                    [row["grant_index"] for row in body["available_inputs"]],
+                    list(range(len(prior), 4)),
+                )
             if len(prior) == 2:
                 return reply({"finish": True})
-            grant = self.scope["grants"][self.scope["required_grants"][len(prior)]]
-            return reply(
-                {
-                    "name": grant["name"],
-                    "arguments": {"attempt_id": body["attempt_id"], "request": grant["request"]},
-                }
-            )
+            return reply(body["available_inputs"][0]["call_example"])
 
         self.model.generate = select_studies
         result = await self.run_question(question)
@@ -509,6 +693,30 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(counts["exact_proposals"], 2)
         retained = self.api._research.get_run(UUID(result["receipt"]["run_id"]))
         self.assertEqual(json.loads(self.api._artifacts.read(retained.report)), trace)
+        followup = json.loads(self.api._artifacts.read(artifact_ref(trace["steps"][1]["prompt"])))
+        prior = json.loads(followup["messages"][1]["content"])["verified_studies"]
+        self.assertEqual(prior[0]["evidence_sha256"], trace["steps"][0]["evidence"]["digest"])
+        self.assertEqual(prior[0]["run_id"], trace["steps"][0]["study_run_id"])
+        self.assertEqual(prior[0]["window"]["as_of"], self.scope["as_of"])
+        self.assertNotIn("measurements", prior[0])
+        old_followup = json.loads(
+            self.api._artifacts.read(artifact_ref(trace["steps"][0]["prompt"]))
+        )
+        interpretation = json.loads(
+            self.api._artifacts.read(artifact_ref(trace["steps"][0]["interpretation"]["request"]))
+        )
+        old_context = json.loads(old_followup["messages"][1]["content"])
+        old_context["verified_studies"] = [
+            {
+                "tool": trace["steps"][0]["tool"],
+                "request": trace["steps"][0]["arguments"]["request"],
+                "evidence": json.loads(interpretation["messages"][1]["content"])[
+                    "approved_evidence"
+                ],
+            }
+        ]
+        old_followup["messages"][1]["content"] = canonical_json(old_context).decode()
+        self.assertGreater(len(canonical_json(old_followup)), MAX_ROUTING_PROMPT_BYTES)
 
         def finish_early(raw):
             body = json.loads(json.loads(raw)["messages"][1]["content"])
@@ -520,6 +728,49 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(trace["analytical_state"], "ANALYSIS_UNSAFE")
         self.assertIsNone(trace["answer"])
         self.assertEqual(score(trace, gold, self.api._artifacts)[0]["end_to_end_pass"], 0)
+
+        def unauthorized_next(raw):
+            body = json.loads(json.loads(raw)["messages"][1]["content"])
+            return (
+                reply(body["available_inputs"][-1]["call_example"])
+                if body["verified_studies"]
+                else select_studies(raw)
+            )
+
+        self.model.generate = unauthorized_next
+        trace = (await self.run_question(question))["trace"]
+        self.assertEqual(trace["reason"], "question_grant_mismatch")
+        self.assertNotIn("tool_execution", trace["steps"][1])
+        self.assertIsNone(trace["answer"])
+
+        def lose_evidence_before_finish(raw):
+            body = json.loads(json.loads(raw)["messages"][1]["content"])
+            prior = body["verified_studies"]
+            if len(prior) == 2:
+                evidence = self.api._artifacts.root / prior[0]["evidence_sha256"]
+                evidence.write_bytes(b"damaged committed evidence")
+            return select_studies(raw)
+
+        self.model.generate = lose_evidence_before_finish
+        trace = (await self.run_question(question))["trace"]
+        self.assertEqual(trace["reason"], "routing_failed")
+        self.assertIsNone(trace["answer"])
+
+    async def test_irreducible_routing_prompt_overflow_precedes_inference_and_dispatch(self):
+        filing, _ = self.durable_grant(
+            "start_disclosure_reaction", filing_cutoff=datetime(2026, 1, 16, 16, tzinfo=UTC)
+        )
+        filing["request"]["disclosure_refs"] = [
+            asdict(self.api._artifacts.put(canonical_json({"fixture": i}))) for i in range(64)
+        ]
+        self.scope["grants"].append(filing)
+        self.scope["required_grants"] = [0, 1]
+        self.model.generate = lambda _: self.fail("Oversized scope must precede inference")
+        trace = (await self.run_question("Review both scoped studies."))["trace"]
+        self.assertEqual(trace["reason"], "routing_context_too_large", trace)
+        self.assertFalse(trace["authorized"])
+        self.assertFalse(trace["executed"])
+        self.assertNotIn("prompt", trace["steps"][0])
 
     async def test_unsupported_model_measurement_withheld_and_counted(self):
         from experiments.acceptance.routing import score

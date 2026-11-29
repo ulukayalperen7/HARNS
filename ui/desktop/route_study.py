@@ -40,10 +40,15 @@ from harns.application.model_routing import (
 from harns.application.research import CompletedRun
 from harns.application.snapshots import canonical_json
 from harns.application.strategy_comparison import StrategyComparisonRequest
-from harns.application.study_interpretation import INTERPRETATION_POLICIES
 from harns.application.verification import read_json, require_fields, retain_verified
 from harns.domain.calendar import MarketCalendar
 from harns.interfaces.desktop_api import DesktopAPI
+
+DURABLE_STUDIES = {
+    "start_catchup": "catch-up",
+    "start_disclosure_reaction": "disclosure-reaction",
+    "start_fx_stock": "fx-stock",
+}
 
 
 def discovered_tools(tools: Sequence[Tool]) -> dict[str, dict[str, Any]]:
@@ -308,7 +313,7 @@ async def execute_study(
     trace: dict[str, Any],
     used: set[int] | None,
     permitted: frozenset[int],
-) -> tuple[int, tuple[UUID, ...], dict[str, Any]]:
+) -> tuple[int, tuple[UUID, ...]]:
     store = api._artifacts
     try:
         name, args = authorize(raw, scope, attempt, definitions, market_timezone)
@@ -343,12 +348,32 @@ async def execute_study(
     if response.is_error or not isinstance(result, dict) or result.get("ok") is not True:
         raise RoutingRejected("tool_rejected")
     trace["executed"] = True
-    view = result["data"]["view"]
-    if view["run"]["creation_attempt"] != str(execution_id):
-        raise RoutingRejected("execution_binding_mismatch")
+    data = result["data"]
+    view = data["view"]
+    try:
+        creation_attempt = UUID(view["run"]["creation_attempt"])
+        if name in DURABLE_STUDIES:
+            api._study_operations.verify_execution_binding(
+                execution_id,
+                DURABLE_STUDIES[name],
+                args["request"],
+                UUID(data["operation_id"]),
+                UUID(view["run"]["run_id"]),
+                creation_attempt,
+            )
+            trace["operation_id"] = data["operation_id"]
+        elif view["run"]["creation_attempt"] != str(execution_id):
+            raise ValueError("direct study attempt mismatch")
+    except (KeyError, TypeError, AttributeError, ValueError) as error:
+        raise RoutingRejected("execution_binding_mismatch") from error
+    trace["creation_attempt"] = str(creation_attempt)
     trace["study_run_id"] = view["run"]["run_id"]
-    view = admitted_view(result["data"], args["request"])
+    view = admitted_view(data, args["request"])
     snapshots = tuple(UUID(v) for v in view["source_run"]["snapshot_ids"])
+    request = args["request"]
+    requested = request.get("snapshot_ids") or [request["snapshot_id"]]
+    if tuple(map(str, snapshots)) != tuple(requested):
+        raise RoutingRejected("execution_instrument_binding_mismatch")
     run = {"run_id": view["run"]["run_id"]}
     with timed(trace, "evidence_commit"):
         evidence = api.commit_study_evidence(run)
@@ -358,7 +383,9 @@ async def execute_study(
     if bundle["as_of"] != args["request"]["parameters"]["as_of"]:
         raise RoutingRejected("evidence_cutoff_mismatch")
     trace["evidence"] = evidence["data"]["binding"]["evidence"]
-    return indices[0], snapshots, bundle
+    trace["study_assessment"] = view["run"]["assessment"]
+    trace["point_in_time_eligible"] = view["point_in_time_eligible"]
+    return indices[0], snapshots
 
 
 async def route(
@@ -445,6 +472,7 @@ async def route_event_studies(
     snapshots: tuple[UUID, ...] = ()
     definitions = discovered_tools((await client.list_tools()).tools)
     sources = scope_sources(api, scope, definitions, attempt, market_timezone)
+    symbols = {source["snapshot_id"]: source["symbol"] for source in sources}
     names = sorted({grant["name"] for grant in scope["grants"]})
     steps: list[dict[str, Any]] = []
     previous: list[dict[str, Any]] = []
@@ -477,7 +505,7 @@ async def route_event_studies(
             break
         if len(used) == MAX_STUDIES:
             raise RoutingRejected("study_budget_exhausted")
-        index, selected_snapshots, bundle = await execute_study(
+        index, selected_snapshots = await execute_study(
             api,
             client,
             raw,
@@ -493,12 +521,21 @@ async def route_event_studies(
         target["snapshots"] = list(map(str, selected_snapshots))
         used.add(index)
         if multi:
-            approved = INTERPRETATION_POLICIES[bundle["policy_id"]].approved(bundle)
+            parameters = target["arguments"]["request"]["parameters"]
             previous.append(
                 {
+                    "grant_index": index,
                     "tool": target["tool"],
-                    "request": target["arguments"]["request"],
-                    "evidence": approved,
+                    "run_id": target["study_run_id"],
+                    "instruments": [symbols[str(identity)] for identity in selected_snapshots],
+                    "window": {
+                        key: parameters[key]
+                        for key in ("start", "split", "as_of")
+                        if key in parameters
+                    },
+                    "assessment": target["study_assessment"],
+                    "point_in_time_eligible": target["point_in_time_eligible"],
+                    "evidence_sha256": target["evidence"]["digest"],
                 }
             )
     study_steps = steps[:-1] if multi else [trace]
