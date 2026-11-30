@@ -45,6 +45,27 @@ across its actual examples as its loss denominator.
 
 ### Record and validate a reviewed plan
 
+To regenerate `production-contract-examples.json` on another machine, run
+the repository's scripted MCP fixture before working with private evidence.
+Use the desktop Python environment with its MCP requirements, pytest, and
+the pinned tokenizer dependencies described below. Set `HARNS_CONTRACT_TOKENIZER`
+to the local pinned upstream tokenizer directory containing `config.json`,
+`chat_template.jinja`, `tokenizer.json` and `tokenizer_config.json`. Set
+`HARNS_CONTRACT_EXAMPLES` to a destination outside the Git checkout.
+
+```sh
+export PYTHONPATH="$PWD/src"
+export HARNS_CONTRACT_TOKENIZER="$PINNED_QWEN_TOKENIZER_DIR"
+export HARNS_CONTRACT_EXAMPLES="$HANDOFF_DIR/production-contract-examples.json"
+python -m unittest discover -s ui/desktop -p test_training_contract.py
+```
+
+On PowerShell use `$env:NAME = "value"` for the same variables. The fixture
+creates its own synthetic market workspace and exercises real MCP stdio with
+scripted assistant turns. The export includes the prompts, assistant targets,
+tool responses, evidence and tokenizer results. No private source files,
+checkpoints or GPU execution are required for this export.
+
 Use separate writable copies of the restored workspaces. The default recorder
 uses the previous fixed-cohort request templates. For a broader corpus pass a
 private UTF-8 JSONL plan, with one object per reviewed question and these fields.
