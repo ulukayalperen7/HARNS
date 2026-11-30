@@ -29,7 +29,3 @@ require the registered evidence policy and exact source references.
 · [study operations](../../../src/harns/application/study_operations.py)
 · [local chat](../../../src/harns/application/local_chat.py)
 · [MCP server](../../../ui/desktop/mcp_server.py)
-
-## Last updated
-
-2026-11-29

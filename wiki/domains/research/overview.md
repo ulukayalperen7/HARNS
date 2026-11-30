@@ -28,7 +28,3 @@ from forward outcomes and leave missing observations visible. Validate against
 
 [Analytics](../../../src/harns/analytics/) · [application](../../../src/harns/application/)
 · [test suite](../../../tests/)
-
-## Last updated
-
-2026-11-29

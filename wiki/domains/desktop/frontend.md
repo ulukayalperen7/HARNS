@@ -27,7 +27,3 @@ local-model flows. Use the same revision of the frontend and Python core.
 
 [React entry](../../../ui/src/App.tsx) · [typed bridge](../../../ui/src/lib/desktop.ts)
 · [frontend tests](../../../ui/tests/) · [design system](../../cross-cutting/ui/design-system.md)
-
-## Last updated
-
-2026-11-30
