@@ -14,7 +14,9 @@ from tempfile import TemporaryDirectory
 from threading import Event, Lock, Thread
 
 from harns.application.local_model_install import (
+    BASE_URL,
     MODEL_BYTES,
+    MODEL_DIRECTORY_NAME,
     MODEL_ID,
     MODEL_REVISION,
     PROFILE,
@@ -110,11 +112,11 @@ def _installed(root: Path) -> InstalledModel:
             raise LocalModelError("The local model runtime is not installed.")
         if manifest.is_symlink() or manifest.stat().st_size > 16384:
             raise LocalModelError("The local model runtime configuration is invalid.")
-        model = root / "models" / f"Qwen3.5-4B-4bit-{MODEL_REVISION}"
+        model = root / "models" / MODEL_DIRECTORY_NAME
         settings = json.loads(manifest.read_text())
         if (
             not isinstance(settings, dict)
-            or settings.get("base_url") != "http://127.0.0.1:18080/v1"
+            or settings.get("base_url") != BASE_URL
             or settings.get("model_id") != MODEL_ID
             or settings.get("revision") != MODEL_REVISION
         ):

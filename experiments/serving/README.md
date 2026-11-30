@@ -1,0 +1,47 @@
+# Serve the HARNS study adapter on CUDA
+
+Use a Linux CUDA host with native bf16 support (NVIDIA Ampere or newer) and a
+driver compatible with the [vLLM wheel](https://docs.vllm.ai/en/v0.31.0/getting_started/installation/gpu/).
+Start with one 24 GB GPU such as an L4 or A10. The pinned checkpoint download is
+about 9.3 GB, including the vision weights. GPU memory also covers the attention
+cache, recurrent state, LoRA and execution buffers. The recipe runs text-only,
+one sequence at a time, with a 24,576-token context and eager execution. 24 GB is
+a provisioning estimate. Confirm startup and representative prompt latency on the
+chosen GPU. A T4 lacks native bf16 support.
+
+In an isolated Python environment on the GPU host, from the checkout root:
+
+```sh
+python -m pip install 'vllm==0.31.0' 'transformers==5.17.0'
+export HARNS_MODEL_NAME=harns-course-pilot
+export HARNS_MODEL_ADAPTER_SHA256='<sha256 of adapter_model.safetensors>'
+export HARNS_MODEL_ADAPTER_CONFIG_SHA256='<sha256 of adapter_config.json>'
+export HARNS_ADAPTER_REVISION='<40-character Hugging Face adapter commit SHA>'
+# Inject VLLM_API_KEY via the host's secret store. Inject HF_TOKEN if the repo requires it.
+python experiments/serving/serve.py --adapter-revision "$HARNS_ADAPTER_REVISION"
+```
+
+Obtain the revision and both SHA-256 values from the approved PEFT checkpoint
+release. The launcher downloads only the two adapter files from
+`efekurucay/HARNS-Qwen3.5-4B-LoRA` at the supplied commit, checks the staged copies,
+and derives the smallest supported vLLM rank capacity from the PEFT config.
+It serves the adapter as `HARNS_MODEL_NAME` on
+`Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` in bf16, including
+the tokenizer and chat template from that revision. Runtime adapter loading and
+request logging are disabled. Select the adapter alias in chat completions.
+
+The pinned vLLM release lists Qwen3.5 text LoRA support and implements the hybrid
+Gated DeltaNet and full-attention layers. Its dependency range includes
+Transformers 5.17.0, which implements the same Qwen3.5 architecture.
+[vLLM model support](https://docs.vllm.ai/en/v0.31.0/models/supported_models/) ·
+[vLLM dependencies](https://github.com/vllm-project/vllm/blob/v0.31.0/requirements/common.txt) ·
+[Transformers model source](https://github.com/huggingface/transformers/blob/v5.17.0/src/transformers/models/qwen3_5/modeling_qwen3_5.py)
+
+The default listener is `127.0.0.1:8000`. In a notebook use the same shell
+command with a TLS tunnel to the listener. On a container host, use
+`--host 0.0.0.0` if its private ingress requires it, and publish the API through
+authenticated TLS ingress. Keep the backend port private. The HARNS client uses
+the same token as `VLLM_API_KEY`. Check that a chat completion served with the
+adapter alias reports that alias in its response before running the course cases.
+
+[HARNS client configuration and trace contract](../../wiki/domains/harness/runtime.md#study-model-selection)

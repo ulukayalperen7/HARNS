@@ -1,6 +1,6 @@
 # Harness runtime
 
-The desktop, local model router and external MCP clients submit bounded requests to
+The desktop, model router and external MCP clients submit bounded requests to
 HARNS application services. Python checks source eligibility and calculates financial
 results. The caller can select an advertised operation within its scope. HARNS
 validates the arguments and retains the resulting evidence and operation identity.
@@ -12,6 +12,41 @@ validates the arguments and retains the resulting evidence and operation identit
 | Desktop chat | An explicitly configured action binds the request to the user's selected inputs. The model's conversational response is separate from the operation receipt. [Local chat](local-chat.md) |
 | Model-directed studies | Match the model's chosen tool and arguments to the discovered schema and the operator's scope. Check the returned study identities before admitting evidence. [Routing contract](mcp-tools.md#local-model-directed-event-studies) |
 | External clients | The stdio server exposes the same approved application operations. After a lost acknowledgement, retry the same request with its original attempt ID. [Client validation](mcp-client-validation.md) |
+
+## Study model selection
+
+Routing proposals and study interpretations share one configured model per HARNS
+process. The default on supported Apple Silicon systems is the isolated MLX worker.
+Windows x64 uses its pinned local CPU worker. A course operator can instead configure
+the pinned PEFT adapter on a bf16 Qwen3.5-4B GPU endpoint.
+[Serving recipe](../../../experiments/serving/README.md)
+
+| Environment variable | Value |
+| --- | --- |
+| `HARNS_MODEL_BASE_URL` | OpenAI API root ending in `/v1`. Use HTTPS for remote hosts. HTTP is supported on loopback for tunnels or local tests. |
+| `HARNS_MODEL_API_KEY` | Bearer token from a secret store |
+| `HARNS_MODEL_NAME` | Served LoRA alias, for example `harns-course-pilot` |
+| `HARNS_MODEL_ADAPTER_SHA256` | Lowercase SHA-256 of `adapter_model.safetensors` |
+| `HARNS_MODEL_ADAPTER_CONFIG_SHA256` | Lowercase SHA-256 of `adapter_config.json` |
+
+Set all five values in the process that runs the desktop, evidence CLI or router,
+and omit local study runtime and adapter path arguments. Unset the URL, token and
+alias to select the local worker. Invalid configuration stops startup. Remote
+requests use the same messages, per-turn token budget and 32 KiB worker response
+cap as the local worker. The client sends temperature zero and
+`chat_template_kwargs.enable_thinking=false`. It uses 10-second connect and
+120-second socket I/O timeouts. Requests go directly to the configured endpoint
+without redirects or failover. Endpoint failures withhold the result.
+
+The endpoint receives the question, bounded routing context and approved evidence
+projection for its respective turns. Tool execution, evidence admission and claim
+verification stay in HARNS. Remote receipts record `remote_openai_vllm_bf16`, the
+pinned base revision, the adapter repository and both PEFT hashes. The
+`server_model` field holds the alias expected from the endpoint and checked on
+every completion. The alias cannot establish which weights the endpoint loaded.
+Use an endpoint operated by a trusted party. Credentials are transport headers and
+stay out of retained model artifacts. Replay of a retained remote interpretation
+requires the same configured profile and makes no inference request.
 
 ## Lifecycle and replay
 

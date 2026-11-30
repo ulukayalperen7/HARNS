@@ -25,8 +25,9 @@ coding-agent client has been exercised.
 
 ## Local model-directed event studies
 
-The [routing entry point](../../../ui/desktop/route_study.py) uses the pinned
-study worker for tool selection and interpretation. A routing turn receives the question, cutoff, snapshot aliases,
+The [routing entry point](../../../ui/desktop/route_study.py) uses the configured
+[study model](runtime.md#study-model-selection) for tool selection and interpretation.
+A routing turn receives the question, cutoff, snapshot aliases,
 permitted input configurations and a tool menu derived from the schemas discovered over
 local MCP stdio. The compact menu lists each purpose and required envelope/request fields
 once. Tool order rotates deterministically per attempt and examples are interleaved by
@@ -128,9 +129,9 @@ snapshots generally block strict results. A retrospective demonstration requires
 descriptive consent. Purpose `macro_context_only` permits the historical FX study and
 withholds advice and targets; `refusal_only` and `strategy` deny event-study dispatch.
 These are operator permissions. Neither purpose nor gold labels are shown to the model.
-No route grants capture, network access, file selection, order execution or approval.
+No route grants data capture, network tools, file selection, order execution or approval.
 
-Using the checkout's desktop MCP environment and pre-provisioned weights:
+Using the checkout's desktop MCP environment and the selected study runtime:
 
 ```shell
 python ui/desktop/route_study.py --workspace PRIVATE_RESTORE --scope PRIVATE_SCOPE.json --study-adapter PINNED_LOCAL_ADAPTER --question "Compare weekday outcomes across the two periods for the selected issuer."
@@ -138,9 +139,10 @@ python ui/desktop/route_study.py --workspace PRIVATE_RESTORE --scope PRIVATE_SCO
 
 On Windows supply `--study-runtime LOCAL_CPU_RUNTIME` for the pinned CPU installation.
 On Apple Silicon use the converted course adapter with the pinned MLX installation.
-Independent Windows and macOS worker checks apply to the chosen platform.
-Disconnect external networking before the live run. Use only financial questions and
-permitted inputs: the local workspace retains the question, model input and raw response.
+For remote routing, set the [model environment](runtime.md#study-model-selection)
+and omit `--study-adapter` and `--study-runtime`. Disconnect external networking
+for a local-only rehearsal. Use only financial questions and permitted inputs.
+The workspace retains the question, model input and raw model output.
 
 **Replay and authority.** Each completed routing attempt returns a SQLite research receipt.
 Use `SQLiteResearchStore.get_run(UUID(receipt["run_id"]))` and

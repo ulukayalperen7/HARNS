@@ -133,7 +133,7 @@ export function LocalModelSettingsPanel() {
       </div>}
       {settings.readiness_error && !settings.phase && (!settings.can_install || settings.repair_available) && <p>{settings.readiness_error}</p>}
       {settings.can_install && !settings.phase && <div>
-        <p>Install this managed model on Apple Silicon. Setup downloads {formatBytes(settings.download_bytes)} over the internet.</p>
+        <p>Install this managed model on Apple Silicon. Setup can download up to {formatBytes(settings.download_bytes)} over the internet.</p>
         <label className="check"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} /> Allow HARNS to download the pinned runtime and model files.</label>
         <div className="form-actions">
           <button className="secondary-button" disabled={!consent || busy !== null} onClick={() => void install()}>

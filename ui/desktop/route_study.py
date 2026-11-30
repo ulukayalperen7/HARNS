@@ -1,4 +1,4 @@
-"""Run a bounded local-model routing session against the HARNS stdio server."""
+"""Run a bounded model routing session against the HARNS stdio server."""
 
 from __future__ import annotations
 
@@ -36,6 +36,11 @@ from harns.application.model_routing import (
     proposal_json,
     question_grants,
     routing_prompt,
+)
+from harns.application.remote_model_runtime import (
+    FAILURE_REASON,
+    RemoteModelError,
+    remote_model_enabled,
 )
 from harns.application.research import CompletedRun
 from harns.application.snapshots import canonical_json
@@ -413,7 +418,7 @@ async def route(
     started = monotonic()
     model = api._study_interpretation
     if not model.profile.get("adapter_sha256"):
-        raise ValueError("A pinned local study adapter is required")
+        raise ValueError("A pinned study adapter is required")
     store = api._artifacts
     market_timezone = ZoneInfo(api._calendar.timezone)
     trace: dict[str, Any] = dict(
@@ -444,6 +449,8 @@ async def route(
             )
     except TimeoutError:
         trace["reason"] = "mcp_timeout"
+    except RemoteModelError as error:
+        trace.update(reason=FAILURE_REASON, model_error=str(error))
     except LocalModelError:
         trace["reason"] = "model_unavailable"
     except MCPError:
@@ -566,6 +573,8 @@ async def route_event_studies(
         with timed(step, "interpretation_execution"):
             record = model.start(UUID(step["study_run_id"]), uuid4(), question=question)
         step["interpretation"] = record
+        if record["state"] == "runtime_failed" and record["reason"] == FAILURE_REASON:
+            raise RoutingRejected(FAILURE_REASON)
         if record["model"] != model.profile or record["state"] != "verified":
             raise RoutingRejected("unverified_interpretation")
         answers.append(
@@ -664,7 +673,7 @@ if __name__ == "__main__":
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--scope", type=Path, required=True)
     parser.add_argument("--question", required=True)
-    parser.add_argument("--study-adapter", type=Path, required=True)
+    parser.add_argument("--study-adapter", type=Path, required=not remote_model_enabled())
     parser.add_argument("--study-runtime", type=Path)
     parser.add_argument("--language", choices=("en", "tr"), default="en")
     args = parser.parse_args()
@@ -681,6 +690,8 @@ if __name__ == "__main__":
         ),
         "evidence": trace.get("evidence"),
     }
+    if "model_error" in trace:
+        output["model_error"] = trace["model_error"]
     if args.language == "tr":
         output["answer"] = turkish_answer(output["answer"])
         if output["refusal"]:

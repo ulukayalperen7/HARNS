@@ -90,7 +90,7 @@ for an explanation. [Evidence policy](../domains/harness/ai-policy.md#12-evidenc
 An interpretation attempt binds its input evidence, prompt, model profile and
 settings to a retained response and verification outcome. Replaying the saved
 response requires its original provenance. New inference produces a separate
-attempt. [Verification and replay](../domains/harness/ai-policy.md#local-interpretation-and-replay)
+attempt. [Verification and replay](../domains/harness/ai-policy.md#study-interpretation-and-replay)
 
 ## 36. Human Review
 

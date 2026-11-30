@@ -2,12 +2,19 @@
 
 import copy
 import json
+import os
+import socket
+import sys
 import tempfile
 import unittest
+from contextlib import ExitStack
 from dataclasses import asdict, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from http.client import HTTPConnection
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 from unittest.mock import patch
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -23,6 +30,8 @@ from harns.application.course_workflow import CourseWorkflow
 from harns.application.disclosures import import_disclosure
 from harns.application.fx_stock_requests import FxStockRequest
 from harns.application.issuer_transcription import import_issuer_transcription
+from harns.application.local_model_install import LocalModelError
+from harns.application.local_runtime import interpretation_model_profile
 from harns.application.macro_bundle import build_macro_bundle
 from harns.application.model_routing import (
     MAX_ROUTING_PROMPT_BYTES,
@@ -31,6 +40,14 @@ from harns.application.model_routing import (
     scope_digest,
 )
 from harns.application.price_research import read_snapshot_bars
+from harns.application.remote_model_runtime import (
+    FAILURE_REASON,
+    MODEL_ID,
+    MODEL_REVISION,
+    RUNTIME,
+    RemoteModelError,
+    configured_remote_profile,
+)
 from harns.application.snapshots import canonical_json
 from harns.application.technical_requests import TechnicalRequest
 from harns.application.verification import artifact_ref
@@ -84,8 +101,6 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                 dict(name="start_weekday", request=weekday.to_dict()),
             ],
         )
-        import sys
-
         server = StdioServerParameters(
             command=sys.executable,
             args=[
@@ -408,6 +423,169 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         name = "start_weekday" if "weekday" in body["question"] else "start_technical"
         self.assertNotIn("purpose", body)
         return reply(next(call for call in body["available_inputs"] if call["name"] == name))
+
+    def test_study_model_defaults_to_local(self):
+        with patch.dict(os.environ, clear=True), patch("sys.platform", "darwin"):
+            self.assertEqual(
+                DesktopAPI(self.api._workspace)._study_interpretation.profile,
+                interpretation_model_profile(),
+            )
+
+    async def test_remote_model_round_trip_and_retained_profile(self):
+        from experiments.acceptance.export_trace import export
+
+        test = self
+        key = "fixture-secret-314159"
+        name = "harns-course-pilot"
+        calls = []
+        overrides = {}
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                pass
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                calls.append((self.path, self.headers.get("Authorization"), body))
+                generated = json.loads(test.model_reply(canonical_json(body)))
+                response = canonical_json(
+                    {
+                        "model": name,
+                        "choices": [
+                            {
+                                "message": {"content": generated["text"]},
+                                "finish_reason": generated["finish_reason"],
+                            }
+                        ],
+                    }
+                    | overrides
+                )
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(response)))
+                self.end_headers()
+                self.wfile.write(response)
+
+        workspace = self.api._workspace
+        with ExitStack() as stack:
+            try:
+                server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            except PermissionError:
+                # Sandboxes can deny TCP bind while allowing real HTTP over a socket pair.
+                port = 8000
+
+                def connect(connection):
+                    connection.sock, peer = socket.socketpair()
+
+                    def serve():
+                        with peer:
+                            Handler(peer, ("127.0.0.1", port), None)
+
+                    thread = Thread(target=serve, daemon=True)
+                    thread.start()
+                    stack.callback(thread.join, 5)
+
+                stack.enter_context(patch.object(HTTPConnection, "connect", connect))
+            else:
+                stack.enter_context(server)
+                port = server.server_port
+                thread = Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                stack.callback(thread.join, 5)
+                stack.callback(server.shutdown)
+            stack.enter_context(
+                patch.dict(
+                    os.environ,
+                    {
+                        "HARNS_MODEL_BASE_URL": f"http://127.0.0.1:{port}/v1",
+                        "HARNS_MODEL_API_KEY": key,
+                        "HARNS_MODEL_NAME": name,
+                        "HARNS_MODEL_ADAPTER_SHA256": "a" * 64,
+                        "HARNS_MODEL_ADAPTER_CONFIG_SHA256": "b" * 64,
+                    },
+                )
+            )
+            self.api = DesktopAPI(workspace)
+            result = await self.run_question("Examine the weekday pattern.")
+            trace = result["trace"]
+            self.assertEqual(trace["reason"], "human_review_pending", trace)
+            self.assertEqual(trace["interpretation"]["state"], "verified")
+            self.assertEqual(
+                trace["model"],
+                {
+                    "runtime": RUNTIME,
+                    "model_id": MODEL_ID,
+                    "revision": MODEL_REVISION,
+                    "adapter_repo": "efekurucay/HARNS-Qwen3.5-4B-LoRA",
+                    "adapter_sha256": "a" * 64,
+                    "adapter_config_sha256": "b" * 64,
+                    "server_model": name,
+                },
+            )
+            self.assertEqual(trace["interpretation"]["model"], trace["model"])
+            replayed = DesktopAPI(workspace).get_study_interpretation(
+                {"run_id": trace["study_run_id"]}
+            )
+            self.assertEqual(replayed, {"ok": True, "data": trace["interpretation"]})
+            exported = export(workspace, UUID(result["receipt"]["run_id"]))
+            self.assertTrue(exported["complete"])
+            self.assertNotIn(key, json.dumps(exported))
+            self.assertEqual(len(calls), 2)
+            for (path, authorization, body), turn in zip(
+                calls, exported["generations"], strict=True
+            ):
+                prompt = json.loads(self.api._artifacts.read(artifact_ref(turn["prompt"])))
+                self.assertEqual(path, "/v1/chat/completions")
+                self.assertEqual(authorization, f"Bearer {key}")
+                self.assertEqual(
+                    body,
+                    {
+                        "model": name,
+                        "messages": prompt["messages"],
+                        "temperature": 0,
+                        "max_tokens": prompt["settings"]["max_tokens"],
+                        "chat_template_kwargs": {"enable_thinking": False},
+                        "stream": False,
+                    },
+                )
+
+            generate = self.api._study_interpretation.generate
+            prompt = self.api._artifacts.read(artifact_ref(trace["prompt"]))
+            for bad_response, error in (
+                ({"model": MODEL_ID}, "different LoRA alias"),
+                (
+                    {"choices": [{"message": {"content": key}, "finish_reason": "stop"}]},
+                    "contained a credential",
+                ),
+                (
+                    {"choices": [{"message": {"content": "x" * 32769}, "finish_reason": "stop"}]},
+                    "exceeds the size limit",
+                ),
+            ):
+                overrides.update(bad_response)
+                with self.assertRaisesRegex(RemoteModelError, error) as raised:
+                    generate(prompt)
+                self.assertNotIn(key, str(raised.exception))
+                overrides.clear()
+
+            with patch.object(HTTPConnection, "connect", side_effect=TimeoutError(key)):
+                failed = (await self.run_question("Examine the weekday pattern."))["trace"]
+                self.assertEqual(failed["reason"], FAILURE_REASON)
+                self.assertIn("timed out", failed["model_error"])
+                self.assertFalse(failed["executed"])
+                self.assertNotIn(key, json.dumps(failed))
+                failure = self.api._study_interpretation.start(UUID(trace["study_run_id"]), uuid4())
+                self.assertEqual(
+                    (failure["state"], failure["reason"]), ("runtime_failed", FAILURE_REASON)
+                )
+
+        with (
+            patch.object(HTTPConnection, "connect", side_effect=ConnectionRefusedError(key)),
+            self.assertNoLogs(level="DEBUG"),
+            self.assertRaisesRegex(RemoteModelError, "Could not reach") as raised,
+        ):
+            generate(prompt)
+        self.assertNotIn(key, str(raised.exception))
 
     def durable_grant(self, name, *, filing_cutoff=None):
         artifacts = self.api._workspace / "artifacts"
@@ -1083,3 +1261,23 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         narrowed["parameters"]["start"] = "2025-12-01"
         with self.assertRaisesRegex(ValueError, "outside_approved_scope"):
             authorize(proposal(narrowed), self.scope, attempt, {name: object()}, zone)
+
+
+class RemoteRuntimeLabelTest(unittest.TestCase):
+    def test_serving_numerics_are_part_of_the_profile(self):
+        public = {
+            "HARNS_MODEL_NAME": "v3a",
+            "HARNS_MODEL_ADAPTER_SHA256": "a" * 64,
+            "HARNS_MODEL_ADAPTER_CONFIG_SHA256": "b" * 64,
+        }
+        with patch.dict(
+            os.environ, public | {"HARNS_MODEL_RUNTIME": "remote_openai_transformers_nf4"}
+        ):
+            self.assertEqual(
+                configured_remote_profile()["runtime"], "remote_openai_transformers_nf4"
+            )
+        with (
+            patch.dict(os.environ, public | {"HARNS_MODEL_RUNTIME": "mlx_4bit"}),
+            self.assertRaises(LocalModelError),
+        ):
+            configured_remote_profile()

@@ -1,6 +1,7 @@
 """Validate the private manifest builder without course archives or model weights."""
 
 import json
+import os
 import tempfile
 import unittest
 from hashlib import sha256
@@ -11,16 +12,29 @@ from zipfile import ZipFile
 
 from experiments.acceptance import submission_manifest as manifest
 from experiments.acceptance.export_trace import write_new
+from harns.application.remote_model_runtime import (
+    MODEL_ID,
+    MODEL_REVISION,
+    configured_remote_profile,
+)
 
 
 class SubmissionManifestTests(unittest.TestCase):
     def test_manifest_requires_real_files_and_receipt_matching(self):
+        with patch.dict(os.environ, clear=True):
+            self.check_manifest(remote=False)
+
+    def test_remote_manifest_binds_both_staged_peft_files_and_all_traces(self):
+        with patch.dict(os.environ, clear=True):
+            self.check_manifest(remote=True)
+
+    def check_manifest(self, *, remote):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             base = {
-                "model_id": "example/model",
-                "revision": "fixture",
-                "source_url": "https://huggingface.co/example/model/tree/fixture",
+                "model_id": MODEL_ID,
+                "revision": MODEL_REVISION,
+                "source_url": f"https://huggingface.co/{MODEL_ID}/tree/{MODEL_REVISION}",
             }
             with ZipFile(root / "source.zip", "w") as source:
                 for name in (
@@ -40,6 +54,18 @@ class SubmissionManifestTests(unittest.TestCase):
                     (root / "adapter_config.json").read_bytes()
                 ).hexdigest(),
             }
+            upstream = profile | {"runtime": "windows_transformers_cpu_fp32"}
+            if remote:
+                os.environ.update(
+                    HARNS_MODEL_NAME="harns-course-pilot",
+                    HARNS_MODEL_ADAPTER_SHA256=profile["adapter_sha256"],
+                    HARNS_MODEL_ADAPTER_CONFIG_SHA256=profile["adapter_config_sha256"],
+                )
+                profile = configured_remote_profile()
+                # A remote profile can select a different PEFT checkpoint from the CPU profile.
+                upstream["adapter_sha256"] = "0" * 64
+            else:
+                profile = upstream
             for name in ("train", "validation"):
                 write_new(
                     root / f"{name}.jsonl",
@@ -128,7 +154,7 @@ class SubmissionManifestTests(unittest.TestCase):
                 },
             }
             with (
-                patch.object(manifest, "windows_profile", return_value=profile),
+                patch.object(manifest, "windows_profile", return_value=upstream),
                 patch.object(manifest, "export", side_effect=lambda _, run_id: archives[run_id]),
             ):
                 result = manifest.build(root, root, spec)
@@ -162,6 +188,33 @@ class SubmissionManifestTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "Training configuration"):
                         manifest.build(root, root, spec)
                 training_path.write_text(json.dumps(training), encoding="utf8")
+                if remote:
+                    (root / "unmatched").write_bytes(b"incorrect PEFT file")
+                    for field in ("weights", "config", "inference_weights", "inference_config"):
+                        changed = spec | {"adapter": spec["adapter"] | {field: "unmatched"}}
+                        with self.assertRaisesRegex(ValueError, "staged, pinned|pinned PEFT"):
+                            manifest.build(root, root, changed)
+                    with (
+                        patch.dict(os.environ, {"HARNS_MODEL_NAME": "different-alias"}),
+                        self.assertRaisesRegex(ValueError, "staged, pinned"),
+                    ):
+                        manifest.build(root, root, spec)
+                    sector = next(iter(archives.values()))
+                    staged = root / "sector.json"
+                    staged.unlink()
+                    mlx = manifest.mlx_profile(adapted=True) | {
+                        key: profile[key] for key in ("adapter_sha256", "adapter_config_sha256")
+                    }
+                    sector["trace"]["model"] = mlx
+                    write_new(staged, sector)
+                    with (
+                        patch.object(manifest, "mlx_profile", return_value=mlx),
+                        self.assertRaisesRegex(ValueError, "staged, pinned"),
+                    ):
+                        manifest.build(root, root, spec)
+                    staged.unlink()
+                    sector["trace"]["model"] = profile
+                    write_new(staged, sector)
                 (root / "sector.json").unlink()
                 with self.assertRaises(FileNotFoundError):
                     manifest.build(root, root, spec)

@@ -15,6 +15,7 @@ from harns.application import (
 from harns.application import evidence_verification as fx_evidence
 from harns.application.local_model_install import LocalModelError
 from harns.application.local_runtime import MAX_INTERPRETATION_RESPONSE_BYTES
+from harns.application.remote_model_runtime import FAILURE_REASON, RUNTIMES, RemoteModelError
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
 from harns.application.study_evidence import StudyEvidence
 from harns.application.verification import artifact_ref, read_json, require_fields, retain_verified
@@ -530,10 +531,12 @@ class StudyInterpretation:
             result: dict[str, object]
             try:
                 raw = self.generate(request)
-            except LocalModelError:
+            except LocalModelError as error:
                 result = {
                     "state": "runtime_failed",
-                    "reason": "model_unavailable",
+                    "reason": FAILURE_REASON
+                    if isinstance(error, RemoteModelError)
+                    else "model_unavailable",
                     "response": None,
                 }
             else:
@@ -617,8 +620,11 @@ class StudyInterpretation:
             {"state", "reason", "response"},
         )
         if result["response"] is None:
+            failed_reason = (
+                FAILURE_REASON if profile.get("runtime") in RUNTIMES else "model_unavailable"
+            )
             if (result["state"], result["reason"]) not in (
-                ("runtime_failed", "model_unavailable"),
+                ("runtime_failed", failed_reason),
                 ("rejected", "invalid_response_size"),
             ):
                 raise ValueError("Retained interpretation outcome is inconsistent.")

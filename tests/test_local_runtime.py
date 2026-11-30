@@ -23,7 +23,7 @@ def managed_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def managed_profile(root: Path) -> tuple[Path, Path]:
-    profile = root / "runtime/mlx"
+    profile = root / "runtime" / install.PROFILE
     python = profile / "python/bin/python3.13"
     python.parent.mkdir(parents=True)
     (profile / install._MARKER).write_bytes(install._IDENTITY)
@@ -59,6 +59,21 @@ def test_missing_runtime_is_explicit(managed_root: Path) -> None:
     assert not managed_root.exists()
     with pytest.raises(ValueError, match="not installed"):
         manager.start()
+
+
+def test_interpretation_profile_pins_the_8bit_base_and_course_adapter() -> None:
+    profile = local_runtime.interpretation_model_profile(adapted=True)
+    assert profile["model_id"] == "mlx-community/Qwen3.5-4B-8bit"
+    assert profile["revision"] == "1704583a86670ba531b7f2c92530a2f725cfd45b"
+    assert (
+        profile["assets_digest"]
+        == "8be72cab22dd212274664e2aac711ca39a44eb2b71adac3e569a1f9c875cf2f0"
+    )
+    assert profile["adapter_sha256"] == local_runtime.COURSE_ADAPTER_FILES["adapters.safetensors"]
+    assert (
+        profile["adapter_config_sha256"]
+        == local_runtime.COURSE_ADAPTER_FILES["adapter_config.json"]
+    )
 
 
 def test_abandoned_stage_offers_retry_without_starting_download(managed_root: Path) -> None:

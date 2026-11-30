@@ -10,7 +10,9 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from harns.application import windows_study_runtime as windows
+from harns.application.local_model_install import LocalModelError
 from harns.application.local_runtime import interpretation_model_profile, run_interpretation_model
+from harns.application.remote_model_runtime import RemoteStudyModel, remote_model_enabled
 from harns.application.snapshots import ArtifactStore
 from harns.application.study_evidence import (
     MAX_EVIDENCE_BYTES,
@@ -27,7 +29,7 @@ from harns.storage.sqlite_study_evidence import SQLiteStudyEvidence
 from harns.storage.sqlite_study_interpretations import SQLiteStudyInterpretations
 
 
-def local_study_interpretation(
+def build_study_interpretation(
     evidence: StudyEvidence,
     artifacts: ArtifactStore,
     database: Path,
@@ -37,12 +39,18 @@ def local_study_interpretation(
     mlx_generate: Callable[..., bytes] = run_interpretation_model,
 ) -> StudyInterpretation:
     adapted = adapter is not None
-    if sys.platform == "win32":
+    generate: Callable[[bytes], bytes]
+    if remote_model_enabled():
+        if runtime is not None or adapter is not None:
+            raise LocalModelError(
+                "Omit local study runtime and adapter paths for remote inference."
+            )
+        remote = RemoteStudyModel()
+        profile, generate = remote.profile, remote.generate
+    elif sys.platform == "win32":
         profile = windows.interpretation_model_profile(adapted=adapted)
         root = runtime if runtime is not None else database.parent / "runtime" / "windows-study"
-        generate: Callable[[bytes], bytes] = partial(
-            windows.run_interpretation_model, runtime=root, adapter=adapter
-        )
+        generate = partial(windows.run_interpretation_model, runtime=root, adapter=adapter)
     else:
         if runtime is not None:
             raise ValueError("An explicit study runtime directory requires Windows x64.")
@@ -86,7 +94,7 @@ def run_evidence(
     elif arguments.command == "inspect-study-evidence":
         result = service.get(arguments.run_id)
     elif arguments.command in {"interpret-study-evidence", "inspect-study-interpretation"}:
-        interpretation = local_study_interpretation(service, artifacts, research.path)
+        interpretation = build_study_interpretation(service, artifacts, research.path)
         if arguments.command == "interpret-study-evidence":
             research.migrate()
             result = interpretation.start(arguments.run_id, arguments.attempt_id or uuid4())

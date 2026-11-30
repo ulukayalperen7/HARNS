@@ -9,6 +9,7 @@ from uuid import UUID
 from zipfile import ZipFile
 
 from harns.application.local_runtime import interpretation_model_profile as mlx_profile
+from harns.application.remote_model_runtime import configured_remote_profile
 from harns.application.verification import read_json, require_fields, require_string
 from harns.application.windows_study_runtime import interpretation_model_profile as windows_profile
 
@@ -147,12 +148,10 @@ def build(root, workspace, spec):
                 raise ValueError(f"Source archive lacks {required}")
     require_fields(spec["adapter"], {"weights", "config", "inference_weights", "inference_config"})
     adapter = {key: file_record(root, name) for key, name in spec["adapter"].items()}
-    if (adapter["weights"]["sha256"], adapter["config"]["sha256"]) != (
-        upstream["adapter_sha256"],
-        upstream["adapter_config_sha256"],
-    ):
-        raise ValueError("Staged training adapter does not match the pinned PEFT checkpoint")
-    records = validate_training(root, spec["training"], base, adapter)
+    remote = configured_remote_profile()
+    allowed_profiles = [mlx_profile(adapted=True), upstream]
+    if remote is not None:
+        allowed_profiles.append(remote)
     rag = file_record(root, spec["rag_inventory"])
     validate_inventory(root, rag)
     require_fields(spec["traces"], set(SCENARIOS))
@@ -182,7 +181,7 @@ def build(root, workspace, spec):
             raise ValueError(f"{role} requires a complete verified trace for {tool}")
         profile = trace["model"]
         if (
-            profile not in (mlx_profile(adapted=True), upstream)
+            profile not in allowed_profiles
             or (model is not None and profile != model)
             or (profile["adapter_sha256"], profile["adapter_config_sha256"])
             != (
@@ -193,6 +192,13 @@ def build(root, workspace, spec):
             raise ValueError("All traces must use the same staged, pinned inference model")
         model = profile
         traces[role] = record | {"run_id": str(run_id)}
+    peft = remote if remote is not None and model == remote else upstream
+    if (adapter["weights"]["sha256"], adapter["config"]["sha256"]) != (
+        peft["adapter_sha256"],
+        peft["adapter_config_sha256"],
+    ):
+        raise ValueError("Staged training adapter does not match the pinned PEFT checkpoint")
+    records = validate_training(root, spec["training"], base, adapter)
     return {
         "schema": "harns.course-submission/1",
         "python_source": source,

@@ -47,9 +47,9 @@ All four retained strict study reports replayed with measurements withheld.
 ### Model trace and submission manifest
 
 Use a restored private workspace and the [operator question binding](../../domains/harness/mcp-tools.md#local-model-directed-event-studies)
-for each fresh scenario on the presentation Mac. Keep the five verified routing
-receipt IDs and run an additional unseen question offline. The exporter reads the
-retained receipt and checks its prompt, response, MCP output, evidence and
+for each fresh scenario with the selected [study model](../../domains/harness/runtime.md#study-model-selection).
+Keep the five verified routing receipt IDs and run an additional unseen question.
+The exporter reads the retained receipt and checks its prompt, response, MCP output, evidence and
 interpretation artifacts. New receipts record UTC phase boundaries and the actual
 generation settings. The current greedy workers have no configured inference seed,
 so it is recorded as JSON null. Older traces can be exported for inspection, with
@@ -75,15 +75,22 @@ The private `spec.json` contains:
 | `source` | Relative path to the source ZIP containing the Python core, desktop router and project manifest |
 | `training` | Relative paths under `train`, `validation`, `run_config` and `hyperparameters`. Supply retained supervision JSONL, Kaggle `training.json`, and actual recipe JSON with seed, rank, alpha, learning rate, optimizer, epochs and quantization. |
 | `base_model` | Training `model_id`, pinned `revision` and revision-specific `source_url` |
-| `adapter` | Relative paths under `weights`, `config`, `inference_weights` and `inference_config`. Stage both PEFT originals and the actual MLX conversion for Mac. |
+| `adapter` | Relative paths under `weights`, `config`, `inference_weights` and `inference_config`. Stage the original PEFT files and the selected inference files. For remote bf16, both pairs identify the served PEFT files. |
 | `rag_inventory` | The inventory emitted above |
 | `traces` | One exported trace path each under `sector`, `weekday`, `reversal`, `filing` and `safety` |
 
-The builder rechecks each trace against the workspace and matches its model to the
-staged adapter. It requires five distinct, complete, verified scenario traces and
-writes `submission.json` without overwriting an existing file. Missing or mismatched
-inputs stop the build. This tool is separate from the previous PDF and classroom ZIP
-builder. Keep any failed traces for the evaluation report. A valid manifest remains
+The builder rechecks each trace against the workspace, requires one pinned model
+across all traces and matches it to the staged adapter and the pinned inference
+profile for the trace's platform. The
+[Apple Silicon serving profile](../../domains/harness/model-training-and-evaluation.md#apple-silicon-serving-profile)
+defines the Mac base and adapter pairing. For remote traces, set `HARNS_MODEL_NAME`,
+`HARNS_MODEL_ADAPTER_SHA256` and `HARNS_MODEL_ADAPTER_CONFIG_SHA256` to the profile
+used for the run; the builder checks both staged PEFT pairs against these pins and
+needs only the public identity variables. The builder requires five distinct,
+complete, verified scenario traces and writes `submission.json` without overwriting
+an existing file. Missing or mismatched inputs stop the build. This tool is separate
+from the previous PDF and classroom ZIP builder. Keep any failed traces for the
+evaluation report. A valid manifest remains
 pending until the trained model produces five qualifying runs.
 
 The five trace categories are the HARNS delivery gate. The main course brief
@@ -111,7 +118,7 @@ with their documented assumptions and exclusions.
 | Financial Strategy A–E | Frozen TUPRS ledgers share one period, benchmark and cost basis. B–E made identical trades. [Results](delivery-report.md#same-window-ae-backtest) | Exercise parameterized A–D on an unseen eligible window. Generalized E requires verified approved contextual evidence. [Strategy contract](../../domains/research/evaluation/course-strategy-comparison.md#parameterized-price-arms) |
 | Harness A–E | One matched EREGL case exercises tools, ordered state, evidence gates and replayed review. [Results](../../domains/harness/harness-comparison.md) | Run matched unseen cases. Record incorrect values and calls, unsupported claims, rule violations, evidence coverage, repeatability, ledger correctness, call counts and latency. |
 | Base vs course-pilot | On the synthetic `read_study` benchmark, the CUDA base passed 16/85 cases and course-pilot passed 56/85. [Pilot results](../../domains/harness/model-training-and-evaluation.md#measured-pilot) | These scores apply only to the synthetic contract. |
-| Production MCP routing | Course-pilot passed 1/5 public and 1/5 fresh private categories (safety in both). The experimental routing adapter passed 0/5 public and 2/5 private (filing and safety). The private filing used TUPRS evidence shared with training. [Routing results](../../domains/harness/model-training-and-evaluation.md#production-routing-evaluation) | Course-pilot remains the submission checkpoint. Verify the fresh scenarios offline on the presentation computer. |
+| Production MCP routing | Course-pilot passed 1/5 public and 1/5 fresh private categories (safety in both). The experimental routing adapter passed 0/5 public and 2/5 private (filing and safety). The private filing used TUPRS evidence shared with training. [Routing results](../../domains/harness/model-training-and-evaluation.md#production-routing-evaluation) | Course-pilot remains the submission checkpoint. Verify the fresh scenarios with the selected runtime from the presentation computer. |
 
 ## Supporting material
 
