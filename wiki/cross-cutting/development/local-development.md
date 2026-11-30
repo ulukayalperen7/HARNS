@@ -78,7 +78,7 @@ an observation. Historical eligibility requires its own evidence.
 
 ## Git and collaboration
 
-- Use a feature branch from verified current `main`, make cohesive commits and open an authorized PR. The repository owner reviews and controls merges. Verify locally and distinguish host-specific acceptance from core checks.
+- Work directly on an up-to-date `main`. Verify each cohesive change locally, commit it and push to `main`. Distinguish host-specific acceptance from core checks.
 - Keep immutable source/report artifacts beside the SQLite workspace. Share permitted
   results through an explicit export or a consistent database-and-artifact backup.
 - Keep `local_reference/`, generated artifacts, personal data, credentials and model

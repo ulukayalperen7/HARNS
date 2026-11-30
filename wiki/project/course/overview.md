@@ -13,10 +13,12 @@ technical report, slides and a narrated demo.
 
 - [ ] Verify the packet and retained evidence on the presentation computer. Confirm
   the accepted submission format, portal receipt and classroom attendance.
-- [ ] Run the pinned Qwen adapter with networking disabled on the presentation
-  computer. Use fresh instruments, dates and wording. Capture true MCP calls and
+- [ ] Run the pinned Qwen adapter locally or through the configured remote GPU from
+  the presentation computer. Record the serving profile and adapter identity.
+  Use fresh instruments, dates and wording. Capture true MCP calls and
   arguments, evidence and exclusions, checked explanations, repeat-run agreement
-  and explicit advice/future-data refusals. [Offline setup](desktop-acceptance.md#owner-setup-for-live-routing) ·
+  and explicit advice/future-data refusals. [Local setup](desktop-acceptance.md#owner-setup-for-live-routing) ·
+  [Remote setup](../../../experiments/serving/README.md) ·
   [Routing evaluation](../../domains/harness/model-training-and-evaluation.md#production-routing-evaluation)
 - [ ] Demonstrate stage and risk gates on the same fresh workflow. Include supporting
   and opposing evidence, a verified backtest ledger where data permit, an authenticated
