@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/ulukayalperen7/HARNS/releases/latest">Download for Mac</a> ·
+  <a href="sunum/sunum.pdf">Classroom slides</a> ·
   <a href="wiki/project/course/delivery-report.md">Research results</a> ·
   <a href="wiki/README.md">Project wiki</a>
 </p>
