@@ -50,7 +50,11 @@ def local_study_interpretation(
         generate = mlx_generate if adapter is None else partial(mlx_generate, adapter=adapter)
     profiles = tuple(
         make_profile(adapted=use_adapter)
-        for make_profile in (interpretation_model_profile, windows.interpretation_model_profile)
+        for make_profile in (
+            interpretation_model_profile,
+            windows.interpretation_model_profile,
+            windows.legacy_interpretation_model_profile,
+        )
         for use_adapter in (False, True)
     )
     return StudyInterpretation(

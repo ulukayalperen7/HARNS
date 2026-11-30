@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
-from harns.application.snapshots import ArtifactRef, canonical_json
+from harns.application.snapshots import canonical_json
 from harns.application.verification import artifact_ref, read_json
 from harns.storage.artifacts import LocalArtifacts
 from harns.storage.sqlite_research import SQLiteResearchStore
@@ -34,7 +34,7 @@ def export(workspace: Path, run_id: UUID) -> dict:
 
     def retain(ref):
         # A zero-byte worker response is forensic evidence of an invalid proposal.
-        checked = artifact_ref(ref) if ref.get("size") != 0 else ArtifactRef(**ref)
+        checked = artifact_ref(ref, allow_empty=True)
         payload = store.read(checked)
         try:
             artifacts[checked.digest] = {"encoding": "utf-8", "content": payload.decode()}

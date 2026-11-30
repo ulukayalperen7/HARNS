@@ -11,6 +11,7 @@ selections. The following evidence is required to admit each study.
 | Weekday patterns | Withheld | A complete eligible stock series aligned to full and half sessions, including the declared split and required prior closes |
 | Technical reversals | Withheld | Eligible OHLCV and warm-up history, comparable price and volume basis, and completed forward-return sessions |
 | Quarterly fundamentals | Withheld | Issuer-bound original KAP vintage and availability instant, comparable standalone-quarter EBITDA and revenue, same-period net debt and trailing EBITDA, plus a matching equity, sector and index session grid |
+| FX / stock relationship | Withheld | Archived TCMB fixing with verified publication time and vintage, and a matched eligible stock close and previous-session pair |
 | Strategy A–E | Withheld in strict mode | Certified price vintages, decision-time issuer/macro records, and approved corroboration for the contextual rule |
 
 ### Source and admission rules
@@ -32,6 +33,15 @@ original TCMB fixing vintages and known-at timestamps on the same completed stoc
 sessions. The effective-policy and CPI source rows need decision-time publication and
 vintage proof for strategy admission. These records need code that verifies and binds
 the proof at admission. The current reports withhold the affected measurements.
+
+The supported KAP import preserves the report and its displayed filing metadata.
+It has no independently verified first-publication clock or revision chain. The
+current TCMB fixing import preserves the observed rates and capture provenance.
+It cannot certify the historical fixing vintage or when it became available to
+the study. A present-day retrieval cannot supply either missing timing proof.
+Use appropriately labeled descriptive reports for these inputs and retain the
+strict rejection. The controlled route can expose the exact quality-gate codes
+from the retained lifecycle evidence.
 
 - **Enrollment.** Enrollment checks price coverage on scheduled sessions.
   A cutoff on a nontrading day or before the assumed closing time may use the

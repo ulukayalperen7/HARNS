@@ -58,7 +58,7 @@ def _constant(value: str) -> object:
     raise ValueError("nonstandard JSON constant")
 
 
-def artifact_ref(value: object) -> ArtifactRef:
+def artifact_ref(value: object, *, allow_empty: bool = False) -> ArtifactRef:
     fields = require_fields(value, {"key", "digest", "size"})
     key = require_string(fields["key"])
     size = fields["size"]
@@ -66,7 +66,7 @@ def artifact_ref(value: object) -> ArtifactRef:
         re.fullmatch(r"[0-9a-f]{64}", key) is None
         or fields["digest"] != key
         or type(size) is not int
-        or size <= 0
+        or size < (0 if allow_empty else 1)
     ):
         raise ValueError("invalid artifact reference")
     return ArtifactRef(key, key, size)

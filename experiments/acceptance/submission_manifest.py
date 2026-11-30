@@ -87,6 +87,13 @@ def validate_training(root, training, base, adapter):
     records = {key: file_record(root, name) for key, name in training.items()}
     config = read_json((root / records["run_config"]["path"]).read_bytes())
     params = read_json((root / records["hyperparameters"]["path"]).read_bytes())
+    optimizer_steps = [config[key] for key in ("steps", "updates") if key in config]
+    supervision = config.get("provenance", {}).get("supervision_sha256")
+    if supervision is not None and supervision != {
+        "train": records["train"]["sha256"],
+        "valid": records["validation"]["sha256"],
+    }:
+        raise ValueError("Training supervision digests differ from the retained run")
     for partition, count in (("train", "train_examples"), ("validation", "validation_examples")):
         with (root / records[partition]["path"]).open("rb") as handle:
             rows = [read_json(line) for line in handle]
@@ -104,8 +111,9 @@ def validate_training(root, training, base, adapter):
         or params["seed"] != config["seed"]
         or not {"rank", "alpha", "learning_rate", "optimizer", "epochs", "quantization"}
         <= params.keys()
-        or type(config["steps"]) is not int
-        or config["steps"] <= 0
+        or not optimizer_steps
+        or any(type(value) is not int or value <= 0 for value in optimizer_steps)
+        or len(set(optimizer_steps)) != 1
     ):
         raise ValueError("Training configuration must describe the submitted checkpoint")
     peft = read_json((root / adapter["config"]["path"]).read_bytes())
