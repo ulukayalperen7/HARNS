@@ -8,15 +8,12 @@ memory and time without saving an adapter. `mode="train"` writes `adapter/` and
 import hashlib
 import importlib.metadata as metadata
 import json
+import math
 import os
 import random
+import re
 import time
 from pathlib import Path
-
-os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
-import torch  # noqa: E402
-from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training  # noqa: E402
-from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig  # noqa: E402
 
 BASE = "Qwen/Qwen3.5-4B"
 REVISION = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
@@ -24,11 +21,16 @@ OUT = Path("/kaggle/working")
 
 
 def load_base(attention):
+    import torch
+    from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+
     return AutoModelForCausalLM.from_pretrained(
         BASE,
         revision=REVISION,
         device_map={"": 0},
         dtype=torch.float16,
+        use_safetensors=True,
+        trust_remote_code=False,
         attn_implementation=attention,
         quantization_config=BitsAndBytesConfig(
             load_in_4bit=True,
@@ -39,66 +41,224 @@ def load_base(attention):
     )
 
 
+def serialize_target(answer):
+    if answer.keys() == {"name", "arguments"}:
+        arguments = json.dumps(answer["arguments"], separators=(",", ":"), sort_keys=True)
+        return '{"name":' + json.dumps(answer["name"]) + ',"arguments":' + arguments + "}"
+    return json.dumps(answer, separators=(",", ":"), sort_keys=True)
+
+
+def decision_mask(content, offsets, start):
+    """Select tokens overlapping the decision in a canonical assistant target."""
+    answer = json.loads(content)
+    if content != serialize_target(answer):
+        raise ValueError("Expected a canonical controller target")
+    if "measurements" in answer:
+        (field,) = answer.keys() - {"measurements", "caveats"}
+        label = field
+    elif answer.keys() == {"name", "arguments"}:
+        field, label = "name", answer["name"]
+    elif answer == {"refuse": True} or answer == {"finish": True}:
+        field = label = next(iter(answer))
+    else:
+        raise ValueError("Unrecognized controller decision")
+
+    # Track top-level members so matching text in arguments or measurements is skipped.
+    cursor = start + 1
+    for key, value in answer.items():
+        key_end = cursor + len(json.dumps(key))
+        value_start = key_end + 1
+        value_end = value_start + len(json.dumps(value, separators=(",", ":"), sort_keys=True))
+        if key == field:
+            if key in {"refuse", "finish"}:
+                left, right = cursor + 1, key_end - 1
+            else:
+                quoted = isinstance(value, str)
+                left, right = value_start + quoted, value_end - quoted
+            break
+        cursor = value_end + 1
+    mask = [lo < right and hi > left and lo < hi for lo, hi in offsets]
+    if not any(mask):
+        raise ValueError("No decision token in assistant target")
+    return label, mask
+
+
+def encode(tok, row, max_tokens):
+    msgs = row["messages"]
+    ids = tok.apply_chat_template(msgs, tokenize=True, return_dict=False, enable_thinking=False)
+    prefix = tok.apply_chat_template(
+        msgs[:-1],
+        tokenize=True,
+        return_dict=False,
+        enable_thinking=False,
+        add_generation_prompt=True,
+    )
+    # The serving prefix must tokenize identically, and no target may be truncated.
+    if ids[: len(prefix)] != prefix or not len(prefix) < len(ids) <= max_tokens:
+        raise ValueError(f"Invalid target boundary or length {len(ids)}")
+    content = msgs[-1]["content"]
+    rendered = tok.apply_chat_template(msgs, tokenize=False, enable_thinking=False)
+    tokens = tok(rendered, add_special_tokens=False, return_offsets_mapping=True)
+    if tokens.input_ids != ids:
+        raise ValueError("Chat token offsets differ from the serving template")
+    end = len(ids)
+    if "max_new_tokens" in row:
+        turn_end = tok.convert_tokens_to_ids("<|im_end|>")
+        if (
+            type(turn_end) is not int
+            or turn_end != tok.eos_token_id
+            or ids[len(prefix) :].count(turn_end) != 1
+        ):
+            raise ValueError("Expected one Qwen assistant turn terminator")
+        end = ids.index(turn_end, len(prefix)) + 1
+        if end - len(prefix) > row["max_new_tokens"]:
+            raise ValueError("Assistant target exceeds the serving generation budget")
+    offsets = tokens.offset_mapping[len(prefix) : end]
+    label, mask = decision_mask(content, offsets, rendered.rindex(content))
+    positions = [i for i, selected in enumerate(mask) if selected]
+    return ids[:end], len(prefix), label, positions
+
+
+def load_tokenizer(directory, contract):
+    """Check the same control files that the offline Transformers worker stages."""
+    from transformers import AutoTokenizer
+
+    if (contract["base"], contract["revision"]) != (BASE, REVISION):
+        raise ValueError("Tokenizer provenance differs from the pinned base")
+    for name, expected in contract["files"].items():
+        payload = (directory / name).read_bytes()
+        if len(expected) == 40:
+            header = f"blob {len(payload)}\0".encode()
+            digest = hashlib.sha1(header + payload, usedforsecurity=False).hexdigest()
+        else:
+            digest = hashlib.sha256(payload).hexdigest()
+        if digest != expected:
+            raise ValueError(f"Pinned tokenizer asset differs: {name}")
+    tokenizer = AutoTokenizer.from_pretrained(
+        str(directory), local_files_only=True, trust_remote_code=False
+    )
+    if tokenizer.chat_template != (directory / "chat_template.jinja").read_text(encoding="utf-8"):
+        raise ValueError("Tokenizer did not load the pinned chat template")
+    return tokenizer
+
+
+def initialize_adapter(model, config):
+    from peft import LoraConfig, PeftModel, get_peft_model
+
+    init = config.get("initial_adapter")
+    if init is None:
+        return get_peft_model(
+            model,
+            LoraConfig(
+                r=config["rank"],
+                lora_alpha=config["alpha"],
+                lora_dropout=0.0,
+                target_modules=["q_proj", "v_proj"],
+                task_type="CAUSAL_LM",
+            ),
+        )
+    from huggingface_hub import hf_hub_download, list_repo_files
+
+    repo, revision = init["repo"], init["revision"]
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("Initial adapter requires a full commit SHA")
+    files = list_repo_files(repo, revision=revision)
+    (weights,) = (Path(f) for f in files if Path(f).name == "adapter_model.safetensors")
+    path = Path(hf_hub_download(repo, weights.as_posix(), revision=revision))
+    if hashlib.sha256(path.read_bytes()).hexdigest() != init["sha256"]:
+        raise ValueError("Initial adapter weight digest differs")
+    hf_hub_download(repo, (weights.parent / "adapter_config.json").as_posix(), revision=revision)
+    cfg = json.loads((path.parent / "adapter_config.json").read_bytes())
+    if cfg["base_model_name_or_path"] != BASE:
+        raise ValueError("Initial adapter base differs")
+    return PeftModel.from_pretrained(model, str(path.parent), is_trainable=True)
+
+
+def target_weight(sample, label_weight):
+    ids, offset, _, positions = sample
+    ordinary_tokens = len(ids) - offset - len(positions)
+    return ordinary_tokens + label_weight * len(positions)
+
+
+def weighted_loss_sum(predictions, targets, positions, label_weight):
+    import torch.nn.functional as F
+
+    if label_weight == 1.0:
+        return F.cross_entropy(predictions, targets, reduction="sum")
+    losses = F.cross_entropy(predictions, targets, reduction="none")
+    weights = losses.new_ones(losses.shape)
+    weights[positions] = label_weight
+    return (losses * weights).sum()
+
+
+def accumulation_losses(samples, accumulate, label_weight, summed_loss):
+    """Yield the backward contribution, per-example mean for logging, and step boundary."""
+    for start in range(0, len(samples), accumulate):
+        group = samples[start : start + accumulate]
+        weights = [target_weight(sample, label_weight) for sample in group]
+        denominator = sum(weights)
+        for i, (sample, weight) in enumerate(zip(group, weights, strict=True), 1):
+            total = summed_loss(sample)
+            yield total / denominator, total / weight, i == len(group)
+
+
 def run(train, valid, config, provenance, mode="train"):
+    os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+    import torch
+    from huggingface_hub import snapshot_download
+    from peft import prepare_model_for_kbit_training
+
+    label_weight = config.get("label_weight", 1.0)
+    if not math.isfinite(label_weight) or label_weight <= 0:
+        raise ValueError("label_weight must be finite and positive")
     seed = config["seed"]
     torch.manual_seed(seed)
     random.seed(seed)
-    tok = AutoTokenizer.from_pretrained(BASE, revision=REVISION)
+    contract = provenance["tokenizer_contract"]
+    tokenizer_path = Path(
+        snapshot_download(
+            BASE, revision=REVISION, allow_patterns=[*contract["files"], "config.json"]
+        )
+    )
+    tok = load_tokenizer(tokenizer_path, contract)
+    train = [encode(tok, r, config["max_tokens"]) for r in train]
+    valid = [encode(tok, r, config["max_tokens"]) for r in valid]
     model = load_base(config["attention"])
     model.config.use_cache = False
     model = prepare_model_for_kbit_training(
         model, gradient_checkpointing_kwargs={"use_reentrant": False}
     )
-    model = get_peft_model(
-        model,
-        LoraConfig(
-            r=config["rank"],
-            lora_alpha=config["alpha"],
-            lora_dropout=0.0,
-            target_modules=["q_proj", "v_proj"],
-            task_type="CAUSAL_LM",
-        ),
-    )
+    model = initialize_adapter(model, config)
 
-    def encode(row):
-        msgs = row["messages"]
-        ids = tok.apply_chat_template(msgs, tokenize=True, return_dict=False, enable_thinking=False)
-        prefix = tok.apply_chat_template(
-            msgs[:-1],
-            tokenize=True,
-            return_dict=False,
-            enable_thinking=False,
-            add_generation_prompt=True,
-        )
-        # The serving prefix must tokenize identically, and no target may be truncated.
-        if ids[: len(prefix)] != prefix or not len(prefix) < len(ids) <= config["max_tokens"]:
-            raise ValueError(f"Invalid target boundary or length {len(ids)}")
-        return ids, len(prefix)
-
-    def loss(sample):
-        ids, offset = sample
+    def loss_sum(sample, *, score=False):
+        ids, offset, _, positions = sample
         x = torch.tensor([ids], device="cuda")
         # Full-vocabulary logits for a 5k-token prompt exceed T4 memory; only the target
         # tokens carry loss, so keep the logits that predict them (positions offset-1..end-1).
         logits = model(input_ids=x, use_cache=False, logits_to_keep=len(ids) - offset + 1).logits
         logits = logits[:, :-1].float()
-        return torch.nn.functional.cross_entropy(
-            logits.reshape(-1, logits.size(-1)), x[:, offset:].reshape(-1)
-        )
+        targets = x[:, offset:].reshape(-1)
+        predictions = logits.reshape(-1, logits.size(-1))
+        value = weighted_loss_sum(predictions, targets, positions, label_weight)
+        correct = None
+        if score:
+            correct = predictions[positions].argmax(-1).eq(targets[positions]).all().item()
+        return value, correct
 
-    train = [encode(r) for r in train]
-    valid = [encode(r) for r in valid]
-    lengths = sorted(len(ids) for ids, _ in train + valid)
+    lengths = sorted(len(sample[0]) for sample in train + valid)
     print("tokens min/median/max", lengths[0], lengths[len(lengths) // 2], lengths[-1], flush=True)
+    decision_tokens = sum(len(sample[3]) for sample in train)
+    assistant_tokens = sum(len(ids) - start for ids, start, _, _ in train)
+    token_counts = dict(assistant=assistant_tokens, decision=decision_tokens)
+    print("training target tokens", token_counts, "decision weight", label_weight, flush=True)
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=config["learning_rate"])
 
-    def step(sample, scale):
-        value = loss(sample)
+    def training_loss_sum(sample):
+        value, _ = loss_sum(sample)
         if not torch.isfinite(value):
             raise ValueError("Non-finite training loss")
-        (value / scale).backward()
-        return value.item()
+        return value
 
     if mode == "feasibility":
         longest = sorted(train, key=lambda s: len(s[0]), reverse=True)[: config["probe_steps"]]
@@ -107,7 +267,7 @@ def run(train, valid, config, provenance, mode="train"):
         timings = []
         for sample in longest:
             start = time.monotonic()
-            step(sample, 1)
+            (training_loss_sum(sample) / target_weight(sample, label_weight)).backward()
             torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True)
             optimizer.step()
             optimizer.zero_grad(set_to_none=True)
@@ -128,37 +288,50 @@ def run(train, valid, config, provenance, mode="train"):
 
     def validation():
         model.eval()
-        total = tokens = 0
+        total = weight_sum = 0
+        counts = {}
         with torch.inference_mode():
             for sample in valid:
-                n = len(sample[0]) - sample[1]
-                total += loss(sample).item() * n
-                tokens += n
+                value, correct = loss_sum(sample, score=True)
+                total += value.item()
+                weight_sum += target_weight(sample, label_weight)
+                count = counts.setdefault(sample[2], {"correct": 0, "examples": 0})
+                count["correct"] += int(correct)
+                count["examples"] += 1
         model.train()
-        return total / tokens
+        return {
+            "validation_loss": total / weight_sum,
+            "decision_token_accuracy": {
+                k: c | {"accuracy": c["correct"] / c["examples"]} for k, c in counts.items()
+            },
+        }
 
     accumulate = config["accumulate"]
     start = time.monotonic()
-    history = [{"epoch": 0, "validation_loss": validation()}]
+    history = [{"epoch": 0, **validation()}]
     model.train()
+    print(history[0], flush=True)
     updates = 0
     with (OUT / "train.jsonl").open("w") as log:
         for epoch in range(1, config["epochs"] + 1):
             order = list(train)
             random.shuffle(order)
-            for i, sample in enumerate(order, 1):
-                last = i == len(order)
-                group = accumulate if not last or i % accumulate == 0 else i % accumulate
-                value = step(sample, group)
-                if i % accumulate == 0 or last:
+            losses = accumulation_losses(order, accumulate, label_weight, training_loss_sum)
+            for i, (contribution, mean_loss, end_of_group) in enumerate(losses, 1):
+                contribution.backward()
+                if end_of_group:
                     torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True)
                     optimizer.step()
                     optimizer.zero_grad(set_to_none=True)
                     updates += 1
-                print(json.dumps(dict(epoch=epoch, example=i, loss=value)), file=log, flush=True)
+                print(
+                    json.dumps(dict(epoch=epoch, example=i, loss=mean_loss.item())),
+                    file=log,
+                    flush=True,
+                )
                 if i % 25 == 0:
                     print("epoch", epoch, "example", i, "/", len(order), flush=True)
-            history.append({"epoch": epoch, "validation_loss": validation()})
+            history.append({"epoch": epoch, **validation()})
             print(history[-1], flush=True)
     adapter = OUT / "adapter"
     model.save_pretrained(adapter)
@@ -175,6 +348,7 @@ def run(train, valid, config, provenance, mode="train"):
         peak_allocated_bytes=torch.cuda.max_memory_allocated(),
         config=config,
         provenance=provenance,
+        training_target_tokens=token_counts,
         versions={
             k: metadata.version(k)
             for k in ("transformers", "torch", "peft", "accelerate", "bitsandbytes")

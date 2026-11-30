@@ -1,8 +1,11 @@
 import json
+import re
 import sys
 import unittest
 import warnings
+from hashlib import sha256
 from pathlib import Path
+from string import Formatter
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -16,6 +19,8 @@ with (
         route_study=SimpleNamespace(route=None),
     ),
 ):
+    import question_bank
+    import routing_corpus as corpus
     from routing_corpus import Oracle, scope, unique
     from routing_report import report
 
@@ -31,7 +36,62 @@ def messages(context):
     ]
 
 
+def wording_pattern(template):
+    parts = Formatter().parse(template)
+    return re.compile(
+        "".join(re.escape(text) + (".+" if field else "") for text, field, _, _ in parts)
+    )
+
+
 class CorpusTests(unittest.TestCase):
+    def builder(self):
+        snapshots = {s: [s] for s in corpus.TRAIN + corpus.VALID}
+        requests = {kind: {"parameters": {}} for kind in corpus.TOOLS}
+        with patch.object(corpus, "snapshots_by_symbol", return_value=snapshots):
+            return corpus.Builder(None, requests, 481)
+
+    def test_seeded_builtin_plans_match_fixed_bytes(self):
+        default, builtin = self.builder(), self.builder()
+        for split, digest in (
+            ("train", "24ee0e1dd5ec0586ba8c1868e1559e7ffbb4a07abb9359c14ee05168483a3c0e"),
+            ("valid", "8199c07f07be52787c4fd82e7e8393a84658706532397df90eb915c59cad8f20"),
+        ):
+            planned = corpus.canonical_json(list(corpus.plan(default, split, 100)))
+            explicit = corpus.canonical_json(list(corpus.plan(builtin, split, 100, "builtin")))
+            self.assertEqual(explicit, planned)
+            self.assertEqual(sha256(planned).hexdigest(), digest)
+
+    def test_bank_questions_match_their_split_and_planned_action(self):
+        builder = self.builder()
+        for split, studies, multi, refusals in (
+            ("train", question_bank.QUESTIONS, question_bank.MULTI, question_bank.REFUSALS),
+            (
+                "valid",
+                question_bank.VALID_QUESTIONS,
+                question_bank.VALID_MULTI,
+                question_bank.VALID_REFUSALS,
+            ),
+        ):
+            groups = {corpus.TOOLS[k]: templates for k, templates in studies.items()}
+            groups.update(multi=multi, refuse=refusals)
+            patterns = {
+                key: [wording_pattern(template) for template in templates]
+                for key, templates in groups.items()
+            }
+            seen = set()
+            for question, scope, gold, _ in corpus.plan(builder, split, 100, "bank"):
+                if "steps" in gold:
+                    key = "multi"
+                elif gold["grant"] is None:
+                    key = "refuse"
+                else:
+                    key = scope["grants"][gold["grant"]]["name"]
+                self.assertTrue(
+                    any(p.fullmatch(question) for p in patterns[key]), (split, key, question)
+                )
+                seen.add(key)
+            self.assertEqual(seen, groups.keys())
+
     def test_unique_shares_message_history_across_calls(self):
         first = {"case": 1, "messages": messages({"question": "First?"})}
         second = {"case": 2, "messages": messages({"question": "Second?"})}
@@ -94,7 +154,10 @@ def routing_row(question, symbols, tool="start_weekday"):
         "case": 1,
         "kind": "routing",
         "question": question,
-        "messages": [*messages(context), {"role": "assistant", "content": json.dumps(target)}],
+        "messages": [
+            *messages(context),
+            {"role": "assistant", "content": corpus.canonical_json(target).decode()},
+        ],
     }
 
 

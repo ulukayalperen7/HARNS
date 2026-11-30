@@ -65,7 +65,8 @@ def symbols(row):
 def report(directory):
     rows = {}
     for path in sorted(directory.glob("*.jsonl")):
-        rows[path.stem] = [json.loads(line) for line in path.open(encoding="utf8")]
+        with path.open(encoding="utf-8") as stream:
+            rows[path.stem] = [json.loads(line) for line in stream]
     problems = []
     summary = {}
     seen = Counter()

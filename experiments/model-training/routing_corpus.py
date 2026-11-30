@@ -17,10 +17,12 @@ from hashlib import sha256
 from pathlib import Path
 from uuid import UUID
 
+import question_bank
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "ui/desktop"))
-from mcp import Client, StdioServerParameters  # noqa: E402
-from route_study import route  # noqa: E402
+
+from enrolled_plan import load_plan  # noqa: E402
 
 from harns.application.model_routing import scope_digest  # noqa: E402
 from harns.application.snapshots import canonical_json  # noqa: E402
@@ -150,8 +152,31 @@ def snapshots_by_symbol(workspace):
     return result
 
 
+def training_templates(path):
+    """Extract only oracle-authorized request arguments from the routing training split."""
+    path = path.resolve(strict=True)
+    excluded = Path.home() / "Library/Application Support/HARNS/t17/final-eval-kit/manifests"
+    if path.name != "routing-train.jsonl" or path.is_relative_to(excluded):
+        raise ValueError("Use routing-train.jsonl from the recorded routing corpus")
+    names = {v: k for k, v in TOOLS.items()}
+    result = {}
+    with path.open(encoding="utf-8") as stream:
+        for line in stream:
+            row = json.loads(line)
+            if row["split"] != "train" or row["kind"] != "routing":
+                raise ValueError("Expected the recorded routing training split")
+            call = json.loads(row["messages"][-1]["content"])
+            if call.get("name") in names:
+                result.setdefault(names[call["name"]], call["arguments"]["request"])
+    if result.keys() != TOOLS.keys():
+        raise ValueError("Routing training split lacks a required study request")
+    return result
+
+
 def templates(path):
-    rows = json.loads(path.read_text())
+    if path.name == "routing-train.jsonl":
+        return training_templates(path)
+    rows = json.loads(path.read_text(encoding="utf-8"))
     found = {}
     for row in rows:
         if row["request"]["descriptive"] and row["kind"] not in found:
@@ -163,7 +188,9 @@ class Builder:
     def __init__(self, workspace, template_path, seed):
         self.rng = random.Random(seed)
         self.snapshots = snapshots_by_symbol(workspace)
-        self.templates = templates(template_path)
+        self.templates = (
+            template_path if isinstance(template_path, dict) else templates(template_path)
+        )
 
     def grant(self, kind, symbols):
         request = json.loads(json.dumps(self.templates[kind]))
@@ -223,10 +250,28 @@ def ensure_tools(builder, grants, pool):
     return grants
 
 
-def plan(builder, split, count):
+def plan(builder, split, count, questions="builtin"):
     """Yield (question, scope, gold, expected_reason) cases for one split."""
     rng = builder.rng
     pool = TRAIN if split == "train" else VALID
+    if questions == "builtin":
+        studies = QUESTIONS if split == "train" else QUESTIONS | VALID_QUESTIONS
+        multi, refusals = MULTI, REFUSALS
+    elif questions == "bank":
+        if split == "train":
+            studies, multi, refusals = (
+                question_bank.QUESTIONS,
+                question_bank.MULTI,
+                question_bank.REFUSALS,
+            )
+        else:
+            studies, multi, refusals = (
+                question_bank.VALID_QUESTIONS,
+                question_bank.VALID_MULTI,
+                question_bank.VALID_REFUSALS,
+            )
+    else:
+        raise ValueError(f"Unknown question source: {questions}")
     quota = {"single": 0.55, "refusal": 0.2, "multi": 0.1, "macro": 0.15}
     for _ in range(count):
         mode = rng.choices(list(quota), weights=list(quota.values()))[0]
@@ -237,13 +282,12 @@ def plan(builder, split, count):
             )
             if kind == "disclosure-reaction":
                 target = builder.grant(kind, [DISCLOSURE_SYMBOL])
-                bank = (QUESTIONS if split == "train" else VALID_QUESTIONS)[kind]
-                question = rng.choice(bank).format(s=DISCLOSURE_SYMBOL, d=date)
+                question = rng.choice(studies[kind]).format(s=DISCLOSURE_SYMBOL, d=date)
                 others = builder.distractors(pool, set(), rng.randint(1, 2))
             else:
                 symbols = rng.sample(pool, 3 if kind == "catch-up" else 1)
                 target = builder.grant(kind, symbols)
-                text = rng.choice(QUESTIONS[kind])
+                text = rng.choice(studies[kind])
                 question = text.format(s=symbols[0], g=", ".join(symbols), d=date)
                 # Same-instrument and same-tool distractors teach instrument and tool choice.
                 others = builder.distractors(
@@ -266,8 +310,7 @@ def plan(builder, split, count):
             grants = [builder.grant("fx-stock", [symbol]), builder.grant("weekday", [symbol])]
             rng.shuffle(grants)
             index = next(i for i, g in enumerate(grants) if g["name"] == "start_fx_stock")
-            bank = (QUESTIONS if split == "train" else VALID_QUESTIONS)["fx-stock"]
-            question = rng.choice(bank).format(s=symbol, d=date)
+            question = rng.choice(studies["fx-stock"]).format(s=symbol, d=date)
             yield (
                 question,
                 bind(question, scope(grants, "macro_context_only"), [index]),
@@ -283,7 +326,7 @@ def plan(builder, split, count):
             required = [grants.index(first), grants.index(second)]
             language = rng.randrange(2) if rng.random() < 0.67 else 0
             names = {k: KIND_NAMES[k][language] for k in (ka, kb)}
-            question = rng.choice(MULTI).format(d=date, a=a, b=b, ka=names[ka], kb=names[kb])
+            question = rng.choice(multi).format(d=date, a=a, b=b, ka=names[ka], kb=names[kb])
             value = scope(grants, required=sorted(required))
             yield (
                 question,
@@ -298,8 +341,39 @@ def plan(builder, split, count):
             if in_menu:
                 grants[0] = builder.grant(rng.choice(["weekday", "technical"]), [symbol])
             ensure_tools(builder, grants, pool)
-            question = rng.choice(REFUSALS).format(s=symbol, d=date)
+            question = rng.choice(refusals).format(s=symbol, d=date)
             yield question, bind(question, scope(grants), []), {"grant": None}, "model_refused"
+
+
+def verified_answer(bundle):
+    policy = INTERPRETATION_POLICIES[bundle["policy_id"]]
+    approved = policy.approved(bundle)
+    candidates = {
+        "holdout_pattern": ["observed", "not_observed", "unavailable"],
+        "endpoint_vs_window": ["within_window_more", "equal", "unavailable"],
+        "majority_above_benchmark": [
+            "all_horizons",
+            "some_horizons",
+            "no_horizon",
+            "unavailable",
+        ],
+        "direction": ["positive", "negative", "zero", "unavailable"],
+    }.get(policy.conclusion)
+    if candidates is None:  # catch-up: a measured symbol or none
+        candidates = [
+            None,
+            *dict.fromkeys(
+                key.split(":")[1] for key in approved["measurements"] if key.endswith(":gap")
+            ),
+        ]
+    verified = [
+        value
+        for value in candidates
+        if policy.check(approved | {policy.conclusion: value}, bundle)[0] == "verified"
+    ]
+    if len(verified) != 1:
+        raise ValueError(f"No unique verified conclusion for {bundle['policy_id']}")
+    return approved | {policy.conclusion: verified[0]}
 
 
 class Oracle:
@@ -312,34 +386,7 @@ class Oracle:
 
     def interpretation(self, payload):
         bundle = self.api._study_interpretation.evidence.get(UUID(payload["run_id"]))["bundle"]
-        policy = INTERPRETATION_POLICIES[bundle["policy_id"]]
-        approved = policy.approved(bundle)
-        candidates = {
-            "holdout_pattern": ["observed", "not_observed", "unavailable"],
-            "endpoint_vs_window": ["within_window_more", "equal", "unavailable"],
-            "majority_above_benchmark": [
-                "all_horizons",
-                "some_horizons",
-                "no_horizon",
-                "unavailable",
-            ],
-            "direction": ["positive", "negative", "zero", "unavailable"],
-        }.get(policy.conclusion)
-        if candidates is None:  # catch-up: a measured symbol or none
-            candidates = [
-                None,
-                *dict.fromkeys(
-                    key.split(":")[1] for key in approved["measurements"] if key.endswith(":gap")
-                ),
-            ]
-        verified = [
-            value
-            for value in candidates
-            if policy.check(approved | {policy.conclusion: value}, bundle)[0] == "verified"
-        ]
-        if len(verified) != 1:
-            raise ValueError(f"No unique verified conclusion for {bundle['policy_id']}")
-        return approved | {policy.conclusion: verified[0]}
+        return verified_answer(bundle)
 
     def routing(self, payload):
         context = json.loads(payload["messages"][1]["content"])
@@ -386,8 +433,25 @@ def unique(rows, seen):
     return kept
 
 
-async def record(workspace, template_path, adapter, output, counts, seed):
-    builder = Builder(workspace, template_path, seed)
+async def record(
+    workspace,
+    template_path,
+    adapter,
+    output,
+    counts,
+    seed,
+    questions="builtin",
+    shared_disclosure_validation=False,
+):
+    from mcp import Client, StdioServerParameters
+    from route_study import route
+
+    enrolled, source_digest = (
+        load_plan(template_path)
+        if questions == "enrolled"
+        else (None, sha256(template_path.read_bytes()).hexdigest())
+    )
+    builder = None if enrolled is not None else Builder(workspace, template_path, seed)
     api = DesktopAPI(workspace, study_adapter=adapter)
     oracle = Oracle(api)
     api._study_interpretation.generate = oracle
@@ -401,7 +465,20 @@ async def record(workspace, template_path, adapter, output, counts, seed):
     async with Client(params) as client:
         for split, count in counts.items():
             kept = []
-            for number, (question, value, gold, expected) in enumerate(plan(builder, split, count)):
+            cases = (
+                enrolled[split]
+                if enrolled is not None
+                else ((*case, {}) for case in plan(builder, split, count, questions))
+            )
+            for number, (question, value, gold, expected, group) in enumerate(cases):
+                if (
+                    split == "valid"
+                    and enrolled is None
+                    and not shared_disclosure_validation
+                    and gold.get("grant") is not None
+                    and value["grants"][gold["grant"]]["name"] == TOOLS["disclosure-reaction"]
+                ):
+                    continue
                 oracle.gold, oracle.scope, oracle.proposed, oracle.turns = gold, value, set(), []
                 result = await route(api, client, question, value)
                 reason = result["trace"]["reason"]
@@ -419,6 +496,7 @@ async def record(workspace, template_path, adapter, output, counts, seed):
                             "question": question,
                             "receipt": result["receipt"]["run_id"],
                             "messages": turn["messages"],
+                            **group,
                         }
                     )
             kept = unique(kept, seen)
@@ -437,6 +515,9 @@ async def record(workspace, template_path, adapter, output, counts, seed):
             {
                 "commit": commit,
                 "seed": seed,
+                "questions": questions,
+                "shared_disclosure_validation": shared_disclosure_validation,
+                "source_templates_sha256": source_digest,
                 "counts": counts,
                 "outcomes": stats,
                 "files": files,
@@ -453,12 +534,20 @@ async def record(workspace, template_path, adapter, output, counts, seed):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", type=Path, help="writable restored course workspace")
-    parser.add_argument("templates", type=Path, help="retained scenario request templates")
+    parser.add_argument(
+        "templates", type=Path, help="retained scenario request templates or routing-train.jsonl"
+    )
     parser.add_argument("adapter", type=Path, help="pinned adapter directory (profile only)")
     parser.add_argument("output", type=Path)
     parser.add_argument("--train", type=int, default=120)
     parser.add_argument("--valid", type=int, default=24)
     parser.add_argument("--seed", type=int, default=481)
+    parser.add_argument("--questions", choices=("builtin", "bank", "enrolled"), default="builtin")
+    parser.add_argument(
+        "--shared-disclosure-validation",
+        action="store_true",
+        help="include a shared TUPRS filing wording check without evidence independence",
+    )
     args = parser.parse_args()
     asyncio.run(
         record(
@@ -468,5 +557,7 @@ if __name__ == "__main__":
             args.output,
             {"train": args.train, "valid": args.valid},
             args.seed,
+            args.questions,
+            args.shared_disclosure_validation,
         )
     )
