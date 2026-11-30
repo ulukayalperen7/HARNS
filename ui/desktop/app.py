@@ -101,7 +101,9 @@ def main(argv: list[str] | None = None) -> int:
                 frameless=False,
             )
             studies = RemoteStudyChat(api, (*mcp_command, "--mcp", "--workspace", str(workspace)))
-            window.expose(studies.get_remote_study_options, studies.run_remote_study)
+            window.expose(
+                studies.get_remote_study_options, studies.run_remote_study, studies.run_remote_chat
+            )
             webview.start(http_server=False, private_mode=True)
     finally:
         api._chat_sessions.close()

@@ -105,6 +105,7 @@ from harns.data.transcripts import MAX_CONTEXT_BYTES
 from harns.domain.context import ContextSource
 from harns.domain.course_cohort import CourseCohort, declared_course_members
 from harns.domain.reference import identifier
+from harns.interfaces.chat_study_result import weekday_chat_result
 from harns.interfaces.desktop_reports import render_scenario_report
 from harns.interfaces.study_evidence import build_study_interpretation
 from harns.interfaces.weekday_report import render_weekday_report
@@ -1627,6 +1628,11 @@ class DesktopAPI:
         self, conversation_id: UUID, before: int | None
     ) -> dict[str, Any]:
         detail = self._chat_conversations.open(conversation_id, before)
+        for turn in detail["turns"]:
+            with suppress(KeyError, ValueError, TypeError, OSError, ArithmeticError):
+                result = weekday_chat_result(turn, self._research, self._artifacts)
+                if result:
+                    turn["study_result"] = result
         snapshots = [
             self._snapshot_entry(snapshot_id) for snapshot_id in detail["context"]["snapshot_ids"]
         ]

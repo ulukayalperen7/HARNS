@@ -22,11 +22,18 @@ rows are not inferred.
 
 ## Verified research (Modal)
 
-In Chat, choose **Verified research (Modal)**, select the study scope and cutoff,
-enter a question and choose **Run study**. The desktop binds the exact question to
+Choose **Modal** to send an ordinary message. The remote model receives up to three
+recent completed Modal exchanges from this conversation, including the measurements
+behind a verified weekday result. A conversational reply has no verification receipt.
+For new measurements choose **Run a verified study**, select the study and cutoff
+and submit a question. The desktop binds the exact question to
 the selected grants. The model proposes an action, the local controller authorizes
 it, MCP executes it and the verifier checks the interpretation. Reopen the
-conversation to see the result, its source limitations and routing receipt.
+conversation to see the result, its source limitations and routing receipt. Weekday
+results compare pattern counts, gross returns, assumed costs and unconditional
+returns across discovery and holdout. The display reads the saved evidence bundle.
+For a brief explanation of that result, the remote model selects the focus and the
+launcher renders the corresponding retained figures in Turkish or English.
 A rejected interpretation remains visible as an unsuccessful study.
 
 The native launcher reads `remote-study.json` in the default HARNS application

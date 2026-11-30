@@ -5,7 +5,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
 from remote_study_chat import RemoteStudyChat
@@ -80,6 +80,68 @@ class ComposerTests(unittest.TestCase):
         self.assertEqual(saved["routing_receipt_id"], str(self.receipt))
         self.assertIn("No verified answer", saved["answer"])
         self.assertEqual(saved["cited_run_ids"], [])
+
+    def test_conversation_needs_no_scope_and_sends_only_recent_remote_turns(self):
+        (self.workspace / "study-scopes.json").unlink()
+        for runtime, prompt in [("mlx", "Private local message"), ("remote_study", "Hello")]:
+            identity = uuid4()
+            store = self.api._chat_conversations
+            store.begin(self.conversation, identity, prompt, runtime, "fixture", None)
+            store.finish(identity, "completed", answer="Hello again")
+        payload = {
+            "conversation_id": str(self.conversation),
+            "turn_id": str(self.turn),
+            "question": "anlamadım türkçe konuş",
+        }
+        with patch(
+            "remote_study_chat.RemoteStudyModel.generate",
+            return_value=b'{"text":"Merhaba","finish_reason":"stop"}',
+        ) as generate:
+            self.assertTrue(self.chat.run_remote_chat(payload)["ok"])
+        sent = json.loads(generate.call_args.args[0])["messages"]
+        self.assertEqual(
+            [m["content"] for m in sent[1:]], ["Hello", "Hello again", payload["question"]]
+        )
+        saved = store.open(self.conversation, None)["turns"][-1]
+        self.assertEqual(saved["answer"], "Merhaba")
+        self.assertIsNone(saved["routing_receipt_id"])
+        self.assertEqual(saved["cited_run_ids"], [])
+
+    def test_restatement_uses_only_source_numbers_even_if_worker_writes_free_text(self):
+        card = {
+            "language": "tr",
+            "summary": "Test döneminde örüntü yok.",
+            "periods": [
+                {"label": f"Dönem · {year}", "rows": [{"value": v} for v in values]}
+                for year, values in [
+                    ("2019", ["2 / 9", "+%1,25", "+%0,75", "+%0,28"]),
+                    ("2020", ["0 / 4", "−%0,11", "−%0,30", "+%0,80"]),
+                ]
+            ],
+        }
+        model = Mock(profile={})
+        model.generate.return_value = b'{"text":"Unknown figures 999","finish_reason":"stop"}'
+        answer = self.chat._explain_weekday("Could you explain?", card, model)
+        self.assertNotIn("999", answer)
+        self.assertIn("9 haftanın 2 tanesinde", answer)
+        self.assertIn("4 haftanın hiçbirinde", answer)
+        self.assertIn("+%0,75", answer)
+        self.assertIn("−%0,30", answer)
+
+    def test_conversation_withholds_unsubstantiated_price(self):
+        values = dict(
+            conversation_id=str(self.conversation),
+            turn_id=str(self.turn),
+            question="What is the price?",
+        )
+        with patch(
+            "remote_study_chat.RemoteStudyModel.generate",
+            return_value=b'{"text":"The stock price is 980","finish_reason":"stop"}',
+        ):
+            self.assertTrue(self.chat.run_remote_chat(values)["ok"])
+        reply = self.api._chat_conversations.open(self.conversation, None)["turns"][0]["answer"]
+        self.assertNotIn("980", reply)
+        self.assertIn("scope", reply)
 
     @unittest.skipUnless(os.name == "posix", "POSIX private file permissions")
     def test_insecure_settings_have_no_public_details(self):

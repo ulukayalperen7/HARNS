@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import stat
+from datetime import date
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
@@ -18,6 +20,7 @@ from harns.application.remote_model_runtime import RemoteStudyModel
 from harns.application.snapshots import canonical_json
 from harns.application.verification import read_json, require_fields
 from harns.config import default_workspace
+from harns.interfaces.chat_study_result import weekday_chat_result
 from harns.interfaces.desktop_api import DesktopAPI
 from harns.interfaces.study_evidence import build_study_interpretation
 
@@ -148,20 +151,34 @@ class RemoteStudyChat:
             }
 
     def run_remote_study(self, payload: object) -> dict[str, Any]:
+        return self._send(payload, study=True)
+
+    def run_remote_chat(self, payload: object) -> dict[str, Any]:
+        return self._send(payload, study=False)
+
+    def _send(self, payload: object, *, study: bool) -> dict[str, Any]:
         try:
-            values = require_fields(payload, {"conversation_id", "turn_id", "question", "scope_id"})
+            fields = {"conversation_id", "turn_id", "question"}
+            values = require_fields(payload, fields | {"scope_id"} if study else fields)
             identity, turn = UUID(values["conversation_id"]), UUID(values["turn_id"])
             question = values["question"]
-            entry = choices(self.api._workspace)[values["scope_id"]]
-            base = entry["scope"]
-            scope = base | {
-                "question_binding": {
-                    "question": question,
-                    "grants": entry["grants"],
-                    "scope_sha256": scope_digest(base),
+            if (
+                not isinstance(question, str)
+                or not question.strip()
+                or len(question.encode()) > 2048
+            ):
+                raise ValueError("Invalid chat question.")
+            if study:
+                entry = choices(self.api._workspace)[values["scope_id"]]
+                base = entry["scope"]
+                scope = base | {
+                    "question_binding": {
+                        "question": question,
+                        "grants": entry["grants"],
+                        "scope_sha256": scope_digest(base),
+                    }
                 }
-            }
-            question_grants(question, scope)
+                question_grants(question, scope)
             worker = remote_worker()
             if not worker:
                 raise ValueError("Remote study worker unavailable.")
@@ -189,6 +206,10 @@ class RemoteStudyChat:
                     identity, turn, question, "remote_study", worker.profile["server_model"], None
                 )
                 try:
+                    if not study:
+                        reply = self._conversation_answer(identity, question, worker)
+                        store.finish(turn, "completed", answer=reply)
+                        return {"ok": True, "data": {"turn_id": str(turn)}}
                     result = asyncio.run(self._route(question, scope, worker))
                     message, verified, ids = outcome(result, entry["label"])
                     receipt_id = result["receipt"]["run_id"]
@@ -219,6 +240,189 @@ class RemoteStudyChat:
                     "message": "Study failed. Reopen this conversation to check its status.",
                 },
             }
+
+    @staticmethod
+    def _explain_weekday(question: str, card: dict[str, Any], worker: RemoteStudyModel) -> str:
+        tr = card["language"] == "tr"
+        discovery, holdout = card["periods"]
+        counts = [p["rows"][0]["value"].split(" / ") for p in (discovery, holdout)]
+        figures = [[r["value"] for r in p["rows"]] for p in (discovery, holdout)]
+        first, second = (p["label"].split(" · ", 1)[1] for p in (discovery, holdout))
+
+        def tr_outcome(dates: str, tally: list[str]) -> str:
+            matches, completed = tally
+            if completed == "0":
+                return f"{dates} döneminde tamamlanan seçili hafta yoktu."
+            if matches == "0":
+                return f"{dates} döneminde seçilen {completed} haftanın hiçbirinde görülmedi."
+            return f"{dates} döneminde seçilen {completed} haftanın {matches} tanesinde görüldü."
+
+        pattern = (
+            "İlk üç gün üst üste düşen haftalara baktık. Perşembe ve cuma da art arda "
+            f"yükseldiyse örüntüyü tamamlanmış saydık. {tr_outcome(first, counts[0])} "
+            f"{tr_outcome(second, counts[1])}"
+            if tr
+            else "We checked weeks that fell on all three days from Monday through Wednesday. "
+            "A match required both Thursday and Friday to rise. "
+            f"That happened in {counts[0][0]} of {counts[0][1]} completed selected weeks "
+            f"({first}) and {counts[1][0]} of {counts[1][1]} ({second})."
+        )
+        returns = (
+            f"İki dönemde seçili haftaların ortalama brüt getirileri sırasıyla "
+            f"{figures[0][1]} ve {figures[1][1]} oldu. İşlem maliyeti hesaba katılınca "
+            f"bu değerler {figures[0][2]} ve {figures[1][2]} oldu."
+            if tr
+            else f"Mean gross returns in the two periods were {figures[0][1]} and {figures[1][1]}. "
+            f"After assumed costs they were {figures[0][2]} and {figures[1][2]}."
+        )
+        baseline = (
+            f"Haftaları bu koşula göre seçmeden bakıldığında ortalama brüt getiriler "
+            f"sırasıyla {figures[0][3]} ve {figures[1][3]} oldu."
+            if tr
+            else f"Without the three-day selection rule, mean gross returns were "
+            f"{figures[0][3]} and {figures[1][3]}."
+        )
+        # The model selects the level of detail; source-bound statements carry the figures.
+        messages = [
+            {
+                "role": "system",
+                "content": (
+                    "Choose a focus for explaining a saved financial result to this user. "
+                    'Return exactly one JSON focus: "pattern", "costs" or "comparison". '
+                    'For example: {"focus":"pattern"}. '
+                    "Use comparison for a general explanation of a two-period return comparison."
+                ),
+            },
+            {
+                "role": "user",
+                "content": canonical_json(
+                    {
+                        "question": question,
+                        "result": card["summary"],
+                        "topics": ["pattern", "costs", "comparison"],
+                    }
+                ).decode(),
+            },
+        ]
+        raw = worker.generate(
+            canonical_json(
+                {
+                    "model": worker.profile,
+                    "messages": messages,
+                    "settings": {"temperature": 0, "enable_thinking": False, "max_tokens": 48},
+                }
+            )
+        )
+        packet = read_json(raw)
+        try:
+            decision = read_json(packet["text"].encode())
+            focus = decision.get("focus") if isinstance(decision, dict) else "comparison"
+        except (ValueError, KeyError, TypeError):
+            focus = "comparison"
+        parts = [pattern]
+        if focus != "pattern":
+            parts.append(returns)
+        if focus not in ("pattern", "costs"):
+            parts.append(baseline)
+        return "\n\n".join(parts)
+
+    def _conversation_answer(
+        self, conversation: UUID, question: str, worker: RemoteStudyModel
+    ) -> str:
+        turns = self.api._chat_conversations.open(conversation, None)["turns"]
+        recent = [
+            t for t in turns if t["status"] == "completed" and t["runtime"] == "remote_study"
+        ][-3:]
+        restate = len(question) < 180 and re.search(
+            r"anlamadım|açıklar mısın|basitçe anlat|türkçe (?:konuş|anlat|açıkla)|"
+            r"ingilizce (?:konuş|anlat|açıkla)|in (?:turkish|english)|"
+            r"explain (?:that|this|the (?:result|answer))|translate (?:this|that|it)",
+            question.casefold(),
+        )
+        if restate:
+            language = (
+                "en"
+                if re.search(r"english|ingilizce", question.casefold())
+                else ("tr" if re.search(r"turkish|[çğıöşü]", question.casefold()) else "en")
+            )
+            for saved in reversed(recent):
+                if saved["routing_receipt_id"]:
+                    card = weekday_chat_result(
+                        saved, self.api._research, self.api._artifacts, language=language
+                    )
+                    if card:
+                        return self._explain_weekday(question, card, worker)
+                    break
+        messages = [
+            {
+                "role": "system",
+                "content": (
+                    f"Today is {date.today().isoformat()}. Saved studies are historical evidence. "
+                    "You are HARNS in ordinary conversation. Respond to the latest request in "
+                    "the user's language, in plain sentences. Translate or explain the prior "
+                    "answer when asked. Speak Turkish when requested. Never output tool calls, "
+                    "code or JSON. Only a saved research result supplies financial evidence. "
+                    "Keep its figures and periods exact. Do not invent market data, investment "
+                    "advice or studies. For new financial measurements ask the user to select "
+                    "a study scope. For ordinary questions respond normally. Use under 100 words."
+                ),
+            }
+        ]
+        evidence = []
+        for prior in recent:
+            text = prior["answer"][:1500]
+            if prior["routing_receipt_id"]:
+                card = weekday_chat_result(prior, self.api._research, self.api._artifacts)
+                if card:
+                    lines = [card["summary"]]
+                    for period in card["periods"]:
+                        lines.append(period["label"])
+                        lines.extend(r["label"] + ": " + r["value"] for r in period["rows"])
+                    lines.extend(card["limits"])
+                    text = "\n".join(lines)
+                else:
+                    text = text.split("Routing receipt:")[0].strip()
+                evidence.append(text)
+            messages.extend(
+                (
+                    {"role": "user", "content": prior["prompt"][:1024]},
+                    {"role": "assistant", "content": text},
+                )
+            )
+        messages.append({"role": "user", "content": question})
+        raw = worker.generate(
+            canonical_json(
+                {
+                    "model": worker.profile,
+                    "messages": messages,
+                    "settings": {"temperature": 0, "enable_thinking": False, "max_tokens": 320},
+                }
+            )
+        )
+        packet = read_json(raw)
+        if not isinstance(packet, dict) or packet.get("finish_reason") != "stop":
+            raise ValueError("Incomplete chat response.")
+        answer = packet["text"].strip()
+        if not answer or len(answer.encode()) > 16384 or answer.startswith(("{", "[")):
+            raise ValueError("Invalid conversation output.")
+        # Conversation can explain existing measurements, but cannot introduce a numerical finding.
+        numbers = r"(?<!\w)\d+(?:[.,]\d+)?"
+        known = {v.replace(",", ".") for v in re.findall(numbers, " ".join(evidence))}
+        mentioned = {v.replace(",", ".") for v in re.findall(numbers, answer)}
+        financial = re.search(
+            r"borsa|bist|hisse|getiri|fiyat|maliyet|mali|finans|yatırım|kâr|piyasa|"
+            r"stock|ticker|price|return|earnings|market|invest|basis point|[%₺$]",
+            question + " " + answer,
+            re.I,
+        )
+        if (evidence or financial) and mentioned - known:
+            return (
+                "Bu yanıttaki sayıları kayıtlı bir çalışmayla doğrulayamadım. "
+                "Yeni bir ölçüm için araştırma kapsamı seçebilirsin."
+                if re.search(r"[çğıöşü]", question.casefold())
+                else "These figures need a source. Select a study scope to measure them."
+            )
+        return answer
 
     async def _route(self, question: str, scope: dict[str, Any], worker: RemoteStudyModel):
         api = self.api

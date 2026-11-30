@@ -125,6 +125,8 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
   }, [])
 
   const applyConversation = useCallback((detail: ChatConversation) => {
+    const lastReply = detail.turns.findLast(turn => turn.status === "completed")
+    setRemoteStudy(lastReply?.runtime === "remote_study")
     setConversation(detail)
     setSelectedEvidence(restoreConversationEvidence(detail))
     setDraft("")
@@ -309,13 +311,19 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
     rememberConversation(detail)
   }
 
-  async function sendRemoteStudy(question: string, scopeId: string) {
+  async function sendRemoteMessage(question: string, scopeId: string) {
     if (!conversationId || session.current || operationWorking.current) return false
     const turnId = crypto.randomUUID()
     return runConversationAction(async bridge => {
-      if (!bridge.run_remote_study) throw new Error("This desktop build cannot run remote studies.")
+      const request = { conversation_id: conversationId, turn_id: turnId, question }
       try {
-        await unwrapDesktop(bridge.run_remote_study({ conversation_id: conversationId, turn_id: turnId, question, scope_id: scopeId }))
+        if (scopeId) {
+          if (!bridge.run_remote_study) throw new Error("Update HARNS to run remote studies.")
+          await unwrapDesktop(bridge.run_remote_study({ ...request, scope_id: scopeId }))
+        } else {
+          if (!bridge.run_remote_chat) throw new Error("Update HARNS to chat with the remote model.")
+          await unwrapDesktop(bridge.run_remote_chat(request))
+        }
         setDraft("")
       } finally {
         const detail = await unwrapDesktop(bridge.get_chat_conversation({ conversation_id: conversationId }))
@@ -466,7 +474,7 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
             setError("")
             if (selected !== "remote_study" && selected !== runtime) saveModelPreference({ runtime: selected as ChatRuntime, model: null })
           }}>
-            <option value="mlx">MLX</option><option value="ollama">Ollama</option><option value="remote_study">Verified research (Modal)</option>
+            <option value="mlx">MLX</option><option value="ollama">Ollama</option><option value="remote_study">Modal</option>
           </select>
           {!remoteStudy && <>
             <select aria-label="Local model" value={model} disabled={pending || connecting || !models.length || conversationBusy} onChange={event => saveModelPreference({ runtime, model: event.target.value })}>
@@ -489,7 +497,7 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
               <button key={question} type="button" disabled={Boolean(draft)} onClick={() => { setDraft(question); composer.current?.focus() }}>{question}</button>)}</div>
           </div>}
           {conversation?.before_turn != null && <button type="button" className="text-button chat-older-turns" disabled={disableNavigation} onClick={loadEarlierTurns}>Load earlier messages</button>}
-          {savedTurns.map(item => <ChatTurnMessages key={item.turn_id} research={item.runtime === "remote_study"} prompt={item.prompt} answer={item.answer ?? (turn?.turnId === item.turn_id ? turn.stream.text : "")} status={item.status} context={item.context} runIds={item.cited_run_ids} receipts={receipts[item.turn_id]} onOpenRun={onOpenRun} />)}
+          {savedTurns.map(item => <ChatTurnMessages key={item.turn_id} research={Boolean(item.routing_receipt_id || item.study_result)} remoteChat={item.runtime === "remote_study"} studyResult={item.study_result} prompt={item.prompt} answer={item.answer ?? (turn?.turnId === item.turn_id ? turn.stream.text : "")} status={item.status} context={item.context} runIds={item.cited_run_ids} receipts={receipts[item.turn_id]} onOpenRun={onOpenRun} />)}
           {standaloneTurn && <ChatTurnMessages prompt={standaloneTurn.prompt} answer={standaloneTurn.stream.text} status={standaloneTurn.stream.status === "failed" ? "failed" : standaloneTurn.stream.status === "cancelled" ? "stopped" : "active"} context={standaloneTurn.context} tools={standaloneTurn.stream.tools} onOpenRun={onOpenRun} />}
           <ChatStudyOperations operations={currentOperations} busyId={disableNavigation ? operationBusy ?? "chat-busy" : null} onCheck={view => void reconcileOperation(view, false)} onResume={view => void reconcileOperation(view, true)} onOpenRun={onOpenRun} onDiscussRun={discussRun} />
           <ChatStudyResults results={currentResults} onOpenRun={onOpenRun} onDiscussResult={onDiscussResult} />
@@ -498,7 +506,7 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
         </div>
         {[conversationError, remoteStudy ? "" : modelError, operationError, error].filter(Boolean).map((message, index) => <p key={index} className="chat-error" role="alert">{message}</p>)}
         {remoteStudy
-          ? <RemoteStudyComposer key={conversationId} draft={draft} setDraft={setDraft} disabled={disableNavigation || !conversation} onSubmit={sendRemoteStudy} />
+          ? <RemoteStudyComposer key={conversationId} draft={draft} setDraft={setDraft} disabled={disableNavigation || !conversation} onSubmit={sendRemoteMessage} />
           : <>
           <ChatContextChips evidence={selectedEvidence} disabled={conversationBusy || startingTurn} onRemove={(kind, id) => void saveEvidence(selectedEvidence.filter(item => item.kind !== kind || item.id !== id))} onStartStudy={startStudy} />
           <ChatAnalysisSettings value={analysis} onChange={setAnalysis} evidence={selectedEvidence} disabled={disableNavigation || !conversation} />

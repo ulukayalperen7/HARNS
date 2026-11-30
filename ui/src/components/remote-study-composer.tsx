@@ -10,6 +10,7 @@ type Props = {
 
 export function RemoteStudyComposer({ draft, setDraft, disabled, onSubmit }: Props) {
   const [options, setOptions] = useState<RemoteStudyOptions | null>(null)
+  const [choosingStudy, setChoosingStudy] = useState(false)
   const [scopeId, setScopeId] = useState("")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -26,7 +27,7 @@ export function RemoteStudyComposer({ draft, setDraft, disabled, onSubmit }: Pro
     setOptions(null)
     try {
       const api = getDesktopBridge()
-      if (!api?.get_remote_study_options || !api.run_remote_study) throw new Error("Open an updated HARNS desktop app to use remote research.")
+      if (!api?.get_remote_study_options || !api.run_remote_study || !api.run_remote_chat) throw new Error("Open an updated HARNS desktop app to use Modal chat.")
       const result = await unwrapDesktop(api.get_remote_study_options({}))
       if (current === generation.current) setOptions(result)
     } catch (failure) {
@@ -51,7 +52,7 @@ export function RemoteStudyComposer({ draft, setDraft, disabled, onSubmit }: Pro
   }, [started])
 
   const scope = options?.scopes.find(item => item.id === scopeId)
-  const ready = Boolean(options?.configured && scope && !loading && !disabled && started === null)
+  const ready = Boolean(options?.configured && (!choosingStudy || scope) && !loading && !disabled && started === null)
   const question = draft.trim()
   const oversized = new TextEncoder().encode(question).length > 2048
 
@@ -61,7 +62,7 @@ export function RemoteStudyComposer({ draft, setDraft, disabled, onSubmit }: Pro
     setSeconds(0)
     setStarted(Date.now())
     try {
-      if (await onSubmit(question, scopeId)) setScopeId("")
+      if (await onSubmit(question, scopeId)) { setScopeId(""); setChoosingStudy(false) }
     } finally {
       sending.current = false
       setStarted(null)
@@ -69,29 +70,32 @@ export function RemoteStudyComposer({ draft, setDraft, disabled, onSubmit }: Pro
   }
 
   return <form className="remote-study-form" onSubmit={event => { event.preventDefault(); void submit() }}>
-    <div className="chat-toolbar">
+    {(loading || error || !options?.configured) && <p className="remote-study-status" role="status">
+      {loading ? "Checking Modal configuration…" : error || "Configure the remote endpoint on this Mac to use Modal chat."}
+      {!loading && <button type="button" className="text-button" onClick={() => void refresh()}>Refresh</button>}
+    </p>}
+    {choosingStudy && <div className="chat-toolbar">
       <label htmlFor="remote-study-scope">Study scope</label>
       <select id="remote-study-scope" value={scopeId} disabled={!options?.configured || !options.scopes.length || loading || disabled || started !== null} onChange={event => setScopeId(event.target.value)}>
         <option value="">Select a study and cutoff…</option>
         {options?.scopes.map(item => <option key={item.id} value={item.id}>{item.label} · {item.as_of}{item.descriptive ? " · descriptive" : " · strict"}</option>)}
       </select>
       <button type="button" disabled={loading || disabled || started !== null} onClick={() => void refresh()}>Refresh scopes</button>
-      {options?.configured && options.model && <span className="chat-status">Model · {options.model}</span>}
-    </div>
-    <p className="remote-study-status" role="status">
-      {loading ? "Loading authorized study scopes…" : error || (!options?.configured ? "Remote research is not configured. Configure the endpoint on this Mac and refresh." :
-        !options.scopes.length ? "This workspace has no authorized study scopes. Load a study scope and refresh." :
-        "Select the instruments and cutoff you authorize. The research result is saved in this conversation.")}
-    </p>
+      {options?.configured && !options.scopes.length && <span className="chat-status">No study scopes are available in this workspace.</span>}
+    </div>}
     <div className="chat-composer">
-      <textarea aria-label="Remote research question" placeholder="Ask a question about the selected study…" value={draft} disabled={disabled || started !== null} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
+      <textarea aria-label="Message HARNS" placeholder={choosingStudy ? "Ask a question about the selected study…" : "Ask a question or follow up on the last answer…"} value={draft} disabled={disabled || started !== null} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
         if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void submit() }
       }} />
       <div className="chat-composer-actions">
+        <button type="button" className="text-button" aria-expanded={choosingStudy} disabled={loading || disabled || started !== null || !options?.configured} onClick={() => {
+          setScopeId("")
+          setChoosingStudy(!choosingStudy)
+        }}>{choosingStudy ? "Return to chat" : "Run a verified study"}</button>
         {started !== null
-          ? <span role="status">Running remote study… <span aria-hidden="true">{seconds}s</span></span>
-          : <small>{oversized ? "Shorten your question to 2,048 UTF-8 bytes." : "Enter to run · Shift+Enter for a new line"}</small>}
-        <button type="submit" disabled={!ready || !question || oversized}>Run study</button>
+          ? <span role="status">{choosingStudy ? "Running study…" : "Responding…"} <span aria-hidden="true">{seconds}s</span></span>
+          : <small>{oversized ? "Shorten your question to 2,048 UTF-8 bytes." : ""}</small>}
+        <button type="submit" disabled={!ready || !question || oversized}>{choosingStudy ? "Run study" : "Send"}</button>
       </div>
     </div>
   </form>

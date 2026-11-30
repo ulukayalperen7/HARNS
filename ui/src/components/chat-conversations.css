@@ -152,3 +152,24 @@ button.chat-conversation-item[aria-current] {
   color: var(--muted-foreground);
   font-size: 11px;
 }
+
+.chat-period-comparison {
+  width: 100%;
+  margin: 10px 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-period-comparison th,
+.chat-period-comparison td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.chat-period-comparison th:first-child { width: 44%; }
+.chat-period-comparison tbody th { font-weight: normal; }
+.chat-period-comparison thead { background: var(--muted); }

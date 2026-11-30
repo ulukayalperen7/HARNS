@@ -268,7 +268,17 @@ export type ChatConversationSummary = {
   updated_at: string
   context: ChatContext
 }
+export type RemoteStudyResult = {
+  title: string
+  summary: string
+  periods: { label: string; rows: { label: string; value: string }[] }[]
+  limits: string[]
+  receipt_id: string
+  language: "tr" | "en"
+}
 export type ChatTurn = {
+  study_result?: RemoteStudyResult
+  routing_receipt_id?: string | null
   turn_id: string
   position: number
   status: "active" | "completed" | "stopped" | "failed" | "interrupted"
@@ -363,6 +373,7 @@ export interface DesktopBridge {
   retain_issuer_manifest?(payload: { manifest: JsonObject }): Promise<DesktopEnvelope<{ ref: ArtifactReference }>>
   get_client_config(): Promise<DesktopEnvelope<ClientConfig>>
   get_remote_study_options?(payload: Record<string, never>): Promise<DesktopEnvelope<RemoteStudyOptions>>
+  run_remote_chat?(payload: { conversation_id: string; turn_id: string; question: string }): Promise<DesktopEnvelope<{ turn_id: string }>>
   run_remote_study?(payload: { conversation_id: string; turn_id: string; question: string; scope_id: string }): Promise<DesktopEnvelope<{ turn_id: string; receipt_id: string; verified: boolean; reason: string }>>
   get_chat_status(payload: {runtime: ChatRuntime}): Promise<DesktopEnvelope<ChatStatus>>
   get_chat_model_preference(): Promise<DesktopEnvelope<ChatModelPreference | null>>

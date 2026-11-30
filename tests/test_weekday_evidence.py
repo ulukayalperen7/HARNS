@@ -8,11 +8,13 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from harns.application.research import CompletedRun
 from harns.application.snapshots import canonical_json
 from harns.application.study_evidence import StudyEvidence
 from harns.application.weekday_analysis import inspect_weekday_analysis
 from harns.application.weekday_evidence import build_weekday_evidence
 from harns.data.bist_calendar import bist_calendar
+from harns.interfaces.chat_study_result import weekday_chat_result
 from harns.interfaces.cli import main
 from harns.interfaces.desktop_api import DesktopAPI
 from harns.storage.artifacts import LocalArtifacts
@@ -143,3 +145,43 @@ def test_calendar_provenance_is_retained_once_for_bounded_bundles(tmp_path: Path
     assert bundle["required_context"]["calendar"] == view["result"]["calendar"]
     assert all("calendar" not in row["source_refs"] for row in bundle["evidence"])
     assert len(canonical_json(bundle)) < 65536
+
+
+def test_weekday_chat_card_uses_the_receipted_evidence(tmp_path: Path) -> None:
+    service, run_id, _ = setup(tmp_path)
+    data = service.commit(run_id)
+    bundle = data["bundle"]
+    verdict = service.verify(run_id, bundle["proposal"])["verification"]
+    trace = {
+        "tool": "start_weekday",
+        "reason": "human_review_pending",
+        "question": "Hafta içi örüntüsü?",
+        "study_run_id": str(run_id),
+        "evidence": data["binding"]["evidence"],
+        "answer": {
+            "holdout_pattern": "unavailable",
+            "summary": "Unavailable",
+            "verification": verdict,
+        },
+    }
+    research = SQLiteResearchStore(tmp_path / "harns.sqlite")
+    receipt = research.save_run(
+        CompletedRun(uuid4(), uuid4(), (), service.artifacts.put(canonical_json(trace)))
+    )
+    turn = {
+        "runtime": "remote_study",
+        "status": "completed",
+        "prompt": trace["question"],
+        "routing_receipt_id": str(receipt.run_id),
+        "cited_run_ids": [str(run_id)],
+    }
+    card = weekday_chat_result(turn, research, service.artifacts)
+    assert card is not None and card["language"] == "tr"
+    assert card["receipt_id"] == str(receipt.run_id)
+    for period, key in zip(card["periods"], ("in_sample", "out_of_sample"), strict=True):
+        retained = {r["claim_id"]: r["value"] for r in bundle["evidence"]}
+        assert period["rows"][0]["value"] == (
+            f"{retained[key + ':full_pattern_matches']} / {retained[key + ':completed']}"
+        )
+        assert period["rows"][-1]["value"] == str(retained[key + ":unconditional_completed"])
+    assert weekday_chat_result(turn | {"cited_run_ids": []}, research, service.artifacts) is None
