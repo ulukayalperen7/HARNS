@@ -1,18 +1,34 @@
-"""Build a private Kaggle notebook embedding a validated routing corpus and its configuration.
-
-Run `routing_report.py` first; the builder refuses a corpus with reported problems.
-"""
+"""Build a private Kaggle notebook from validated routing and interpretation corpora."""
 
 import argparse
 import base64
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import zlib
 from pathlib import Path
 
+from routing_trainer import serialize_target
+
+from harns.application.model_routing import SETTINGS
+from harns.application.study_interpretation import INTERPRETATION_POLICIES
+from harns.application.windows_study_runtime import BASE_FILES, MODEL, REVISION
+
 HERE = Path(__file__).resolve().parent
+INTERPRETATION_BUDGETS = {
+    policy.conclusion: policy.settings["max_tokens"] for policy in INTERPRETATION_POLICIES.values()
+}
+TOKENIZER_CONTRACT = {
+    "base": MODEL,
+    "revision": REVISION,
+    "files": {
+        asset.filename: asset.digest
+        for asset in BASE_FILES
+        if asset.filename in {"chat_template.jinja", "tokenizer.json", "tokenizer_config.json"}
+    },
+}
 CONFIG = {
     "seed": 481,
     "rank": 16,
@@ -23,35 +39,152 @@ CONFIG = {
     "max_tokens": 6144,
     "attention": "sdpa",
     "probe_steps": 3,
+    "label_weight": 1.0,
 }
 
 
-def rows(corpus, split):
-    return [
-        json.loads(line)
-        for kind in ("routing", "interpretation")
-        for line in (corpus / f"{kind}-{split}.jsonl").open(encoding="utf8")
-    ]
+CONTINUATION_CONFIG = {
+    **{k: v for k, v in CONFIG.items() if k not in {"rank", "alpha"}},
+    "initial_adapter": {
+        "repo": "efekurucay/HARNS-Qwen3.5-4B-LoRA",
+        "revision": "f9e08930e45d949da685aa1d0283d23f538b4b1b",
+        "sha256": "b8535453a9028d161ab8c32f7e24358fd2e00bfe4c8d532f89f47df215b3d36e",
+    },
+    "learning_rate": 2e-5,
+    "epochs": 2,
+    "label_weight": 32.0,
+}
 
 
-def build(corpus, directory, owner, mode):
+def validated_manifest(corpus):
+    manifest = (corpus / "manifest.json").read_bytes()
+    data = json.loads(manifest)
+    paired = data.get("corpus") == "interpretation_pairs"
+    report = "interpretation_report.py" if paired else "routing_report.py"
     check = subprocess.run(
-        [sys.executable, str(HERE / "routing_report.py"), str(corpus)],
+        [sys.executable, str(HERE / report), str(corpus)],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        env=os.environ | {"PYTHONUTF8": "1"},
     )
     if check.returncode != 0:
-        raise SystemExit("Corpus validation failed:\n" + check.stdout[-2000:])
-    manifest = (corpus / "manifest.json").read_bytes()
-    provenance = {
-        "corpus_manifest_sha256": hashlib.sha256(manifest).hexdigest(),
-        **json.loads(manifest),
+        raise SystemExit(f"{report} failed for {corpus}:\n" + (check.stdout + check.stderr)[-2000:])
+    return data | {"corpus_manifest_sha256": hashlib.sha256(manifest).hexdigest()}
+
+
+def build(
+    corpus,
+    directory,
+    owner,
+    mode,
+    overrides=None,
+    *,
+    interpretation_corpus=None,
+    routing_continuation=False,
+    course_pilot_continuation=False,
+    validation_report=None,
+):
+    provenance = validated_manifest(corpus)
+    paired = provenance.get("corpus") == "interpretation_pairs"
+    continuing = course_pilot_continuation or routing_continuation
+    if interpretation_corpus is not None:
+        if paired or provenance.get("questions") not in {"bank", "enrolled"}:
+            raise SystemExit(
+                "A combined run requires a routing corpus recorded from the bank "
+                "or an enrolled plan"
+            )
+        pairs = validated_manifest(interpretation_corpus)
+        if pairs.get("corpus") != "interpretation_pairs":
+            raise SystemExit("Expected an interpretation pairs corpus")
+        sources = {
+            "routing": (corpus, provenance),
+            "interpretation": (interpretation_corpus, pairs),
+        }
+        provenance = {"routing": provenance, "interpretation": pairs}
+        name = "combined"
+    elif paired:
+        sources = {"interpretation": (corpus, provenance)}
+        name = "interpretation"
+    elif routing_continuation:
+        # Ablation arm: only routing turns, continued from the pinned course-pilot adapter.
+        if provenance.get("questions") != "bank":
+            raise SystemExit(
+                "A routing continuation requires a corpus recorded with --questions bank"
+            )
+        sources = {"routing": (corpus, provenance)}
+        name = "routing-continuation"
+    else:
+        sources = {"routing": (corpus, provenance)}
+        name = "routing"
+    config = (CONTINUATION_CONFIG if continuing else CONFIG) | (overrides or {})
+    if not continuing and config.get("initial_adapter") is not None:
+        raise SystemExit("The clean run requires a fresh adapter. Select continuation explicitly.")
+    if validation_report is not None:
+        result = json.loads(validation_report)
+        if (
+            result.get("schema") != "harns.production-corpus-validation/1"
+            or result.get("tokenizer_verified") is not True
+            or (mode == "train" and result.get("missing_training_labels") != {})
+            or any(
+                result.get("corpus_manifest_sha256", {}).get(kind)
+                != manifest["corpus_manifest_sha256"]
+                for kind, (_, manifest) in sources.items()
+            )
+        ):
+            raise SystemExit("Corpus verification or required training label coverage differs")
+        provenance = provenance | {
+            "validation_report_sha256": hashlib.sha256(validation_report).hexdigest()
+        }
+    if not continuing:
+        name = "clean-" + name
+    splits = {}
+    for split in ("train", "valid"):
+        examples = []
+        for kind, (source, manifest) in sources.items():
+            filename = f"{kind}-{split}.jsonl"
+            data = (source / filename).read_bytes()
+            if hashlib.sha256(data).hexdigest() != manifest.get("files", {}).get(filename):
+                raise SystemExit(f"{source / filename}: file digest differs from manifest")
+            rows = []
+            for line in data.splitlines():
+                row = json.loads(line)
+                if row["kind"] != kind or row["split"] != split:
+                    raise SystemExit(f"{filename}: row kind or split differs")
+                if kind == "interpretation" and manifest.get("corpus") != "interpretation_pairs":
+                    raise SystemExit(
+                        f"{filename}: interpretation requires a validated pairs manifest"
+                    )
+                messages = row["messages"]
+                answer = json.loads(messages[-1]["content"])
+                if kind == "routing":
+                    if answer.keys() == {"name", "arguments"}:
+                        messages[-1]["content"] = serialize_target(answer)
+                    budget = SETTINGS["max_tokens"]
+                else:
+                    (conclusion,) = answer.keys() - {"measurements", "caveats"}
+                    budget = INTERPRETATION_BUDGETS[conclusion]
+                rows.append({"messages": messages, "max_new_tokens": budget})
+            if not rows:
+                raise SystemExit(f"Empty {kind} {split} split in {source}")
+            print(f"{split} {kind} examples: {len(rows)}")
+            examples.extend(rows)
+        splits[split] = examples
+    supervision = {
+        split: b"".join(
+            json.dumps({"messages": row["messages"]}, ensure_ascii=False).encode("utf-8") + b"\n"
+            for row in examples
+        )
+        for split, examples in splits.items()
     }
-    train = [{"messages": r["messages"]} for r in rows(corpus, "train")]
-    valid = [{"messages": r["messages"]} for r in rows(corpus, "valid")]
-    raw = json.dumps(
-        dict(train=train, valid=valid, config=CONFIG, provenance=provenance, mode=mode)
-    ).encode()
+    trainer_source = (HERE / "routing_trainer.py").read_text(encoding="utf-8")
+    provenance = provenance | {
+        "trainer_sha256": hashlib.sha256(trainer_source.encode()).hexdigest(),
+        "tokenizer_contract": TOKENIZER_CONTRACT,
+        "supervision_sha256": {
+            split: hashlib.sha256(data).hexdigest() for split, data in supervision.items()
+        },
+    }
+    raw = json.dumps(dict(**splits, config=config, provenance=provenance, mode=mode)).encode()
     blob = base64.b64encode(zlib.compress(raw)).decode()
     launch = (
         "import base64, hashlib, zlib\n"
@@ -61,7 +194,7 @@ def build(corpus, directory, owner, mode):
     )
     cells = [
         "%pip install -q transformers==5.5.4 peft==0.19.1 bitsandbytes==0.49.2",
-        (HERE / "routing_trainer.py").read_text(),
+        trainer_source,
         launch,
     ]
     notebook = dict(
@@ -83,13 +216,15 @@ def build(corpus, directory, owner, mode):
         ],
     )
     directory.mkdir(parents=True, exist_ok=False)
-    (directory / "routing.ipynb").write_text(json.dumps(notebook))
+    for split, data in supervision.items():
+        (directory / f"supervision-{split}.jsonl").write_bytes(data)
+    (directory / f"{name}.ipynb").write_text(json.dumps(notebook))
     (directory / "kernel-metadata.json").write_text(
         json.dumps(
             dict(
-                id=f"{owner}/harns-routing-qlora-{mode}",
-                title=f"HARNS routing QLoRA {mode}",
-                code_file="routing.ipynb",
+                id=f"{owner}/harns-{name}-qlora-{mode}",
+                title=f"HARNS {name} QLoRA {mode}",
+                code_file=f"{name}.ipynb",
                 language="python",
                 kernel_type="notebook",
                 is_private=True,
@@ -102,7 +237,7 @@ def build(corpus, directory, owner, mode):
         )
     )
     (directory / "payload.sha256").write_text(hashlib.sha256(raw).hexdigest() + "\n")
-    print(f"{mode}: {len(train)} train / {len(valid)} valid examples -> {directory}")
+    print(f"{mode} notebook: {directory}")
 
 
 if __name__ == "__main__":
@@ -110,6 +245,43 @@ if __name__ == "__main__":
     parser.add_argument("corpus", type=Path)
     parser.add_argument("directory", type=Path)
     parser.add_argument("owner")
+    parser.add_argument(
+        "--interpretation-corpus",
+        type=Path,
+        help="combine this pairs corpus with routing turns from the bank corpus",
+    )
+    parser.add_argument(
+        "--routing-continuation",
+        action="store_true",
+        help="train only the bank corpus routing turns from the course-pilot adapter",
+    )
+    parser.add_argument(
+        "--course-pilot-continuation",
+        action="store_true",
+        help="explicitly initialize from the historical course-pilot adapter",
+    )
     parser.add_argument("--mode", choices=("feasibility", "train"), default="feasibility")
+    parser.add_argument(
+        "--config", type=Path, help="JSON overrides for the selected training profile"
+    )
+    parser.add_argument("--validation-report", type=Path)
     args = parser.parse_args()
-    build(args.corpus, args.directory, args.owner, args.mode)
+    if (
+        args.mode == "train"
+        and not (args.course_pilot_continuation or args.routing_continuation)
+        and args.validation_report is None
+    ):
+        parser.error(
+            "Clean training requires --validation-report from validate_production_corpus.py"
+        )
+    build(
+        args.corpus,
+        args.directory,
+        args.owner,
+        args.mode,
+        json.loads(args.config.read_bytes()) if args.config else None,
+        interpretation_corpus=args.interpretation_corpus,
+        routing_continuation=args.routing_continuation,
+        course_pilot_continuation=args.course_pilot_continuation,
+        validation_report=args.validation_report.read_bytes() if args.validation_report else None,
+    )

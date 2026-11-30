@@ -4,6 +4,120 @@ The [course-pilot checkpoint](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B
 
 This document owns the course LLM's **task definition, training-data selection, labeling, training procedure, model artifact records and independent evaluation**. [AI_AND_HARNESS](ai-policy.md#22-course-llm-development-and-future-machine-learning) owns model invocation, evidence gates, runtime permissions and claim verification. [DATA_AND_PROVENANCE](../market-data/provenance.md) owns financial source/time semantics, [ROADMAP](../../project/roadmap.md#local-course-llm-track) owns implementation order, and [OPEN_QUESTIONS](../../project/open-questions.md#course-mvp) tracks decisions not yet made.
 
+## Clean production-format training
+
+The next notebook starts with a fresh PEFT adapter on the immutable upstream
+Qwen/Qwen3.5-4B revision in the [Windows study profile](../../../src/harns/application/windows_study_runtime.py).
+The old notebooks, adapter and evaluation remain reproducible. The clean default
+weights each assistant token equally. The historical weight of 32 is an explicit
+experiment setting. Teacher-forced decision accuracy is a diagnostic. Evaluate
+free-running JSON, tool selection, arguments, valid requests, refusals, and
+verified answers on independent cases before choosing a checkpoint.
+
+Production owns the prompt and authorization in
+[model routing](../../../src/harns/application/model_routing.py), the tool
+schemas in the [MCP server](../../../ui/desktop/mcp_server.py), and the
+[interpretation policies](../../../src/harns/application/study_interpretation.py).
+The recorder captures the same system and user messages and appends one
+assistant target. The user message is JSON text containing the original
+question, enrolled candidate inputs and bounded prior study summaries. A second
+request passes approved measurements and caveat indexes to the interpretation
+policy. MCP results and full evidence remain in the authority and replay
+layer. They are not appended as arbitrary tool messages to the Qwen prompt.
+Turkish and English questions use the same schema, labels and authority.
+
+Routing targets are one object with `name` and `arguments`, or the exact
+`{"refuse":true}` or `{"finish":true}` action. Finish belongs to a completed
+multi-study route. An interpretation target has exactly `measurements`,
+`caveats` and the policy's conclusion. Keep the count, decimal-string and null
+types. The runtime owns the outer `text` and `finish_reason` envelope.
+
+The trainer verifies the pinned tokenizer and chat-template bytes. It renders
+the serving prefix with thinking disabled and verifies the same token prefix
+for the supervised message. Loss begins after that prefix and ends after the
+assistant end token. Prompt tokens and the newline after the assistant end
+token contribute zero loss. The complete target must fit its production
+generation budget, and the full sequence must fit the training bound without
+truncation. No padding is needed for the single-example microbatches. Optional
+decision weighting uses the top-level tool name, refusal/finish key, or
+interpretation label span. Each accumulation group uses total target weight
+across its actual examples as its loss denominator.
+
+### Record and validate a reviewed plan
+
+Use separate writable copies of the restored workspaces. The default recorder
+uses the previous fixed-cohort request templates. For a broader corpus pass a
+private UTF-8 JSONL plan, with one object per reviewed question and these fields.
+
+| Field | Contract |
+| --- | --- |
+| `split` and `language` | `train` or `valid`, and `tr` or `en` |
+| `family` | Stable economic source group. Keep an issuer release, price window and its variants in one split. |
+| `question` | Exact raw user wording. Equivalent Turkish and English questions can share a family. |
+| `scope` | Production event-study scope with admitted snapshots, cutoff, mode and candidate grants. Omit `question_binding` so the recorder can bind the exact text. |
+| `gold` | `{"grant":0}` for a permitted zero-based index, `{"grant":null}` for refusal only, or `{"steps":[0,1]}` matching the registered required grants. |
+
+The adapter directory in the recorder commands chooses a known profile. The
+oracle supplies all generation during recording and there is no optimizer
+or model inference in these commands. Use an environment with the desktop
+MCP requirements. The validator also needs Transformers 5.5.4, tokenizers
+0.22.2 and Jinja to render the upstream pinned tokenizer from a local directory.
+
+```sh
+export PYTHONPATH="$PWD/src"
+python experiments/model-training/routing_corpus.py "$ROUTING_WORKSPACE" \
+  "$PLAN_JSONL" "$COURSE_ADAPTER_DIR" "$ROUTING_CORPUS" --questions enrolled
+python experiments/model-training/interpretation_pairs.py "$PAIRS_WORKSPACE" \
+  "$PLAN_JSONL" "$COURSE_ADAPTER_DIR" "$PAIRS_CORPUS" --enrolled-plan
+python experiments/model-training/validate_production_corpus.py \
+  --routing "$ROUTING_CORPUS" --routing-workspace "$ROUTING_WORKSPACE" \
+  --pairs "$PAIRS_CORPUS" --pairs-workspace "$PAIRS_WORKSPACE" \
+  --tokenizer "$PINNED_QWEN_TOKENIZER_DIR" > "$VALIDATION_JSON"
+python experiments/model-training/routing_notebook.py "$ROUTING_CORPUS" \
+  "$NEW_NOTEBOOK_DIR" "$KAGGLE_OWNER" --interpretation-corpus "$PAIRS_CORPUS" \
+  --validation-report "$VALIDATION_JSON" --mode train
+```
+
+On PowerShell set `$env:PYTHONPATH = "$PWD/src"` before invoking the same
+scripts. Each recorder writes `<kind>-train.jsonl`, `<kind>-valid.jsonl` and
+`manifest.json`. The interpretation recorder also writes private proof rows
+under `verification/`. Recorded rows contain `kind`, `split`, `case`, `question`,
+`receipt`, and the three `messages`. Enrolled rows add `family` and
+`language`. Interpretation adds `source_case` and `counterfactual`.
+The notebook folder contains the exact supervision JSONL, notebook,
+payload digest and Kaggle metadata. Generating it does not submit or start
+the job.
+
+The validator checks retained prompt and response bytes, production call
+schemas and authorization, completed steps, evidence reproduction, price-path
+siblings, output parsing, duplicate rows, source overlap and token boundaries.
+Prefer independent issuer/date/sector groups across both languages. Start
+with approximately balanced language coverage and matched permitted/refused
+boundary cases. Include multi-tool calls and explicitly completed workflows.
+Reserve independent technical windows for all three labels, including genuine
+insufficient windows. For disclosures include strict benchmark majorities in
+all, some or none of the completed horizons and keep ties as non-majorities.
+The clean training notebook requires the reported technical and
+filing-majority coverage. The existing TUPRS-only shared wording check can be
+run separately and does not give independent filing validation.
+
+Use authorized historical prices, KAP filings and TCMB context from the
+restored workspace. Latest-vintage captures retain descriptive eligibility.
+Strict filing and FX eligibility depend on independent publication and
+revision proof. The next corpus uses real evidence and recomputed technical
+or disclosure price-path siblings. Synthetic siblings are training supervision
+with explicit provenance. They never enter production study evidence. See the
+[source readiness record](../../project/course/data-readiness.md).
+
+Record the training and validation commands, base revision, exact adapter
+and tokenizer hashes, validation report digest, and the conversion's input
+and output hashes. For equivalent real inference run the frozen MCP evaluator
+offline with the approved checkpoint on the presentation host. Grammar
+constraints can restrict JSON syntax in a supporting backend, but tool choice
+and conclusion selection must still come from the model and pass the same
+controller and evidence policies. This freeze retains existing generation and
+verification boundaries.
+
 ## Production routing evaluation
 
 Both adapters ran against the production contract frozen at `55f1e0b` with
