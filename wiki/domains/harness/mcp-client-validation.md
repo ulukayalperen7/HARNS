@@ -17,9 +17,9 @@ model-visible text after the server returned the full structured result. Use the
 
 1. Point pi and a direct Python MCP SDK client at the same HARNS executable and
    private workspace copy. In the SDK, call `inspect_run` for lifecycle run
-   `ea10e531-8235-4ba5-a165-f1ae1cab1277`. Check that `structuredContent.ok`
-   is true and use `structuredContent.data.view.result.measurements.summaries`
-   as the baseline.
+   `ea10e531-8235-4ba5-a165-f1ae1cab1277`. Set `payload = result.structured_content`
+   and check that `payload["ok"]` is true. Use
+   `payload["data"]["view"]["result"]["measurements"]["summaries"]` as the baseline.
 2. Select `bollinger_lower_touch` rows for the `all`,
    `confirmed_rsi_trough_high_volume` and `bearish_supertrend_below_cloud` cohorts,
    in both `in_sample` and `out_of_sample`, at horizons of 1, 3, 5 and 10 sessions.

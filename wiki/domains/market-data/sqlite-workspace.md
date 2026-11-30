@@ -75,12 +75,12 @@ transaction. A missing, altered or unknown migration fails verification.
 
 ## Backup and restore
 
-Stop writers. The runner expects `PRIVATE_WORKSPACE/harns.sqlite` and an adjacent
-`PRIVATE_WORKSPACE/artifacts/`. If the CLI uses a custom `--artifacts` root, stage
-a consistent SQLite backup as `harns.sqlite` in a fresh source directory and copy
-the contents of the custom root into its `artifacts/` while writers are stopped.
-Use that staged directory as `PRIVATE_WORKSPACE`. Choose a new output directory
-outside the source. [CLI artifact path](../../../src/harns/interfaces/research.py)
+Stop writers and stage a consistent SQLite backup as `PRIVATE_WORKSPACE/harns.sqlite`
+in a fresh directory. The CLI selects its artifact root per invocation. While writers
+are stopped, copy the files from every root used with this database into
+`PRIVATE_WORKSPACE/artifacts/`, including the default `artifacts/` beside the database
+and any custom `--artifacts` roots used. Choose a new output directory outside the
+staged workspace. [CLI artifact path](../../../src/harns/interfaces/research.py)
 
 ```sh
 uv run --locked python experiments/acceptance/restore.py PRIVATE_WORKSPACE NEW_DIRECTORY
@@ -89,9 +89,9 @@ uv run --locked python experiments/acceptance/restore.py PRIVATE_WORKSPACE NEW_D
 The [restore runner](../../../experiments/acceptance/restore.py) uses SQLite's backup API,
 copies only the adjacent `artifacts/` directory and creates `NEW_DIRECTORY/restored/`.
 It checks database integrity, foreign keys and the SHA-256 of each file present.
-Before accepting the backup, verify that the database's referenced artifacts reopen
-using only `restored/harns.sqlite` and `restored/artifacts/`. This command reopens
-one retained financial report from that copy.
+Before accepting the backup, verify that every artifact digest referenced by
+`restored/harns.sqlite` resolves to a file with that SHA-256 in `restored/artifacts/`.
+The following command reopens one retained financial report from that copy.
 
 ```sh
 harns --database NEW_DIRECTORY/restored/harns.sqlite replay FINANCIAL_RUN_UUID \
