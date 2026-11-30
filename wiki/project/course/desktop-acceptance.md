@@ -2,6 +2,12 @@
 
 ## Owner setup for live routing
 
+For remote routing, use the [GPU serving recipe](../../../experiments/serving/README.md)
+and configure the [study model environment](../../domains/harness/runtime.md#study-model-selection).
+Keep the endpoint reachable and omit the local adapter and runtime path arguments.
+Use the same workspace restore, case binding, preflight and review steps as the
+local rehearsal below.
+
 1. Build the [native launcher](../../domains/desktop/native-launcher.md) from the revision
    under evaluation. Provision the pinned base model and converted course adapter while
    connected. Stage private research data separately. [Study model selection](../../domains/desktop/native-launcher.md#study-interpretation-model)

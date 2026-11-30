@@ -106,7 +106,7 @@ from harns.domain.context import ContextSource
 from harns.domain.course_cohort import CourseCohort, declared_course_members
 from harns.domain.reference import identifier
 from harns.interfaces.desktop_reports import render_scenario_report
-from harns.interfaces.study_evidence import local_study_interpretation
+from harns.interfaces.study_evidence import build_study_interpretation
 from harns.interfaces.weekday_report import render_weekday_report
 from harns.storage.artifacts import LocalArtifacts
 from harns.storage.errors import PublicationConflict
@@ -262,7 +262,7 @@ class DesktopAPI:
             SQLiteStudyEvidence(database),
             lambda run_id: self._verified_view(run_id)[0],
         )
-        self._study_interpretation = local_study_interpretation(
+        self._study_interpretation = build_study_interpretation(
             self._study_evidence,
             self._artifacts,
             database,
@@ -1116,7 +1116,7 @@ class DesktopAPI:
                     "ok": False,
                     "error": {
                         "code": "interpretation_in_progress",
-                        "message": "A local interpretation is running. Refresh its status shortly.",
+                        "message": "A study interpretation is running. Refresh its status shortly.",
                     },
                 }
             try:

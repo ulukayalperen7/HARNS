@@ -1,7 +1,7 @@
 # HARNS wiki
 
 HARNS runs reproducible BIST research in a local desktop workspace. Python calculates
-the results and checks evidence. Local models can explain bounded results. The CSE-481
+the results and checks evidence. Pinned study models can explain bounded results. The CSE-481
 course profile supplies a fixed cohort, study questions and evaluation cases.
 
 ## Start here

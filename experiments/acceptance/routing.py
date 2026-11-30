@@ -18,6 +18,7 @@ from harns.application.model_routing import (
     question_grants,
     routing_prompt,
 )
+from harns.application.remote_model_runtime import remote_model_enabled
 from harns.application.snapshots import canonical_json
 from harns.application.study_interpretation import INTERPRETATION_POLICIES
 from harns.application.verification import artifact_ref, read_json
@@ -361,7 +362,7 @@ if __name__ == "__main__":
     parser.add_argument("cases", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--bindings", type=Path, required=True)
-    parser.add_argument("--study-adapter", type=Path, required=True)
+    parser.add_argument("--study-adapter", type=Path, required=not remote_model_enabled())
     parser.add_argument("--study-runtime", type=Path)
     parser.add_argument("--repeat", type=int, choices=(1, 2, 3), default=2)
     parser.add_argument("--preflight", action="store_true", help="Check bindings without inference")

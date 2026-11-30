@@ -78,6 +78,9 @@ records its model, revision, worker digest and, when selected, adapter identity.
 Base and adapted receipts replay from either profile. The model worker runs with
 network access denied. This option controls study interpretation in History.
 
+For a remote GPU study model, set the [model environment](../harness/runtime.md#study-model-selection)
+before launching and omit local model path arguments.
+
 ## macOS distribution
 
 The macOS arm64 package is `ui/desktop/dist/HARNS-macos-arm64.dmg`. Open the image

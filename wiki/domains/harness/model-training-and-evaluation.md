@@ -217,6 +217,8 @@ python experiments/acceptance/routing.py PRIVATE_RESTORE experiments/acceptance/
 ```
 
 On Windows add the same `--study-runtime` argument as the single-question command.
+For the remote GPU worker, set the [study model environment](runtime.md#study-model-selection)
+and omit both local model path arguments.
 On the provisioned Mac run the command with the pinned MLX runtime already installed
 and `PINNED_LOCAL_ADAPTER` set to the converted adapter directory containing
 `adapters.safetensors` and `adapter_config.json`. Use an existing restored private
@@ -635,17 +637,19 @@ A model improvement does not prove a profitable trading strategy; adding tools d
 
 ## 12. Runtime Integration and Shared Access
 
-Training runs separately from the application. The course runtime selects the pinned local model through the [harness boundary](ai-policy.md#23-llm-provider-abstraction). The full submitted workflow must run with external networking disabled.
+Training runs separately from the application. The course runtime selects a pinned
+study model through the [harness boundary](runtime.md#study-model-selection).
+Use the local worker for offline rehearsal or the bf16 PEFT endpoint for remote evaluation.
 
 At minimum, a serving integration should:
 
 - pin the base model revision and any adapter/checkpoint ID for each evaluated run;
 - expose structured generation through approved HARNS use cases, not direct browser-to-GPU or model-to-database privileges;
 - authenticate callers, restrict access, protect secrets and set bounded timeout/concurrency/retry limits;
-- log the endpoint/version used and preserve the relevant request/response artifacts subject to data rights;
+- preserve the configured runtime profile and bounded request/response artifacts subject to data rights;
 - surface model unavailability clearly; never silently substitute another model within an evaluated run;
 - verify factual/numerical claims and enforce all harness gates **after** generation;
-- verify offline startup and inference on the actual presentation computer.
+- verify startup and inference with the selected profile from the presentation computer.
 
 The fine-tuned model does **not** acquire live prices, search documents, perform backtests or fetch YouTube transcripts by itself. Those are separate approved data/retrieval/tools workflows. **Retrieval-augmented generation (RAG)** supplies relevant, permitted, timestamped source excerpts at inference; **fine-tuning** teaches response behavior and format. Neither permits bypassing the source/evidence policy.
 

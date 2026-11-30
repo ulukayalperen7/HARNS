@@ -210,16 +210,17 @@ prompt version and bytes of each recorded attempt. The controller requires
 `largest_lag_symbol` to be the symbol with the smallest strictly negative gap,
 breaking ties by symbol order. It is JSON `null` when no negative gap is available.
 
-### Local interpretation and replay
+### Study interpretation and replay
 
 The local CLI and desktop bridge accept an explicitly committed descriptive FX-stock,
 weekday, lower-band technical, disclosure reaction or catch-up bundle. Desktop History
 offers the action for each of them. The selected study runtime receives the approved measurements and required caveat
 indexes. Each attempt pins its model profile and output schema.
 [macOS setup](../../project/course/desktop-acceptance.md#owner-setup-for-live-routing) ·
-[Windows study runtime](../desktop/windows-acceptance.md)
+[Windows study runtime](../desktop/windows-acceptance.md) ·
+[Remote study runtime](runtime.md#study-model-selection)
 
-In History, open the run and commit its study evidence. **Generate local interpretation**
+In History, open the run and commit its study evidence. **Generate interpretation**
 starts a model attempt. The evidence panel shows the latest attempt and its saved
 outcome across app restarts. **Refresh status** checks that record without inference.
 
@@ -254,10 +255,10 @@ as rejected outcomes. Strict source eligibility and the measured assessment rema
 as recorded.
 
 HARNS reserves the attempt before model execution and appends one outcome. The
-request pins the evidence artifact, model revision, model-file manifest, worker,
-prompt, schema and settings. The response artifact preserves the raw worker
-envelope. Replay validates the saved response and its evidence without calling
-the runtime. Repeating the same attempt ID replays that attempt. A reservation
+request pins the evidence artifact, runtime-specific model profile, prompt,
+schema and settings. The response artifact preserves the model text and finish
+reason in the worker envelope. Replay validates the saved response and its evidence
+without calling the runtime. Repeating the same attempt ID replays that attempt. A reservation
 without an outcome remains unresolved and repeats of its ID do not dispatch it.
 Supply a known UUID when an attempt must be recoverable after interruption.
 Each attempt records its evidence policy and replays only against that policy.
@@ -359,10 +360,10 @@ routing requirements belong to [model training and evaluation](model-training-an
 
 ## 23. LLM Provider Abstraction
 
-Study interpretation pins the selected base or adapter profile, worker, prompt,
-settings and response. An unavailable runtime or rejected output leaves the study's
+Study interpretation pins the selected runtime profile, prompt, settings and
+response. An unavailable runtime or rejected output leaves the study's
 financial result intact. Local chat uses a separate conversational interface.
-[Study runtime](../../../src/harns/application/local_runtime.py) · [Chat](local-chat.md)
+[Study runtime](runtime.md#study-model-selection) · [Chat](local-chat.md)
 
 ## 28. Course Harness Experiments
 

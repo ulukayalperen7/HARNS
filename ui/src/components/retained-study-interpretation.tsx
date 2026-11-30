@@ -26,7 +26,7 @@ export function RetainedStudyInterpretation({ runId, bundleId, closingReviewId, 
   const request = useCallback(async (attemptId: string | null) => {
     const api = getDesktopBridge()
     if (!api?.get_study_interpretation || !api.start_study_interpretation) {
-      throw new Error("Local interpretation requires a compatible desktop app.")
+      throw new Error("Study interpretation requires a compatible desktop app.")
     }
     const entry = attemptId
       ? await unwrapDesktop(api.start_study_interpretation({ run_id: runId, attempt_id: attemptId }))
@@ -64,15 +64,17 @@ export function RetainedStudyInterpretation({ runId, bundleId, closingReviewId, 
 
   const { entry, phase } = state
   const busy = phase === "loading" || phase === "running"
-  const status = phase === "running" ? "Running the local model and checking its output…"
+  const status = phase === "running" ? "Running the study model and checking its output…"
     : phase === "loading" ? "Checking saved interpretation…"
-    : entry ? outcomeLabels[entry.state] : phase === "ready" ? "No local interpretation has been saved." : ""
+    : entry?.state === "runtime_failed" && entry.reason === "remote_model_request_failed"
+      ? "The remote model could not complete the attempt. Check endpoint access and the served adapter."
+    : entry ? outcomeLabels[entry.state] : phase === "ready" ? "No interpretation has been saved." : ""
   const generateLabel = pendingAttempt ? "Retry request"
-    : entry ? "Start new attempt" : "Generate local interpretation"
+    : entry ? "Start new attempt" : "Generate interpretation"
 
-  return <section className="retained-study-interpretation" aria-label="Local interpretation">
+  return <section className="retained-study-interpretation" aria-label="Study interpretation">
     <div className="section-heading">
-      <h4>Local interpretation</h4>
+      <h4>Study interpretation</h4>
       <div className="interpretation-actions">
         {(entry || phase === "error") && <button type="button" className="text-button"
           aria-disabled={busy} onClick={() => act(false)}>Refresh status</button>}
