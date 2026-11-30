@@ -24,7 +24,7 @@ and automated trading fall outside this scope. [Product checklist](product-check
 The integrated specification defines the course requirements. Teaching materials and
 sample scripts illustrate them. Contributors with access can inspect the originals
 under the private, read-only `local_reference/course/` directory. The team also
-reports a local-model requirement. Instructor decisions about the separate trading
+reports that the course model can run locally or on a remote GPU. Instructor decisions about the separate trading
 challenge and group-project AI rules belong in [open questions](open-questions.md#course-mvp).
 
 | Local source | Verified relevance |

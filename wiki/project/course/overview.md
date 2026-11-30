@@ -1,6 +1,6 @@
 # CSE-481 course acceptance
 
-The integrated brief, lecture material and the later local-model requirements
+The integrated brief, lecture material and the model requirements
 reported by the team define this profile. See the [source register](../scope.md#course-reference-alignment)
 and the [§36 deliverable review](brief-review.md).
 
