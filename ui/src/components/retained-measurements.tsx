@@ -171,8 +171,8 @@ function MeasurementTable({ page, technical }: { page: MeasurementPage; technica
       <th scope="col">Period</th>
       {technical ? <th scope="col">Sessions</th> : <th scope="col">Selected weeks</th>}
       <th scope="col">Completed</th>
+      {technical ? <><th scope="col">Favorable within window</th><th scope="col">Favorable at endpoint</th></> : <th scope="col">Full pattern matches</th>}
       <th scope="col">Incomplete</th>
-      {technical && <th scope="col">Unknown conditions</th>}
       <th scope="col">Mean return{page.return_unit && ` (${page.return_unit})`}</th>
       <th scope="col">Details</th>
     </tr></thead>
@@ -181,8 +181,8 @@ function MeasurementTable({ page, technical }: { page: MeasurementPage; technica
       <td>{selectorLabel(summary.period)}</td>
       <td>{cell(technical ? summary.horizon : summary.selected)}</td>
       <td>{cell(summary.completed)}</td>
+      {technical ? <><td>{cell(summary.within_window_positive)}</td><td>{cell(summary.endpoint_positive)}</td></> : <td>{cell(summary.full_pattern_matches)}</td>}
       <td>{cell(summary.incomplete)}</td>
-      {technical && <td>{cell(summary.unknown_conditions)}</td>}
       <td>{cell(summary.mean_return)}</td>
       <td><details>
         <summary>Source row {index + 1}</summary>

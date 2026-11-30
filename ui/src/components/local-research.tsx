@@ -523,7 +523,11 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   const selectedStudy = workspace?.studies.find(item => item.run_id === studyId && item.kind === reviewKind)
   const quarantineSource = workspace?.snapshots.find(item => item.snapshot_id === quarantineId)
   const studies = workspace?.studies.filter(item => item.kind === reviewKind) ?? []
-  const runs = workspace?.runs.filter(run => `${run.run_id} ${run.kind ?? "weekday"} ${run.state} ${run.assessment ?? ""}`.toLowerCase().includes(filter.toLowerCase())) ?? []
+  const query = filter.trim().toLowerCase()
+  const runs = workspace?.runs.filter(run => [
+    run.run_id, run.kind ?? "weekday", titleFor(run.kind), run.state,
+    label(run.state), run.assessment ?? "", run.assessment ? label(run.assessment) : "Not assessed",
+  ].some(value => value.toLowerCase().includes(query))) ?? []
   const nextContextOffset = contextCatalog.next_offset
   const contextMore = nextContextOffset == null ? null : <div className="form-actions"><button type="button" className="secondary-button" disabled={disabled || contextLoading} onClick={() => void refreshContext(nextContextOffset)}>Show more saved sources</button></div>
 
@@ -663,6 +667,7 @@ function RunInspector({ report, reference, onDiscuss, onClosed, onFollowup, foll
     <div className="section-heading"><div><h2 id="inspector-title">Run details</h2><button className="text-button" onClick={onDiscuss}>Discuss result</button><p className="source-id">{view.run.run_id}</p></div><span className="status-badge">{label(view.run.state)}</span></div>
     <div className="stat-strip"><div><span>Financial assessment</span><strong>{assessment ? label(assessment) : "Not assessed"}</strong></div><div><span>Analytical state</span><strong>{analyticalState ?? "Not available"}</strong></div>{!evidencePolicy && <div><span>Committed evidence</span><strong>{evidence}</strong></div>}</div>
     <div className="notice">{view.run.state === "HUMAN_REVIEW_PENDING" && "Human review pending. "}Historical source eligibility: {view.point_in_time_eligible === true ? "confirmed" : "not established"}.</div>
+    <section className="surface"><div className="section-heading"><div><h3>Report</h3></div></div><iframe title="Verified retained research report" sandbox="" srcDoc={report.report_html} /></section>
     {evidencePolicy && financialRunId && reportDigest && <RetainedStudyEvidence
       key={`${view.run.run_id}:${financialRunId}:${reportDigest}`}
       runId={view.run.run_id}
@@ -681,6 +686,5 @@ function RunInspector({ report, reference, onDiscuss, onClosed, onFollowup, foll
     <div className="run-layout"><section className="surface"><h3>Lifecycle</h3><ol className="lifecycle-list">{report.events.map((event, index) => <li key={`${event.command.target}-${index}`} className={event.command.skip_reason ? "is-skipped" : ""}><span className="event-number">{index + 1}</span><div><strong>{label(event.command.target)}</strong><small>{event.command.skip_reason ? `Skipped · ${event.command.skip_reason}` : `${label(event.before.state)} → ${label(event.after.state)}`}</small><time dateTime={event.command.at}>{event.command.at}</time></div></li>)}</ol>{!report.events.length && <p>No lifecycle transitions are retained.</p>}{receipts.length > 0 && <><h4>Tool receipts</h4><ol className="lifecycle-list">{receipts.map((receipt, index) => <li key={index}><span className="event-number">{index + 1}</span><div><strong>{text(receipt.tool) ?? "Unnamed tool"}</strong><small>{text(receipt.gate) ?? "No gate returned"} · {text(receipt.reason) ?? "No reason returned"}</small></div></li>)}</ol></>}{transcript && <details><summary>Retained tool transcript</summary><pre>{JSON.stringify(transcript, null, 2)}</pre></details>}</section>
       <section className="surface"><h3>Source and quality</h3><dl className="detail-grid"><div><dt>Source run</dt><dd className="source-id">{text(source?.run_id) ?? "Not published"}</dd></div><div><dt>Data mode</dt><dd>{text(result?.mode) ?? "Not available"}</dd></div><div><dt>Verification scope</dt><dd>{text(view.verification_scope) ?? "Not available"}</dd></div></dl><h4>Blocking reasons</h4>{blocks.length ? <ul>{blocks.map((item, index) => <li key={index}>{item}</li>)}</ul> : <p>{result ? "None returned." : "No financial result has been published."}</p>}<h4>Retained warnings</h4>{warnings.length ? <ul>{warnings.map((item, index) => <li key={index}>{item}</li>)}</ul> : <p>None returned.</p>}{result?.quality_diagnostics && <details><summary>Quality diagnostics</summary><pre>{JSON.stringify(result.quality_diagnostics, null, 2)}</pre></details>}</section>
     </div>
-    <section className="surface"><div className="section-heading"><div><h3>Report</h3></div></div><iframe title="Verified retained research report" sandbox="" srcDoc={report.report_html} /></section>
   </section>
 }
