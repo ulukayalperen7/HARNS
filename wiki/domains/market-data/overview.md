@@ -26,7 +26,3 @@ retrieved, hashed or compared. Review the
 
 [Source adapters](../../../src/harns/data/) · [storage](../../../src/harns/storage/)
 · [reference and price contracts](../../../src/harns/domain/)
-
-## Last updated
-
-2026-11-20

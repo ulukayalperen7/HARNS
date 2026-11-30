@@ -157,6 +157,8 @@ verification boundaries.
 
 ## Production routing evaluation
 
+These results use the 4-bit MLX base. The local runtime now pins the 8-bit base
+([Apple Silicon serving profile](#apple-silicon-serving-profile)).
 Both adapters ran against the production contract frozen at `55f1e0b` with
 `mlx-community/Qwen3.5-4B-4bit` at `0e7ffd5c`, MLX-LM 0.32.2 and greedy decoding
 (temperature 0, no seed). Each adapter ran twice through real MCP stdio on each of

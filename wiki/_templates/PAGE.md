@@ -28,7 +28,3 @@ List checks that test the page's claims.
 ## Related docs
 
 Link the next useful pages.
-
-## Last updated
-
-YYYY-MM-DD

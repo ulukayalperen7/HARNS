@@ -44,4 +44,24 @@ authenticated TLS ingress. Keep the backend port private. The HARNS client uses
 the same token as `VLLM_API_KEY`. Check that a chat completion served with the
 adapter alias reports that alias in its response before running the course cases.
 
+## NF4 on a T4 (training numerics)
+
+The adapters are trained with NF4 QLoRA on a T4. [`modal_nf4.py`](modal_nf4.py)
+serves the same pinned base with the same `BitsAndBytesConfig` (NF4, double
+quantization, float16 compute) and SDPA attention, and loads the course-pilot,
+`v3a` and `v3b` PEFT adapters at pinned Hugging Face commits after checking each
+weight file's SHA-256. It exposes `/v1/models` and `/v1/chat/completions` with
+greedy decoding, thinking disabled, and a bearer token read from the Modal secret
+`harns-serve-key`. The image bakes in the base and adapters, so a cold start only
+loads weights onto the GPU.
+
+```sh
+modal secret create harns-serve-key HARNS_KEY='<token>'
+modal deploy experiments/serving/modal_nf4.py
+```
+
+On the HARNS host, set `HARNS_MODEL_RUNTIME=remote_openai_transformers_nf4`, the
+deployed URL with `/v1`, the token, the adapter alias and its two PEFT digests.
+Stop the app with `modal app stop harns-serve` after the run.
+
 [HARNS client configuration and trace contract](../../wiki/domains/harness/runtime.md#study-model-selection)

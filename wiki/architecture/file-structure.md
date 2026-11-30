@@ -74,7 +74,3 @@ and [ignore rules](../../.gitignore).
 ## Related docs
 
 [Wiki index](../README.md) · [Local development](../cross-cutting/development/local-development.md).
-
-## Last updated
-
-2026-11-29

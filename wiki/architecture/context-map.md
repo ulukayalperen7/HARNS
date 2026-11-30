@@ -43,7 +43,3 @@ immutable result. See [system architecture](system.md) and the [authority decisi
 ## Related docs
 
 [Repository layout](file-structure.md) · [Domain model](domain-model.md)
-
-## Last updated
-
-2026-11-20

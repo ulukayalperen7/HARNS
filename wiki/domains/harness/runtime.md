@@ -18,8 +18,9 @@ validates the arguments and retains the resulting evidence and operation identit
 Routing proposals and study interpretations share one configured model per HARNS
 process. The default on supported Apple Silicon systems is the isolated MLX worker.
 Windows x64 uses its pinned local CPU worker. A course operator can instead configure
-the pinned PEFT adapter on a bf16 Qwen3.5-4B GPU endpoint.
-[Serving recipe](../../../experiments/serving/README.md)
+the pinned PEFT adapter on a Qwen3.5-4B GPU endpoint, served in bf16 with vLLM or
+in NF4 with Transformers exactly as in training.
+[Serving recipes](../../../experiments/serving/README.md)
 
 | Environment variable | Value |
 | --- | --- |
@@ -28,8 +29,9 @@ the pinned PEFT adapter on a bf16 Qwen3.5-4B GPU endpoint.
 | `HARNS_MODEL_NAME` | Served LoRA alias, for example `harns-course-pilot` |
 | `HARNS_MODEL_ADAPTER_SHA256` | Lowercase SHA-256 of `adapter_model.safetensors` |
 | `HARNS_MODEL_ADAPTER_CONFIG_SHA256` | Lowercase SHA-256 of `adapter_config.json` |
+| `HARNS_MODEL_RUNTIME` | Serving numerics label: `remote_openai_vllm_bf16` (default) or `remote_openai_transformers_nf4`. It must match the endpoint, because an adapter trained on the NF4 base can decide differently on other weights |
 
-Set all five values in the process that runs the desktop, evidence CLI or router,
+Set the first five values, and the runtime label when it differs from the default, in the process that runs the desktop, evidence CLI or router,
 and omit local study runtime and adapter path arguments. Unset the URL, token and
 alias to select the local worker. Invalid configuration stops startup. Remote
 requests use the same messages, per-turn token budget and 32 KiB worker response
@@ -40,7 +42,7 @@ without redirects or failover. Endpoint failures withhold the result.
 
 The endpoint receives the question, bounded routing context and approved evidence
 projection for its respective turns. Tool execution, evidence admission and claim
-verification stay in HARNS. Remote receipts record `remote_openai_vllm_bf16`, the
+verification stay in HARNS. Remote receipts record the configured runtime label, the
 pinned base revision, the adapter repository and both PEFT hashes. The
 `server_model` field holds the alias expected from the endpoint and checked on
 every completion. The alias cannot establish which weights the endpoint loaded.

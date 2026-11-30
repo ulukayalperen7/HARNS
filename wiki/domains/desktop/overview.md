@@ -26,7 +26,3 @@ the affected user flow with isolated workspace data before handoff.
 
 [React entry](../../../ui/src/App.tsx) · [typed desktop bridge](../../../ui/src/lib/desktop.ts)
 · [desktop API](../../../src/harns/interfaces/desktop_api.py) · [launcher](../../../ui/desktop/app.py)
-
-## Last updated
-
-2026-11-29
