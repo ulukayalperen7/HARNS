@@ -1,25 +1,72 @@
-<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HARNS · Araştırma sunumu</title><style>
-*{box-sizing:border-box}body{margin:0;color:#172d31;font:11pt/1.42 Arial,sans-serif}
-h1,h2,h3{line-height:1.13;break-after:avoid}h1{font-size:27pt}h2{font-size:17pt}
-a{color:#176560}code{font-size:.87em;overflow-wrap:anywhere}table{border-collapse:collapse;
-font-size:9pt;width:100%}th,td{padding:5px 7px;text-align:left;border-bottom:1px solid #cad7d4}
-thead{display:table-header-group}tr{break-inside:avoid}pre{white-space:pre-wrap}p{orphans:3;widows:3}
+<!doctype html>
+<html lang="tr">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<title>HARNS | Araştırma sunumu</title>
+<style>
+*{box-sizing:border-box}
 
-body{background:#f7f9f5;margin:0;font:16px/1.55 system-ui,sans-serif}
-main{max-width:740px;margin:64px auto;padding:0 24px}
-h1{font-size:clamp(32px,7vw,49px);margin:8px 0 12px;letter-spacing:-.04em}
-header p{margin:0;color:#43645d}header .label{font-size:14px;font-weight:650}
-.primary{display:grid;gap:10px;margin:32px 0 24px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
-.primary a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;
-border:1px solid #c9dad1;border-radius:9px;background:#fff;color:#153d35;text-decoration:none;font-weight:650}
-.primary a:hover,.primary a:focus-visible{border-color:#176560;background:#edf6f0}
-.primary span,footer{color:#43645d;font-size:13px;font-weight:500}
-details{border-top:1px solid #c9dad1;padding:16px 0}summary{cursor:pointer;font-weight:650}
-li{padding:2px 0}footer{margin-top:16px}
-</style><body>
-<main><header><p class="label">CSE-481 · Mühendislik Ekonomisi</p><h1>BIST’te dört araştırma sorusu</h1><p>Bir hissenin sektörüne göre toparlanmasını, haftalık fiyat örüntülerini, teknik dönüşleri ve bilanço sonrası getirileri tarihli verilerle inceledik.</p></header><nav class="primary" aria-label="Teslim dosyaları"><a href="sunum.pdf">Sınıf sunumu <span>PDF</span></a><a href="rapor.pdf">Araştırma raporu <span>PDF</span></a><a href="demo.mp4">Anlatımlı demo <span>MP4</span></a></nav><h2>Dört bulgu</h2><ul><li><a href="../wiki/domains/research/evaluation/sector-filings.md">Sektör karşılaştırması</a>. Altı sektör çiftinde, önceki 20 seansa göre geride kalan hisseler tamamlanan 39 gözlemin 18’inde sonraki 20 seans sonunda eşini geçti. 21 gözlemde hisse geride kaldı. Beş sinyalde izleme dönemi tamamlanmadı.</li><li><a href="../wiki/domains/research/evaluation/statistics.md">Haftanın günü</a>. İlk üç günü düşüşle geçen 18 araştırma haftasının beşinde perşembe ve cuma günü fiyat yükseldi. Daha sonraki üç uygun haftanın hiçbirinde örüntü görülmedi. Üç hafta, gelecekteki sıklığı tahmin etmek için küçük bir örneklem.</li><li><a href="../wiki/project/course/delivery-report.md#four-scenario-reports">Teknik dönüş</a>. Alt Bollinger bandına temasın ardından, 34 tam pencerenin 30’unda en az bir kapanış temas gününün kapanışını geçti. Beşinci seansın kapanışı esas alındığında sayı 24’e düşüyor. Sonuç, toparlanmayı nasıl tanımladığımıza bağlı.</li><li><a href="../wiki/domains/research/evaluation/quarterly-releases.md">Bilanço sonrası fiyat</a>. Bir, beş ve 20 seanslık ufuklarda toplam 33 tam gözlem penceresi oluştu. Getiriyi XU100 ile karşılaştırdık. Çeyrekleri tek tek dışarıda bıraktığımızda bir ve beş seanslık ortalama göreli getirinin işareti değişti.</li></ul><h2>Doğrulama sınırları</h2><p>Dört çalışmanın sıkı tarihsel kontrolünde, verinin karar tarihinde hangi sürümle erişilebilir olduğu yeterince belgelenemediği için ölçümler dışarıda bırakıldı. Ayrı bir model testinde beş kategorinin ikisinde, sektör ve güvenlik sorularında, doğrulanmış yanıt alındı.</p><details><summary>Yöntem ve kaynaklar</summary><ul>
-<li><a href="../wiki/project/course/delivery-report.md">Araştırma yöntemleri ve backtest sonuçları</a></li>
-<li><a href="../wiki/project/course/macro-context-report.md">Makro veriler ve kaynak kontrolü</a></li>
-<li><a href="../wiki/project/course/brief-review.md">Ödev gereksinimleri ve kanıtlar</a></li>
-<li><a href="../README.md">Kaynak kod ve kurulum</a></li>
-</ul></details></main></body></html>
+:root{--ink:#112a31;--mut:#45636b;--teal:#00788c;--ice:#eaf5f6;--line:#cfdede}
+
+body{margin:0;background:#fff;color:var(--ink);font-family:"DM Sans","Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums}
+
+h1,h2,h3,p,figure{margin:0}
+
+.brand,.top{display:flex;align-items:center}
+
+.brand{gap:11px;font-weight:bold;font-size:25px;letter-spacing:-1.3px}
+
+.top{justify-content:space-between;border-bottom:1px solid var(--line)}
+
+.context{font-size:16px;color:var(--mut)}
+
+.k{font-size:14px;text-transform:uppercase;letter-spacing:2px;color:var(--teal);font-weight:700}
+
+.photo{display:flex;align-items:center;justify-content:center;background:#eaf5f6;border-radius:12px;overflow:hidden}
+
+.photo img{width:100%;max-height:100%;object-fit:contain}
+
+.shell{max-width:1160px;margin:0 auto;padding:30px 5vw 45px}
+.shell .top{padding-bottom:20px}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:42px;align-items:center;padding:58px 0 52px}
+.hero h1{font-size:clamp(40px,5.1vw,66px);line-height:1.02;letter-spacing:-.055em;margin:14px 0 20px}
+.hero p{font-size:19px;line-height:1.5;color:var(--mut)}
+.hero .photo{aspect-ratio:1.48;padding:13px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:25px}
+a{color:var(--teal);text-underline-offset:3px}
+.actions a{font-size:15px;border:1px solid var(--line);padding:11px 16px;border-radius:8px;text-decoration:none;color:var(--ink);font-weight:700}
+.actions a:first-child{background:var(--ink);color:white;border-color:var(--ink)}
+a:hover,a:focus-visible{text-decoration:underline}
+.qgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 30px}
+.qgrid article{padding:22px 0;border-top:1px solid var(--line)}
+.qgrid h3{font-size:22px;margin-bottom:6px;color:var(--ink)}
+.qgrid p,.limit{font-size:16px;line-height:1.55;color:var(--mut)}
+.limit{background:var(--ice);border-radius:9px;padding:17px 20px;margin:15px 0}
+.links{display:flex;flex-wrap:wrap;gap:12px 22px;padding:16px 0}
+.links a{font-size:14px}
+
+@media(max-width:760px){.hero{grid-template-columns:1fr;padding:32px 0;gap:20px}
+.hero .photo{max-height:260px}
+.qgrid{grid-template-columns:1fr}
+.shell .brand svg{width:32px}
+.top .context{font-size:12px}
+.shell .k{font-size:12px}
+}
+</style>
+</head>
+<body><main class="shell"><header class="top"><div class="brand">
+<img src="../ui/public/harns-icon.svg" width="40" height="40" alt=""><strong>HARNS</strong>
+</div>
+<span class="context">CSE-481 · Akdeniz Üniversitesi</span></header><section class="hero"><div>
+<span class="k">Mühendislik ekonomisi</span><h1>BIST hisselerinde dört araştırma sorusu</h1>
+<p>Geçmiş fiyatlarda görülen bir örüntü tekrar ediyor mu? HARNS’ta sektör eşlerini, haftalık kapanışları, teknik dönüşleri ve yayımlanan bilançoları inceledik.</p>
+<nav class="actions" aria-label="Sunum dosyaları"><a href="sunum.pdf">Sunumu aç</a><a href="demo.mp4">Demoyu izle</a><a href="rapor.pdf">Raporu oku</a></nav>
+</div>
+<figure class="photo"><img src="uygulama.jpg" alt="HARNS masaüstü uygulamasında ASELS fiyatlarının ve çalışma evreninin görünümü"></figure></section><section class="qgrid"><article><h3>Teknik dönüş</h3>
+<p>ASELS’te 34 olayın 30’unda fiyat beş seans içinde yükseldi. Beşinci kapanışta bu sayıyı 24 olarak ölçtük.</p></article><article><h3>Sektör karşılaştırması</h3>
+<p>Geride kalan hisseler, tamamlanan 39 gözlemin 18’inde sonraki 20 seansta sektör eşinden daha yüksek getiri sağladı.</p></article><article><h3>Haftanın günü</h3>
+<p>THYAO’da araştırma dönemindeki 18 uygun haftanın beşinde görülen dizilim, sonraki üç uygun haftada görülmedi.</p></article><article><h3>Bilanço sonrası fiyat</h3>
+<p>TUPRS, 11 açıklamanın beşinde bir seans sonra XU100’ü geçti. Beş seans sonunda dört, 20 seans sonunda beş açıklamada endeksin üstündeydi.</p></article></section><p class="limit"><b>Modelin ölçülen sınırı.</b> Model beş örnek soruda da doğru aracı çalıştırdı. Sektör ve güvenlik sorularında son yanıt doğrulandı. Diğer üç soruda yanlış yorum doğrulayıcıya takıldı.</p>
+<nav class="links" aria-label="Teknik belgeler"><a href="../wiki/project/course/delivery-report.md">Araştırma yöntemleri</a><a href="../wiki/project/course/brief-review.md">Ödev gereksinimleri</a><a href="../wiki/project/course/macro-context-report.md">Makro veriler</a><a href="../README.md">Kaynak kod ve kurulum</a></nav></main></body>
+</html>
