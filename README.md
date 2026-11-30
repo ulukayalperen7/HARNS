@@ -26,7 +26,7 @@ In the course study, **30 of 34** complete windows had at least one higher close
 
 ## Run your first study
 
-1. **Install the desktop app.** Apple Silicon users can download the DMG and drag HARNS into Applications. The v0.1.0 build is unsigned by Developer ID and has no Apple notarization. Windows x64 users install and build from the source checkout. [Mac release and checksums](https://github.com/ulukayalperen7/HARNS/releases/tag/v0.1.0) · [Windows source installation](wiki/domains/desktop/windows-acceptance.md)
+1. **Install the desktop app.** Apple Silicon users can download the DMG and drag HARNS into Applications. The linked Mac build is unsigned by Developer ID and has no Apple notarization. Windows x64 users install and build from the source checkout. [Mac release and checksums](https://github.com/ulukayalperen7/HARNS/releases/tag/v0.1.0) · [Windows source installation](wiki/domains/desktop/windows-acceptance.md)
 2. **Save your inputs.** In **Markets**, select an instrument and use **Capture prices** to save a dated price snapshot. The app opens with a local workspace. Course research data and model weights are provisioned separately.
 3. **Open New study.** Select a study type, its required sources and the last date it may use. Run it, then open the report in **History** to inspect the measurements, missing observations and source records.
 

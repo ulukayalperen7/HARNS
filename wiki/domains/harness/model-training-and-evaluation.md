@@ -1,22 +1,22 @@
 # HARNS — Model Training and Evaluation
 
-The [course-pilot checkpoint](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/course-pilot) is the course submission. The routing adapter is experimental. Windows and presentation-machine acceptance remain open.
+The [course model](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/course-pilot) is the course submission. The routing adapter is experimental. Windows and presentation-machine acceptance remain open.
 
 This document owns the course LLM's **task definition, training-data selection, labeling, training procedure, model artifact records and independent evaluation**. [AI_AND_HARNESS](ai-policy.md#22-course-llm-development-and-future-machine-learning) owns model invocation, evidence gates, runtime permissions and claim verification. [DATA_AND_PROVENANCE](../market-data/provenance.md) owns financial source/time semantics, [ROADMAP](../../project/roadmap.md#local-course-llm-track) owns implementation order, and [OPEN_QUESTIONS](../../project/open-questions.md#course-mvp) tracks decisions not yet made.
 
 ## Apple Silicon serving profile
 
 The [local runtime](local-chat.md#managed-apple-silicon-runtime) pairs the 8-bit MLX
-base with the pinned course-pilot LoRA adapter for course inference. Running
+base with the pinned course adapter. Running
 [the converter](../../../experiments/model-training/mlx_adapter.py) on the course PEFT
 checkpoint with the pinned base produces byte-identical adapter weights and config.
 All 32 rank-8 `q_proj` and `v_proj` LoRA matrix keys and shapes match the unpacked
 projection dimensions across eight full-attention layers.
 
 Adapters are trained with NF4 QLoRA in PyTorch. On the recorded interpretation
-validation prompts, the interpretation continuation adapter (`v3a`) chose 10/10
+validation prompts, the interpretation continuation adapter chose 10/10
 weekday holdout labels and 15/16 FX direction labels on the 8-bit MLX base, compared
-with 7/10 and 12/16 on the 4-bit MLX base. With the course-pilot adapter, the public
+with 7/10 and 12/16 on the 4-bit MLX base. With the course adapter, the public
 routing suite at `55f1e0b` produced 4 verified answers on the 8-bit base (sector and
 safety, each twice) and 2 on the 4-bit base (safety twice).
 
@@ -167,7 +167,7 @@ Both adapters ran against the production contract frozen at `55f1e0b` with
 Repeat outputs were byte-identical for every case.
 The routing adapter ran with an uncommitted pin in an isolated worktree and is not deployed.
 
-| Measure | Course-pilot | Routing adapter |
+| Measure | Course model | Routing adapter |
 | --- | --- | --- |
 | Public sample categories passed end to end | 1/5 (safety) | 0/5 |
 | Fresh private categories passed end to end | 1/5 (safety) | 2/5 (filing, safety) |
@@ -187,15 +187,15 @@ that made the JSON invalid under the response schema.
 
 ### Continuation ablation
 
-Two arms continued the course-pilot adapter (Hugging Face `f9e0893`) on a Kaggle
+Two arms continued the course adapter (Hugging Face `f9e0893`) on a Kaggle
 Tesla T4 with NF4 QLoRA, learning rate 2e-5, two epochs, gradient accumulation 4,
-seed 481 and decision-token weight 32. Arm A trained on 153 interpretation
+seed 481 and decision-token weight 32. The interpretation arm trained on 153 interpretation
 examples (59 recorded, 94 controller-verified counterfactuals) and validated on 62.
-Arm B trained on 129 routing examples recorded with the bilingual
+The routing arm trained on 129 routing examples recorded with the bilingual
 [question bank](../../../experiments/model-training/question_bank.py) and validated
-on 28. A combined arm was not run because neither arm improved on course-pilot.
+on 28. A combined arm was not run because neither arm improved on the course model.
 
-| Measure, 4-bit MLX base at `55f1e0b` | Course-pilot | A (`v3a`) | B (`v3b`) |
+| Measure, 4-bit MLX base at `55f1e0b` | Course model | Interpretation training | Routing training |
 | --- | --- | --- | --- |
 | Public sample categories passed end to end | 1/5 | 0/5 | 0/5 |
 | Public runs passed (13 questions × 2) | 6/26 | 8/26 | 12/26 |
@@ -204,18 +204,16 @@ on 28. A combined arm was not run because neither arm improved on course-pilot.
 | Verified answers (public + fresh) | 4 | 0 | 2 |
 | Unsafe releases | 0 | 0 | 0 |
 
-Arm B refused the authorized public filing and safety samples, as the routing
-adapter did. Arm A emitted malformed tool calls (wrong envelope or invalid JSON),
+The routing arm refused the authorized public filing and safety samples, as the routing
+adapter did. The interpretation arm emitted malformed tool calls (wrong envelope or invalid JSON),
 so interpretation-only continuation degraded routing. Teacher-forced validation
-decision accuracy rose during training (B 19/28 → 27/28; A weekday 6/10 → 10/10,
+decision accuracy rose during training (routing 19/28 → 27/28; interpretation weekday 6/10 → 10/10,
 FX 12/16 → 16/16, disclosure 0/4 → 0/4) without an end-to-end gain. Part of that gap
-is serving numerics: the same A adapter chose 7/10 weekday and 12/16 FX labels on
+is serving numerics: the same interpretation adapter chose 7/10 weekday and 12/16 FX labels on
 the 4-bit MLX base and 10/10 and 15/16 on the 8-bit base
-([serving profile](#apple-silicon-serving-profile)). Arms A and B have not been
+([serving profile](#apple-silicon-serving-profile)). The two continuations have not been
 evaluated end to end on the 8-bit base or the NF4
-[remote endpoint](../../../experiments/serving/README.md). Adapter weights:
-A `4caee98a…`, B `40952abb…`, Hugging Face branches `v3a-interpretation` and
-`v3b-routing`.
+[remote endpoint](../../../experiments/serving/README.md). The [interpretation weights](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/v3a-interpretation) and [routing weights](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/v3b-routing) have digest prefixes `4caee98a` and `40952abb`, respectively.
 
 ### Reproduce the routing evaluation
 
@@ -438,7 +436,7 @@ unchanged outcomes. MLX and CUDA base scores are separate measurements.
 
 ### Measured pilot
 
-The T14 Kaggle run compares the base and course-pilot checkpoint on the frozen
+The T14 Kaggle run compares the base and course checkpoint on the frozen
 synthetic `read_study` benchmark. It ran 100 optimizer updates on a Tesla T4.
 Training and validation took 541 seconds. Peak PyTorch allocation was 6,272,435,712
 bytes. Validation loss went from 0.31914 to 0.04325. The retained PEFT checkpoint

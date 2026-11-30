@@ -165,7 +165,7 @@ The local base-model setup uses `mlx-community/Qwen3.5-4B-8bit`, revision
 `1704583a86670ba531b7f2c92530a2f725cfd45b`, with MLX-LM 0.32.2. The model assets
 including the license total 5,163,536,033 bytes on disk. Upstream
 `Qwen/Qwen3.5-4B` revision `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` supplies the
-Apache-2.0 license evidence. The course-pilot profile adds the pinned LoRA adapter. MLX request
+Apache-2.0 license evidence. The course profile adds the pinned LoRA adapter. MLX request
 template settings disable thinking to keep the bounded response budget usable. Validated
 scope instructions share the single initial system message required by the Qwen template.
 
