@@ -4,6 +4,19 @@ The [course model](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/
 
 This document owns the course LLM's **task definition, training-data selection, labeling, training procedure, model artifact records and independent evaluation**. [AI_AND_HARNESS](ai-policy.md#22-course-llm-development-and-future-machine-learning) owns model invocation, evidence gates, runtime permissions and claim verification. [DATA_AND_PROVENANCE](../market-data/provenance.md) owns financial source/time semantics, [ROADMAP](../../project/roadmap.md#local-course-llm-track) owns implementation order, and [OPEN_QUESTIONS](../../project/open-questions.md#course-mvp) tracks decisions not yet made.
 
+## Model and data inventory
+
+The four evaluated adapters share one Qwen3.5-4B base. The desktop course profile selects the course adapter. The 4-bit and 8-bit MLX files are inference formats of the base model.
+
+| Adapter and training objective | Training conversations | Validation conversations |
+| --- | ---: | ---: |
+| Course model, scoped tool use and evidence interpretation | 200 | 50 |
+| Production tool use and interpretation | 165 | 32 |
+| Interpretation continuation | 153 | 62 |
+| Routing continuation | 129 | 28 |
+
+The training files contain 647 conversations across runs. Comparing complete ordered `messages` arrays gives 588 distinct conversations. An individual financial event can support several conversations. The course model's 200 training conversations were exported from 160 scenario rows based on 20 source studies.
+
 ## Apple Silicon serving profile
 
 The [local runtime](local-chat.md#managed-apple-silicon-runtime) pairs the 8-bit MLX
