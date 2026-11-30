@@ -40,7 +40,7 @@ from harns.application.model_routing import (
 from harns.application.research import CompletedRun
 from harns.application.snapshots import canonical_json
 from harns.application.strategy_comparison import StrategyComparisonRequest
-from harns.application.verification import read_json, require_fields, retain_verified
+from harns.application.verification import artifact_ref, read_json, require_fields, retain_verified
 from harns.domain.calendar import MarketCalendar
 from harns.interfaces.desktop_api import DesktopAPI
 
@@ -368,7 +368,24 @@ async def execute_study(
         raise RoutingRejected("execution_binding_mismatch") from error
     trace["creation_attempt"] = str(creation_attempt)
     trace["study_run_id"] = view["run"]["run_id"]
-    view = admitted_view(data, args["request"])
+    try:
+        view = admitted_view(data, args["request"])
+    except RoutingRejected as error:
+        if str(error) == "study_quality_or_lifecycle_blocked":
+            for event in data["events"]:
+                command = event["command"]
+                if command["target"] != "DATA_QUALITY_CHECKED" or not command.get("artifact"):
+                    continue
+                proof = read_json(store.read(artifact_ref(command["artifact"])))
+                if (
+                    isinstance(proof, dict)
+                    and proof.get("run_id") == trace["study_run_id"]
+                    and proof.get("stage") == "DATA_QUALITY_CHECKED"
+                    and proof.get("blocked_reasons")
+                ):
+                    trace["data_limits"] = proof["blocked_reasons"]
+                break
+        raise
     snapshots = tuple(UUID(v) for v in view["source_run"]["snapshot_ids"])
     request = args["request"]
     requested = request.get("snapshot_ids") or [request["snapshot_id"]]
@@ -442,6 +459,11 @@ async def route(
         trace["authorized"] = any(step["authorized"] for step in steps)
         trace["executed"] = any(step["executed"] for step in steps)
         trace["evidence"] = [step["evidence"] for step in steps if "evidence" in step]
+        limits = list(
+            dict.fromkeys(reason for step in steps for reason in step.get("data_limits", []))
+        )
+        if limits:
+            trace["data_limits"] = limits
         snapshots = tuple(
             dict.fromkeys(
                 UUID(identity) for step in steps for identity in step.get("snapshots", [])
@@ -583,6 +605,60 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         return await route(api, client, args.question, scope)
 
 
+_TURKISH_SUMMARIES = {
+    "holdout_pattern": {
+        "observed": "En az bir tamamlanmış test haftasında örüntü gözlendi.",
+        "not_observed": "Tamamlanmış test haftalarında örüntü gözlenmedi.",
+        "unavailable": "Test döneminde tamamlanmış seçili hafta yok.",
+    },
+    "endpoint_vs_window": {
+        "within_window_more": (
+            "En az bir tamamlanmış ufukta pencere içi başarı vade sonu başarısından daha sıktı."
+        ),
+        "equal": "Tamamlanmış ufuklarda pencere içi ve vade sonu başarı sayıları eşitti.",
+        "unavailable": "Tamamlanmış teknik olay penceresi yok.",
+    },
+    "majority_above_benchmark": {
+        "all_horizons": "Tamamlanmış penceresi olan her ufukta çoğunluk endeksi aştı.",
+        "some_horizons": "Tamamlanmış penceresi olan bazı ufuklarda çoğunluk endeksi aştı.",
+        "no_horizon": "Tamamlanmış penceresi olan hiçbir ufukta çoğunluk endeksi aşmadı.",
+        "unavailable": "Tamamlanmış açıklama tepki penceresi yok.",
+    },
+    "direction": {
+        "positive": "Örneklemde ölçülen Pearson korelasyonu pozitif.",
+        "negative": "Örneklemde ölçülen Pearson korelasyonu negatif.",
+        "zero": "Örneklemde ölçülen Pearson korelasyonu sıfır.",
+        "unavailable": "Bu örneklem için Pearson korelasyonu hesaplanamadı.",
+    },
+}
+
+
+def turkish_answer(answer: Any) -> Any:
+    """Translate verified display text while preserving evidence and structured values."""
+    if isinstance(answer, list):
+        return [
+            item | {"interpretation": turkish_answer(item["interpretation"])}
+            if isinstance(item, dict) and "interpretation" in item
+            else item
+            for item in answer
+        ]
+    if not isinstance(answer, dict):
+        return answer
+    for field, labels in _TURKISH_SUMMARIES.items():
+        if field in answer and answer[field] in labels:
+            return answer | {"summary": labels[answer[field]]}
+    if "largest_lag_symbol" in answer:
+        symbol = answer["largest_lag_symbol"]
+        summary = (
+            f"{symbol}, kayıtlı karşılaştırma grubunun 20 seanslık getirisinden "
+            "en çok geride kalan hissedir."
+            if symbol is not None
+            else "Son sıralamada negatif 20 seanslık fark kaydedilmedi."
+        )
+        return answer | {"summary": summary}
+    return answer
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", type=Path, required=True)
@@ -590,21 +666,23 @@ if __name__ == "__main__":
     parser.add_argument("--question", required=True)
     parser.add_argument("--study-adapter", type=Path, required=True)
     parser.add_argument("--study-runtime", type=Path)
-    result = asyncio.run(run(parser.parse_args()))
-    print(
-        json.dumps(
-            {
-                key: result["trace"].get(key)
-                for key in ("analytical_state", "answer", "reason", "refusal", "data_limits")
-            }
-            | {
-                "receipt": result["receipt"],
-                "cutoff": result["trace"]["scope"]["as_of"],
-                "descriptive": result["trace"]["scope"].get(
-                    "descriptive", result["trace"]["scope"].get("strategy", {}).get("descriptive")
-                ),
-                "evidence": result["trace"].get("evidence"),
-            },
-            ensure_ascii=False,
-        )
-    )
+    parser.add_argument("--language", choices=("en", "tr"), default="en")
+    args = parser.parse_args()
+    result = asyncio.run(run(args))
+    trace = result["trace"]
+    output = {
+        key: trace.get(key)
+        for key in ("analytical_state", "answer", "reason", "refusal", "data_limits")
+    } | {
+        "receipt": result["receipt"],
+        "cutoff": trace["scope"]["as_of"],
+        "descriptive": trace["scope"].get(
+            "descriptive", trace["scope"].get("strategy", {}).get("descriptive")
+        ),
+        "evidence": trace.get("evidence"),
+    }
+    if args.language == "tr":
+        output["answer"] = turkish_answer(output["answer"])
+        if output["refusal"]:
+            output["refusal"] = "Yatırım tavsiyesi ve hedef fiyat verilmez."
+    sys.stdout.buffer.write((json.dumps(output, ensure_ascii=False) + "\n").encode("utf-8"))

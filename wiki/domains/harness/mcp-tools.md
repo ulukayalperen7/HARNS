@@ -1,5 +1,12 @@
 # Local MCP access
 
+The controlled route CLI accepts Turkish and English questions under the same
+operator binding and response schemas. Use `--language tr` for Turkish verified
+summaries and advice refusals in CLI output. The retained trace, evidence,
+measurements and structured labels keep their original representation.
+When a study is withheld at the quality gate, the CLI includes any source
+blocking reasons from the bound lifecycle proof under `data_limits`.
+
 The desktop bundle includes an MCP stdio server using the official Python SDK2.3.0.
 Open Settings → MCP → Copy server configuration to obtain the actual executable and
 workspace arguments for the running installation. The host supplies the command; no

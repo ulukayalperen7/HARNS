@@ -12,6 +12,7 @@ import pytest
 
 from harns.application import windows_study_runtime as windows
 from harns.application.local_model_install import Asset, LocalModelError
+from harns.application.model_routing import RoutingRejected, proposal_json
 
 
 def test_windows_profile_pins_upstream_weights_and_original_adapter() -> None:
@@ -25,6 +26,9 @@ def test_windows_profile_pins_upstream_weights_and_original_adapter() -> None:
         "adapter_config_sha256": windows.ADAPTER_FILES[0].digest,
     }
     assert json.loads(base["packages"])["torch"] == "2.11.0+cpu"
+    legacy = windows.legacy_interpretation_model_profile(adapted=True)
+    assert legacy["worker_digest"] != tuned["worker_digest"]
+    assert legacy | {"worker_digest": tuned["worker_digest"]} == tuned
     assert (
         sum(a.size for a in windows.BASE_FILES if a.filename.endswith(".safetensors")) == 9319828096
     )
@@ -99,8 +103,18 @@ def test_rejects_non_windows_and_wrong_interpreter_before_model_import(
 
 
 @pytest.mark.parametrize("adapted", [False, True])
+@pytest.mark.parametrize(
+    ("ending", "text", "reason"),
+    [
+        (248046, '{"refuse":true}', "stop"),
+        (248044, '{"refuse":true}', "stop"),
+        (248046, '{"refuse":', "stop"),
+        (123, '{"refuse":true}', "length"),
+        (248046, '{"refuse":true}<|im_start|>', "stop"),
+    ],
+)
 def test_worker_uses_pinned_local_loaders_and_preserves_generation_boundary(
-    tmp_path: Path, adapted: bool
+    tmp_path: Path, adapted: bool, ending: int, text: str, reason: str
 ) -> None:
     profile = windows.interpretation_model_profile(adapted=adapted)
     # Exercise the worker in a disposable Python process with deterministic tensor doubles.
@@ -112,13 +126,26 @@ sys.platform = "win32"
 sys.version = profile["python"]
 importlib.metadata.version = json.loads(profile["packages"]).__getitem__
 model = MagicMock()
-model.generation_config.eos_token_id = [42]
-model.generate.return_value.__getitem__.return_value = [41, 42]
+model.generation_config.eos_token_id = 248044
+test_end, test_text, test_reason = json.loads(sys.argv[3])
+def generate(**kwargs):
+    assert kwargs["eos_token_id"] == [248046, 248044]
+    assert kwargs["pad_token_id"] == 248044
+    result = MagicMock()
+    result.__getitem__.return_value = [41, test_end]
+    return result
+model.generate.side_effect = generate
 batch = {"input_ids": types.SimpleNamespace(shape=(1, 4))}
 tokenizer = MagicMock()
 tokenizer.apply_chat_template.return_value = batch
-tokenizer.eos_token_id = 42
-tokenizer.decode.return_value = "checked"
+tokenizer.eos_token_id = 248046
+tokenizer.pad_token_id = 248044
+tokenizer.convert_tokens_to_ids.side_effect = {"<|im_end|>": 248046}.__getitem__
+def decode(tokens, **options):
+    assert tokens == ([41] if test_reason == "stop" else [41, test_end])
+    assert options == {"skip_special_tokens": False, "clean_up_tokenization_spaces": False}
+    return test_text
+tokenizer.decode.side_effect = decode
 def load_model(path, **options):
     assert pathlib.Path(path) == pathlib.Path.cwd() / "model"
     assert options["use_safetensors"] and options["local_files_only"]
@@ -151,10 +178,23 @@ sys.modules["peft"] = types.SimpleNamespace(
         "settings": {"temperature": 0, "enable_thinking": False, "max_tokens": 4},
     }
     result = subprocess.run(
-        [sys.executable, "-IB", "-c", prelude + windows._WORKER, json.dumps(profile), sys.prefix],
+        [
+            sys.executable,
+            "-IB",
+            "-c",
+            prelude + windows._WORKER,
+            json.dumps(profile),
+            sys.prefix,
+            json.dumps([ending, text, reason]),
+        ],
         input=json.dumps(request).encode(),
         cwd=tmp_path,
         capture_output=True,
         check=True,
     )
-    assert json.loads(result.stdout) == {"text": "checked", "finish_reason": "stop"}
+    assert json.loads(result.stdout) == {"text": text, "finish_reason": reason}
+    if reason == "stop" and text == '{"refuse":true}':
+        assert proposal_json(result.stdout) == {"refuse": True}
+    else:
+        with pytest.raises(RoutingRejected):
+            proposal_json(result.stdout)

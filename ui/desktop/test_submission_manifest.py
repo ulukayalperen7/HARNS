@@ -1,5 +1,6 @@
 """Validate the private manifest builder without course archives or model weights."""
 
+import json
 import tempfile
 import unittest
 from hashlib import sha256
@@ -133,6 +134,34 @@ class SubmissionManifestTests(unittest.TestCase):
                 result = manifest.build(root, root, spec)
                 self.assertEqual(result["inference_model"], profile)
                 self.assertEqual(set(result["execution_traces"]), set(manifest.SCENARIOS))
+                training_path = root / "training.json"
+                training = json.loads(training_path.read_bytes())
+                training["updates"] = training.pop("steps")
+                training_path.write_text(json.dumps(training), encoding="utf8")
+                self.assertEqual(manifest.build(root, root, spec)["inference_model"], profile)
+                training["provenance"] = {
+                    "supervision_sha256": {
+                        "train": sha256((root / "train.jsonl").read_bytes()).hexdigest(),
+                        "valid": sha256((root / "validation.jsonl").read_bytes()).hexdigest(),
+                    }
+                }
+                training_path.write_text(json.dumps(training), encoding="utf8")
+                manifest.build(root, root, spec)
+                (root / "validation.jsonl").write_text(
+                    '{"messages":[{"role":"assistant","content":"different"}]}\n', encoding="utf8"
+                )
+                with self.assertRaisesRegex(ValueError, "supervision digests"):
+                    manifest.build(root, root, spec)
+                training.pop("provenance")
+                for invalid in (
+                    training | {"steps": 2},
+                    training | {"updates": True},
+                    training | {"updates": 0},
+                ):
+                    training_path.write_text(json.dumps(invalid), encoding="utf8")
+                    with self.assertRaisesRegex(ValueError, "Training configuration"):
+                        manifest.build(root, root, spec)
+                training_path.write_text(json.dumps(training), encoding="utf8")
                 (root / "sector.json").unlink()
                 with self.assertRaises(FileNotFoundError):
                     manifest.build(root, root, spec)

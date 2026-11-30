@@ -23,11 +23,11 @@ def run_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> RunCli:
         if log_level is not None:
             environment["HARNS_LOG_LEVEL"] = log_level
         return subprocess.run(
-            [sys.executable, "-I", "-m", "harns", *args],
+            [sys.executable, "-I", "-X", "utf8", "-m", "harns", *args],
             cwd=tmp_path,
             env=environment,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             timeout=10,
             check=False,
         )

@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from harns.application import windows_study_runtime
 from harns.application.fx_stock_requests import FxStockRequest
 from harns.application.study_operations import StudyOperations
 from harns.data.bist_calendar import bist_calendar
@@ -37,9 +38,11 @@ def test_authenticated_followup_reopens_without_changing_parent(
     monkeypatch: pytest.MonkeyPatch,
     disposition: str,
 ) -> None:
-    monkeypatch.setattr(
-        desktop_api, "run_interpretation_model", lambda raw: _response(_valid_reply(raw))
-    )
+    def generate(raw: bytes, **_: object) -> bytes:
+        return _response(_valid_reply(raw))
+
+    monkeypatch.setattr(desktop_api, "run_interpretation_model", generate)
+    monkeypatch.setattr(windows_study_runtime, "run_interpretation_model", generate)
     _, _, snapshot, macro, config = inputs(tmp_path / "artifacts")
     api = DesktopAPI(tmp_path, authenticate_review=lambda _: "reviewer (macOS UID 501)")
     SQLiteResearchStore(tmp_path / "harns.sqlite").publish(snapshot)

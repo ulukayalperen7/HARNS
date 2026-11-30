@@ -85,6 +85,21 @@ writes `submission.json` without overwriting an existing file. Missing or mismat
 inputs stop the build. This tool is separate from the previous PDF and classroom ZIP
 builder. Keep any failed traces for the evaluation report. A valid manifest remains
 pending until the trained model produces five qualifying runs.
+
+The five trace categories are the HARNS delivery gate. The main course brief
+specifies four mandatory research studies and separately requires macro/context,
+backtesting, and harness evidence. A successful manifest records the five
+checked model-guided runs. Review the distinct research deliverables against
+the brief as well.
+
+For an approved checkpoint update, retain the original training configuration,
+validation report and adapter bytes, convert from that exact PEFT artifact,
+and record both file/config digest pairs. Review a dedicated pin change in
+`windows_study_runtime.py` and `local_runtime.py`, with the previous approved
+profiles registered for replay. Run all five traces on the approved runtime and
+rebuild the manifest. The training record may carry `steps` or `updates`. If it
+has both, they must agree. New records with supervision digests must match the
+staged training and validation files byte for byte.
 The [source readiness record](data-readiness.md#strict-acceptance-status) owns the
 specific gates. Use the [descriptive results](delivery-report.md#four-scenario-reports)
 with their documented assumptions and exclusions.

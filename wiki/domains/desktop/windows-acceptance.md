@@ -1,5 +1,10 @@
 # Windows x64 desktop acceptance
 
+The controlled study worker accepts the tokenizer's Qwen assistant-end token
+and the model's configured EOS. Only a terminal stop token yields a complete
+generation. HARNS still parses and verifies the response. Earlier Windows
+worker identities remain registered for replay of retained interpretations.
+
 The Windows application uses pywebview and WebView2. Study interpretations can run on
 the CPU with the upstream Qwen model and the original Kaggle PEFT adapter. Chat model
 management and device-owner review authentication have separate platform contracts.

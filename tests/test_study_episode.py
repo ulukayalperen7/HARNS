@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from harns.application import windows_study_runtime
 from harns.application.fx_stock_analysis import inspect_fx_stock_analysis, start_fx_stock_analysis
 from harns.application.fx_stock_requests import FxStockRequest
 from harns.application.local_runtime import interpretation_model_profile
@@ -233,9 +234,11 @@ def test_cli_episode_list_keeps_cutoff_ordering_and_pinned_summaries(
 def _closed_weekday(
     workspace: Path, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[UUID, datetime, dict[str, Any]]:
-    monkeypatch.setattr(
-        desktop_api, "run_interpretation_model", lambda raw: _weekday_response(_weekday_reply(raw))
-    )
+    def generate(raw: bytes, **_: object) -> bytes:
+        return _weekday_response(_weekday_reply(raw))
+
+    monkeypatch.setattr(desktop_api, "run_interpretation_model", generate)
+    monkeypatch.setattr(windows_study_runtime, "run_interpretation_model", generate)
     api = DesktopAPI(workspace, authenticate_review=lambda _reason: "reviewer (macOS UID 501)")
     started = api.start_weekday(weekday_payload(workspace))
     assert started["ok"], started

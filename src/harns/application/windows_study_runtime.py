@@ -69,6 +69,8 @@ ADAPTER_FILES = (
         "b8535453a9028d161ab8c32f7e24358fd2e00bfe4c8d532f89f47df215b3d36e",
     ),
 )
+# Retained receipts from the original worker are replayable under its recorded identity.
+_PRE_TURN_END_WORKER_DIGEST = "5741ec0fa2b41069f1903f88e228ae7f653e387ca46a6499e69fb270c94bc3d9"
 _WORKER = """\
 import importlib.metadata as metadata
 import json
@@ -112,15 +114,20 @@ batch = tokenizer.apply_chat_template(
     return_dict=True, return_tensors="pt",
 )
 model.eval()
+turn_end = tokenizer.convert_tokens_to_ids("<|im_end|>")
+if type(turn_end) is not int or turn_end != tokenizer.eos_token_id:
+    raise ValueError("Unexpected Qwen assistant turn terminator")
+configured = model.generation_config.eos_token_id
+configured = [configured] if type(configured) is int else (configured or [])
+stop = list(dict.fromkeys([turn_end, *configured]))
 with torch.inference_mode():
     ids = model.generate(**batch, max_new_tokens=settings["max_tokens"], do_sample=False,
-                         pad_token_id=tokenizer.eos_token_id)
+                         eos_token_id=stop, pad_token_id=tokenizer.pad_token_id)
 tokens = ids[0, batch["input_ids"].shape[1]:]
-stop = model.generation_config.eos_token_id
-stop = [stop] if isinstance(stop, int) else (stop or [tokenizer.eos_token_id])
 finished = bool(len(tokens)) and int(tokens[-1]) in stop
 sys.stdout.buffer.write(json.dumps({
-    "text": tokenizer.decode(tokens, skip_special_tokens=True),
+    "text": tokenizer.decode(tokens[:-1] if finished else tokens,
+                             skip_special_tokens=False, clean_up_tokenization_spaces=False),
     "finish_reason": "stop" if finished else "length",
 }).encode())
 """
@@ -142,6 +149,12 @@ def interpretation_model_profile(*, adapted: bool = False) -> dict[str, str]:
             adapter_sha256=ADAPTER_FILES[1].digest, adapter_config_sha256=ADAPTER_FILES[0].digest
         )
     return profile
+
+
+def legacy_interpretation_model_profile(*, adapted: bool = False) -> dict[str, str]:
+    return interpretation_model_profile(adapted=adapted) | {
+        "worker_digest": _PRE_TURN_END_WORKER_DIGEST
+    }
 
 
 def _supported_host() -> bool:

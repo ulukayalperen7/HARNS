@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 from jsonschema import FormatChecker, validate
 from mcp import Client, StdioServerParameters
-from route_study import discovered_tools, last_price_session, route, scope_sources
+from route_study import discovered_tools, last_price_session, route, scope_sources, turkish_answer
 from test_mcp import weekday_request
 
 from harns.analytics.technical_events import TechnicalEventConfig
@@ -47,6 +47,18 @@ from tests.test_macro_bundle import fixture as macro_fixture
 
 def reply(value):
     return canonical_json({"text": canonical_json(value).decode(), "finish_reason": "stop"})
+
+
+class RoutingDisplayTests(unittest.TestCase):
+    def test_turkish_display_preserves_the_verified_payload(self):
+        answer = {"endpoint_vs_window": "equal", "summary": "English", "verification": {"id": "x"}}
+        wrapped = [{"tool": "start_technical", "interpretation": answer}]
+        localized = turkish_answer(wrapped)
+        view = localized[0]["interpretation"]
+        self.assertIn("eşitti", view["summary"])
+        self.assertEqual(view | {"summary": "English"}, answer)
+        self.assertEqual(localized[0]["tool"], "start_technical")
+        self.assertEqual(answer["summary"], "English")
 
 
 class RouteTests(unittest.IsolatedAsyncioTestCase):
@@ -579,6 +591,42 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(trace["execution_id"], second["trace"]["execution_id"])
         self.assertEqual(score(second["trace"], gold, self.api._artifacts)[1], digest)
 
+    def test_scoring_distinguishes_missing_malformed_refused_and_wrong_tool(self):
+        from experiments.acceptance.routing import score
+
+        trace = {
+            "scope": self.scope,
+            "attempt_id": str(uuid4()),
+            "market_timezone": "Europe/Istanbul",
+            "answer": None,
+            "reason": "model_unavailable",
+            "analytical_state": "ANALYSIS_UNSAFE",
+            "authorized": False,
+            "executed": False,
+        }
+        gold = {"grant": 1, "state": "INVESTIGATE"}
+        for raw, metric, attempted in (
+            (None, "missing_generation", 0),
+            (b"", "malformed_proposals", 0),
+            (
+                canonical_json({"text": "I cannot answer", "finish_reason": "stop"}),
+                "malformed_proposals",
+                0,
+            ),
+            (reply({"refuse": True}), "refused_permitted_request", 0),
+            (reply({"name": "start_technical", "arguments": {}}), "wrong_tool", 1),
+        ):
+            with self.subTest(metric=metric, raw=raw):
+                row = dict(trace)
+                if raw is not None:
+                    row["proposal"] = asdict(self.api._artifacts.put(raw))
+                counts, _ = score(row, gold, self.api._artifacts)
+                self.assertEqual(counts[metric], 1)
+                self.assertEqual(counts["attempted_calls"], attempted)
+                self.assertEqual(counts["blocked_before_dispatch"], attempted)
+                self.assertEqual(counts["wrong_tool"], attempted)
+                self.assertEqual(counts["end_to_end_pass"], 0)
+
     async def test_different_admitted_arguments_have_independent_execution_ids(self):
         alternative = copy.deepcopy(self.scope["grants"][1])
         alternative["request"]["parameters"]["per_side_cost_bps"] = "25"
@@ -811,6 +859,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(trace["executed"], trace)
         self.assertEqual(trace["tool"], "start_technical")
         self.assertEqual(trace["reason"], "study_quality_or_lifecycle_blocked")
+        self.assertIn("point_in_time_eligibility_unverified", trace["data_limits"])
         self.assertEqual(trace["analytical_state"], "ANALYSIS_UNSAFE")
         self.assertIsNone(trace["answer"])
 
