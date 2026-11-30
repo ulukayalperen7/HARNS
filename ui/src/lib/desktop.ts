@@ -9,6 +9,15 @@ export type DesktopEnvelope<T> = { ok: true; data: T } | { ok: false; error: { c
 export type WorkspacePage = "sources" | "study" | "history" | "workspace"
 export type ScenarioKind = "catch-up" | "weekday" | "technical-events" | "disclosure-reaction" | "fx-stock"
 export type Snapshot = { snapshot_id: string; symbol: string; start: string; end_exclusive: string; row_count: number; rejected: boolean; diagnostics: { code: string; severity: string; session_date: string | null }[]; quarantine_available: boolean; parent_snapshot_id: string | null; provider: string | null; source: string | null; fetched_at: string | null; price_unit?: string | null; currency?: string | null }
+export function shiftCalendarDate(value: string, days: number): string {
+  const date = new Date(`${value}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+export function inclusiveSnapshotEnd(snapshot: Snapshot): string {
+  return shiftCalendarDate(snapshot.end_exclusive, -1)
+}
 export type Asset = { symbol: string; sector_label: string }
 export type AssetCatalog = { assets: Asset[]; selection_semantics: string; symbols_with_prices: string[]; watched_symbols: string[]; saved_filters: MarketFilter[] }
 export type AssetWatch = { symbol: string; watched: boolean }

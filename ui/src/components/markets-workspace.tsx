@@ -4,7 +4,7 @@ import { AssetHistoryView } from "@/components/asset-history"
 import { MarketScreener } from "@/components/market-screener"
 import { SavedMarketFilters } from "@/components/saved-market-filters"
 import {
-  desktopError, getDesktopBridge, onDesktopReady, unwrapDesktop,
+  desktopError, getDesktopBridge, inclusiveSnapshotEnd, onDesktopReady, unwrapDesktop,
   type Asset, type AssetCatalog, type AssetHistory, type AssetHistoryRequest, type AssetRange,
   type AssetSources, type AssetStudy, type MarketFilter, type Snapshot,
 } from "@/lib/desktop"
@@ -32,14 +32,8 @@ function searchText(value: string): string {
   return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replaceAll("ı", "i")
 }
 
-function inclusiveEnd(snapshot: Snapshot): string {
-  const exclusive = new Date(`${snapshot.end_exclusive}T00:00:00Z`)
-  exclusive.setUTCDate(exclusive.getUTCDate() - 1)
-  return exclusive.toISOString().slice(0, 10)
-}
-
 function snapshotLabel(snapshot: Snapshot): string {
-  return `${snapshot.start} – ${inclusiveEnd(snapshot)} · ${snapshot.snapshot_id.slice(0, 8)}${snapshot.rejected ? " · Rejected" : ""}`
+  return `${snapshot.start} – ${inclusiveSnapshotEnd(snapshot)} · ${snapshot.snapshot_id.slice(0, 8)}${snapshot.rejected ? " · Rejected" : ""}`
 }
 
 function recentRange(available: AssetRange, days: number | null): AssetRange {
@@ -80,7 +74,7 @@ function SavedQuote({ symbol, active, onSelect }: { symbol: string; active: bool
     const api = getDesktopBridge()
     if (!active || !snapshot || !api) return
     let live = true
-    const range = recentRange({ start: snapshot.start, as_of: inclusiveEnd(snapshot) }, 30)
+    const range = recentRange({ start: snapshot.start, as_of: inclusiveSnapshotEnd(snapshot) }, 30)
     unwrapDesktop(api.get_asset_history({ ...range, snapshot_id: snapshot.snapshot_id, compare_snapshot_id: null }))
       .then(value => { if (live && value.snapshot.snapshot_id === snapshot.snapshot_id) { setHistory(value); setError(false) } })
       .catch(() => { if (live) setError(true) })
@@ -307,7 +301,7 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
   assets: Asset[]
   active: boolean
 } & Omit<MarketActions, "onOpenRun">) {
-  const initialRange = { start: snapshot.start, as_of: inclusiveEnd(snapshot) }
+  const initialRange = { start: snapshot.start, as_of: inclusiveSnapshotEnd(snapshot) }
   const [range, setRange] = useState<AssetRange>(initialRange)
   const [rangePreset, setRangePreset] = useState<string | null>("All")
   const [comparisonTicker, setComparisonTicker] = useState("")
@@ -323,7 +317,7 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
   const compareId = comparison?.snapshot_id ?? null
   const result = reply?.request === request ? reply.result : null
   const history = result && "data" in result ? result.data : null
-  const comparisonEnd = comparison ? inclusiveEnd(comparison) : initialRange.as_of
+  const comparisonEnd = comparison ? inclusiveSnapshotEnd(comparison) : initialRange.as_of
   const availableRange = {
     start: comparison && comparison.start > initialRange.start ? comparison.start : initialRange.start,
     as_of: comparisonEnd < initialRange.as_of ? comparisonEnd : initialRange.as_of,
@@ -373,8 +367,8 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
     <details className="market-chart-options">
       <summary>Custom dates &amp; comparison</summary>
     <form className="market-range" onSubmit={selectRange}>
-      <label className="field"><span>From</span><input required type="date" min={snapshot.start} max={inclusiveEnd(snapshot)} value={range.start} onChange={event => setRange(current => ({ ...current, start: event.target.value }))} /></label>
-      <label className="field"><span>Cutoff (inclusive)</span><input required type="date" min={snapshot.start} max={inclusiveEnd(snapshot)} value={range.as_of} onChange={event => setRange(current => ({ ...current, as_of: event.target.value }))} /></label>
+      <label className="field"><span>From</span><input required type="date" min={snapshot.start} max={inclusiveSnapshotEnd(snapshot)} value={range.start} onChange={event => setRange(current => ({ ...current, start: event.target.value }))} /></label>
+      <label className="field"><span>Cutoff (inclusive)</span><input required type="date" min={snapshot.start} max={inclusiveSnapshotEnd(snapshot)} value={range.as_of} onChange={event => setRange(current => ({ ...current, as_of: event.target.value }))} /></label>
       <label className="field"><span>Compare ticker</span><select value={comparisonTicker} onChange={event => {
         setComparisonTicker(event.target.value); setComparisonId(""); setFormError("")
       }}>
@@ -408,12 +402,14 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
         <h2>Daily prices</h2>
         <label className="market-overlay"><input type="checkbox" checked={bands} onChange={event => setBands(event.target.checked)} />Bollinger bands</label>
       </div>
-      {dirty && <p role="status" className="market-muted">Apply the selected range and sources to update the chart.</p>}
-      <AssetHistoryView key={`${history.snapshot.snapshot_id}:${history.comparison?.snapshot_id ?? ""}:${history.start}:${history.as_of}`} history={history} bands={bands} />
       <div className="market-research-actions">
         <button type="button" className="secondary-button" onClick={() => onDiscuss(history.snapshot)} disabled={dirty}><MessageSquare size={14} aria-hidden="true" />Discuss source</button>
-        <button type="button" className="action-button" onClick={() => onStudy(history.snapshot, { start: history.start, as_of: history.as_of })} disabled={!canStudy}><FlaskConical size={14} aria-hidden="true" />New study</button>
+        <button type="button" className="action-button" onClick={() => onStudy(history.snapshot, { start: history.start, as_of: history.as_of })} disabled={!canStudy}><FlaskConical size={14} aria-hidden="true" />Study this chart</button>
       </div>
+      {!history.study_calendar_matches && <p className="market-quality">The chart and study calendars differ.</p>}
+      {history.start === history.as_of && <p className="market-muted">Choose a longer range to set an in-sample and out-of-sample split.</p>}
+      {dirty && <p role="status" className="market-muted">Apply the selected range and sources to update the chart.</p>}
+      <AssetHistoryView key={`${history.snapshot.snapshot_id}:${history.comparison?.snapshot_id ?? ""}:${history.start}:${history.as_of}`} history={history} bands={bands} />
       <form className="market-question" onSubmit={event => {
         event.preventDefault()
         if (dirty || !question.trim()) return
@@ -423,8 +419,6 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
         <input aria-label="Question about the selected price snapshot" placeholder={`Ask about ${history.snapshot.symbol} prices…`} value={question} onChange={event => setQuestion(event.target.value)} />
         <button className="secondary-button" disabled={dirty || !question.trim()}>Open in chat <ArrowRight size={14} /></button>
       </form>
-      {!history.study_calendar_matches && <p className="market-quality">The chart and study calendars differ.</p>}
-      {history.start === history.as_of && <p className="market-muted">Choose a longer range to set an in-sample and out-of-sample split.</p>}
 
     </>}
   </section>

@@ -23,7 +23,7 @@ window.interpretStudy = async function(runId) {
   }
   window.addEventListener("error", event => {window.studyJsError = event.message || "JavaScript error"}, {once:true})
   await click("History")
-  await click("Inspect run " + runId)
+  await click("Open report for run " + runId)
   await waitFor("selected run", () => document.querySelector("#inspector-title")?.parentElement?.querySelector(".source-id")?.textContent === runId)
   await click("Commit study evidence")
   const panel = await waitFor("interpretation panel", () => document.querySelector(".retained-study-interpretation"))

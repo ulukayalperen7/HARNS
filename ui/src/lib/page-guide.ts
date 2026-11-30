@@ -35,7 +35,7 @@ export const pageGuides: Record<Page, Guide> = {
       ["Price basis · Bollinger bands", "Price basis fiyatların hangi düzeltmelerle gösterildiğini belirtir. Bollinger bands seçeneği fiyatın çevresine hareketli ortalama ve oynaklıktan hesaplanan bantları ekler."],
       ["Historical source eligibility is unverified", "Kaydın bugün elimizde olması, aynı verinin araştırma tarihinde de yayımlanmış olduğunu kanıtlamaz. Bu uyarıyı görürsen grafiği geçmişe dönük betimleme olarak oku."],
       discuss,
-      ["New study", "Bu fiyat kaydı ve grafiğe uygulanmış tarihlerle çalışma formunu açar. Parametreleri inceleyip formu gönderdiğinde hesaplama başlar."],
+      ["Study this chart", "Bu fiyat kaydı ve grafiğe uygulanmış tarihlerle çalışma formunu açar. Parametreleri inceleyip formu gönderdiğinde hesaplama başlar."],
       ["Watchlist · Screener", "Yıldızla işaretlediğin hisseleri Watchlist altında bulursun. Screener, kayıtlı verisi olan hisseleri belirlediğin ölçütlerle tarar."],
     ],
   },
@@ -68,12 +68,12 @@ export const pageGuides: Record<Page, Guide> = {
   },
   study: {
     intro: "Yanıtlamak istediğin soruya göre aşağıdaki çalışma türlerinden birini seç. Kaynağı ve tarihleri kontrol edip formu gönder. Sonuca History üzerinden dönebilirsin.",
-    topics: [...studyTopics, [review.action, review.description], ["Study start · Out-of-sample start · Analysis cutoff", "İlk tarih araştırma aralığını başlatır, son tarih kullanılabilecek son günü belirler. Out-of-sample start seçersen sonraki bölüm ayrı değerlendirilir. Böylece erken dönemde görülen örüntünün sonraki tarihlerde de görülüp görülmediğine bakabilirsin."], ["Strict · Descriptive", "Strict, tarihsel olarak kullanılabilirliği kanıtlanmış girdileri arar. Descriptive, kaydedilmiş veride görülen örüntüyü sınırlamalarıyla raporlar. Kaynak veya izleyen seanslar eksikse bazı sonuçlar verilemeyebilir."]],
+    topics: [...studyTopics, [review.action, review.description], ["Study start · Out-of-sample start · Analysis cutoff", "İlk tarih araştırma aralığını başlatır, son tarih kullanılabilecek son günü belirler. Hafta içi ve teknik çalışmalarda Out-of-sample start alanına test döneminin ilk gününü gir. Böylece erken dönemde görülen örüntünün sonraki tarihlerde de görülüp görülmediğine bakabilirsin."], ["Strict · Descriptive", "Strict, tarihsel olarak kullanılabilirliği kanıtlanmış girdileri arar. Descriptive, kaydedilmiş veride görülen örüntüyü sınırlamalarıyla raporlar. Kaynak veya izleyen seanslar eksikse bazı sonuçlar verilemeyebilir."]],
   },
   history: {
-    intro: "Burada daha önce başlatılmış çalışmalar bulunur. Bir satır seçerken önce çalışma türüne ve tarihe bak. Sonucu açmak için Inspect düğmesini kullan.",
+    intro: "Burada daha önce başlatılmış çalışmalar bulunur. Bir satır seçerken önce çalışma türüne ve tarihe bak. Sonucu açmak için Open report düğmesini kullan.",
     topics: [
-      ["Inspect · Open report · Discuss", "Inspect veya Open report, seçtiğin çalışmanın kayıtlı ayrıntılarını açar. Sonucu, dayandığı kaynakları ve uyarıları inceleyebilirsin. Discuss bu çalışmayı sohbetin bağlamına ekler."],
+      ["Open report · Discuss", "Open report, seçtiğin çalışmanın kayıtlı ayrıntılarını açar. Sonucu, dayandığı kaynakları ve uyarıları inceleyebilirsin. Discuss bu çalışmayı sohbetin bağlamına ekler."],
       ["Research runs · Study operations", "Research runs kaydedilmiş çalışmaları gösterir. Study operations, gönderdiğin işlemlerin takibidir. Check status mevcut durumu sorgular. Resume study sunuluyorsa aynı işlemi sürdürmeyi dener."],
       ["Harness state · Assessment", "İlki çalışmanın süreçte hangi aşamada olduğunu, ikincisi kaydedilmiş değerlendirmeyi gösterir. Not assessed görüyorsan henüz değerlendirme kaydedilmemiştir."],
       ["Lifecycle · Tool receipts", "Lifecycle gerçekleşen adımları sırasıyla gösterir. Tool receipts, hangi aracın çağrıldığını ve kontrolden ne sonuç döndüğünü kaydeder. Blocking reasons bölümünde bir sonucun neden engellendiğini okuyabilirsin."],
