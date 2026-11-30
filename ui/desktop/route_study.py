@@ -45,6 +45,7 @@ from harns.application.remote_model_runtime import (
 from harns.application.research import CompletedRun
 from harns.application.snapshots import canonical_json
 from harns.application.strategy_comparison import StrategyComparisonRequest
+from harns.application.study_interpretation import StudyInterpretation
 from harns.application.verification import artifact_ref, read_json, require_fields, retain_verified
 from harns.domain.calendar import MarketCalendar
 from harns.interfaces.desktop_api import DesktopAPI
@@ -411,12 +412,17 @@ async def execute_study(
 
 
 async def route(
-    api: DesktopAPI, client: Client, question: str, scope: dict[str, Any]
+    api: DesktopAPI,
+    client: Client,
+    question: str,
+    scope: dict[str, Any],
+    *,
+    study_model: StudyInterpretation | None = None,
 ) -> dict[str, Any]:
     """Caller owns the workspace, explicit cutoff, permitted inputs and task purpose."""
     attempt = uuid5(NAMESPACE_URL, "harns:routing:1:" + canonical_json([scope, question]).decode())
     started = monotonic()
-    model = api._study_interpretation
+    model = study_model or api._study_interpretation
     if not model.profile.get("adapter_sha256"):
         raise ValueError("A pinned study adapter is required")
     store = api._artifacts
@@ -445,7 +451,7 @@ async def route(
             await route_strategy(api, client, question, scope, attempt, trace)
         else:
             snapshots = await route_event_studies(
-                api, client, question, scope, attempt, trace, permitted
+                api, client, question, scope, attempt, trace, permitted, model
             )
     except TimeoutError:
         trace["reason"] = "mcp_timeout"
@@ -495,9 +501,10 @@ async def route_event_studies(
     attempt: UUID,
     trace: dict[str, Any],
     permitted: frozenset[int],
+    model: StudyInterpretation,
 ) -> tuple[UUID, ...]:
     market_timezone = ZoneInfo(api._calendar.timezone)
-    model, store = api._study_interpretation, api._artifacts
+    store = api._artifacts
     snapshots: tuple[UUID, ...] = ()
     definitions = discovered_tools((await client.list_tools()).tools)
     sources = scope_sources(api, scope, definitions, attempt, market_timezone)

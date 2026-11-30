@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { applyChatStreamEvents, createChatStreamState, desktopError, getDesktopBridge, onDesktopReady, unwrapDesktop, type ChatConversation, type ChatConversationSummary, type ChatModelPreference, type ChatRuntime, type ChatStreamState, type DesktopBridge, type StudyOperationView } from "@/lib/desktop"
 import { conversationOperationIds, createStudyHandoff, freezeContext, restoreConversationEvidence, visibleStudyResults, type SnapshotEvidence, type ToolReceipt } from "@/lib/chat-evidence"
 import type { ResearchChatProps, SelectedEvidence, StudyKind, SubmittedChatContext } from "@/lib/research-workspace"
+import { RemoteStudyComposer } from "@/components/remote-study-composer"
 import { ChatContextChips } from "@/components/chat-context-chips"
 import { ChatStudyResults } from "@/components/chat-study-results"
 import { captureStudyConfiguration, operationMatchesScope, retainChatOperation, type ChatStudyDraft } from "@/lib/chat-studies"
@@ -23,6 +24,7 @@ type ActiveTurn = { admitted: boolean; prompt: string; turnId: string | null; co
 
 export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, onOpenRun, onOpenModelSettings, onDiscussResult, onStartStudy, studyResults }: ResearchChatProps) {
   const [runtime, setRuntime] = useState<ChatRuntime>("mlx")
+  const [remoteStudy, setRemoteStudy] = useState(false)
   const [models, setModels] = useState<string[]>([])
   const [model, setModel] = useState("")
   const [connected, setConnected] = useState(false)
@@ -297,6 +299,31 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
     }
   }
 
+  function applyLatestConversation(detail: ChatConversation) {
+    setConversation(previous => {
+      if (!previous || previous.conversation_id !== detail.conversation_id) return detail
+      const first = detail.turns[0]?.position
+      const earlier = first === undefined ? [] : previous.turns.filter(item => item.position < first)
+      return earlier.length ? { ...detail, turns: [...earlier, ...detail.turns], before_turn: previous.before_turn } : detail
+    })
+    rememberConversation(detail)
+  }
+
+  async function sendRemoteStudy(question: string, scopeId: string) {
+    if (!conversationId || session.current || operationWorking.current) return false
+    const turnId = crypto.randomUUID()
+    return runConversationAction(async bridge => {
+      if (!bridge.run_remote_study) throw new Error("This desktop build cannot run remote studies.")
+      try {
+        await unwrapDesktop(bridge.run_remote_study({ conversation_id: conversationId, turn_id: turnId, question, scope_id: scopeId }))
+        setDraft("")
+      } finally {
+        const detail = await unwrapDesktop(bridge.get_chat_conversation({ conversation_id: conversationId }))
+        if (mounted.current) applyLatestConversation(detail)
+      }
+    })
+  }
+
   async function send() {
     const content = draft.trim()
     if (!content || !model || !connected || !conversationId || session.current || operationWorking.current || conversationWorking.current) return
@@ -351,13 +378,7 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
     try {
       const detail = await unwrapDesktop(bridge.get_chat_conversation({ conversation_id: conversationId }))
       if (!isCurrent()) return
-      setConversation(previous => {
-        if (!previous) return detail
-        const first = detail.turns[0]?.position
-        const earlier = first === undefined ? [] : previous.turns.filter(item => item.position < first)
-        return earlier.length ? { ...detail, turns: [...earlier, ...detail.turns], before_turn: previous.before_turn } : detail
-      })
-      rememberConversation(detail)
+      applyLatestConversation(detail)
       const stored = detail.turns.find(item => item.turn_id === turnId)
       if (stored?.status === "completed") {
         const toolCalls = stream.result?.tool_calls
@@ -431,7 +452,7 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
   const standaloneTurn = turn && !savedTurns.some(item => item.turn_id === turn.turnId) ? turn : null
   const disableNavigation = pending || conversationBusy || operationBusy !== null
 
-  return <section className="chat-panel" aria-label="Local model conversation">
+  return <section className="chat-panel" aria-label="Research conversation">
     {sessionsHost && createPortal(<ChatConversations current={conversation} conversations={conversations} disabled={disableNavigation} hasMore={nextOffset !== null} onOpen={id => { onEnterChat(); chooseConversation(id) }} onCreate={() => { onEnterChat(); if (conversation) newConversation() }} onMore={listMoreConversations} />, sessionsHost)}
     <div className="chat-conversation-layout">
       <div className="chat-conversation-main">
@@ -439,44 +460,55 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
           <ChatConversationTitle key={conversationId} conversation={conversation} disabled={disableNavigation} onRename={renameConversation} />
         </div>
         <div className="chat-toolbar">
-          <select aria-label="Local runtime" value={runtime} disabled={pending || connecting || !conversationReady || conversationBusy} onChange={event => saveModelPreference({ runtime: event.target.value as ChatRuntime, model: null })}>
-            <option value="mlx">MLX</option><option value="ollama">Ollama</option>
+          <select aria-label="Chat runtime" value={remoteStudy ? "remote_study" : runtime} disabled={disableNavigation || !conversationReady} onChange={event => {
+            const selected = event.target.value
+            setRemoteStudy(selected === "remote_study")
+            setError("")
+            if (selected !== "remote_study" && selected !== runtime) saveModelPreference({ runtime: selected as ChatRuntime, model: null })
+          }}>
+            <option value="mlx">MLX</option><option value="ollama">Ollama</option><option value="remote_study">Verified research (Modal)</option>
           </select>
-          <select aria-label="Local model" value={model} disabled={pending || connecting || !models.length || conversationBusy} onChange={event => saveModelPreference({ runtime, model: event.target.value })}>
-            {!models.length && <option value="">No model available</option>}
-            {models.map(name => <option key={name} value={name}>{name.split("/").filter(Boolean).at(-1)?.replace(/-[a-f0-9]{40}$/, "") ?? name}</option>)}
-          </select>
-          <button type="button" disabled={connecting || pending || !conversationReady} onClick={() => void connect(runtime)}>{connecting ? "Connecting…" : "Connect"}</button>
-          {runtime === "mlx" && !connected && <button type="button" disabled={connecting || pending || !conversationReady} onClick={() => void startLocalModel()}>Start local model</button>}
-          <span className="chat-status" role="status">{connected ? "Local model connected" : "Offline"}</span>
-          {!connected && <button type="button" className="text-button" onClick={onOpenModelSettings}>Model settings</button>}
+          {!remoteStudy && <>
+            <select aria-label="Local model" value={model} disabled={pending || connecting || !models.length || conversationBusy} onChange={event => saveModelPreference({ runtime, model: event.target.value })}>
+              {!models.length && <option value="">No model available</option>}
+              {models.map(name => <option key={name} value={name}>{name.split("/").filter(Boolean).at(-1)?.replace(/-[a-f0-9]{40}$/, "") ?? name}</option>)}
+            </select>
+            <button type="button" disabled={connecting || pending || !conversationReady} onClick={() => void connect(runtime)}>{connecting ? "Connecting…" : "Connect"}</button>
+            {runtime === "mlx" && !connected && <button type="button" disabled={connecting || pending || !conversationReady} onClick={() => void startLocalModel()}>Start local model</button>}
+            <span className="chat-status" role="status">{connected ? "Local model connected" : "Offline"}</span>
+            {!connected && <button type="button" className="text-button" onClick={onOpenModelSettings}>Model settings</button>}
+          </>}
         </div>
         <div className="chat-messages" aria-live="polite" aria-busy={pending}>
           {!conversation && <div className="chat-empty"><h2>{conversationBusy ? "Opening conversations…" : "Local conversations"}</h2>
             {!conversationBusy && <button type="button" className="text-button chat-model-settings" onClick={() => void loadConversations()}>Load conversations</button>}
           </div>}
-          {conversation && !savedTurns.length && !turn && !currentResults.length && !currentOperations.length && <div className="chat-empty">
+          {conversation && !savedTurns.length && !turn && !remoteStudy && !currentResults.length && !currentOperations.length && <div className="chat-empty">
             <h2>What would you like to research?</h2>
             <div className="chat-starters">{["Which price snapshots are saved?", "What was my most recent study?"].map(question =>
               <button key={question} type="button" disabled={Boolean(draft)} onClick={() => { setDraft(question); composer.current?.focus() }}>{question}</button>)}</div>
           </div>}
           {conversation?.before_turn != null && <button type="button" className="text-button chat-older-turns" disabled={disableNavigation} onClick={loadEarlierTurns}>Load earlier messages</button>}
-          {savedTurns.map(item => <ChatTurnMessages key={item.turn_id} prompt={item.prompt} answer={item.answer ?? (turn?.turnId === item.turn_id ? turn.stream.text : "")} status={item.status} context={item.context} runIds={item.cited_run_ids} receipts={receipts[item.turn_id]} onOpenRun={onOpenRun} />)}
+          {savedTurns.map(item => <ChatTurnMessages key={item.turn_id} research={item.runtime === "remote_study"} prompt={item.prompt} answer={item.answer ?? (turn?.turnId === item.turn_id ? turn.stream.text : "")} status={item.status} context={item.context} runIds={item.cited_run_ids} receipts={receipts[item.turn_id]} onOpenRun={onOpenRun} />)}
           {standaloneTurn && <ChatTurnMessages prompt={standaloneTurn.prompt} answer={standaloneTurn.stream.text} status={standaloneTurn.stream.status === "failed" ? "failed" : standaloneTurn.stream.status === "cancelled" ? "stopped" : "active"} context={standaloneTurn.context} tools={standaloneTurn.stream.tools} onOpenRun={onOpenRun} />}
           <ChatStudyOperations operations={currentOperations} busyId={disableNavigation ? operationBusy ?? "chat-busy" : null} onCheck={view => void reconcileOperation(view, false)} onResume={view => void reconcileOperation(view, true)} onOpenRun={onOpenRun} onDiscussRun={discussRun} />
           <ChatStudyResults results={currentResults} onOpenRun={onOpenRun} onDiscussResult={onDiscussResult} />
           {pending && <div className="chat-status" role="status">{stopping ? "Stopping…" : "Responding…"}</div>}
           <div ref={scrollEnd} />
         </div>
-        {[conversationError, modelError, operationError, error].filter(Boolean).map((message, index) => <p key={index} className="chat-error" role="alert">{message}</p>)}
-        <ChatContextChips evidence={selectedEvidence} disabled={conversationBusy || startingTurn} onRemove={(kind, id) => void saveEvidence(selectedEvidence.filter(item => item.kind !== kind || item.id !== id))} onStartStudy={startStudy} />
-        <ChatAnalysisSettings value={analysis} onChange={setAnalysis} evidence={selectedEvidence} disabled={disableNavigation || !conversation} />
-        <form className="chat-composer" onSubmit={event => { event.preventDefault(); void send() }}>
-          <textarea ref={composer} aria-label="Message HARNS" placeholder="Ask HARNS a question…" value={draft} disabled={pending || !conversation} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send() }
-          }} />
-          <div className="chat-composer-actions"><small>Enter to send · Shift+Enter for a new line</small><span>{pending ? <button type="button" disabled={stopping} onClick={() => { const current = session.current; if (current) void requestStop(current) }}>{stopping ? "Stopping…" : "Stop"}</button> : <button type="submit" disabled={!conversation || !connected || !model || !draft.trim() || disableNavigation}>Send</button>}</span></div>
-        </form>
+        {[conversationError, remoteStudy ? "" : modelError, operationError, error].filter(Boolean).map((message, index) => <p key={index} className="chat-error" role="alert">{message}</p>)}
+        {remoteStudy
+          ? <RemoteStudyComposer key={conversationId} draft={draft} setDraft={setDraft} disabled={disableNavigation || !conversation} onSubmit={sendRemoteStudy} />
+          : <>
+          <ChatContextChips evidence={selectedEvidence} disabled={conversationBusy || startingTurn} onRemove={(kind, id) => void saveEvidence(selectedEvidence.filter(item => item.kind !== kind || item.id !== id))} onStartStudy={startStudy} />
+          <ChatAnalysisSettings value={analysis} onChange={setAnalysis} evidence={selectedEvidence} disabled={disableNavigation || !conversation} />
+          <form className="chat-composer" onSubmit={event => { event.preventDefault(); void send() }}>
+            <textarea ref={composer} aria-label="Message HARNS" placeholder="Ask HARNS a question…" value={draft} disabled={pending || !conversation} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send() }
+            }} />
+            <div className="chat-composer-actions"><small>Enter to send · Shift+Enter for a new line</small><span>{pending ? <button type="button" disabled={stopping} onClick={() => { const current = session.current; if (current) void requestStop(current) }}>{stopping ? "Stopping…" : "Stop"}</button> : <button type="submit" disabled={!conversation || !connected || !model || !draft.trim() || disableNavigation}>Send</button>}</span></div>
+          </form>
+        </>}
       </div>
     </div>
   </section>

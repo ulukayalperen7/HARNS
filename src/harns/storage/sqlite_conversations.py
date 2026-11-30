@@ -128,7 +128,7 @@ class SQLiteConversationStore:
                 _select(connection, identity)
             turns = connection.execute(
                 "SELECT turn_id, position, status, prompt, answer, model, runtime, context, "
-                "cited_run_ids, created_at, finished_at FROM chat_turns "
+                "cited_run_ids, routing_receipt_id, created_at, finished_at FROM chat_turns "
                 "WHERE conversation_id = ? AND position < ? ORDER BY position DESC LIMIT ?",
                 (identity, before if before is not None else 2**63 - 1, _TURN_PAGE + 1),
             ).fetchall()
@@ -209,6 +209,7 @@ class SQLiteConversationStore:
         with connect(self.path, write=True) as connection:
             conversation = _conversation(connection, identity)
             context_json = _json(context) if context is not None else conversation["context"]
+            turn_context = _EMPTY_CONTEXT if runtime == "remote_study" else context_json
             history = connection.execute(
                 "SELECT prompt, answer FROM chat_turns WHERE conversation_id = ? "
                 "AND status = 'completed' ORDER BY position DESC LIMIT 11",
@@ -219,7 +220,7 @@ class SQLiteConversationStore:
                 "runtime, model, context, cited_run_ids, created_at) "
                 "SELECT ?, ?, COALESCE(MAX(position), 0) + 1, 'active', ?, ?, ?, ?, '[]', ? "
                 "FROM chat_turns WHERE conversation_id = ?",
-                (str(turn_id), identity, prompt, runtime, model, context_json, created, identity),
+                (str(turn_id), identity, prompt, runtime, model, turn_context, created, identity),
             )
             connection.execute(
                 "UPDATE chat_conversations SET context = ?, updated_at = max(updated_at, ?) "
@@ -236,14 +237,16 @@ class SQLiteConversationStore:
         *,
         answer: str | None = None,
         cited_run_ids: tuple[str, ...] = (),
+        routing_receipt_id: str | None = None,
     ) -> None:
         now = _now()
         with connect(self.path, write=True) as connection:
             row = connection.execute(
                 "UPDATE chat_turns SET status = ?, answer = ?, cited_run_ids = ?, "
-                "finished_at = max(created_at, ?) WHERE turn_id = ? AND status = 'active' "
+                "routing_receipt_id = ?, finished_at = max(created_at, ?) "
+                "WHERE turn_id = ? AND status = 'active' "
                 "RETURNING conversation_id",
-                (status, answer, _json(cited_run_ids), now, str(turn_id)),
+                (status, answer, _json(cited_run_ids), routing_receipt_id, now, str(turn_id)),
             ).fetchone()
             if row is None:
                 raise ValueError("The saved generation is no longer active.")

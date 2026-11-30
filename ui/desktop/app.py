@@ -86,11 +86,12 @@ def main(argv: list[str] | None = None) -> int:
     import atexit
 
     import webview
+    from remote_study_chat import RemoteStudyChat
 
     atexit.register(api._local_model.stop)
     try:
         with serve_assets(assets) as url:
-            webview.create_window(
+            window = webview.create_window(
                 "HARNS",
                 url=url,
                 js_api=api,
@@ -99,6 +100,8 @@ def main(argv: list[str] | None = None) -> int:
                 min_size=(840, 560),
                 frameless=False,
             )
+            studies = RemoteStudyChat(api, (*mcp_command, "--mcp", "--workspace", str(workspace)))
+            window.expose(studies.get_remote_study_options, studies.run_remote_study)
             webview.start(http_server=False, private_mode=True)
     finally:
         api._chat_sessions.close()

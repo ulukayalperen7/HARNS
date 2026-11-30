@@ -1,6 +1,6 @@
 # Local model conversation
 
-The desktop Chat view connects to a local OpenAI-compatible MLX server on
+The MLX and Ollama providers in Chat connect to a local OpenAI-compatible MLX server on
 `127.0.0.1:18080` or Ollama on `127.0.0.1:11434`. These are fixed loopback destinations;
 the API accepts no cloud URL, API key, caller-selected executable or filesystem path.
 Model selection is restricted to models advertised by the selected local server.
@@ -19,6 +19,26 @@ Provider responses are bounded2MiB. Invalid calls, unsupported roles, redirects,
 unadvertised models and malformed responses fail explicitly. Source inspection includes
 the original parameters, caveats and a bounded preview of retained summaries; omitted
 rows are not inferred.
+
+## Verified research (Modal)
+
+In Chat, choose **Verified research (Modal)**, select the study scope and cutoff,
+enter a question and choose **Run study**. The desktop binds the exact question to
+the selected grants. The model proposes an action, the local controller authorizes
+it, MCP executes it and the verifier checks the interpretation. Reopen the
+conversation to see the result, its source limitations and routing receipt.
+A rejected interpretation remains visible as an unsuccessful study.
+
+The native launcher reads `remote-study.json` in the default HARNS application
+support directory. Its six string keys are `HARNS_MODEL_BASE_URL`,
+`HARNS_MODEL_API_KEY`, `HARNS_MODEL_NAME`, `HARNS_MODEL_RUNTIME`,
+`HARNS_MODEL_ADAPTER_SHA256` and `HARNS_MODEL_ADAPTER_CONFIG_SHA256`.
+The private `study-scopes.json` in the active workspace holds an array of
+`{label, scope, grants}` entries. Each scope uses the production event-study,
+macro-context or refusal contract without a question binding. Each grant selects
+a permitted study action for that scope. The launcher accepts owner-only regular
+files on macOS. Credentials stay in the native process. The browser receives the
+model alias, scope labels, cutoff dates and opaque selection IDs.
 
 ## Saved conversations
 

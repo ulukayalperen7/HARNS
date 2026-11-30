@@ -238,7 +238,7 @@ def test_populated_sqlite_migration_one_upgrades_without_rewriting_records(tmp_p
         (1, digest),
         (2, "9df92ef264926f9dfde119f00d6873d4024a6e782b857119c3a38fc4c0d92c5c"),
     ]
-    assert [row["version"] for row in rows] == list(range(1, 13))
+    assert [row["version"] for row in rows] == list(range(1, 14))
     assert [row["snapshot_id"] for row in inputs_for_run] == [str(snapshot.snapshot_id)]
     operation = candidate()
     assert SQLiteOperationStore(path).register(operation) == operation
@@ -288,7 +288,12 @@ def test_migration_preserves_operation_signals_and_conversation_links(
     conversation_id, turn_id = uuid4(), uuid4()
     chat.create(conversation_id)
     chat.begin(conversation_id, turn_id, "Study the selected instrument", "ollama", "fixture", None)
-    chat.finish(turn_id, "completed", answer="Study registered.")
+    with connect(path, write=True) as connection:
+        connection.execute(
+            "UPDATE chat_turns SET status = 'completed', answer = ?, finished_at = created_at "
+            "WHERE turn_id = ?",
+            ("Study registered.", str(turn_id)),
+        )
     origin = canonical_json(
         {
             "conversation_id": str(conversation_id),
@@ -321,8 +326,6 @@ def test_migration_preserves_operation_signals_and_conversation_links(
             )
         )
         receipts.insert(0, operations.signal(catchup.operation_id, "cancel", catchup.created_at))
-    before = chat.open(conversation_id, 2)
-    assert before["turns"][0]["operation_ids"] == [str(r.operation.operation_id) for r in receipts]
     disclosure_ref = canonical_json(prior.to_dict()["configuration"]).decode()
     if workspace_version >= 5:
         with connect(path, write=True) as connection:
@@ -345,7 +348,10 @@ def test_migration_preserves_operation_signals_and_conversation_links(
     if workspace_version == 6:
         assert catalog.list("source_manifest") == (prior.configuration,)
     assert [operations.get(r.operation.operation_id) for r in receipts] == receipts
-    assert chat.open(conversation_id, 2) == before
+    turn = chat.open(conversation_id, 2)["turns"][0]
+    assert turn["turn_id"] == str(turn_id) and turn["answer"] == "Study registered."
+    assert turn["routing_receipt_id"] is None
+    assert turn["operation_ids"] == [str(r.operation.operation_id) for r in receipts]
     with connect(path) as connection:
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         if workspace_version >= 5:
@@ -402,7 +408,7 @@ def test_invalid_migration_history_preserves_registered_operation(
         if change == "gap":
             connection.execute("DELETE FROM schema_migrations WHERE version = 1")
         elif change == "future":
-            connection.execute("INSERT INTO schema_migrations VALUES (13, 'future')")
+            connection.execute("INSERT INTO schema_migrations VALUES (14, 'future')")
         else:
             connection.execute("UPDATE schema_migrations SET digest = 'invalid' WHERE version = 2")
     with pytest.raises(ValueError, match="version|checksum"):

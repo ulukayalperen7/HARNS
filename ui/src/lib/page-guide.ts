@@ -48,9 +48,10 @@ export const pageGuides: Record<Page, Guide> = {
     ],
   },
   chat: {
-    intro: "Yerel modelle bir soru üzerinde çalış. Bir fiyat kaydından veya rapordan geldiğinde seçili kaynak sohbetine eşlik eder.",
+    intro: "Yerel bir modelle sohbet edebilir veya bir soruyu kayıtlı araştırma kapsamıyla uzak modelde çalıştırabilirsin.",
     topics: [
       ["Sessions · New chat", "Önceki konuşmaya dönmek için soldaki başlığını seç. Önceki soruların yanıtı etkilemesini istemiyorsan New chat ile ayrı bir konuşma aç."],
+      ["Verified research (Modal)", "Çalışmayı ve tarihini seç, o kapsamla ilgili sorunu yaz. Model uzak sunucuda çalışır. HARNS sonucu kontrol eder ve yanıtı bu konuşmaya kaydeder."],
       ["Kaynak ve model seçimi", "Sorunu göndermeden önce seçili kaynakları ve modeli kontrol et. Bir sohbet yanıtını kullanırken hangi kayıtla desteklendiğine bak. Doğrulanmış araştırma sonucunu History üzerinden inceleyebilirsin."],
       ["Analysis · Allow one study in the next message", "Tek bir kabul edilmiş fiyat kaydı seç. Analysis bölümünü açıp çalışma türünü ve tarihleri belirlediğinde bir sonraki mesaj için bir hafta içi veya teknik hesaplamasına izin verebilirsin."],
       ["Tools used · Tool receipts", "Tools used kullanılan araçların adlarını listeler. Tool receipts satırını açınca Arguments altında araca gönderilen parametreleri, Result altında dönen cevabı görürsün. Örneğin sonuçtaki hisse ve tarih, hangi kaydın okunduğunu kontrol etmene yardım eder."],

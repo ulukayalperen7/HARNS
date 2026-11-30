@@ -52,7 +52,12 @@ class StartupTests(unittest.TestCase):
             webview = ModuleType("webview")
             starts = []
             windows = []
-            webview.create_window = lambda *args, **kwargs: windows.append(kwargs)
+
+            def create_window(*args, **kwargs):
+                windows.append(kwargs)
+                return SimpleNamespace(expose=lambda *methods: None)
+
+            webview.create_window = create_window
             webview.start = lambda **kwargs: starts.append(kwargs)
             with (
                 patch.object(app, "asset_path", return_value=assets),

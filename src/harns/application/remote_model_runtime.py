@@ -3,6 +3,7 @@
 import os
 import re
 import ssl
+from collections.abc import Mapping
 from contextlib import closing
 from http.client import HTTPConnection, HTTPException, HTTPSConnection
 from urllib.parse import urlsplit
@@ -40,12 +41,13 @@ def remote_model_enabled() -> bool:
     return any(name in os.environ for name in (_ENDPOINT, _API_KEY, _NAME))
 
 
-def configured_remote_profile() -> dict[str, str] | None:
+def configured_remote_profile(settings: Mapping[str, str] | None = None) -> dict[str, str] | None:
     """Read the expected public identity without opening a connection."""
-    name = os.getenv(_NAME)
+    settings = os.environ if settings is None else settings
+    name = settings.get(_NAME)
     if name is None:
         return None
-    weights, config = os.getenv(_ADAPTER, ""), os.getenv(_ADAPTER_CONFIG, "")
+    weights, config = settings.get(_ADAPTER, ""), settings.get(_ADAPTER_CONFIG, "")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}", name) or name == MODEL_ID:
         raise LocalModelError("Set HARNS_MODEL_NAME to the served LoRA alias.")
     if not all(re.fullmatch(r"[a-f0-9]{64}", digest) for digest in (weights, config)):
@@ -53,7 +55,7 @@ def configured_remote_profile() -> dict[str, str] | None:
             "Set HARNS_MODEL_ADAPTER_SHA256 and HARNS_MODEL_ADAPTER_CONFIG_SHA256 "
             "to the lowercase PEFT file digests."
         )
-    runtime = os.getenv(_RUNTIME, RUNTIME)
+    runtime = settings.get(_RUNTIME, RUNTIME)
     if runtime not in RUNTIMES:
         raise LocalModelError(f"Set HARNS_MODEL_RUNTIME to one of: {', '.join(RUNTIMES)}.")
     profile = {
@@ -65,22 +67,23 @@ def configured_remote_profile() -> dict[str, str] | None:
         "adapter_config_sha256": config,
         "server_model": name,
     }
-    key = os.getenv(_API_KEY)
+    key = settings.get(_API_KEY)
     if key and any(key in value for value in profile.values()):
         raise LocalModelError("Keep the remote model API key separate from the public profile.")
     return profile
 
 
 class RemoteStudyModel:
-    def __init__(self) -> None:
-        profile = configured_remote_profile()
+    def __init__(self, settings: Mapping[str, str] | None = None) -> None:
+        settings = os.environ if settings is None else settings
+        profile = configured_remote_profile(settings)
         if profile is None:
             raise LocalModelError("Configure the remote study model alias and PEFT digests.")
         self.profile = profile
-        self._api_key = os.getenv(_API_KEY, "")
+        self._api_key = settings.get(_API_KEY, "")
         if not re.fullmatch(r"[A-Za-z0-9._~+/=-]+", self._api_key):
             raise LocalModelError("Set HARNS_MODEL_API_KEY to a valid bearer token.")
-        url = os.getenv(_ENDPOINT, "")
+        url = settings.get(_ENDPOINT, "")
         try:
             address = urlsplit(url)
             host, port = address.hostname, address.port

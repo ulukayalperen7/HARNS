@@ -137,3 +137,18 @@ button.chat-conversation-item[aria-current] {
 .conversation-heading-row { display: flex; align-items: center; gap: 8px; padding-inline: 12px; border-bottom: 1px solid var(--border); }
 .conversation-heading-row .chat-conversation-title, .conversation-heading-row .chat-title-form { flex: 1; min-width: 0; padding-inline: 0; border: 0; }
 .history-toggle { flex: none; font-size: 11px; }
+
+.remote-study-form .chat-toolbar {
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+}
+
+.remote-study-form .chat-toolbar select {
+  max-width: min(460px, 100%);
+}
+
+.remote-study-status {
+  margin: 0 22px 12px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}

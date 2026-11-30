@@ -251,6 +251,11 @@ export type MeasurementPage = MeasurementSource & {
 }
 export type CapturePayload = { attempt_id: string; symbol: string; start: string; end: string }
 export type ChatRuntime = "mlx" | "ollama"
+export type RemoteStudyOptions = {
+  configured: boolean
+  model: string | null
+  scopes: { id: string; label: string; as_of: string; descriptive: boolean }[]
+}
 export type ChatModelPreference = { runtime: ChatRuntime; model: string | null }
 export type ChatStatus = { runtime: ChatRuntime; connected: boolean; models: string[]; error?: string }
 export type ChatReply = { context?: ChatContext; message: string; model: string; tool_calls: { name: string; arguments: JsonObject; result: JsonValue }[]; cited_run_ids: string[]; unverified: true }
@@ -270,7 +275,7 @@ export type ChatTurn = {
   prompt: string
   answer: string | null
   model: string
-  runtime: ChatRuntime
+  runtime: ChatRuntime | "remote_study"
   context: ChatContext
   cited_run_ids: string[]
   operation_ids: string[]
@@ -357,6 +362,8 @@ export interface DesktopBridge {
   import_disclosure_input?(payload: { disclosure_id: number; content_base64: string }): Promise<DesktopEnvelope<RetainedDisclosure>>
   retain_issuer_manifest?(payload: { manifest: JsonObject }): Promise<DesktopEnvelope<{ ref: ArtifactReference }>>
   get_client_config(): Promise<DesktopEnvelope<ClientConfig>>
+  get_remote_study_options?(payload: Record<string, never>): Promise<DesktopEnvelope<RemoteStudyOptions>>
+  run_remote_study?(payload: { conversation_id: string; turn_id: string; question: string; scope_id: string }): Promise<DesktopEnvelope<{ turn_id: string; receipt_id: string; verified: boolean; reason: string }>>
   get_chat_status(payload: {runtime: ChatRuntime}): Promise<DesktopEnvelope<ChatStatus>>
   get_chat_model_preference(): Promise<DesktopEnvelope<ChatModelPreference | null>>
   set_chat_model_preference(payload: ChatModelPreference): Promise<DesktopEnvelope<ChatModelPreference>>

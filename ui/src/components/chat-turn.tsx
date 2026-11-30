@@ -12,7 +12,7 @@ const attemptStatus: Record<ChatTurn["status"], string> = {
   interrupted: "Interrupted",
 }
 
-export function ChatTurnMessages({ prompt, answer, status, context, runIds, tools, receipts, onOpenRun }: {
+export function ChatTurnMessages({ prompt, answer, status, context, runIds, tools, receipts, research = false, onOpenRun }: {
   prompt: string
   answer?: string | null
   status: ChatTurn["status"]
@@ -20,6 +20,7 @@ export function ChatTurnMessages({ prompt, answer, status, context, runIds, tool
   runIds?: string[]
   tools?: string[]
   receipts?: ToolReceipt[]
+  research?: boolean
   onOpenRun: (runId: string) => void
 }) {
   const interrupted = status === "failed" || status === "stopped" || status === "interrupted"
@@ -27,7 +28,7 @@ export function ChatTurnMessages({ prompt, answer, status, context, runIds, tool
   return <>
     <article className="chat-message is-user"><strong>You</strong><div className="chat-message-content">{prompt}</div></article>
     <article className={`chat-message is-assistant${interrupted ? " is-interrupted" : ""}`}>
-      <strong>HARNS · {attemptStatus[status]}</strong>
+      <strong>HARNS · {research && status === "completed" ? "Research result" : attemptStatus[status]}</strong>
       {answer && <div className="chat-message-content"><Markdown components={markdownComponents} skipHtml disallowedElements={["img"]} remarkPlugins={[remarkGfm]}>{answer}</Markdown></div>}
       {!!tools?.length && <p className="chat-status">Tools used · {tools.join(", ")}</p>}
       {hasTurnContext(context) && <small className="chat-status" title={[...context.snapshot_ids, ...context.run_ids].join(", ")}>Turn context · {contextSummary(context)}</small>}
