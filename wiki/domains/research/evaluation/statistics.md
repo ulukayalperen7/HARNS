@@ -17,8 +17,7 @@ use exact coefficient arithmetic, preserve singleton inputs and do not round a s
 probability down across a decision threshold. These
 primitives do not create p-values, choose a family, establish independent trials or
 certify significance. Overlapping/selected market events are not automatically independent
-Bernoulli draws. Scenario-specific assumptions, resampling/regime protocols and report
-integration remain separate work. No strong financial label follows from an interval.
+Bernoulli draws. Report each interval with its selection, overlap and sample assumptions.
 
 The [technical event catalogue](../events/technical-events.md#outcomes-and-samples) integrates nominal
 Wilson references, explicit sample split/censoring and a nonoverlapping-window sensitivity

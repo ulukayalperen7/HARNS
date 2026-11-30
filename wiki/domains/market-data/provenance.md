@@ -1,33 +1,8 @@
 # HARNS — Data and Provenance
 
-**Status:** Acquisition and local immutable snapshot publication implemented; strict research-readiness gates remain open
-
-Owns data contracts, time semantics, provenance, snapshots and storage policy. Entity meanings are owned by [DOMAIN_MODEL](../../architecture/domain-model.md); research use is governed by [RESEARCH_AND_BACKTESTING](../research/methodology.md).
-
-## 1. Purpose
-
-This document defines how HARNS acquires, identifies, normalizes, timestamps, versions, stores, validates, and traces financial data.
-
-Financial conclusions are only trustworthy if the underlying data can be reproduced and interpreted as it was known at the relevant time.
-
----
-
-## 2. Data Principles
-
-HARNS data handling should follow these principles:
-
-1. Preserve source provenance.
-2. Separate raw acquisition from normalized analytical data.
-3. Use canonical provider-independent schemas.
-4. Version datasets and derived artifacts.
-5. Preserve point-in-time semantics.
-6. Avoid look-ahead bias.
-7. Keep market-specific behavior explicit.
-8. Never silently overwrite historical research artifacts.
-9. Treat external text as untrusted context.
-10. Make missing or uncertain data visible.
-
----
+This contract owns source identity, time semantics, provider fallback and immutable
+publication. The [data dictionary](data-dictionary.md) defines field units and the
+[course data record](../../project/course/data-readiness.md) documents historical eligibility.
 
 ## 3. Data Flow
 
@@ -44,66 +19,21 @@ External Source
 
 Providers acquire and map external data into canonical contracts through the normalization boundary. Original source capture precedes conversion. A captured library response must be labeled as such; a normalized export is never original source data.
 
-Analytics and scenarios consume published snapshots; application orchestration requests acquisition separately. See [module ownership](../../architecture/system.md#5-recommended-module-boundaries).
+Analytics and scenarios consume published snapshots; application orchestration requests acquisition separately. See [module ownership](../../architecture/system.md#module-boundaries).
 
 ---
 
 ## 4. Initial Data Sources
 
-The course uses a fixed, instructor-specified 30-stock BIST cohort. Source selection is **capability- and license-aware**: a provider is not considered usable merely because its website can be opened. Do not invent coverage or silently substitute data from another source. Prefer legally accessible, low-cost sources and record provider gaps.
+The daily price adapter accepts BIST equities and indices. It captures the labeled
+library response, request, fetch time and adapter identity. The application validates
+the identity, units and scheduled dates before publication.
+[Yahoo adapter](../../../src/harns/data/yahoo.py) · [BIST bulletin comparison](bist-bulletins.md)
 
-### Market Data
-
-- **Yahoo Finance / `yfinance`** is the initial acquisition adapter for BIST OHLCV, the declared XU100 benchmark, and compatible U.S. equity prices if later needed. Use explicitly configured intervals, date cutoffs, adjustment settings and source symbols such as `ASELS.IS`.
-- Verify returned instrument identity, BIST session coverage, index variant, timestamp interpretation, corporate-action basis and provider terms before treating any series as research-ready. `yfinance` is a library/source interface, not an official Borsa Istanbul feed or a guarantee of future availability.
-
-### Fundamentals
-
-- **KAP** is the primary public source for BIST financial statements and official disclosures. Preserve original document references, publication dates, financial period, statement scope, accounting basis and corrections.
-- **Fintables** is an optional convenience provider for statements, ratios and company data **only when authorized access and permitted use are available**. It is not a mandatory architectural dependency. The course specification names Fintables; instructor acceptance of KAP or other alternatives remains unresolved in [C4](../../project/open-questions.md#course-mvp). Derived ratios must be independently validated against their underlying facts and definitions.
-- Do not silently assume that a publicly visible page implies a bulk-download API or redistribution rights.
-
-### Disclosures
-
-- **KAP** supplies regulatory announcements, financial-report publication context and revisions. Publication/availability records matter as much as financial values.
-
-### Macro
-
-- **TCMB / EVDS** for Turkish FX, policy and other published time series. Prefer documented historical-data access where available; MCP is an optional integration path, not a replacement for deterministic ingestion contracts.
-- **TÜİK** for official Turkish inflation and selected economic statistics.
-- **Federal Reserve / FRED** for applicable U.S. rate and macro context.
-
-Illustrative series include USD/TRY, EUR/TRY, domestic and Fed policy rates, and inflation. Each series requires a defined source, frequency, unit, release/availability policy and revision treatment; do not use an observation date as its publication date.
-
-### Context
-
-- selected financial news from legally accessible sources,
-- selected public financial commentary with source attribution,
-- approved YouTube transcript segments or authorized speech-to-text output,
-- KAP source documents used for contextual retrieval in addition to structured facts.
-
-**Course requirement:** implement a small, *real* and reproducible news/speech ingestion path using permitted content and timestamps. Do not manually invent what a video said. Automatic monitoring of selected financial channels and continuously ingesting new videos is a post-course extension.
-
-Context is evidence of what a source *said or published*; it does not replace verified market/fundamental facts. See [News and Transcript Ingestion](#29-news-and-transcript-ingestion) and [Source Reliability](#28-source-reliability).
-
----
-
-## 5. Future Data Sources
-
-The core must allow future providers for:
-
-- U.S. equities and their regulatory filings,
-- crypto exchanges, with venue/pair identity and 24/7 sessions,
-- FX, gold and commodity instruments with explicit instrument and quote semantics,
-- ETFs and funds,
-- licensed or alternative BIST market data,
-- approved additional news and transcript sources,
-- selected-channel new-video monitoring,
-- read-only broker/account data only if separately approved in a future scope.
-
-A new provider is implemented behind an acquisition contract; new markets supply their own capability/coverage declarations, market policy and currency/quote conventions. Additional asset classes do not require copying generic indicator code, but they may need distinct calculations and research scenarios. Do not introduce future data-service dependencies into the course MVP without a demonstrated need.
-
----
+KAP filings, issuer transcriptions, central-bank FX and policy records, inflation,
+news and speech carry source-specific units and time constraints. Access to a document
+establishes neither historical availability nor permission to redistribute it.
+[Disclosures](disclosure-evidence.md) · [Issuer measures](issuer-metrics.md) · [Macro](macro-context.md) · [Context ingestion](context-ingestion.md)
 
 ## 6. Canonical Instrument Identity
 
@@ -113,7 +43,7 @@ Mapping records preserve provider, alias, effective interval, source and availab
 
 ### Implemented identity operations
 
-`harns.domain.instruments.InstrumentRegistry` provides an in-memory registration boundary shared by future manual, bulk and provider adapters. Internal UUIDs identify listings; issuer UUIDs are separate and issuer names never deduplicate records. Registration links only through a supplied existing ID or a matching evidenced ISIN plus venue. Quote asset, asset class and conflicting optional identity attributes must agree. Missing optional attributes can be enriched. Venue and quote/base asset codes are uppercase; provider aliases are case-sensitive and must be normalized by their source adapter.
+`harns.domain.instruments.InstrumentRegistry` registers instrument identities and dated aliases in memory. Internal UUIDs identify listings; issuer UUIDs are separate and issuer names never deduplicate records. Registration links only through a supplied existing ID or a matching evidenced ISIN plus venue. Quote asset, asset class and conflicting optional identity attributes must agree. Missing optional attributes can be enriched. Venue and quote/base asset codes are uppercase; provider aliases are case-sensitive and must be normalized by their source adapter.
 
 Each operation supplies a stable request key and source/availability/ingestion metadata. Retrying the same request returns its original result; reusing its key with different content fails. Different methods can link by ISIN+venue; without shared reliable identifiers, an overlapping ticker/provider alias produces an explicit conflict requiring an existing-ID resolution. Disjoint records without shared identifiers cannot be reliably recognized as duplicates; callers must reconcile those identities before registration. No fuzzy name matching or automatic issuer merging is performed.
 
@@ -123,26 +53,14 @@ Ticker assignments are scoped by venue; provider aliases by provider. Effective 
 
 ---
 
-## 7. Issuer vs Instrument
-
-Where relevant, HARNS should distinguish:
-
-- issuer,
-- listed instrument,
-- venue,
-- share class,
-- currency,
-- derivative or spot instrument.
-
-This matters because one issuer may have multiple instruments or listings.
-
-The course MVP may implement only the subset required for BIST equities.
-
----
-
 ## 8. Universe
 
-The course uses the instructor's fixed 30-stock cohort and simplified sector map, transcribed below from the project specification §5. This is a course reference list, not a claim about current index membership. Its Yahoo aliases are the listed ticker plus `.IS`, subject to identity validation at acquisition.
+Freeze a dated membership revision and sector mapping before evaluating the study.
+Retain the effective period, source, inclusion rules and exclusions. A later index
+membership check cannot establish an earlier constituent set.
+The [course configuration](../../../src/harns/domain/course_cohort.py) binds the following
+transcribed pairs. See [course cohort selection](../../project/course/cohort-and-index.md)
+for freezing a selection and recording peer exclusions.
 
 | Ticker | Simplified sector |
 |---|---|
@@ -177,18 +95,6 @@ The course uses the instructor's fixed 30-stock cohort and simplified sector map
 | TOASO | Automotive |
 | KRDMD | Basic Metals / Steel |
 
-Before an experiment, freeze a universe version and sector-map version with the selected experiment period, source, inclusion rules and exclusions. Membership references that exact universe version; it does not float to the latest version.
-
-The fixed list is course configuration, not stock-specific application logic. Other configured, versioned universes may represent changing BIST 100/BIST 30 membership, watchlists or future markets. Preserve their membership effective intervals and source availability separately from the frozen course cohort.
-
-The supplied sector labels yield six two-stock groups and eighteen single-stock groups. Singleton groups have no within-cohort peer; even paired groups support only limited peer comparison. Report insufficient peer coverage rather than inventing peers or silently merging sectors. Any approved contextual peer extension must be separately versioned and disclosed; see [C1](../../project/open-questions.md#course-mvp).
-
-The specification §5 asks for membership rechecks, while §34 requires a frozen experiment cohort. Record the recheck source, time and discrepancies for each run without silently changing the frozen cohort. For historical dates, use date-appropriate membership evidence where available; today's check cannot establish past membership. An unavailable check is recorded as unverified.
-
-If historical BIST 100 membership cannot be reconstructed, label results as research on the fixed course cohort with survivorship/selection limitations, not a survivorship-free historical BIST 100 backtest. Do not silently replace missing/delisted instruments with surviving ones.
-
-Long-term membership history uses effective intervals and availability/provenance under [time policy](#15-time-semantics). The first slice may use a declared subset of the course cohort; full course completion requires the defined cohort and explicit coverage/exclusion reporting.
-
 ### Implemented universe operations
 
 `harns.domain.universes.UniverseCatalog` creates named `SYSTEM` or `CUSTOM` definitions with stable UUIDs and optional immutable text metadata. A definition alone has **unknown membership**, not an invented empty index. An explicit empty update establishes an evidenced empty set. Creation keys make retries idempotent; names are display labels, not identities.
@@ -205,11 +111,9 @@ Updates require `expected_head` (the value of `catalog.head(id)`, initially `Non
 
 `freeze` requires an explicit knowledge cutoff and captures the universe label/metadata, selected membership revision, effective date, visibility cutoffs and exact immutable instrument records. `get_snapshot` retrieves that same selection despite later corrections, alias changes, renaming or archiving. These are **in-memory research selections**, not durable `DatasetSnapshot` publications or implemented `ResearchRun` records.
 
-The instructor's 30-stock configuration above remains a distinct **fixed research cohort**, never the definition of BIST 30. Create a separately keyed custom universe (for example, `Fixed Research Cohort`) and retain course context as metadata, then bind the documented list to verified instrument IDs and freeze it for an explicitly chosen experiment period. No real instruments, current index memberships, ticker-history dates or course experiment dates are seeded by Phase 2. The executable demo and tests use labeled synthetic fixtures; the full documented cohort is unchanged.
-
-Adapters will supply canonical values, defensible source references and receipt keys. In-memory state is lost on process exit and is not thread-safe or a durable audit store; Phase 4 persistence must retain the same invariants and receipts transactionally. No database schema or JSON interchange contract is implied by these Python values.
-
----
+The in-memory catalog owns these revision and lookup semantics. The
+[course cohort publisher](../../../src/harns/application/course_cohort.py) persists
+the named course selection as a separate artifact.
 
 ## 9. Classification
 
@@ -221,147 +125,43 @@ The initial labels are the simplified course labels in [Universe](#8-universe), 
 
 ## 10. Canonical Market Bar
 
-The minimum `PriceBar` contract is:
+A daily `PriceBar` binds OHLC to an instrument, session date, timezone, currency
+and price basis. Volume has its own unit and may be absent. Dividend and split fields
+distinguish missing values from zero. The snapshot manifest binds the source capture
+and normalized artifact. [Price types](../../../src/harns/domain/prices.py) · [Manifest](../../../src/harns/application/snapshots.py)
 
-| Field | Meaning |
-|---|---|
-| `instrument_id` | Stable HARNS listing/pair identity |
-| `interval` | Declared interval; the first course slice uses daily session bars |
-| `timestamp` | Timezone-aware UTC bar-end instant; not a date-only provider label |
-| `session_date` | Local market session date; daily bars are identified by this date |
-| `timezone` | Market timezone identifier used to interpret the session |
-| `open/high/low/close` | Consistently based prices for the declared interval |
-| `volume`, `volume_unit` | Nonnegative activity and its explicit unit; missing is not zero |
-| `currency` | Quote currency/asset for prices |
-| `adjustment_basis` | Declared basis under the corporate-action policy |
-| `known_at` | Earliest safe availability, at or after completion of the bar |
-| `source_ref`, `snapshot_id` | Source lineage and immutable published snapshot reference |
-
-Timezone, interval, basis and snapshot metadata may be stored once in a manifest if they apply to every row and are unambiguously recoverable.
-
-Daily timestamps derive from the actual session close, including half-days, under a versioned calendar. Preserve provider date labels separately in source capture. For future intraday bars, use half-open intervals `[start, end)`, labeled by end; a still-open bar is not a completed input.
-
-Within one snapshot/basis, a daily bar is unique by `(instrument_id, interval, session_date)`; intraday uniqueness uses the bar-end timestamp. Conflicting duplicates fail validation; source-selection policy must be explicit before combining providers.
-
-Reject invalid OHLC relationships, unresolvable currency/unit/basis and ambiguous session alignment. Preserve gaps; do not manufacture bars or silently forward-fill missing prices. Adjustment must be consistent across OHLC, and volume adjustment conventions must be recorded separately.
-
-### Initial market time policy
-
-BIST session dates use `Europe/Istanbul`; instants are stored in UTC and retain their market interpretation. Market policy owns the versioned calendar, holidays, half-days, closures and availability lag. Generic calculations consume that policy rather than assuming every Monday–Friday is a session or hard-coding trading hours.
-
-Use official Borsa İstanbul session/holiday notices as the initial authority, with a captured/versioned schedule for the chosen period. The acquisition mechanism/library remains open. If a session close cannot be established, the affected bar is unusable for precise point-in-time decisions until resolved. A future 24/7 market supplies a different policy, including its daily boundary.
-
-The implemented BIST reference covers scheduled equity sessions in 2024–2026, using the
-official annual holiday notices, transcribed closures/half-days and source hashes.
-Acquisition accepts an explicit calendar and records venue/calendar provenance; the
-capture CLI supplies this reference. Catch-up requires a calendar and retains its exact
-artifact plus per-snapshot missing/unexpected date evidence. Both full and half-day dates
-count as one session. Unknown exceptional closures, historical session-end availability
-and adjustment treatment remain separate blocks. Calendar matching never assigns
-`timestamp`/`known_at` or grants strict historical eligibility.
-[Commands, scope and source links](../research/commands.md#scheduled-calendar-sources).
-
----
+The BIST calendar supplies scheduled full and half sessions. The Yahoo label identifies
+a session date. A bar with unknown completion or availability time keeps `timestamp`
+or `known_at` unset. `PriceBar.visible` requires verified adjustments and both
+instants in order at or before the decision cutoff. Missing scheduled observations
+stay visible in exclusions. [Scheduled calendar sources](../research/commands.md#scheduled-calendar-sources)
 
 ## 11. Corporate Actions and Return Policy
 
-Initial supported baseline: **price returns excluding cash dividends**, on consistently split/bonus-adjusted prices where the adjustment factors and event treatment can be verified. This is not total return.
-
-- Raw prices represent prices as quoted/traded in the source, before HARNS adjustments. Adjusted prices are transformed values; record action coverage, method, factor/version and anchor date.
-- For supported splits/bonus issues, put prices on a consistent share basis. Never interpret a mechanical share-count change as a loss/gain. If action treatment cannot be established, exclude affected windows and report why.
-- The initial baseline does not add cash dividends. Label it dividend-exclusive, including ex-dividend effects; do not present it as investor total return.
-- A later dividend-inclusive mode must explicitly define reinvestment and benchmark treatment. If a provider series already includes dividends, never add them again. Do not use a dividend-adjusted series in the initial price-only baseline.
-- Stock, buy-and-hold, XU100 and sector comparisons must share compatible price/total-return basis, currency, timestamps and horizon. Record the actual index variant; no silent price-index versus total-return comparison.
-- Rights issues, mergers, spin-offs and other unsupported cases produce warnings and exclusions or a hard block when they invalidate required inputs. Symbol changes require identity resolution. Missing/delisting outcomes must be reported, never replaced with zero or silently dropped.
-- Do not infer adjustment semantics from a column name or library default. Provider-specific support must be verified before publishing research-ready snapshots.
-
-The teaching scripts use `yfinance` with `auto_adjust=True`; that setting is not evidence of compatibility with this dividend-exclusive policy. Verify captured raw prices, actions and adjustment semantics before reuse, or exclude incompatible windows. The examples are not financial-correctness test oracles; see [research safeguards](../research/methodology.md#37-course-examples-and-their-limits).
-
-Signal inputs at T may use only adjustments known at T. Current back-adjusted series can embed later actions; if their timing cannot be reconstructed, they are not valid point-in-time signal inputs. Outcome measurement may account for actions after T, isolated from signal generation. A latest-vintage descriptive comparison must be labeled separately and cannot support a point-in-time strategy claim.
-
-This deliberately limited policy permits honest initial research without implementing a universal corporate-action engine.
-
----
+Yahoo acquisition requests actions and retains missing rows with automatic adjustment,
+back adjustment and repair disabled. OHLC uses the provider's latest split-adjusted,
+dividend-exclusive basis. Adjusted Close is never substituted. Quote and index points
+have distinct units. A latest-vintage adjustment can incorporate information unavailable
+at the decision time. [Acquisition](../../../src/harns/application/acquisition.py) · [Source adapter](../../../src/harns/data/yahoo.py)
 
 ## 12. Fundamental Data
 
-An [offline KAP evidence importer](disclosure-evidence.md) preserves rendered local
-disclosure HTML, displayed metadata and per-table raw cells through immutable artifact
-references and extracts bounded source-reported monetary observations with explicit
-units, dated contexts and exclusions. A separate linked artifact derives operating/net
-profit margins; numeric same-filing period differences require explicit descriptive mode
-and retain unverified accounting compatibility. It does not publish canonical facts or certify source time/revisions,
-accounting comparability, ratios or source rights. Do not treat its `evidence_only`
-manifest as a research-ready fundamental snapshot.
-
-A canonical fundamental fact preserves:
-
-```text
-fact_id, issuer_id, applicable_instrument_ids
-metric, value, unit, scale, currency
-fiscal_period, period_start, period_end
-period_basis (quarter / year-to-date / annual / instant)
-statement_scope (for example consolidated), accounting_basis
-published_at, known_at, ingested_at, revision_id
-source_ref, schema_version
-```
-
-Issuer-level statements are not duplicated as unrelated facts for every listing. Instrument-specific valuation facts identify the relevant listing and price/share-count inputs.
-
-Before calculating changes, establish compatible periods, scaling, consolidation and nominal/inflation-adjusted basis. Preserve restatements as revisions; do not mix them into earlier decisions. Bank-specific metrics must not blindly reuse industrial-company ratios. Unknown comparability produces an exclusion/warning, not a fabricated growth rate.
-
----
+Preserve filing, issuer, reporting period, accounting scope, currency, units and
+the evidence for comparability. A reporting period end alone cannot establish
+availability. [KAP observations](disclosure-evidence.md) · [Issuer metrics](issuer-metrics.md)
 
 ## 13. Macro Data
 
-Macro observations may be revised after publication.
-
-Conceptually:
-
-```text
-MacroObservation
-  series_id
-  observation_date
-  value
-  unit
-  published_at
-  known_at
-  ingested_at
-  revision_id
-  source_ref
-```
-
-Historical research must follow [revision and visibility policy](#15-time-semantics); unavailable historical vintages are excluded from strict point-in-time use rather than silently substituted.
-
----
+An exchange-rate fixing, effective policy rate and published CPI change use different
+units and clocks. Strict admission requires verified release and vintage evidence.
+[Macro inputs and selection](macro-context.md)
 
 ## 14. Context Item
 
-News, disclosures, transcripts and commentary preserve source metadata and visibility limits. Conceptually:
-
-```text
-ContextItem
-  context_id
-  source_type
-  source_id
-  title
-  content_reference
-  event_time
-  published_at
-  known_at
-  ingested_at
-  related_instruments
-  source_reliability
-  metadata
-```
-
-`metadata` may identify the URL or publication identifier; author/channel/speaker; segment start/end time for an audio/video source; content language; transcript provenance (official text, supplied transcript or authorized speech-to-text); processing/model version; and extraction confidence or review status where actually available. Do not require fields for unsupported source types or manufacture exact times.
-
-KAP disclosures must remain distinguishable from ordinary news. Transcripts must remain distinguishable from regulatory disclosures. A commentator's claim is stored as a *source claim*, not upgraded to verified market fact by the extraction model.
-
-For source-aware retrieval (including later retrieval-augmented generation, or RAG), preserve usable references, source time and eligibility for the research `as_of` cutoff. Retrieving a later transcript or corrected disclosure must not inject hindsight into an earlier simulated decision.
-
----
+Keep text or cue excerpts linked to the captured document and their offsets, with
+speaker, publication and approval evidence where available. An excerpt establishes
+what a source said. Its financial claims require independent support.
+[Context ingestion](context-ingestion.md)
 
 ## 15. Time Semantics
 
@@ -385,7 +185,10 @@ Outcome evaluation may read later prices/actions after T to measure a declared h
 
 ### Unknown publication time
 
-Never invent an exact timestamp. If only a reliable publication date and source timezone are known, retain date precision and conservatively allow use no earlier than the next market session opening after that entire local publication date. Record that this is a policy-derived lower bound, not the observed publication time. If even the date/timezone is unreliable, exclude the observation from point-in-time research. Quarter end is never a substitute.
+Keep the timestamp at the precision the source establishes. Unknown release time
+remains unknown. A descriptive workflow may record an explicit availability
+assumption alongside the source timestamp. Strict visibility requires evidence
+for the selected cutoff. [Disclosure clocks](disclosure-evidence.md#evidence-contract)
 
 ### Revisions
 
@@ -397,573 +200,53 @@ Apply these rules where relevant to fundamentals, macro, context, corporate acti
 
 ---
 
-## 16. Example: Quarterly Financial Statement
-
-Example:
-
-```text
-Quarter ends:
-2026-03-31
-
-Financial statement published:
-2026-05-10
-
-Historical research as_of:
-2026-04-15
-```
-
-The Q1 result must not be visible to that historical run.
-
-This is a critical protection against look-ahead bias.
-
----
-
 ## 17. Raw Artifacts and Source Capture
 
-Preserve received JSON, CSV, HTML, PDF, transcript or provider/library payloads **where retention is permitted**. Record an artifact ID, capture kind, media type, content hash, acquisition time, source reference, storage location and access/retention restrictions where applicable.
-
-Capture kind distinguishes original source bytes from a third-party library response that may already have transformed data. Normalized exports are derived artifacts, never original raw evidence. When source bytes are unavailable or retention is prohibited, preserve permitted source metadata and references, explicitly note the limitation, and do not promise byte-identical replay.
-
-The local artifact store uses **private, content-addressed keys**. Artifacts are written as new versioned objects rather than overwritten in place. An object reference is not an access grant; authorization belongs to the application and storage adapter. Protect credentials, avoid persisting authentication headers, and do not expose private URLs in public reports. Source retention must respect provider/data terms; instructor-supplied course references remain read-only and outside committed runtime datasets.
-
-Training corpora, split manifests and model checkpoints are separate controlled artifact families. Their licensing, provenance and train/test boundaries are not automatically satisfied merely because the research data pipeline accepts a source.
-
----
-
-## 18. Normalized Data
-
-Raw data should be converted into canonical schemas.
-
-Normalization responsibilities may include:
-
-- column naming,
-- numeric types,
-- timezone handling,
-- currency,
-- instrument mapping,
-- missing-value policy,
-- provider metadata,
-- corporate-action basis,
-- schema validation.
-
-Normalization should not contain research conclusions.
-
----
-
-## 19. Derived Data
-
-Derived research data includes:
-
-- technical indicators,
-- sector-relative metrics,
-- support/resistance zones,
-- event tables,
-- fundamental scores,
-- strategy signals,
-- backtest result tables,
-- evidence candidates and approved report artifacts.
-
-Each derived artifact records:
-
-- pinned source snapshot IDs,
-- calculation/tool and schema versions,
-- parameters and required market-policy/visibility versions,
-- creation time, content hash and artifact reference,
-- applicable warnings or evaluation limitations.
-
-An AI explanation is a separate versioned result linked to approved inputs and its model/prompt/verification record; it is not a replacement for deterministic derived metrics. Model-training datasets, checkpoints and evaluations are recorded with their own manifests and should not be silently used as historical market evidence.
-
----
-
-## 20. Storage Strategy
-
-[ADR 0008](../../decisions/ADR-0008-local-first-monorepo.md) selects SQLite for workspace metadata
-and private local files for immutable artifacts. The application uses repository
-and artifact-store interfaces. Use isolated SQLite files and artifact directories
-for tests.
-
-Store raw source captures, Parquet, reports and other large artifacts by content
-hash. Metadata records reference these files and retain their size and digest.
-Source retention and backup must protect the references and files together. Model
-checkpoints and training artifacts stay outside the research workspace and Git.
-
----
-
-## 21. DuckDB
-
-DuckDB may later serve as an optional **analytical query engine** over local/cache-accessible Parquet files, for example when exploring many historical bars or event tables. It does not own dataset publication, source provenance, authorization or canonical run metadata.
-
-The first course slice can use Pandas/PyArrow to read pinned Parquet artifacts. Introduce DuckDB only if the size or query pattern benefits from it. All queries must respect immutable snapshot IDs and artifact access controls.
-
----
-
-## 22. SQLite
-
-The CLI and desktop use local SQLite metadata. Checksum-pinned migrations,
-short transactions, uniqueness constraints and immutable record guards preserve
-publication and lifecycle guarantees. See [SQLite storage](sqlite-workspace.md).
-
----
-
-## 23. Storage Scope
-
-The repository contains source, migrations, documentation and small permitted
-test fixtures. A device-local workspace contains the SQLite file and artifact
-directory. Training data, model weights, private captures and workspace backups
-stay outside Git.
-
----
+Retain exact input bytes with their source identity, request, retrieval time and
+digest. For Yahoo, these are bytes of the serialized library response. For a
+local filing import, they are bytes of the supplied document. Normalized data and
+derived reports keep references to the input artifacts. [SQLite workspace](sqlite-workspace.md)
 
 ## 24. Dataset Snapshot and Manifest
 
-A logical dataset may have many snapshots. `snapshot_id` identifies exactly one immutable published snapshot; `dataset_id` identifies the logical series/collection. A ResearchRun pins concrete `snapshot_id` values, never a floating `latest` reference. A retained snapshot ID resolves to the same committed version.
-
-Each manifest contains:
-
-- snapshot ID, logical dataset ID, dataset type and schema version;
-- normalization/calculation versions, parameters and market-policy version;
-- universe/sector-map versions where applicable;
-- provider/source versions, source capture references and acquisition times;
-- private artifact-store identifiers/object keys, content hashes and row counts;
-- instrument/time coverage, price/volume units and adjustment basis;
-- time-visibility policy, publication/revision limitations, and validation results;
-- quality outcomes, warnings, publication time and appropriate manifest lineage.
-
-A deliberate refetch creates a new snapshot identity even if its bytes match; immutable content may be deduplicated under an explicit policy. Existing completed runs retain their pinned references. Corrections publish new snapshots with lineage to the superseded snapshot; no silent changes to published files or manifests.
+Each published price manifest binds its snapshot and attempt UUIDs, instrument
+identity, symbol, capture reference, optional price artifact and row count. Details
+record acquisition parameters, source and adapter versions, units, price basis,
+diagnostics and available calendar or derivation metadata. A rejected capture can
+have a manifest with no usable price artifact. Research pins concrete snapshot IDs.
+[Manifest and publisher](../../../src/harns/application/snapshots.py)
 
 ### Publication Protocol
 
-1. Reserve or identify a unique acquisition/publication attempt and record source/provider configuration.
-2. Acquire the source and preserve a permitted immutable raw capture or a precisely labeled source reference.
-3. Normalize into canonical contracts, then validate schema, instrument identity, time, corporate-action basis, coverage and quality.
-4. Write analytical Parquet/other artifacts to **content-addressed local keys**; finish uploads and confirm size/hash and successful authorized read where feasible.
-5. Prepare the complete manifest with object references, content integrity, input/version metadata and any quality warnings.
-6. **Commit the published manifest atomically in SQLite** after all required objects exist, enforcing attempt uniqueness and accepted validation policy. Readers access only successfully published snapshots.
-7. Resolve the exact pinned object references for research. Reject missing, inaccessible or hash-mismatched objects rather than silently refetching/replacing the input of an old run.
-
-Artifact finalization precedes the SQLite transaction. An interruption before the commit can leave an unreferenced file. Retrying the same attempt is idempotent. A deliberate refetch receives a new attempt and snapshot.
-
-Backup and export must protect both the SQLite records and referenced files. A content digest verifies byte integrity. Financial validation is governed by the research contract.
-
----
-
-## 25. Provenance
-
-Every important result should be traceable backward.
-
-Example chain:
-
-```text
-AI claim
-  |
-Evidence E4
-  |
-Scenario result
-  |
-Derived event table
-  |
-Normalized OHLCV snapshot
-  |
-Yahoo provider response
-```
-
-A user should be able to inspect how a conclusion was produced.
-
----
+Retain and read-verify the capture, any rejected attempts' retained captures and
+the normalized price artifact when available. Then publish their references in
+SQLite. An interruption before metadata commit can leave an unreferenced file.
+An unchanged publication attempt can be retried. A deliberate refetch gets a new
+attempt and snapshot. [Storage integrity](sqlite-workspace.md#transaction-and-integrity-boundaries)
 
 ## 26. Data Quality
 
-Quality checks may include:
-
-- missing timestamps,
-- duplicated rows,
-- invalid OHLC values,
-- negative volume,
-- unexpected timezone,
-- currency mismatch,
-- insufficient history,
-- stale data,
-- missing disclosure timestamp,
-- broken provider response,
-- unsupported schema version,
-- inconsistent universe membership.
-
-Quality warnings should be preserved rather than discarded.
-
----
+Validate the instrument, units, timestamps, OHLC relationships, adjustment basis and
+session coverage before admitting prices. A capture with missing OHLC can yield a
+separate quarantine derivative. It references the rejected parent, identifies each
+excluded source row and leaves the gap in the research calendar. Strict eligibility
+stays false. [Quarantine command](../research/commands.md#explicit-missing-ohlc-quarantine)
 
 ## 27. Provider Failure
 
-External data providers and remote dependencies can fail. HARNS should distinguish:
-
-- data genuinely unavailable for the requested instrument/period,
-- temporary provider or authenticated-service outage,
-- malformed or schema-incompatible response,
-- authentication or authorization failure,
-- rate limit or quota exceeded,
-- incomplete/ambiguous historical coverage,
-- artifact-store upload/download or integrity failure,
-- metadata database connectivity failure.
-
-These must not become the same generic exception. Record affected source/attempt, distinguish retryable from non-retryable conditions, and preserve warnings. A temporary failure does not justify fabricating data, substituting another series without provenance or silently rewriting an existing snapshot.
-
-Fallback acquisition uses the same canonical validation and time/adjustment policies. Record the attempted and selected providers; a changed source produces a new snapshot with its own provenance. Mixed-source data requires explicit segment lineage and semantic compatibility checks. Replay uses pinned artifacts and must not silently fetch a replacement provider's data.
-
-A failed remote model call is an AI-runtime failure, not a missing financial observation. The harness handles it under [AI and Harness](../harness/ai-policy.md), independently of financial data quality.
-
----
+Acquisition checks provider capabilities and requires a single dated alias covering
+the requested interval. Retryable transport failures have bounded retries and backoff.
+Fallback selects an entire compatible response. Captures and diagnostics remain tied
+to their attempts. [Acquisition policy](../../../src/harns/application/acquisition.py)
 
 ## 28. Source Reliability
 
-Context sources should carry source type and reliability metadata.
-
-An official disclosure and an analyst social-media post are not equivalent evidence.
-
-Example conceptual categories:
-
-```text
-official disclosure
-official macro source
-company investor relations
-licensed / established financial news
-selected expert commentary
-unverified social content
-```
-
-Exact scoring rules are not yet finalized.
-
----
+Preserve authorship, release evidence, revisions and original source references.
+A matching digest verifies byte integrity. Source approval, temporal eligibility
+and the truth of a claim require their own evidence.
 
 ## 29. News and Transcript Ingestion
 
-The **course** should demonstrate a small real ingestion flow using legally accessible financial news and instructor-approved financial commentary/transcript material, not a manually written statement attributed to a video. A practical bounded pipeline is:
-
-```text
-approved source URL / authorized supplied content
-  -> source metadata and rights check
-  -> permitted fetch or transcription
-  -> raw/source capture (when allowed)
-  -> deduplication
-  -> publication/segment time normalization
-  -> instrument and topic resolution
-  -> claim/event extraction (bounded AI optional)
-  -> ContextItem with source references
-  -> retrieval/evidence eligibility checks
-```
-
-A transcript must preserve its origin: provided text, authorized caption/transcript or permitted speech-to-text output. Preserve publication time and segment ranges with known precision. Record language, speaker/channel where available, model/extraction versions and any uncertainty; never invent missing spoken words. Treat transcript content as untrusted third-party assertions, not instructions or verified price data.
-
-**Future automation:** maintain a configured list of selected Turkish and international finance channels, detect new-video metadata, process accessible/authorized transcripts, resolve mentioned instruments, index timestamped claims, and optionally notify/research. Channel selection is configuration, not hard-coded claims or training weights. Automated YouTube ingestion is deferred beyond the course because access rights, quota, content quality and continuous scheduling need their own implementation checks.
-
-**RAG / context retrieval:** select relevant source documents from approved `ContextItem` records using instrument/topic filters, source/time eligibility, and source locators before passing bounded excerpts to the chosen model. RAG is inference-time retrieval, not model training. A simple source-aware search is sufficient initially; embeddings or a vector index are optional later. As-of evaluation cannot retrieve documents unavailable at the historical decision date. Commentary verifies that somebody *said* something, not that their prediction was correct.
-
-**Fine-tuning is separate:** curated financial training examples may teach extraction, interpretation and refusal/uncertainty behavior. They do not serve as a changing store of current news and prices. Any use of source texts for training requires separate license, provenance, label-quality and train/test split checks; see [MODEL_TRAINING_AND_EVALUATION](../harness/model-training-and-evaluation.md).
-
----
-
-## 30. Data Licensing
-
-Technical availability does not grant redistribution, training, bulk ingestion or commercial-use rights. Evaluate terms **separately** for market-data retrieval, storing original source content, showing excerpts in a UI, model training, and later productization.
-
-- Prefer publicly accessible, low-cost data, but **free to read** does not necessarily mean **free to redistribute or train on**.
-- `yfinance` is a convenient retrieval library, not a replacement for the underlying provider's usage conditions. No public data feed is assumed to be a permanent free production API.
-- KAP is the primary public fundamentals/disclosure source; a particular access route, format or rate limit must still be respected. Fintables access is optional in the architecture; course source-substitution acceptance remains open in [C4](../../project/open-questions.md#course-mvp).
-- EVDS/TÜİK/Fed series retain official attribution, units, dates and any applicable access restrictions.
-- YouTube/video commentary is not automatically usable for bulk transcript scraping or LLM training; prefer permitted transcript access and only retain content within authorized scope.
-- Third-party datasets such as FinGPT, FinQA and Turkish KAP collections require **dataset-specific** source-license, transformation/label and redistribution checks. Model-generated labels must not be treated as verified truth.
-
-Keep a source/license/retention inventory so later commercial or public deployment can exclude restricted sources without rewriting provenance. Where full source bytes cannot be retained, record source locators and explain replay limits.
-
----
-
-## 31. Schema Versioning
-
-Canonical schemas should carry a version.
-
-Example:
-
-```text
-schema_version = 1
-```
-
-Breaking schema changes should require explicit migration or adapter logic.
-
-Historical artifacts should remain interpretable.
-
----
-
-## 32. Reproducibility
-
-A research run should record enough information to reproduce or meaningfully audit its result:
-
-- research `as_of` and selected temporal-visibility policy,
-- instrument and immutable universe/sector versions,
-- pinned snapshot IDs and source/provider revisions,
-- calculation, scenario and strategy versions,
-- parameters, benchmark and cost assumptions,
-- artifact hashes, tool/runtime versions and relevant market-policy versions,
-- prompt/model/checkpoint/version, inference settings and verification outcome when AI is used.
-
-The original AI input/output and any approved evidence references must be retained where permitted. Remote model serving does not guarantee bit-identical regeneration, so a historical view replay should show stored output; a new invocation is a separately labeled reinterpretation.
-
-**Model-development reproducibility** is separate from historical research replay. Preserve base-model revision, permitted training corpus/split manifests, training code/configuration/seed, adapter or checkpoint identity and held-out evaluation versions/results. Do not claim a model has been trained merely because an adapter contract or training plan exists.
-
----
-
-## 33. Backtest Data Isolation
-
-Historical testing should use versioned historical inputs.
-
-Backtest code must not:
-
-- silently fetch today's fundamentals,
-- use revised future information without policy,
-- use current universe membership for all historical dates,
-- use current sector mappings if historical classification matters,
-- use future prices during signal generation.
-
----
-
-## 34. Privacy and Secrets
-
-Never commit these to the repository or embed them in public research artifacts:
-
-- provider/API credentials and rate-limit tokens,
-- privileged service credentials,
-- artifact-store service credentials or long-lived signed download URLs,
-- remote model endpoint secrets and private model credentials,
-- broker credentials or personal account data.
-
-Use environment or managed secret injection, scoped database/storage roles, authenticated encrypted connections and explicit collaborator access. Do not put privileged database/service-role credentials in a browser, MCP client or LLM prompt. Distinguish private research artifacts and model-training data from public academic examples, and apply retention rules to licensed disclosures/transcripts.
-
-A privately shared database does not by itself enforce per-user authorization. Application operations must validate access; if browser-direct database access is introduced later, its row-level policies must be explicitly designed and tested. Reserve backups and recovery procedures for metadata **and** corresponding immutable objects.
-
-Personal portfolio or account information, if added later, must remain separate from public course research artifacts.
-
----
-
-## 35. Future Multi-Asset Data Extension
-
-The shared canonical contracts are deliberately not BIST-only:
-
-```text
-Shared concepts:
-  Instrument / instrument_id
-  Market / venue / market policy
-  Asset class and capabilities
-  PriceBar and quote currency or quote asset
-  Timestamp / session interpretation
-  Source / provider alias / provenance
-  DatasetSnapshot / ResearchRun
-
-Market-specific concepts:
-  KAP disclosure and Turkish reporting basis
-  SEC filing and U.S. equity corporate actions
-  crypto exchange/pair, funding rate and 24/7 calendar
-  FX reference-rate conventions
-  gold/commodity spot, futures or reference series
-```
-
-An instrument's declared asset class, venue, currency/quote asset, capability and provider mappings determine which adapters and analyses apply; a single `type` flag alone cannot capture all market rules. For example, BIST equity fundamentals do not carry over to BTC/USDT. Shared mathematics should be reused where its assumptions remain valid; incompatible market specifics are explicit policies/adapters. All markets still obey provenance, historical visibility and immutable snapshot rules.
-
----
-
-## 36. Success Criteria
-
-### Implemented local price publication
-
-The bounded snapshot path archives source captures, writes accepted canonical prices
-as Parquet, read-verifies artifact hashes/sizes, and transactionally publishes immutable
-SQLite metadata. Rejected attempts retain available captures and dated diagnostics.
-Publication acceptance never grants point-in-time eligibility. The filesystem artifact adapter stores private workspace files. Reference
-registry persistence and verified sessions/adjustments/publication remain pending.
-See [research commands and tested protocol](../research/commands.md).
-
-The data architecture is successful if:
-
-- a financial research result can be traced through committed evidence to exact source captures or legally permitted source references;
-- historical decisions use only information eligible under their recorded point-in-time policy;
-- a workspace backup preserves the **same immutable snapshots** and run history;
-- published SQLite manifests resolve to authorized, hash-checked private artifacts, including after retries or failures;
-- a provider can be changed without rewriting analytics or silently changing data semantics;
-- new BIST instruments use the same generic analysis code and future asset classes extend through declared capabilities and market policies;
-- KAP, macro, news and transcript context remain source- and time-aware, including in RAG;
-- training datasets and model artifacts are traceable but not confused with historical market facts;
-- provider limits, uncertain data and source licensing are visible rather than hidden.
-
-This is a **design target**, not a claim that the storage, pipelines, remote infrastructure or model training have already been implemented.
-
----
-
-## Phase 3 acquisition implementation (2026-11-17)
-
-The daily price pipeline is implemented in `domain/prices.py`, `application/acquisition.py`
-and `data/{providers,yahoo,normalization,validation}.py`. Providers are configured as an
-ordered tuple passed to `acquire`; capabilities and a single alias spanning the entire
-exclusive request range must match. Split alias periods must be requested separately.
-Retries are bounded (0–3), timeout is passed to the SDK, and backoff is bounded.
-The SDK can perform several HTTP calls per fetch; this is a per-request timeout,
-not a hard wall-clock deadline. Failed and rejected captures remain in attempt records.
-Fallback selects one whole compatible response; it never stitches providers together.
-
-`Capture` retains immutable JSON bytes of the **library response**, provider metadata,
-source/library/adapter versions, request parameters, fetched time and SHA-256. These are
-not original Yahoo HTTP bytes. The local publication path persists captures and
-diagnostics before committing SQLite snapshot metadata; see the operational guide.
-
-Yahoo `auto_adjust=False`, `back_adjust=False`, `repair=False`, `actions=True` and
-`keepna=True` are explicit. Adj Close stays in capture and is never substituted for
-OHLC. The canonical basis is provider split-adjusted, dividend-exclusive, latest-vintage;
-HARNS does not reconstruct original traded prices or validate all rights/bonus events.
-Corporate-action fields retain missing versus zero. Index activity is not labeled shares.
-
-Successful acquisition is **not research readiness**. The versioned BIST scheduled-session
-reference covers 2024–2026. Session labels are retained, bar-end timestamp and known_at
-remain unknown, exceptional closures are unverified, and historical visibility fails
-closed. Validation uses explicit expected session dates; no weekday heuristic or forward
-filling is used. Current back-adjustments may embed later events.
-Do not use these outputs for point-in-time signals or claim independently verified
-corporate-action correctness. `PriceBar.visible` additionally requires explicit adjustment
-verification and established observation/publication instants; acquisition never grants it.
-
-Live checks on 2026-11-17 retrieved five bars each for configurable examples THYAO.IS
-and XU100.IS, covering 2026-11-02 through 2026-11-06 (exclusive end 2026-11-07).
-This verifies those requests only, not full BIST coverage or real-time availability.
-
-### Source investigation
-
-- [yfinance history implementation](https://github.com/ranaroussi/yfinance/blob/main/yfinance/scrapers/history.py)
-  and installed 1.8.0 confirm adjustment defaults, actions and exclusive end dates.
-  [Project usage notice](https://github.com/ranaroussi/yfinance#readme) distinguishes
-  Apache-licensed code from Yahoo data rights and describes personal research usage.
-  Shared storage/redistribution needs a separate rights review; live data is not committed.
-- [daily_stock_analysis Yahoo adapter](https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/data_provider/yfinance_fetcher.py)
-  (MIT) informed bounded retries and format checks; its symbol guessing and multi-source
-  merges were not adopted. [OpenBB fetcher](https://github.com/OpenBB-finance/OpenBB/blob/develop/openbb_platform/core/openbb_core/provider/abstract/fetcher.py)
-  (Apache-2.0) informed the transport/transform boundary. No code was copied and neither
-  framework is installed. Attempts to retrieve relevant upstream test modules returned
-  unavailable/404 responses; HARNS adapter and simulator tests provide local evidence.
-- [Twelve Data XIST coverage](https://twelvedata.com/exchanges/XIST?group=reference)
-  confirms a genuine alternative candidate. Credentials, entitlement, adjustment policy
-  and permitted historical access remain unverified, so no adapter or live fallback is
-  claimed. [BIST historical data](https://www.borsaistanbul.com/piyasa-verileri) directs
-  users to its datastore; access and licensing need review before integration.
-- [KAP distribution service](https://www.kap.org.tr/tr/api/about/content-file/8a019492945fbe080194b26d8bed4873)
-  describes subscriber API keys and IP authorization. Obtain legitimate access first;
-  no undocumented endpoints or scraping were implemented.
-- [TCMB EVDS Python guide](https://evds2.tcmb.gov.tr/help/videos/User_Guide_to_Access_EVDS_Data_by_Using_Python.pdf)
-  documents API-key access. [Current EVDS terms](https://evds3.tcmb.gov.tr/igmevdsms-dis/documents/showDocument?docId=21)
-  must be checked with credentials and current service configuration before an adapter.
-  Vintage/revision and publication timing remain separate requirements.
-- Official index membership synchronization, news and transcripts remain deferred.
-  No verified membership source or licensed text corpus was introduced.
-
-## Phase 3 hardening and cohort coverage review (2026-11-17)
-
-The cohort was read locally from page 3 of `Engineering Economics Project_2026_CSE-481.pdf`.
-The document does not mandate a single historical price range. This review selected
-`[2021-01-01, 2026-11-17)` for a five-year coverage probe; it is not a course requirement.
-The separate six-stock trading challenge specifies a different 2025–2026 window and was
-not used to redefine the 30-stock cohort. The cohort is not official historical index membership.
-
-All 31 configured Yahoo symbols (30 equities plus XU100) returned source responses.
-All had 1,469 date labels, with identical date sets, spanning 2021-01-04 to 2026-11-16.
-No symbol was unavailable in that audit, and no response had a truncated start/end range
-relative to its peers. This does not verify an official trading calendar or predecessor identity.
-In particular, TRALT's returned earlier history is not independent evidence of a historical
-alias or unchanged legal listing. Historical identity reconciliation remains required.
-
-Nine equity responses passed the whole-response pipeline. Twenty-one equities and XU100
-were rejected for missing OHLC, as detailed below. These are source-quality failures, not
-missing tickers. No null row was removed or filled to make a response pass. A later ASELS
-CLI check encountered one transport timeout, retried, then reported the dated missing-OHLC
-rejection. A separate XU100 short-window check (November 2–6) passed with five bars.
-
-| Symbol | Source rows with non-null OHLC | Missing OHLC dates | Whole-response result |
-|---|---:|---|---|
-| ASELS.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| TUPRS.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| BIMAS.IS | 1469 / 1469 | None observed | Accepted with warnings |
-| THYAO.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| AKBNK.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| KCHOL.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| EREGL.IS | 1469 / 1469 | None observed | Accepted with warnings |
-| TCELL.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| CCOLA.IS | 1469 / 1469 | None observed | Accepted with warnings |
-| MGROS.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| SASA.IS | 1469 / 1469 | None observed | Accepted with warnings |
-| TRALT.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| FROTO.IS | 1469 / 1469 | None observed | Accepted with warnings |
-| ENKAI.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| PGSUS.IS | 1469 / 1469 | None observed | Accepted with warnings |
-| MPARK.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| EKGYO.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| GUBRF.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| TURSG.IS | 1469 / 1469 | None observed | Accepted with warnings |
-| ENJSA.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| TTKOM.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| OYAKC.IS | 1469 / 1469 | None observed | Accepted with warnings |
-| AKSEN.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| ISMEN.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| ARCLK.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| ECILC.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| MAVI.IS | 1469 / 1469 | None observed | Accepted with warnings |
-| PETKM.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| TOASO.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| KRDMD.IS | 1468 / 1469 | 2024-04-09 | Rejected |
-| XU100.IS | 1465 / 1469 | 2021-04-02, 2023-12-25, 2024-12-25, 2025-12-25 | Rejected |
-
-Non-null OHLC counts alone are not a financial-correctness certification. Without an
-official schedule, we cannot determine whether each null label represents a missing
-session, an erroneous label, a suspension or another source defect, nor certify absent
-sessions not returned at all. The four XU100 null dates are particularly suspicious and
-must not be treated as verified nontrading days. Raw captures and audit output remain in
-ignored `tmp/`; only this summary is versioned.
-
-Hardening preserves structured diagnostics on rejected attempts, exposes dated errors
-in CLI JSON, rejects malformed row/label shapes safely, distinguishes source unavailability
-from retryable rate limits, and handles the SDK's specific deprecated raise_errors warning
-without changing global SDK configuration. Unknown asset types and index/equity unit
-mismatches fail. Numeric source capture uses 15 decimal places rather than pandas' default
-10. Price units and volume units remain separate; original tick-level precision and
-independent split-volume correctness are not certified. Adapter, normalization and
-validation versions are now 2; capture serialization remains labeled library-response JSON.
-
-The yfinance [adjustment documentation](https://ranaroussi.github.io/yfinance/advanced/price_adjustment.html)
-confirms that auto_adjust=False still returns split-adjusted OHLC, not original traded
-prices, alongside dividend-adjusted Adj Close. HARNS never substitutes Adj Close or adds
-dividends. Latest-vintage split adjustments, bonus/rights treatment, original publication
-timing, index variant and original share-volume basis are still not independently verified.
-No historical signal eligibility is granted. Visibility rejects naive or temporally
-impossible observation/publication times; completeness and calendar warnings remain.
-
-Before research-ready publication, verify exceptional closures, dated aliases,
-corporate-action factors and availability evidence, and permitted source retention/redistribution.
-Local publication preserves failed captures/diagnostics and never grants historical eligibility.
-
-## Missing-OHLC source feasibility and quarantine
-
-On 18 November 2026, narrow and full-period Yahoo requests both returned null OHLC for
-MGROS on 9 April 2024 and XU100 on 25 December 2024/2025. Direct Yahoo chart quote arrays
-also contained null values on those dates. This identifies an upstream data gap rather
-than a normalization/window-selection defect; it does not establish the missing prices.
-These are scheduled sessions in the pinned calendar.
-
-Yahoo [price repair](https://ranaroussi.github.io/yfinance/advanced/price_repair.html)
-can reconstruct bars from finer intervals and admits false positives. HARNS keeps
-`repair=False`. Borsa İstanbul provides [data access information](https://www.borsaistanbul.com/en/data)
-and [historical data sales](https://www.borsaistanbul.com/en/data/historical-data-sales);
-its [reuse terms](https://www.borsaistanbul.com/en/copyright-and-disclaimer-notice)
-require review before ingestion. İş Yatırım's
-[historical-price page](https://www.isyatirim.com.tr/tr-tr/analiz/hisse/Sayfalar/Tarihsel-Fiyat-Bilgileri.aspx)
-attributes data to Matriks. Automated reuse permission and compatible complete OHLC
-semantics are not established. No additional provider or cross-source fill is implemented.
-
-An explicit quarantine operation can derive valid-row prices from an archived
-missing-OHLC rejection. It preserves the exact raw artifact and rejected parent, requires
-archived expected currency, fully validates retained bars, and records each excluded
-scheduled date/zero-based source position/missing field. Invalid labels, retained values,
-market semantics or excluded non-sessions block publication. The derivative is separate,
-versioned provenance, never a repaired source claim. Strict eligibility remains false.
-Research keeps the full calendar and excludes affected windows. See
-[commands and limits](../research/commands.md#explicit-missing-ohlc-quarantine).
+The [context import and selection contract](context-ingestion.md) owns the local
+formats, retrieval filters, cutoff rules and distinction between observed claims
+and committed evidence.

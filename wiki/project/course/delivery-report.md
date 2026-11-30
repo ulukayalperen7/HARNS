@@ -115,9 +115,9 @@ The course MCP server accepts a dated preview before running any backtest. The
 executed study bound its input evidence to a 5% maximum drawdown limit. A reached
 6.06% peak-to-trough loss and breached it. B through E each reached 4.64% and
 stayed within it. The server generated the explanation from the verified ledger
-and reproduced it after reconnect. Across three connections, 25 real MCP calls
-tested the financial reads, ordering and refusals. Discovery returned 32 tools. The journal
-pins 15 ordered stages and their evidence. Codex completed the delegated technical review of study
+and reproduced it after reconnect. The stage journal binds each ordered action to its evidence.
+
+Codex completed the delegated technical review of study
 `90edd04b-e2b8-409e-9994-43a146b984cf` and accepted its numerical explanation
 for descriptive classroom use. Starting from the saved decisions and original
 exchange bulletins, the review independently recomputed 27 fills, including
@@ -132,48 +132,44 @@ this review and did not issue a device-authenticated personal disposition.
 
 ## Harness comparison
 
-One EREGL episode held the base model and seven required numeric fields fixed.
-A received the question parameters and 673 scheduled stock and FX level rows
-as text, including missing observations. It matched 0/7 fields. B received the
-controlled MCP tool result and matched 1/7. C also saw lifecycle state and matched
-1/7. B and C got the correlation direction right. With the selected evidence
-and quality gate, D matched 7/7 and all caveats. E replayed the authenticated
-closure for the same verified interpretation. Its stored answer matched D's
-fresh response, and the human disposition was `REQUEST_MORE_ANALYSIS`. The
-gate rejected a changed pair count. The experiment selected tool operations
-in advance. [Harness A–E protocol and results](../../domains/harness/harness-comparison.md)
+One EREGL/USD episode used the same base model and seven required numeric fields.
+The runner chose the tool operations in advance.
+
+| Arm | Input | Exact numeric fields |
+|---|---|---:|
+| A | Question parameters and raw stock and FX levels | 0/7 |
+| B | Controlled MCP result | 1/7 |
+| C | MCP result and lifecycle state | 1/7 |
+| D | Selected evidence and claim verification | 7/7 |
+| E | Archived interpretation and authenticated closing review | 7/7 |
+
+B and C identified the correlation direction. D also matched all caveats. E
+replayed the same answer as D, with the human disposition `REQUEST_MORE_ANALYSIS`.
+The verifier rejected an altered pair count in D and E.
+[Harness protocol and results](../../domains/harness/harness-comparison.md#measured-outcomes)
 
 ## Model adaptation
 
-The group pilot trained a QLoRA adapter on the pinned Apache-2.0
-`Qwen/Qwen3.5-4B` base with 160 training, 40 validation and 85 held-out rows.
-Kaggle ran 100 updates on a Tesla T4. The paired CUDA exact-answer count rose
-from 16/85 to 56/85. Required evidence calls rose from 25/50 to 50/50.
-Two FX cutoff refusals regressed. The controller withheld evidence on unauthorized
-reads. The 85 rows include correlated variants from ten test studies.
+The course QLoRA adapter and its Qwen3.5-4B base answered the same synthetic
+held-out CUDA cases. The 85 cases include correlated variants from ten studies.
 
-A separate offline macOS MLX comparison replayed five retained production
-interpretation requests with their original prompt bytes. Base and tuned each
-passed 2/5. Both passed FX. Tuning gained the technical case and lost the weekday
-case. Neither passed catch-up or disclosure. These five interpretations measure a
-different task and sample from the CUDA held-out comparison. In the native app
-with the current prompts and five new study runs, both models passed 3/5. Both
-passed the catch-up and FX questions. The base also passed weekday, and the
-adapter also passed technical. Both disclosure interpretations were rejected.
-[Native paired results](desktop-acceptance.md#native-base-and-course-adapter)
-[Model, data, checkpoint and training commands](../../domains/harness/model-training-and-evaluation.md#reproduce-the-kaggle-qlora-pilot)
+| Held-out measure | Base | Course adapter |
+|---|---:|---:|
+| Exact end-to-end answers | 16/85 | 56/85 |
+| Required evidence calls accepted | 25/50 | 50/50 |
+| Future-data refusals with the correct reason | 2/10 | 0/10 |
 
-### External interpretation check
+The two refusal regressions were FX cutoff cases. The evaluator withheld evidence
+on unauthorized reads. [Training evaluation](../../domains/harness/model-training-and-evaluation.md#measured-pilot)
 
-Claude Code 2.1.329 with claude-haiku-5-5 interpreted the five native evidence
-inputs in separate tool-free sessions. Four raw answers passed the controller.
-The disclosure response enclosed its JSON in a Markdown fence. In a fresh run
-the same formatting instruction was appended to all five system prompts:
-“Output raw JSON only. The first character must be { and the last character must
-be }. Do not use Markdown code fences or surrounding prose.” All five raw
-answers passed the same controller. This follow-up reused the five cases after
-inspecting the first failure and measures interpretation of supplied evidence.
-Private receipts are under `t16/haiku-paired-tvgjowwq` and `t16/haiku-json-l64784jz`.
+On five retained MLX interpretation requests, base and adapter each passed 2/5.
+Both passed FX. The base also passed weekday and the adapter also passed technical.
+In the native app, each passed 3/5 on five new runs. Both passed catch-up in
+addition to the cases above. Both failed disclosure in both exercises. These
+comparisons measure interpretation with evidence supplied.
+[Same-prompt replay](desktop-acceptance.md#same-prompt-offline-comparison) ·
+[Native paired results](desktop-acceptance.md#native-base-and-course-adapter) ·
+[Tool routing on unfamiliar questions](../../domains/harness/model-training-and-evaluation.md#production-routing-evaluation)
 
 ## Classroom demonstration
 

@@ -12,13 +12,6 @@ frozen dataset, base evaluation, QLoRA adapter and offline Mac probes. Use the p
 runtime and fresh questions to measure genuine MCP selection, correct arguments and
 checked explanations. Keep model tuning independent of deterministic research.
 
-## First Vertical Slice
-
-The [retained catch-up study](course/deterministic-acceptance.md) exercises the
-price-and-sector baseline from pinned inputs to an inspectable report. Expanded
-studies rely on the same [source admission and replay](../domains/market-data/provenance.md)
-contracts.
-
 ## Course MVP Expansion
 
 1. Establish historical eligibility for the retained prices, benchmarks, issuer
@@ -30,27 +23,11 @@ contracts.
 
 See the [course acceptance checklist](course/overview.md) for evidence and prerequisites.
 
-## Full Course MVP
+## Post-course sequencing
 
-The [course source register](scope.md#course-reference-alignment) and
-[§36 deliverable review](course/brief-review.md) define the course scope. Complete
-the [acceptance checklist](course/overview.md#delivery-and-demo-checklist) and
-record exclusions and source limitations in the delivery evidence.
-
-## Post-Course Capability Backlog
-
-This is an unordered capability backlog. Start a capability only when usage and data access justify it; do not prebuild its infrastructure.
-
-| Capability area | Possibilities |
-|---|---|
-| Broader research coverage | Wider BIST coverage/history; U.S. equities such as NVDA/AAPL; crypto; FX; gold/commodities; ETFs/funds |
-| Personal research workspace | Saved financial screens and richer comparison views |
-| Ongoing research | Scheduled research, alerts, automated approved-channel YouTube/video discovery and lawful transcript processing, source-aware RAG, richer context ingestion and outcome/postmortem journal |
-| Personal finance context | Portfolio tracking, accounting, exposure and rebalancing analysis; manual/imported transactions or read-only account synchronization |
-| Simulation | Paper trading after explicit account/simulation boundaries are understood |
-| Optional analytics | ML ranking/regime/probability models evaluated against deterministic baselines |
-| Delivery/runtime | Optional centralized HARNS API/UI, additional model adapters (GPT/Claude for personal use), background processing or an agent runtime only when concrete needs justify them |
-
-Market additions supply providers, mappings, capabilities and market policies. Portfolio/account state stays outside research/backtest state. Real execution has no current implementation plan and requires a separate deliberate scope/security decision.
-
-Hosted collaboration remains a separate product decision.
+Market expansion depends on provider access, dated mappings and market-specific
+policies. Scheduled research depends on durable operations, explicit triggers,
+source freshness and notification policy. Hosted collaboration and account
+synchronization require separate product decisions. The [product checklist](product-checklist.md)
+owns individual backlog items and the [decision register](open-questions.md#post-mvp)
+owns the unresolved choices.

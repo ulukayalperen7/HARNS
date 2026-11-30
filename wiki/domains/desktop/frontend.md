@@ -5,17 +5,8 @@
 Build and verify the React/TypeScript client under `ui/`. See the
 [desktop capabilities and API](bridge.md) for the currently supported workflows.
 
-## Workspace navigation
-
-Saved chat sessions sit below the main navigation. The button beside the wordmark
-collapses the whole sidebar. Reopen it from the toolbar or toggle it with
-Command-period or Control-period. The conversation and draft stay open. Starter
-questions fill the composer for review. Portfolio opens on holdings and exposes
-entry fields through Add holding. Sources opens on saved prices, History on
-research runs, and Settings on the local model. Markets shows dated closes from up to four saved instruments, market and
-watchlist filters, and a screener. A question on a price chart opens Chat with the
-selected snapshot attached and the question in the composer. The study picker selects one of the supported calculations or a
-retained review.
+The [desktop bridge guide](bridge.md#working-application-surface) describes navigation,
+study forms and the actions that require a native host.
 
 ## Run and verify
 
@@ -39,4 +30,4 @@ local-model flows. Use the same revision of the frontend and Python core.
 
 ## Last updated
 
-2026-11-20
+2026-11-30

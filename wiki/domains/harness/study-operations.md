@@ -61,20 +61,9 @@ are invalidated when their lifecycle header changes. Conversations link to their
 operations through the saved origin. Configured model actions keep operation cards
 independently of text completion. See [local chat](local-chat.md) for the transcript contract.
 
-On macOS, the five-operation T12 follow-up acceptance workspace produced a median
-list latency of 5.6 ms across three paired calls (offset 0, limit 20). Inspecting
-every operation took 3.076 s on the same inputs. Both paths returned matching
-operation metadata and financial references. This measurement covers the native
-bridge call, excluding rendering and application startup.
-
 ## Storage
 
-SQLite migration 2 adds operation tables while preserving migration 1 bytes and checksum.
-Migration 4 admits catch-up operations and preserves existing records, signals,
-foreign keys, immutable guards and chat-origin discovery.
-Migration 5 admits disclosure reaction operations and preserves those invariants.
-Migration 6 admits FX-stock operations and indexes retained macro and context references.
-The migration runner validates the ordered checksum prefix and rejects missing, changed or
-unknown migrations. Calculations
-run outside metadata transactions. Keep database and immutable artifacts together using
-the [consistent backup guidance](../market-data/sqlite-workspace.md).
+SQLite retains the request binding, dispatch and cancellation signals, and chat
+origin. The migration runner validates the ordered checksum prefix. Calculations
+run outside metadata transactions. Restore the database and immutable artifacts
+together. [SQLite workspace](../market-data/sqlite-workspace.md)

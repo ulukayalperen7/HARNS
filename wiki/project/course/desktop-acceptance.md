@@ -2,21 +2,10 @@
 
 ## Owner setup for live routing
 
-1. Use Apple Silicon with macOS 14 or later. Check out the PR head. While connected,
-   provision the desktop dependencies and UI with the native launcher guide. In the
-   desktop model settings, provision the pinned managed MLX runtime and base model
-   if absent. The model is `mlx-community/Qwen3.5-4B-4bit` revision
-   `0e7ffd5c629ef7719d4cbc04069232580bfa9d9c`, with MLX-LM 0.32.2 and Python
-   3.13.18. The managed profile is under `~/Library/Application Support/HARNS/runtime/mlx`.
-   The managed interpreter is `python/bin/python3.13` within that profile.
-   Its `model/` contains the configuration, tokenizer, license and weight files
-   from the pinned manifest, including the 3,034,300,695-byte `model.safetensors`.
-   Stage the converted LoRA directory with `adapters.safetensors` and
-   `adapter_config.json`. HARNS verifies both file hashes. The Mac DMG bundles the
-   app, UI and Python application resources. Provision weights, adapter and private
-   research data separately. [Native installation](../../domains/desktop/native-launcher.md) ·
-   [Base file manifest](../../../src/harns/application/local_model_install.py) ·
-   [Adapter manifest](../../../src/harns/application/local_runtime.py)
+1. Build the [native launcher](../../domains/desktop/native-launcher.md) from the revision
+   under evaluation. Provision the pinned base model and converted course adapter while
+   connected. Stage private research data separately. [Study model selection](../../domains/desktop/native-launcher.md#study-interpretation-model)
+
 2. Restore a quiescent workspace with its `harns.sqlite` and complete
    `artifacts/` directory. Work in the restore. Freeze eligible input scopes and
    expected tool calls separately for each manifest. Preserve the case and binding
@@ -24,8 +13,8 @@
    [Backup and restore](#backup-and-restore) ·
    [Binding format](../../domains/harness/model-training-and-evaluation.md#production-routing-evaluation)
 3. Disconnect outbound networking and retain local loopback. From the root, set
-   `RESTORED_WORKSPACE`, `MLX_ADAPTER`, `BINDINGS`, `PREFLIGHT_JSONL` and
-   `RESULTS_JSONL` to local paths. Use new output paths. Preflight reads the
+   `RESTORED_WORKSPACE`, `MLX_ADAPTER`, `BINDINGS` and `PREFLIGHT_JSONL` to local
+   paths. Use a new preflight output path. Preflight reads the
    MCP registry and bound snapshot metadata and checks the first prompt size.
    Then run actual inference and retain the original JSONL and referenced workspace.
 
@@ -34,9 +23,10 @@ PY=ui/desktop/.venv/bin/python
 CASES=experiments/acceptance/routing-cases.json
 "$PY" experiments/acceptance/routing.py "$RESTORED_WORKSPACE" "$CASES" "$PREFLIGHT_JSONL" \
   --bindings "$BINDINGS" --study-adapter "$MLX_ADAPTER" --preflight
-"$PY" experiments/acceptance/routing.py "$RESTORED_WORKSPACE" "$CASES" "$RESULTS_JSONL" \
-  --bindings "$BINDINGS" --study-adapter "$MLX_ADAPTER" --repeat 2
 ```
+
+Run the [production routing evaluation](../../domains/harness/model-training-and-evaluation.md#production-routing-evaluation)
+on the same restored workspace with the frozen bindings and a new results path.
 
 Repeat with `routing-variants.json` and a private fresh-prompt manifest, each
 with its own bindings and outputs. The live JSONL contains per-case counts,
@@ -45,41 +35,17 @@ Have the reviewer inspect the displayed evidence and record the disposition.
 Preflight measures staging and binding readiness only. It leaves model hashes,
 generation, later prompt sizes and source eligibility to the actual run.
 
-For the separate frozen Strategy A–E rehearsal, use the restored course workspace
-and run `"$PY" experiments/strategy-evaluation/compare_arms.py "$RESTORED_WORKSPACE"`
-redirected to a private report path. This replay expects retained source bytes.
-For the separate Harness A–E comparison, use a retained FX study run ID and its
-exact timestamped cutoff. The runner writes one file per arm and `summary.json`.
-[Strategy recipe](../../domains/research/evaluation/course-strategy-comparison.md) ·
-[Harness recipe](../../domains/harness/harness-comparison.md)
-
-For Windows x64, the pinned CPU worker requires `Qwen/Qwen3.5-4B` revision
-`851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` and the original PEFT
-`adapter_model.safetensors` and `adapter_config.json`. The Windows guide lists
-the nine model files, checksums, dependency lock and provisioning commands.
-Reserve roughly 19 GB RAM for FP32 weights plus OS and inference overhead, and
-9.34 GB for each of the staged and temporary model copies. The course worker
-uses the CPU. The inspected 16 GiB Iris Xe machine is suitable for controller
-checks, with genuine inference and native packaging still unverified.
-[Windows installation and smoke tests](../../domains/desktop/windows-acceptance.md)
+Use the [strategy](../../domains/research/evaluation/course-strategy-comparison.md)
+and [harness](../../domains/harness/harness-comparison.md) recipes for their separate
+A–E comparisons. The [Windows guide](../../domains/desktop/windows-acceptance.md)
+owns x64 model staging and offline acceptance.
 
 ## Backup and restore
 
-Use a quiescent research workspace with the retained SQLite database and the
-complete immutable artifact directory. Choose a fresh output directory outside the source.
-
-```sh
-uv run --locked python experiments/acceptance/restore.py PRIVATE_WORKSPACE NEW_DIRECTORY
-```
-
-The runner takes a SQLite backup, copies the artifacts, restores both to a second
-directory, checks database integrity and foreign keys and verifies the SHA-256
-of every restored artifact against its content-addressed name. On macOS the course
-calibration workspace restored 60 snapshots, 498 research runs and 2,493 artifacts.
-All five retained model attempts reopened. An [empty-profile installation](../../domains/harness/local-chat.md#empty-profile-macos-installation-check)
-downloaded and verified the pinned Python runtime, wheels and model assets on the
-existing Mac in 383.41 seconds. The second invocation required no downloads.
-The restored research database and the model installation were tested separately.
+Rehearse on a verified copy of the quiescent course workspace. The
+[workspace restore procedure](../../domains/market-data/sqlite-workspace.md#backup-and-restore)
+checks the restored SQLite database and artifact digests. The study runtime and model
+files are provisioned separately.
 
 ## Same-prompt offline comparison
 
@@ -148,7 +114,7 @@ accuracy or isolate the effect of that prompt edit. Base is the default study
 model. Select the adapter explicitly for comparison. The [native runner](../../../experiments/acceptance/forms.md)
 records rejected attempts as well as verified interpretations.
 
-### Classroom rehearsal on 21 November 2026
+### Classroom rehearsal
 
 The production Mac window submitted all five forms in sequence on a fresh copy of
 the calibration workspace. The driver refreshed the retained FX catalog before
@@ -157,7 +123,7 @@ five reports with matching rendered bytes and source identities. Each analytical
 assessment was `INCONCLUSIVE`. The receipts are in
 `t16/classroom-Cg56K9/rehearsal/forms.json` in the private workspace.
 
-The [offline classroom presentation](classroom-notes.md) uses new WKWebView
+The [offline classroom presentation](classroom-notes.md) uses WKWebView
 captures of those five reopened reports. Each exported HTML report exactly matched
 its recorded hash. The [packaging instructions](../../../experiments/acceptance/forms.md#offline-classroom-presentation)
 produce the narrated MP4, PDF slides, technical PDF, source archive and both sets
@@ -186,8 +152,8 @@ The runner builds the React bundle, runs the desktop packager, verifies the imag
 mounts it read-only and exercises the packaged executable on an empty workspace.
 It writes the disk image, SHA256SUMS, build log and startup response into the new
 directory. The mounted macOS arm64 candidate returned an empty snapshot and run list
-with `ok=true`. Its SHA-256 is
-`46ca7d40e9580001e3d394f6f27acd6542a01dc3c6d0107918e9a8815e4bd2c4`.
+with `ok=true`. Use the checksum file emitted alongside the candidate to identify the image under test.
+
 The [Windows procedure](../../domains/desktop/windows-acceptance.md)
 covers the x64 build, offline model provisioning and clean-host test.
 

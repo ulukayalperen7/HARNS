@@ -53,26 +53,21 @@ failure when metadata storage is unavailable. Cancellation stops subsequent sche
 an already in-flight financial commit can remain retained without completing the
 cancelled workflow. This is not exactly-once execution of arbitrary external effects.
 
-Normal execution stops at HUMAN_REVIEW_PENDING with BLOCKED_BY_DATA_QUALITY or
-INCONCLUSIVE. AI/claim-generation stages are explicit skips. No model, committed evidence,
-authenticated human review or source approval is supplied. The financial publisher's
-internal `CLOSED` stage describes its calculation record, not harness human closure.
+Study origination stops at `HUMAN_REVIEW_PENDING` and records omitted model stages.
+A source-quality block carries `BLOCKED_BY_DATA_QUALITY`. An available descriptive
+study carries `INCONCLUSIVE` and can proceed to the separate evidence and review
+operations. `result.stages` records the financial calculation history and includes
+`CLOSED` even for a blocked study. To verify authenticated human closure, check that
+`run.state` is `CLOSED` and inspect the closing review receipt pinned by the lifecycle
+event. [Human review](../../harness/ai-policy.md#19-human-review)
 
 Completed inspection reproduces the financial source and every registered stage proof
 without publishing artifacts, financial records or lifecycle events. Incomplete and
 operationally terminated views certify lifecycle integrity only and have no completed
 analytical conclusion.
 
-## Executed proof
-
-Two new THYAO studies use retained sample-question inputs with12.5bps per-side cost:
-strict remains blocked, descriptive remains INCONCLUSIVE / INVESTIGATE. They retain22
-lifecycle events. Reopened-store retries preserve history and financial records; snapshot
-counts remain unchanged. The standalone HTML is checked for escaping and inspected in
-a browser. This verifies the local execution path, not full-course readiness.
-
-Other scenarios, new data acquisition, desktop interaction, the local-model loop and
-external coding-agent connections remain separate deliverables.
+[Deterministic rehearsal](../../../project/course/deterministic-acceptance.md#five-question-rehearsal)
+records the observed weekday outcomes for the frozen course inputs.
 
 ## Registered descriptive evidence
 
@@ -84,14 +79,8 @@ completed, unblocked descriptive weekday lifecycle. No symbol-specific rules app
 The shared study evidence commands and desktop bridge use the same policy and add
 [local interpretation, review and closure](../../harness/ai-policy.md#registered-weekday-measurement-evidence).
 
-The policy retains every summary measurement in both IS/OOS periods, including
-positive/nonpositive endpoints, full-pattern matches/failures, cost sensitivity,
-unconditional baselines and incomplete counts. Each row binds to the financial
-report digest, snapshot IDs, retained calendar and exact JSON locator. Nonzero
-positive endpoints and full-pattern matches are supporting observations; nonzero
-nonpositive endpoints and full-pattern failures are contradicting observations.
-Other fields and zero counts remain context. Endpoint positivity alone does not
-establish successive positive Thursday and Friday closes.
+The [weekday evidence policy](../../harness/ai-policy.md#registered-weekday-measurement-evidence)
+owns measurement selection, opposing evidence and verification requirements.
 
 Export the returned `bundle.proposal` JSON to a local file and run
 `verify-weekday-claims --run-id HARNESS_RUN_UUID --proposal LOCAL_JSON_FILE
@@ -101,8 +90,5 @@ exclusions and source-quality context. Exit codes are 0 for verified/available,
 1 for a rejected proposal or absent binding, and 2 for invalid/blocked inputs or
 storage errors. Use the global `--database` argument to select an isolated workspace.
 
-The Python API is `WeekdayStudyEvidence`; it uses the policy-keyed evidence store
-without modifying financial reports or lifecycle state. Selection and exact-claim
-verification do not certify source timing, statistical stability, adequacy, human
-approval or an AI explanation. Local model interpretation and review/closure for
-this additional policy remain separate work.
+Evidence selection preserves the source assessment. Eligible studies can proceed
+to [verified interpretation and authenticated review](../../harness/ai-policy.md#19-human-review).

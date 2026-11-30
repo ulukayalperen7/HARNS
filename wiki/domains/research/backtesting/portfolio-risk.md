@@ -151,3 +151,23 @@ The Python entry point `run_shared_portfolio` accepts 2–30 compatible
 instruments and an independent grid of up to 10,000 sessions. Fill quantities
 use normalized price units. Concentration divides position value by net equity
 including cash. Sector and drawdown limits are outside shared order admission.
+
+### Retained portfolio execution check
+
+Set `WORKSPACE` to a copy of the private evaluation workspace containing the BIMAS
+and CCOLA strategy A performance runs and their adjacent artifact store.
+
+```sh
+harns --database "$WORKSPACE/harns.sqlite" strategy-portfolio \
+  --source-run 79ef9e99-626b-4503-b086-d45c03d78824 \
+  --source-run 242c3a23-0746-4977-b06e-bae714d71434 \
+  --shared-order-quantity 4 --shared-max-positions 1 --shared-partial-fills \
+  --max-closing-positions 1 --descriptive
+```
+
+In the full-window shared account, check the four-unit buy signalled on 22 April
+2024. Three units filled at the next scheduled open on 24 April with reason
+`reservation_limited`. The shared account stayed within its one-position limit.
+The fixed sleeves exceeded their one-position closing limit, giving the report
+the assessment `BLOCKED_BY_RISK_POLICY`. For comparison, the retained portfolio
+run is `b30e234b-0664-4e44-b058-020771387426`.

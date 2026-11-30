@@ -2,7 +2,7 @@
 
 This record documents deterministic rehearsal and evaluation evidence. The
 [implementation inventory](../implementation-status.md) tracks current harness coverage;
-the [product checklist](../product-checklist.md) tracks final app and model acceptance.
+[course acceptance](overview.md) tracks the live evaluation and hand-in.
 
 The [question contracts](question-contracts.md) define measurement meanings;
 [cohort readiness](data-readiness.md), [index conditions](../../domains/research/evaluation/market-regimes.md)
@@ -32,55 +32,15 @@ statement is not automatically incomplete: the captured TUPRS Q 2 announcement's
 endpoint is September 1, before the September 10 cutoff. Eligibility of the assumed clock
 and source vintage remains unverified.
 
-## Strategy and statistical checks
+## Related checks
 
-- A–D source ledgers reproduce before downstream risk, trade, mean-uncertainty,
-  stability, market-condition or fixed-capital aggregation. Actual C/D fundamental/macro
-  admission can remain blocked; authored fixtures do not establish real-source coverage.
-- Explicit index trend/volatility diagnostics were checked over 38 sources, 41480 session
-  conditions and 3060 group measurements. Conditions only use preceding scheduled closes;
-  unknown inputs remain unknown. These groups do not certify full market, macro, liquidity
-  or exhaustion regimes, significance or a profitable filter.
-- Ten fixed-capital portfolio cases independently match 11112 equity marks, actual
-  capital, net returns, trades and fees. Every declared sleeve is required. The 30-stock
-  full-period path remains unavailable; all 30 inspected 2026 A paths aggregate. The
-  explicitly selected nine complete full paths are not a whole-cohort result.
-- Retained 98 stability reports reproduce unchanged. Nominal event intervals and
-  Newey–West daily-mean diagnostics keep their own assumptions; they do not turn
-  overlapping events, selected groups or pooled stock trades into independent trials.
-- The inspected 2026 partition is chronological OOS, not a certified untouched holdout.
-  Configurations and inspected results must stay recorded rather than selecting only wins.
+[Market regimes](../../domains/research/evaluation/market-regimes.md),
+[strategy stability](../../domains/research/evaluation/strategy-stability.md) and
+[portfolio risk](../../domains/research/backtesting/portfolio-risk.md) own the
+corresponding ledger checks. Reproduction uses the pinned source version, dates,
+comparison basis and exclusions. The inspected chronological partition cannot support
+a fresh holdout claim.
 
-The source version, dates, comparison basis and unavailable counts are part of each
-result's meaning. A newer source contract is not substituted into a retained attempt.
-Report packages retain their pinned source JSON and rendering contracts.
-
-## Open work and ownership
-
-| Work | Required next evidence or design |
-|---|---|
-|21 scheduled-price gaps | Compatible captured price/adjustment evidence for April 9, 2024. The official half-day remains scheduled; never delete it or fill it with zero return. Bounded requeries retain sampled gaps without proving provider-versus-SDK cause. |
-| Historical source eligibility | Publication/revision clocks, corporate-action basis, vintage and historical identity evidence. Current retrieval and artifact hashes alone cannot establish these. |
-| Comparable fundamentals and macro | Verified accounting definitions, inflation price levels, prior comparison windows, TTM denominator and release/vintage coverage. Do not derive a denominator by reversing a rounded reported ratio. |
-| News/speech and strategy E | Two project-selected Fed items. Record EREGL historical E performance for this pair as unavailable under the [delivery decision](data-readiness.md#project-decision-for-the-course-delivery). |
-| Harness/MCP | Exercise supported lifecycle, tool and claim contracts on the five questions through the native app, then run unseen-question checks against the base and tuned models. See [current client validation](../../domains/harness/mcp-client-validation.md). |
-| Review and memory | All five evidence policies can replay verified closed episodes. Temporal, episodic and procedural lookup was exercised on a retained EREGL closure. |
-| Local LLM | T13 froze the splits and baseline. T14 completed a Kaggle QLoRA pilot and local offline inference. See [measured model results](../../domains/harness/model-training-and-evaluation.md#measured-pilot). |
-| Experiments and delivery | Separate strategy, harness and base/tuned-model comparisons, technical report, native demonstration and final offline acceptance. |
-
-Source limitations remain acceptance gates. The current harness and portfolio behavior
-are described in the [implementation inventory](../implementation-status.md) and
-[portfolio contracts](../../domains/research/backtesting/portfolio-risk.md).
-
-## Verification record
-
-The five-question rehearsal was executed in development and an isolated installed wheel:
-10 exact read-only source reproductions, unchanged snapshot/run counts, inclusive-median
-arithmetic, fixed weekday counts, reversal counts/forward cutoffs and all 33 disclosure
-windows passed. This is separate from the automated test-suite count. Execution manifests,
-source references and financial payloads remain private; the counts here report local
-execution evidence rather than a public-data reproduction guarantee.
-
-Private source documents, datasets, financial values and generated artifacts remain outside
-Git. These checks support implementation and reproducibility claims, not provider-data
-certification, statistical efficacy or course completion.
+The [data-readiness record](data-readiness.md#strict-acceptance-status) owns the
+missing-source decisions. [Course acceptance](overview.md) owns the separate native,
+model-routing and presentation requirements.

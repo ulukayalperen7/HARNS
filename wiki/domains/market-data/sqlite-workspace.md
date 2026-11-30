@@ -30,6 +30,14 @@ relations commit together; a lifecycle event and its updated header also commit 
 Five-second lock waits bound contention; unresolved storage contention is an explicit
 operational error and leaves retry behavior to the owning application operation.
 
+Before SQLite commits metadata that references an artifact, the
+[artifact store](../../../src/harns/storage/artifacts.py) writes the payload to a
+temporary file in the artifact directory, flushes it and calls `fsync` on the file.
+It publishes the SHA-256 name with an exclusive hard link, preserving any existing
+file at that name. On POSIX it then calls `fsync` on the directory. It reopens the
+digest path and verifies the size and SHA-256 even when the file already existed,
+then removes the temporary file.
+
 Published snapshots/results/input relations and lifecycle events have immutable guards.
 Lifecycle headers can advance only with the matching event and pinned identity; terminal
 headers cannot change. Existing fingerprints, attempt conflicts and event validation
@@ -42,74 +50,53 @@ Schema initialization is transactional and checksum pinned. Network filesystem w
 are outside this profile; keep the database, WAL state and referenced artifacts together
 when backing up. Use SQLite backup mechanisms rather than copying a live database alone.
 
-Ordered migration2 adds immutable study-operation bindings and dispatch/cancel signals.
-Migration1 bytes and checksum remain pinned. Existing databases upgrade atomically;
-unknown, missing or changed migration prefixes are rejected. See
-[operation recovery](../harness/study-operations.md) for the operation contract.
+## Workspace records
 
-Migration 3 adds saved conversation, selection, turn and model preference records.
-Conversation metadata and completed answer text live in `harns.sqlite`. Chat links to existing source, study
-operation and report identities. The separate local `harns.chat.lock` database coordinates
-active inference and contains no transcript records. Workspace backups use the main
-SQLite database and its artifacts. See [local chat](../harness/local-chat.md) for turn and retention
-behavior.
+The [migration runner](../../../src/harns/storage/sqlite_connection.py) checks the
+ordered version and digest prefix before applying outstanding schema changes in a
+transaction. A missing, altered or unknown migration fails verification.
 
-Migration 4 extends the durable operation kind constraint to catch-up. The
-transaction preserves existing operation and signal rows, chat origins, ordering
-indexes, foreign keys and immutability triggers. Schema files for migrations 1–3
-keep their pinned bytes and checksums.
+- Study operation bindings and dispatch/cancel signals share the workspace with
+  saved chat turns and their operation links. A separate `harns.chat.lock`
+  coordinates inference. [Operation recovery](../harness/study-operations.md) · [Chat retention](../harness/local-chat.md)
+- SQLite indexes disclosure inputs and macro/context references. Financial documents
+  and typed evidence stay in content-addressed artifacts. Selecting the same evidence
+  for a run and policy preserves its first selection time. A different binding conflicts.
+- Interpretation uses two write transactions. `reserve` commits the attempt and its
+  evidence-bound request. Inference runs outside both transactions, then `finish`
+  appends the result reference in the second transaction. A crash between commits
+  leaves a readable reservation with `state` set to `unresolved` and `result` set to
+  `null`. An authenticated review pins the verified result and the preceding review.
+  [Interpretation storage](../../../src/harns/storage/sqlite_study_interpretations.py) ·
+  [Interpretation service](../../../src/harns/application/study_interpretation.py) ·
+  [Evidence, review and replay](../harness/ai-policy.md)
+- Watchlist entries, saved market filters and research holdings are mutable workspace
+  records. They are included in the same database backup.
 
-Migration 5 admits disclosure reaction operations and indexes explicitly added KAP
-evidence references in `desktop_disclosure_inputs`. The artifact store retains the
-original HTML and parsed evidence. The transaction preserves existing operations,
-signals, chat origins and migration 1–4 checksums.
+## Backup and restore
 
-Migration 6 admits FX-stock operations and indexes verified local macro/context references
-by kind and cutoff in `research_context_catalog`. Claims and original source objects remain
-in the artifact store. Migration 1–5 checksums are preserved.
+Stop writers and stage a consistent SQLite backup as `PRIVATE_WORKSPACE/harns.sqlite`
+in a fresh directory. The CLI selects its artifact root per invocation. While writers
+are stopped, copy the files from every root used with this database into
+`PRIVATE_WORKSPACE/artifacts/`, including the default `artifacts/` beside the database
+and any custom `--artifacts` roots used. Choose a new output directory outside the
+staged workspace. [CLI artifact path](../../../src/harns/interfaces/research.py)
 
-Migration 7 adds an immutable evidence reference keyed by lifecycle run and registered
-policy revision. SQLite records its first selection time. The typed bundle and its
-exact provenance live in the artifact store. Re-registering the same evidence preserves
-the first timestamp. A different reference for the same binding conflicts.
+```sh
+uv run --locked python experiments/acceptance/restore.py PRIVATE_WORKSPACE NEW_DIRECTORY
+```
 
-Migration 8 adds immutable interpretation reservations keyed by attempt ID and
-bound to a committed evidence policy revision. A separate immutable row records
-the outcome. The artifact store preserves the request, raw response when
-available and outcome manifest. A reservation prevents duplicate generation for
-the same ID while the model runs outside the write transaction. Replay reads the
-retained artifacts and does not require an active runtime.
+The [restore runner](../../../experiments/acceptance/restore.py) uses SQLite's backup API,
+copies only the adjacent `artifacts/` directory and creates `NEW_DIRECTORY/restored/`.
+It checks database integrity, foreign keys and the SHA-256 of each file present.
+Before accepting the backup, verify that every artifact digest referenced by
+`restored/harns.sqlite` resolves to a file with that SHA-256 in `restored/artifacts/`.
+The following command reopens one retained financial report from that copy.
 
-Migration 9 appends authenticated study review records. Each record binds the
-verified interpretation result and the previous review in the same run. SQLite
-checks the prior review inside the write transaction and preserves each review
-when a later one supersedes it.
-
-Migration 10 adds the workspace watchlist. A toggle saves or removes one
-BIST cohort symbol in a short transaction. The watchlist is included in the
-same SQLite backup as the workspace.
-
-Migration 11 adds named Markets filters. Each stores the directory query and
-the saved-prices and watchlist toggles. Up to 20 filters can be saved per workspace.
-
-## Desktop presentation
-
-The React/TypeScript interface and native launcher live under `ui/`. Python owns the
-financial services and SQLite. The [native desktop application](../desktop/bridge.md)
-exposes bounded financial services and durable operation recovery. The desktop document
-owns the current verified interface, local-model and distribution capabilities and limits.
-
-## Performance
-
-Financial calculations execute outside metadata write transactions. The local adapter
-does not impose a network round trip, but serializes simultaneous writers. Workload,
-artifact I/O and calculation cost determine observed speed; no universal speedup is
-claimed. Measure actual origination/reproduction with identical retained inputs and
-separate it from UI responsiveness or future model inference.
-
-See [ADR 0008](../../decisions/ADR-0008-local-first-monorepo.md),
-[SQLite application uses](https://www.sqlite.org/whentouse.html) and
-[WAL behavior and corrected runtimes](https://www.sqlite.org/wal.html).
+```sh
+harns --database NEW_DIRECTORY/restored/harns.sqlite replay FINANCIAL_RUN_UUID \
+  --artifacts NEW_DIRECTORY/restored/artifacts
+```
 
 ## Manual research portfolio
 
@@ -119,7 +106,7 @@ quantity, an ISO acquisition date, and an optional nonnegative TRY unit cost per
 share. Decimal strings preserve up to 18 integer and 12 fractional digits. Missing
 cost stays unknown; no price, valuation, performance or broker position is inferred.
 
-Migration 12 adds `research_holdings` without changing prior migration checksums.
+`research_holdings` stores the lots.
 Holding UUIDs make unchanged save retries idempotent; conflicting payloads are
 rejected. Removed IDs remain tombstoned so a delayed retry cannot restore a removed
 lot. The active portfolio is limited to 500 lots. This mutable local workspace view
