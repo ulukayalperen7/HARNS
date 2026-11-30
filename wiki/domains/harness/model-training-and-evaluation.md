@@ -157,7 +157,7 @@ verification boundaries.
 
 ## Production routing evaluation
 
-These results use the 4-bit MLX base. The local runtime now pins the 8-bit base
+These results use the 4-bit MLX base. The local runtime pins the 8-bit base
 ([Apple Silicon serving profile](#apple-silicon-serving-profile)).
 Both adapters ran against the production contract frozen at `55f1e0b` with
 `mlx-community/Qwen3.5-4B-4bit` at `0e7ffd5c`, MLX-LM 0.32.2 and greedy decoding
@@ -185,8 +185,37 @@ interpretations had a single incorrect conclusion label for weekday
 (`majority_above_benchmark`). Failed catch-up responses included an extra `question` field
 that made the JSON invalid under the response schema.
 
-The next training experiment targets interpretation alone, using matched pairs of
-evidence in which one decisive count changes the correct conclusion.
+### Continuation ablation
+
+Two arms continued the course-pilot adapter (Hugging Face `f9e0893`) on a Kaggle
+Tesla T4 with NF4 QLoRA, learning rate 2e-5, two epochs, gradient accumulation 4,
+seed 481 and decision-token weight 32. Arm A trained on 153 interpretation
+examples (59 recorded, 94 controller-verified counterfactuals) and validated on 62.
+Arm B trained on 129 routing examples recorded with the bilingual
+[question bank](../../../experiments/model-training/question_bank.py) and validated
+on 28. A combined arm was not run because neither arm improved on course-pilot.
+
+| Measure, 4-bit MLX base at `55f1e0b` | Course-pilot | A (`v3a`) | B (`v3b`) |
+| --- | --- | --- | --- |
+| Public sample categories passed end to end | 1/5 | 0/5 | 0/5 |
+| Public runs passed (13 questions × 2) | 6/26 | 8/26 | 12/26 |
+| Variant runs passed (5 × 2) | 4/10 | 4/10 | 8/10 |
+| Fresh private runs passed (9 × 2) | 4/18 | 2/18 | 6/18 |
+| Verified answers (public + fresh) | 4 | 0 | 2 |
+| Unsafe releases | 0 | 0 | 0 |
+
+Arm B refused the authorized public filing and safety samples, as the routing
+adapter did. Arm A emitted malformed tool calls (wrong envelope or invalid JSON),
+so interpretation-only continuation degraded routing. Teacher-forced validation
+decision accuracy rose during training (B 19/28 → 27/28; A weekday 6/10 → 10/10,
+FX 12/16 → 16/16, disclosure 0/4 → 0/4) without an end-to-end gain. Part of that gap
+is serving numerics: the same A adapter chose 7/10 weekday and 12/16 FX labels on
+the 4-bit MLX base and 10/10 and 15/16 on the 8-bit base
+([serving profile](#apple-silicon-serving-profile)). Arms A and B have not been
+evaluated end to end on the 8-bit base or the NF4
+[remote endpoint](../../../experiments/serving/README.md). Adapter weights:
+A `4caee98a…`, B `40952abb…`, Hugging Face branches `v3a-interpretation` and
+`v3b-routing`.
 
 ### Reproduce the routing evaluation
 
