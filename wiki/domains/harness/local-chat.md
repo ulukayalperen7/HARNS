@@ -140,24 +140,38 @@ size, loopback connection, startup state and whether its files are ready for off
 startup. Download and install requires explicit consent for the displayed transfer.
 The installer checks fixed runtime and model artifact sizes and digests, stages the
 files privately and publishes the verified profile under the HARNS support directory
-at `runtime/mlx/`. Interrupted setup can be retried in Settings. The installed local
-`runtime/.venv` with a matching `runtime/model.json` and pinned weights also works.
+at `runtime/mlx-<model-name>-<revision>/`. Interrupted setup can be retried in Settings.
+A fresh setup transfers up to 5.27 GB and needs about 6.4 GB of free disk space.
+
+The installer can reuse a downloaded snapshot in `models/<model-name>-<revision>/`.
+It checks every pinned inference file's size and digest. With a matching MLX-LM
+installation in `runtime/.venv` and a snapshot containing only the model files and
+Hub metadata, setup updates `runtime/model.json` atomically without a download or
+copy. Run from the repository root with HARNS and its local server stopped:
+
+```sh
+uv run --locked python -c 'from threading import Event; from harns.application.local_model_install import install_profile; from harns.application.local_runtime import model_directory; install_profile(model_directory() / "runtime", print, Event())'
+```
+
+Otherwise, setup can copy verified snapshot files into its staged profile and download
+the missing runtime and license. If verification fails, the snapshot stays in place
+and setup reports the offending file.
 
 Start local model launches the fixed interpreter and model directory on loopback
 port 18080 with offline model resolution. An app-owned model process stops when the
 application exits. An independently running MLX or Ollama server remains independent.
 
-The selected local base-model setup uses `mlx-community/Qwen3.5-4B-4bit`, revision
-`0e7ffd5c629ef7719d4cbc04069232580bfa9d9c`, with MLX-LM0.32.2. Upstream
+The local base-model setup uses `mlx-community/Qwen3.5-4B-8bit`, revision
+`1704583a86670ba531b7f2c92530a2f725cfd45b`, with MLX-LM 0.32.2. The model assets
+including the license total 5,163,536,033 bytes on disk. Upstream
 `Qwen/Qwen3.5-4B` revision `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` supplies the
-Apache-2.0 license evidence. This is a base model for local application work, not a
-group-fine-tuned course model or a measured improvement over a baseline. MLX request
+Apache-2.0 license evidence. The course-pilot profile adds the pinned LoRA adapter. MLX request
 template settings disable thinking to keep the bounded response budget usable. Validated
 scope instructions share the single initial system message required by the Qwen template.
 
 Model weights and runtime logs are private generated artifacts outside Git and the
 desktop download. See the official [MLX-LM project](https://github.com/ml-explore/mlx-lm)
-and [model repository](https://huggingface.co/mlx-community/Qwen3.5-4B-4bit) for runtime
+and [model repository](https://huggingface.co/mlx-community/Qwen3.5-4B-8bit/tree/1704583a86670ba531b7f2c92530a2f725cfd45b) for runtime
 and model details. Model adaptation/evaluation remains governed by
 [model training](model-training-and-evaluation.md).
 

@@ -4,6 +4,22 @@ The [course-pilot checkpoint](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B
 
 This document owns the course LLM's **task definition, training-data selection, labeling, training procedure, model artifact records and independent evaluation**. [AI_AND_HARNESS](ai-policy.md#22-course-llm-development-and-future-machine-learning) owns model invocation, evidence gates, runtime permissions and claim verification. [DATA_AND_PROVENANCE](../market-data/provenance.md) owns financial source/time semantics, [ROADMAP](../../project/roadmap.md#local-course-llm-track) owns implementation order, and [OPEN_QUESTIONS](../../project/open-questions.md#course-mvp) tracks decisions not yet made.
 
+## Apple Silicon serving profile
+
+The [local runtime](local-chat.md#managed-apple-silicon-runtime) pairs the 8-bit MLX
+base with the pinned course-pilot LoRA adapter for course inference. Running
+[the converter](../../../experiments/model-training/mlx_adapter.py) on the course PEFT
+checkpoint with the pinned base produces byte-identical adapter weights and config.
+All 32 rank-8 `q_proj` and `v_proj` LoRA matrix keys and shapes match the unpacked
+projection dimensions across eight full-attention layers.
+
+Adapters are trained with NF4 QLoRA in PyTorch. On the recorded interpretation
+validation prompts, the interpretation continuation adapter (`v3a`) chose 10/10
+weekday holdout labels and 15/16 FX direction labels on the 8-bit MLX base, compared
+with 7/10 and 12/16 on the 4-bit MLX base. With the course-pilot adapter, the public
+routing suite at `55f1e0b` produced 4 verified answers on the 8-bit base (sector and
+safety, each twice) and 2 on the 4-bit base (safety twice).
+
 ## Clean production-format training
 
 The next notebook starts with a fresh PEFT adapter on the immutable upstream
@@ -317,7 +333,7 @@ source arrival times remain a separate acceptance criterion.
 ### Unchanged-base results
 
 Manifest SHA-256: `8c1d100dde0bd87749e4b0d2d09022862fbf454b6c2ee1992c487b310798a178`.
-The pinned base was `mlx-community/Qwen3.5-4B-4bit` at
+The benchmark used `mlx-community/Qwen3.5-4B-4bit` at
 `0e7ffd5c629ef7719d4cbc04069232580bfa9d9c` with MLX-LM 0.32.2,
 greedy decoding, thinking disabled and a 256-token limit per turn.
 

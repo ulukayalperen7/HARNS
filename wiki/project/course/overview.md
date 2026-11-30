@@ -80,7 +80,9 @@ The private `spec.json` contains:
 | `traces` | One exported trace path each under `sector`, `weekday`, `reversal`, `filing` and `safety` |
 
 The builder rechecks each trace against the workspace and matches its model to the
-staged adapter. It requires five distinct, complete, verified scenario traces and
+staged adapter and the pinned inference profile for the trace's platform.
+The [Apple Silicon serving profile](../../domains/harness/model-training-and-evaluation.md#apple-silicon-serving-profile)
+defines the Mac base and adapter pairing. The builder requires five distinct, complete, verified scenario traces and
 writes `submission.json` without overwriting an existing file. Missing or mismatched
 inputs stop the build. This tool is separate from the previous PDF and classroom ZIP
 builder. Keep any failed traces for the evaluation report. A valid manifest remains

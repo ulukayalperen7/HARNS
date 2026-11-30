@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import json
 import os
 import shutil
 import tarfile
@@ -14,6 +15,62 @@ from typing import Any
 import pytest
 
 from harns.application import local_model_install as install
+from harns.application import local_runtime
+
+
+def test_pinned_model_sizes_and_paths() -> None:
+    assert install.MODEL_BYTES == 5_163_536_033
+    assert install.download_bytes() == 5_270_400_373
+    name = install.MODEL_ID.split("/")[1]
+    assert f"{name}-{install.MODEL_REVISION}" == install.MODEL_DIRECTORY_NAME
+    assert f"mlx-{install.MODEL_DIRECTORY_NAME}" == install.PROFILE
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Managed MLX setup uses POSIX file locking")
+@pytest.mark.parametrize("content", [b"correct", b"corrupt"])
+def test_downloaded_model_is_verified_before_offline_registration(
+    content: bytes, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runtime = tmp_path / "runtime"
+    environment = runtime / ".venv"
+    interpreter = environment / "bin/python"
+    interpreter.parent.mkdir(parents=True)
+    interpreter.touch()
+    packages = environment / "lib/python3.13/site-packages"
+    for path in ("mlx_lm/server.py", f"mlx_lm-{install.RUNTIME_VERSION}.dist-info/METADATA"):
+        (packages / path).parent.mkdir(parents=True)
+        (packages / path).touch()
+
+    manifest = runtime / "model.json"
+    manifest.write_text("prior configuration")
+    model = tmp_path / "models" / install.MODEL_DIRECTORY_NAME
+    model.mkdir(parents=True)
+    weights = model / "model.safetensors"
+    weights.write_bytes(content)
+    asset = install.Asset(weights.name, "", 7, hashlib.sha256(b"correct").hexdigest())
+    monkeypatch.setattr(install, "_MODEL", (install._MODEL[0], asset))
+
+    def forbidden(*args: object) -> None:
+        pytest.fail("Offline registration must not download any assets")
+
+    monkeypatch.setattr(install, "_download", forbidden)
+    if content == b"correct":
+        install.install_profile(runtime, lambda phase, size: None, Event())
+        assert json.loads(manifest.read_text()) == {
+            "base_url": install.BASE_URL,
+            "model_id": install.MODEL_ID,
+            "revision": install.MODEL_REVISION,
+            "model_path": str(model),
+        }
+        assert local_runtime._installed(tmp_path) == local_runtime.InstalledModel(
+            interpreter, model, 7
+        )
+    else:
+        with pytest.raises(install.LocalModelError, match="integrity"):
+            install.install_profile(runtime, lambda phase, size: None, Event())
+        assert manifest.read_text() == "prior configuration"
+    assert not (runtime / install.PROFILE).exists()
+    assert weights.read_bytes() == content
 
 
 def test_inference_uses_only_hash_checked_copies_of_pinned_assets(
@@ -34,6 +91,44 @@ def test_inference_uses_only_hash_checked_copies_of_pinned_assets(
     assert (staged / asset.filename).read_bytes() == b"correct"
     with pytest.raises(install.LocalModelError, match="integrity"):
         install.stage_inference_assets(model, tmp_path / "rejected")
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Managed MLX setup uses POSIX file locking")
+def test_verified_snapshot_supplies_model_files_when_installing_runtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runtime = tmp_path / "runtime"
+    snapshot = tmp_path / "models" / install.MODEL_DIRECTORY_NAME
+    snapshot.mkdir(parents=True)
+    model = install.Asset("model.safetensors", "", 3, hashlib.sha256(b"mlx").hexdigest())
+    license_file = install.Asset(
+        "LICENSE", "", 3, hashlib.sha1(b"blob 3\0MIT", usedforsecurity=False).hexdigest()
+    )
+    (snapshot / model.filename).write_bytes(b"mlx")
+    runtime.mkdir()
+    (runtime / "Qwen-LICENSE").write_bytes(b"MIT")
+    monkeypatch.setattr(install, "_MODEL", (license_file, model))
+    monkeypatch.setattr(install, "_wheels", tuple)
+    monkeypatch.setattr(shutil, "disk_usage", lambda path: type("Space", (), {"free": 10**12})())
+    monkeypatch.setattr(install, "_run", lambda *args: None)
+
+    def download(
+        asset: install.Asset,
+        target: Path,
+        advance: Callable[[int], None],
+        cancellation: Event,
+        deadline: float,
+    ) -> None:
+        assert asset == install._PYTHON
+        with tarfile.open(target, "w:gz"):
+            pass
+
+    monkeypatch.setattr(install, "_download", download)
+    install.install_profile(runtime, lambda phase, size: None, Event())
+    published = runtime / install.PROFILE / "model"
+    assert (published / model.filename).read_bytes() == b"mlx"
+    assert (published / "LICENSE").read_bytes() == b"MIT"
+    assert (snapshot / model.filename).read_bytes() == b"mlx"
 
 
 @pytest.mark.parametrize(
@@ -89,7 +184,7 @@ def test_partial_installation_stays_unpublished_and_retries_after_interruption(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     runtime = tmp_path / "runtime"
-    stage = runtime / ".mlx-install"
+    stage = runtime / install.STAGING
     published = runtime / install.PROFILE
     stage.mkdir(parents=True)
     (stage / "abandoned").touch()
