@@ -1276,6 +1276,8 @@ class RemoteRuntimeLabelTest(unittest.TestCase):
             self.assertEqual(
                 configured_remote_profile()["runtime"], "remote_openai_transformers_nf4"
             )
-        with patch.dict(os.environ, public | {"HARNS_MODEL_RUNTIME": "mlx_4bit"}):
-            with self.assertRaises(LocalModelError):
-                configured_remote_profile()
+        with (
+            patch.dict(os.environ, public | {"HARNS_MODEL_RUNTIME": "mlx_4bit"}),
+            self.assertRaises(LocalModelError),
+        ):
+            configured_remote_profile()
