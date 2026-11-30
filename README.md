@@ -12,13 +12,13 @@
   <a href="wiki/README.md">Project wiki</a>
 </p>
 
-HARNS is a financial research and AI platform. Its Python core turns dated market observations into reproducible studies, backtests and evidence for human review. The current market implementation covers Borsa İstanbul equities. Each study records its instruments, cutoff, sources and limitations.
+HARNS tests historical claims about Borsa İstanbul stocks. Python calculates the results from dated sources. The model requests tools and interprets the evidence. A verifier checks its answer, and a human reviews the conclusion.
 
-USD/TRY is available as macroeconomic context. US equity, crypto, gold, ETF and tradable FX market integrations remain future work. Financial calculations run independently of the optional local model.
+## Classroom demonstration
 
-## Course case study
+The Engineering Economics project studies 30 stocks and asks four questions. Do sector laggards catch up? Do weekday patterns repeat? What happens after a technical reversal signal? How do prices react when quarterly results become public?
 
-The first course application, CSE-481 Engineering Economics, uses a frozen cohort of 30 stocks. Its live acceptance includes showing that the fine-tuned local model can choose tools and explain verified evidence on unfamiliar questions. [Course acceptance](wiki/project/course/overview.md)
+Start with the ASELS report in **History**. Show the event, the two counts below and the source behind them. The [presentation notes](wiki/project/course/classroom-notes.md) cover the other three questions, the backtest and the review decision.
 
 **After ASELS touched its lower Bollinger band, how often did it close above the event-day price within five trading sessions?**
 
@@ -40,7 +40,7 @@ In the course study, **30 of 34** complete windows had at least one higher close
 
 ## How the evidence works
 
-Python calculates the financial values. An optional local Qwen model interprets selected evidence, and a verifier checks the response against the retained results. When the sources cannot establish what was available by the cutoff, strict reports withhold the affected measurements. SQLite stores the study record alongside references to its source artifacts. [Provenance](wiki/domains/market-data/provenance.md) · [Model and tool policy](wiki/domains/harness/ai-policy.md) · [Trained LoRA adapter](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA)
+Python calculates the financial values. The Qwen model interprets selected evidence, and a verifier checks the response against the retained results. When the sources cannot establish what was available by the cutoff, strict reports withhold the affected measurements. SQLite stores the study record alongside references to its source artifacts. [Provenance](wiki/domains/market-data/provenance.md) · [Model and tool policy](wiki/domains/harness/ai-policy.md) · [Trained LoRA adapter](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA)
 
 ## Develop locally
 
