@@ -3,7 +3,8 @@
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta charset="utf-8">
-<title>HARNS | Engineering Economics</title>
+<title>HARNS · BIST equity research</title>
+<meta name="description" content="Explore four reproducible Borsa İstanbul equity studies, the HARNS desktop workflow, and the research behind the results.">
 <style>
 *{box-sizing:border-box}
 
@@ -53,23 +54,36 @@ a:hover,a:focus-visible{text-decoration:underline}
 .top .context{font-size:12px}
 .shell .k{font-size:12px}
 }
+.hero .photo{background:#e4efee;box-shadow:inset 0 0 0 1px #cddfdd}
+#findings{font-size:clamp(24px,3vw,36px);letter-spacing:-.04em;margin-bottom:18px}
+.qgrid strong{color:#006677}
+.limit+h2{margin:28px 0 8px}
+.limit~p{line-height:1.55;margin:6px 0}
 </style>
 </head>
 <body><main class="shell"><header class="top"><div class="brand">
-<img src="../ui/public/harns-icon.svg" width="40" height="40" alt=""><strong>HARNS</strong>
+<svg width="40" height="40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>HARNS icon</title>
+  <rect width="512" height="512" rx="96" fill="#0B0F14"/>
+  <g transform="translate(86 90) scale(1.1)">
+    <path fill="#00A3C4" fill-rule="evenodd" d="M16 16 H100 V147 H124 V109 H199 V147 H221 V16 H302 V281 H221 V184 H176 V129 H146 V184 H100 V281 H16 Z M37 36 H61 V259 H37 Z M259 36 H282 V259 H259 Z"/>
+    <rect x="158" y="158" width="7" height="13" rx="1.5" fill="#00A3C4"/>
+  </g>
+</svg>
+<strong>HARNS</strong>
 </div>
 <span class="context">CSE-481 · Akdeniz University</span></header><section class="hero"><div>
-<span class="k">Engineering Economics</span><h1>Four questions about BIST stocks</h1>
-<p>Which financial patterns recur? We examined sector peers, daily closes, technical reversals and quarterly filings in a fixed universe of 30 stocks.</p>
+<span class="k">Borsa İstanbul · Engineering Economics</span><h1>Which stock patterns hold up?</h1>
+<p>HARNS turns dated market evidence into reproducible studies. Explore what happened after a stock lagged its peers, touched a price band or published its results.</p>
 <nav class="actions" aria-label="Presentation files"><a href="sunum.pdf">Open the slides</a><a href="demo.mp4">Watch the demo · Turkish audio</a><a href="rapor.pdf">Read the research report</a></nav>
 </div>
-<figure class="photo"><img src="uygulama.jpg" alt="HARNS on macOS showing the ASELS price history and study universe"></figure></section><section class="qgrid"><article><h3>Technical reversal</h3>
-<p>ASELS closed above the event-day price at least once in 30 of 34 five-session windows. It finished higher on the fifth close in 24.</p></article><article><h3>Sector laggards</h3>
-<p>Lagging stocks outperformed their sector peer over the next 20 sessions in 18 of 39 completed observations.</p></article><article><h3>Weekday sequence</h3>
-<p>THYAO matched the full weekly sequence in five of 18 eligible research weeks. None of the three later eligible weeks matched.</p></article><article><h3>Post-disclosure returns</h3>
-<p>TUPRS beat XU100 in five of 11 filings at one session, four at five sessions and five at 20 sessions.</p></article></section><p class="limit"><b>Model evaluation.</b> On Modal, the course model verified weekday and reversal answers (2/5); four studies ran successfully and the filing request timed out. The recorded 8-bit Mac run verified sector and safety (2/5). An external Codex client passed all five public cases once with authorized argument candidates. The setups differed.</p>
+<figure class="photo"><img src="uygulama.jpg" alt="HARNS on macOS showing the ASELS price history and study universe"></figure></section><section aria-labelledby="findings"><h2 id="findings">Findings from the 30-stock study universe</h2><div class="qgrid"><article><h3>Technical reversal</h3>
+<p><strong>30 of 34</strong> complete five-session windows included a close above the ASELS event-day price. Only 24 finished higher on the fifth close.</p></article><article><h3>Sector laggards</h3>
+<p><strong>18 of 39</strong> completed signals saw the lagging stock beat its sector peer over the next 20 sessions.</p></article><article><h3>Weekday sequence</h3>
+<p><strong>5 of 18</strong> eligible THYAO weeks matched the full sequence. None of the three later eligible weeks matched.</p></article><article><h3>Post-disclosure returns</h3>
+<p><strong>11 filings</strong> yielded 33 reaction windows. TUPRS beat XU100 in five filings after one session, four after five sessions and five after 20.</p></article></div></section><p class="limit"><b>Model evaluation.</b> On Modal, the course model verified weekday and reversal answers (2/5); four studies ran successfully and the filing request timed out. The recorded 8-bit Mac run verified sector and safety (2/5). An external Codex client passed all five public cases once with authorized argument candidates. The setups differed.</p>
 <h2>Continuing development</h2>
 <p>We continue to develop HARNS beyond this course submission. Our next priorities are to test the model on unfamiliar questions across more issuers and dates, and to document when each historical data source first became available.</p>
-<p><a href="https://github.com/ulukayalperen7/HARNS">HARNS on GitHub</a>. The submission archive includes the source code and setup instructions.</p>
-<nav class="links" aria-label="Technical documentation"><a href="../wiki/project/course/delivery-report.md">Research methods</a><a href="../wiki/project/course/brief-review.md">Assignment requirements</a><a href="../wiki/project/course/macro-context-report.md">Macro evidence</a><a href="../README.md">Source code and setup</a></nav></main></body>
+<p><a href="https://github.com/ulukayalperen7/HARNS">HARNS on GitHub</a>. Build instructions and the study definitions are available in the repository.</p>
+<nav class="links" aria-label="Technical documentation"><a href="https://github.com/ulukayalperen7/HARNS/blob/main/wiki/project/course/delivery-report.md">Research methods</a><a href="https://github.com/ulukayalperen7/HARNS/blob/main/wiki/project/course/brief-review.md">Assignment requirements</a><a href="https://github.com/ulukayalperen7/HARNS/blob/main/wiki/project/course/macro-context-report.md">Macro evidence</a><a href="https://github.com/ulukayalperen7/HARNS#readme">Source code and setup</a></nav></main></body>
 </html>
