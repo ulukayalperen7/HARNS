@@ -117,6 +117,32 @@ def test_verified_representation_and_retained_model_bytes(tmp_path: Path) -> Non
         service.get(run_id, attempt)
 
 
+def test_compact_interpretation_keeps_and_replays_the_model_decision(tmp_path: Path) -> None:
+    def generate(request: bytes) -> bytes:
+        payload = json.loads(request)
+        assert payload["settings"]["max_tokens"] == 80
+        content = json.loads(payload["messages"][1]["content"])
+        assert set(content["measurements"]) == {"pearson_correlation"}
+        return _response({"direction": _valid_reply(request)["direction"]})
+
+    original, run_id = _service(tmp_path, generate)
+    service = StudyInterpretation(
+        original.evidence,
+        original.artifacts,
+        original.repository,
+        interpretation_model_profile(blended=True),
+        generate,
+    )
+    attempt_id = uuid4()
+    result = service.start(run_id, attempt_id, question="Estimate the direction.")
+    assert result["state"] == "verified"
+    raw = json.loads(service.artifacts.read(artifact_ref(result["response"])))
+    assert set(json.loads(raw["text"])) == {"direction"}
+    assert service.get(run_id, attempt_id) == result
+    service.generate = lambda _: _response({"direction": "positive", "measurements": {}})
+    assert service.start(run_id, uuid4())["state"] == "rejected"
+
+
 @pytest.mark.parametrize(
     "change, reason",
     [

@@ -44,6 +44,11 @@ COURSE_ADAPTER_FILES = {
     "adapters.safetensors": "f2b63e60a8076c9f88950f6533b19fddce78c762e6315ef6b99438958dbda2a2",
     "adapter_config.json": "12f4dd3eec31bb4771e522ada9ef59fb657137d8b6700d3faced2f045f3ad6f4",
 }
+BLENDED_ADAPTER_FILES = {
+    "adapters.safetensors": "58742de3187e23d9367e23c40ee7794ce34b36c92ae64770ca2d778b7ea85ce9",
+    "adapter_config.json": "f1c9578da10be9f28982a088e92da55bfc4142ddb1ce3a925bf7e287b1542cc2",
+}
+COMPACT_STUDY_PROTOCOL = "compact-study"
 _INTERPRETATION_TEMPLATE = """\
 import importlib.metadata
 import json
@@ -140,7 +145,17 @@ def _interpretation_worker(adapted: bool) -> str:
     return _INTERPRETATION_TEMPLATE.replace("ADAPTER_ARGUMENT", argument)
 
 
-def interpretation_model_profile(*, adapted: bool = False) -> dict[str, str]:
+def default_local_adapter() -> Path | None:
+    try:
+        path = model_directory() / "models" / "harns-blended"
+    except LocalModelError:
+        return None
+    return path if path.exists() or path.is_symlink() else None
+
+
+def interpretation_model_profile(*, adapted: bool = False, blended: bool = False) -> dict[str, str]:
+    files = BLENDED_ADAPTER_FILES if blended else COURSE_ADAPTER_FILES
+    adapted = adapted or blended
     profile = {
         "model_id": MODEL_ID,
         "revision": MODEL_REVISION,
@@ -152,22 +167,32 @@ def interpretation_model_profile(*, adapted: bool = False) -> dict[str, str]:
     }
 
     if adapted:
-        profile["adapter_sha256"] = COURSE_ADAPTER_FILES["adapters.safetensors"]
-        profile["adapter_config_sha256"] = COURSE_ADAPTER_FILES["adapter_config.json"]
+        profile["adapter_sha256"] = files["adapters.safetensors"]
+        profile["adapter_config_sha256"] = files["adapter_config.json"]
+    if blended:
+        profile["study_protocol"] = COMPACT_STUDY_PROTOCOL
     return profile
 
 
-def _stage_course_adapter(source: Path, target: Path) -> None:
+def _verified_adapter_file(source: Path, name: str, digest: str) -> bytes:
+    path = source / name
+    if source.is_symlink() or path.is_symlink() or not path.is_file():
+        raise LocalModelError("The selected adapter is missing or invalid.")
+    with path.open("rb") as stream:
+        payload = stream.read(32 * 1024 * 1024 + 1)
+    if len(payload) > 32 * 1024 * 1024 or sha256(payload).hexdigest() != digest:
+        raise LocalModelError("The selected adapter differs from the pinned weights or config.")
+    return payload
+
+
+def _stage_adapter(source: Path, target: Path, files: dict[str, str]) -> None:
     target.mkdir()
-    for name, digest in COURSE_ADAPTER_FILES.items():
-        path = source / name
-        if path.is_symlink() or not path.is_file() or path.stat().st_size > 32 * 1024 * 1024:
-            raise LocalModelError("The selected course adapter is missing or invalid.")
-        with path.open("rb") as stream:
-            payload = stream.read(32 * 1024 * 1024 + 1)
-        if sha256(payload).hexdigest() != digest:
-            raise LocalModelError("The selected adapter differs from the verified course weights.")
-        (target / name).write_bytes(payload)
+    for name, digest in files.items():
+        (target / name).write_bytes(_verified_adapter_file(source, name, digest))
+
+
+def _stage_course_adapter(source: Path, target: Path) -> None:
+    _stage_adapter(source, target, COURSE_ADAPTER_FILES)
 
 
 def run_interpretation_model(request: bytes, *, adapter: Path | None = None) -> bytes:
@@ -178,7 +203,12 @@ def run_interpretation_model(request: bytes, *, adapter: Path | None = None) -> 
             root = Path(temporary)
             model = root / "model"
             if adapter is not None:
-                _stage_course_adapter(adapter, root / "adapter")
+                files = (
+                    BLENDED_ADAPTER_FILES
+                    if adapter == default_local_adapter()
+                    else COURSE_ADAPTER_FILES
+                )
+                _stage_adapter(adapter, root / "adapter", files)
             stage_inference_assets(installed.weights, model)
             command = [
                 "/usr/bin/sandbox-exec",
@@ -215,6 +245,7 @@ class ManagedLocalModel:
         self._lock = Lock()
         self._start_lock = Lock()
         self._process: subprocess.Popen[bytes] | None = None
+        self._adapted_chat_model: str | None = None
         self._start_error: str | None = None
         self._installer: Thread | None = None
         self._cancel_install = Event()
@@ -346,6 +377,12 @@ class ManagedLocalModel:
         with self._lock:
             self._start_error = None
             if self._process is None or self._process.poll() is not None:
+                adapter_args = []
+                adapter = default_local_adapter()
+                if adapter is not None:
+                    for name, digest in BLENDED_ADAPTER_FILES.items():
+                        _verified_adapter_file(adapter, name, digest)
+                    adapter_args = ["--adapter-path", str(adapter)]
                 cache = root / "runtime" / "huggingface"
                 (cache / "hub").mkdir(parents=True, exist_ok=True)
                 log = root / "runtime" / "server.log"
@@ -361,6 +398,7 @@ class ManagedLocalModel:
                             "mlx_lm.server",
                             "--model",
                             str(installed.weights),
+                            *adapter_args,
                             "--host",
                             "127.0.0.1",
                             "--port",
@@ -372,6 +410,9 @@ class ManagedLocalModel:
                         stderr=subprocess.STDOUT,
                         env=process_environment(cache),
                     )
+                self._adapted_chat_model = (
+                    str(installed.weights.resolve()) if adapter_args else None
+                )
             process = self._process
         deadline = time.monotonic() + 12
         while time.monotonic() < deadline:
@@ -382,6 +423,16 @@ class ManagedLocalModel:
                 return status
             time.sleep(0.25)
         return {**status, "error": "The local model is starting. Check its status shortly."}
+
+    def chat_model(self, advertised: str) -> str:
+        with self._lock:
+            if (
+                advertised == self._adapted_chat_model
+                and self._process is not None
+                and self._process.poll() is None
+            ):
+                return "default_model"
+        return advertised
 
     def stop(self) -> None:
         with self._lock:

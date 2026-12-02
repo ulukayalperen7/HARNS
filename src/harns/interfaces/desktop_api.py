@@ -291,6 +291,7 @@ class DesktopAPI:
                 self._study_operations,
                 lambda run_id: self._chat_tool("inspect_run", {"run_id": run_id}),
             ),
+            mlx_model=lambda model: self._local_model.chat_model(model),
         )
         self._chat_sessions = ChatSessions(self._chat)
         self._chat_conversations = SQLiteConversationStore(database)

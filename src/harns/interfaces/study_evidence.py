@@ -11,7 +11,11 @@ from uuid import UUID, uuid4
 
 from harns.application import windows_study_runtime as windows
 from harns.application.local_model_install import LocalModelError
-from harns.application.local_runtime import interpretation_model_profile, run_interpretation_model
+from harns.application.local_runtime import (
+    default_local_adapter,
+    interpretation_model_profile,
+    run_interpretation_model,
+)
 from harns.application.remote_model_runtime import RemoteStudyModel, remote_model_enabled
 from harns.application.snapshots import ArtifactStore
 from harns.application.study_evidence import (
@@ -55,7 +59,9 @@ def build_study_interpretation(
     else:
         if runtime is not None:
             raise ValueError("An explicit study runtime directory requires Windows x64.")
-        profile = interpretation_model_profile(adapted=adapted)
+        profile = interpretation_model_profile(
+            adapted=adapted, blended=adapted and adapter == default_local_adapter()
+        )
         generate = mlx_generate if adapter is None else partial(mlx_generate, adapter=adapter)
     profiles = tuple(
         make_profile(adapted=use_adapter)
@@ -65,7 +71,7 @@ def build_study_interpretation(
             windows.legacy_interpretation_model_profile,
         )
         for use_adapter in (False, True)
-    )
+    ) + (interpretation_model_profile(blended=True),)
     return StudyInterpretation(
         evidence,
         artifacts,

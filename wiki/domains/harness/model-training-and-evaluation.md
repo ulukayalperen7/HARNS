@@ -2,6 +2,21 @@
 
 The [course model](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/course-pilot) is the course submission. The routing adapter is experimental. Windows and presentation-machine acceptance remain open.
 
+## Blended adapter
+
+The [blended release](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/1b41e1d351dfb1085e17eaf5ed769c1361384bf5)
+combines two compatible LoRA updates with equal coefficients. It passed 17 of 20
+independent general cases and six of 14 classroom scope checks through the
+regular HARNS interface on Modal H100 using NF4 inference. The course adapter
+passed zero in both matched tests. Classroom checks cover registered tools,
+verified interpretations and correct refusals. The blended adapter passed nine
+of 12 separate strategy cases and dispatched the wrong registered study three times.
+
+Provision the release's two files from `mlx/` under
+`~/Library/Application Support/HARNS/models/harns-blended` for the Apple Silicon
+default. HARNS pins the weights and configuration by SHA-256. The reference
+scores above describe the Modal runtime.
+
 This document owns the course LLM's **task definition, training-data selection, labeling, training procedure, model artifact records and independent evaluation**. [AI_AND_HARNESS](ai-policy.md#22-course-llm-development-and-future-machine-learning) owns model invocation, evidence gates, runtime permissions and claim verification. [DATA_AND_PROVENANCE](../market-data/provenance.md) owns financial source/time semantics, [ROADMAP](../../project/roadmap.md#local-course-llm-track) owns implementation order, and [OPEN_QUESTIONS](../../project/open-questions.md#course-mvp) tracks decisions not yet made.
 
 ## Model and data inventory

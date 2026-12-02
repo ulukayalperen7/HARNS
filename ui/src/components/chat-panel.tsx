@@ -25,6 +25,7 @@ type ActiveTurn = { admitted: boolean; prompt: string; turnId: string | null; co
 export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, onOpenRun, onOpenModelSettings, onDiscussResult, onStartStudy, studyResults }: ResearchChatProps) {
   const [runtime, setRuntime] = useState<ChatRuntime>("mlx")
   const [remoteStudy, setRemoteStudy] = useState(false)
+  const [managedLocal, setManagedLocal] = useState(false)
   const [models, setModels] = useState<string[]>([])
   const [model, setModel] = useState("")
   const [connected, setConnected] = useState(false)
@@ -140,13 +141,18 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
     const page = await unwrapDesktop(bridge.list_chat_conversations({ offset: 0, limit: conversationPageSize }))
     const selected = page.active_conversation_id ?? page.conversations[0]?.conversation_id
     if (!selected && !allowCreate) return
-    const [detail, preference] = await Promise.all([
+    const [detail, preference, studyOptions] = await Promise.all([
       selected ? unwrapDesktop(bridge.get_chat_conversation({ conversation_id: selected })) : unwrapDesktop(bridge.create_chat_conversation({})),
       unwrapDesktop(bridge.get_chat_model_preference()),
+      bridge.get_remote_study_options
+        ? unwrapDesktop(bridge.get_remote_study_options({})).catch(() => null)
+        : null,
     ])
     if (!mounted.current) return
-    preferredModel.current = preference?.model ?? null
-    setRuntime(preference?.runtime ?? "mlx")
+    const managed = studyOptions?.managed_local === true
+    setManagedLocal(managed)
+    preferredModel.current = managed ? null : preference?.model ?? null
+    setRuntime(managed ? "mlx" : preference?.runtime ?? "mlx")
     setConversations(page.conversations)
     setNextOffset(page.next_offset)
     rememberConversation(detail)
@@ -468,19 +474,22 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
           <ChatConversationTitle key={conversationId} conversation={conversation} disabled={disableNavigation} onRename={renameConversation} />
         </div>
         <div className="chat-toolbar">
-          <select aria-label="Chat runtime" value={remoteStudy ? "remote_study" : runtime} disabled={disableNavigation || !conversationReady} onChange={event => {
+          {managedLocal ? <button type="button" disabled={disableNavigation || !conversationReady} onClick={() => {
+            setRemoteStudy(!remoteStudy)
+            setError("")
+          }}>{remoteStudy ? "Return to chat" : "Verified studies"}</button> : <select aria-label="Chat runtime" value={remoteStudy ? "remote_study" : runtime} disabled={disableNavigation || !conversationReady} onChange={event => {
             const selected = event.target.value
             setRemoteStudy(selected === "remote_study")
             setError("")
             if (selected !== "remote_study" && selected !== runtime) saveModelPreference({ runtime: selected as ChatRuntime, model: null })
           }}>
-            <option value="mlx">MLX</option><option value="ollama">Ollama</option><option value="remote_study">Modal</option>
-          </select>
+            <option value="mlx">MLX</option><option value="ollama">Ollama</option><option value="remote_study">Verified studies</option>
+          </select>}
           {!remoteStudy && <>
-            <select aria-label="Local model" value={model} disabled={pending || connecting || !models.length || conversationBusy} onChange={event => saveModelPreference({ runtime, model: event.target.value })}>
+            {!managedLocal && <select aria-label="Local model" value={model} disabled={pending || connecting || !models.length || conversationBusy} onChange={event => saveModelPreference({ runtime, model: event.target.value })}>
               {!models.length && <option value="">No model available</option>}
               {models.map(name => <option key={name} value={name}>{name.split("/").filter(Boolean).at(-1)?.replace(/-[a-f0-9]{40}$/, "") ?? name}</option>)}
-            </select>
+            </select>}
             <button type="button" disabled={connecting || pending || !conversationReady} onClick={() => void connect(runtime)}>{connecting ? "Connecting…" : "Connect"}</button>
             {runtime === "mlx" && !connected && <button type="button" disabled={connecting || pending || !conversationReady} onClick={() => void startLocalModel()}>Start local model</button>}
             <span className="chat-status" role="status">{connected ? "Local model connected" : "Offline"}</span>
@@ -506,7 +515,7 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
         </div>
         {[conversationError, remoteStudy ? "" : modelError, operationError, error].filter(Boolean).map((message, index) => <p key={index} className="chat-error" role="alert">{message}</p>)}
         {remoteStudy
-          ? <RemoteStudyComposer key={conversationId} draft={draft} setDraft={setDraft} disabled={disableNavigation || !conversation} onSubmit={sendRemoteMessage} />
+          ? <RemoteStudyComposer key={conversationId} draft={draft} setDraft={setDraft} disabled={disableNavigation || !conversation} scopedOnly={managedLocal} onSubmit={sendRemoteMessage} />
           : <>
           <ChatContextChips evidence={selectedEvidence} disabled={conversationBusy || startingTurn} onRemove={(kind, id) => void saveEvidence(selectedEvidence.filter(item => item.kind !== kind || item.id !== id))} onStartStudy={startStudy} />
           <ChatAnalysisSettings value={analysis} onChange={setAnalysis} evidence={selectedEvidence} disabled={disableNavigation || !conversation} />

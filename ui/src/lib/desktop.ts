@@ -253,6 +253,7 @@ export type CapturePayload = { attempt_id: string; symbol: string; start: string
 export type ChatRuntime = "mlx" | "ollama"
 export type RemoteStudyOptions = {
   configured: boolean
+  managed_local: boolean
   model: string | null
   scopes: { id: string; label: string; as_of: string; descriptive: boolean }[]
 }

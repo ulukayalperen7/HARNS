@@ -20,19 +20,22 @@ unadvertised models and malformed responses fail explicitly. Source inspection i
 the original parameters, caveats and a bounded preview of retained summaries; omitted
 rows are not inferred.
 
-## Verified research (Modal)
+## Verified research
 
-Choose **Modal** to send an ordinary message. The remote model receives up to three
-recent completed Modal exchanges from this conversation, including the measurements
+Choose **Verified studies** to send a question to the configured study model.
+On Apple Silicon with the blended adapter installed, the chat uses managed MLX
+and hides model selection. The **Verified studies** button opens the scope and
+cutoff controls in the same conversation using the same weights. The study model receives up to three
+recent completed study exchanges from this conversation, including the measurements
 behind a verified weekday result. A conversational reply has no verification receipt.
-For new measurements choose **Run a verified study**, select the study and cutoff
-and submit a question. The desktop binds the exact question to
+Select the study and cutoff and submit a question to request new measurements.
+The desktop binds the exact question to
 the selected grants. The model proposes an action, the local controller authorizes
 it, MCP executes it and the verifier checks the interpretation. Reopen the
 conversation to see the result, its source limitations and routing receipt. Weekday
 results compare pattern counts, gross returns, assumed costs and unconditional
 returns across discovery and holdout. The display reads the saved evidence bundle.
-For a brief explanation of that result, the remote model selects the focus and the
+For a brief explanation of that result, the study model selects the focus and the
 launcher renders the corresponding retained figures in Turkish or English.
 A rejected interpretation remains visible as an unsuccessful study.
 

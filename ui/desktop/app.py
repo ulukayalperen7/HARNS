@@ -31,7 +31,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--study-adapter",
         type=Path,
-        help="Use the pinned course adapter for study interpretations",
+        help="Select an explicit pinned course adapter for study interpretations",
     )
     parser.add_argument(
         "--study-runtime", type=Path, help="Local Windows x64 study runtime directory"
@@ -55,6 +55,8 @@ def main(argv: list[str] | None = None) -> int:
     workspace = workspace_path(args.workspace)
     from mcp_server import run_server, tool_names
 
+    from harns.application.local_runtime import default_local_adapter
+    from harns.application.remote_model_runtime import remote_model_enabled
     from harns.interfaces.desktop_api import DesktopAPI
 
     authenticate = None
@@ -67,12 +69,15 @@ def main(argv: list[str] | None = None) -> int:
         if getattr(sys, "frozen", False)
         else (sys.executable, str(Path(__file__).resolve()))
     )
+    adapter = args.study_adapter.resolve() if args.study_adapter else None
+    if adapter is None and args.study_runtime is None and not remote_model_enabled():
+        adapter = default_local_adapter()
     api = DesktopAPI(
         workspace,
         mcp_command=(*mcp_command, "--mcp", "--workspace", str(workspace)),
         mcp_tools=tool_names(),
         authenticate_review=authenticate,
-        study_adapter=args.study_adapter.resolve() if args.study_adapter else None,
+        study_adapter=adapter,
         study_runtime=args.study_runtime.resolve() if args.study_runtime else None,
     )
     if args.mcp:

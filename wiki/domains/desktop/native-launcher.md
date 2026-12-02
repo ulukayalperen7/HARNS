@@ -63,8 +63,10 @@ ui/desktop/dist/HARNS.app/Contents/MacOS/HARNS --check --workspace /tmp/harns-bu
 
 ## Study interpretation model
 
-On supported Apple Silicon systems the launcher uses the pinned base model by
-default. To select the course adapter for new study interpretations, launch:
+On supported Apple Silicon systems the launcher uses the
+[installed blended adapter](../harness/runtime.md#study-model-selection) by
+default when provisioned. To select the course adapter for new study interpretations,
+launch:
 
 ```sh
 ui/desktop/.venv/bin/python ui/desktop/app.py --workspace PRIVATE_WORKSPACE \

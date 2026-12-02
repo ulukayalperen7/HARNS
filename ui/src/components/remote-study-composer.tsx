@@ -5,12 +5,14 @@ type Props = {
   draft: string
   setDraft: (question: string) => void
   disabled: boolean
+  scopedOnly: boolean
   onSubmit: (question: string, scopeId: string) => Promise<boolean>
 }
 
-export function RemoteStudyComposer({ draft, setDraft, disabled, onSubmit }: Props) {
+export function RemoteStudyComposer({ draft, setDraft, disabled, scopedOnly, onSubmit }: Props) {
   const [options, setOptions] = useState<RemoteStudyOptions | null>(null)
-  const [choosingStudy, setChoosingStudy] = useState(false)
+  const [studySelected, setStudySelected] = useState(false)
+  const choosingStudy = scopedOnly || studySelected
   const [scopeId, setScopeId] = useState("")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -27,7 +29,7 @@ export function RemoteStudyComposer({ draft, setDraft, disabled, onSubmit }: Pro
     setOptions(null)
     try {
       const api = getDesktopBridge()
-      if (!api?.get_remote_study_options || !api.run_remote_study || !api.run_remote_chat) throw new Error("Open an updated HARNS desktop app to use Modal chat.")
+      if (!api?.get_remote_study_options || !api.run_remote_study || !api.run_remote_chat) throw new Error("Open an updated HARNS desktop app to use verified studies.")
       const result = await unwrapDesktop(api.get_remote_study_options({}))
       if (current === generation.current) setOptions(result)
     } catch (failure) {
@@ -62,7 +64,7 @@ export function RemoteStudyComposer({ draft, setDraft, disabled, onSubmit }: Pro
     setSeconds(0)
     setStarted(Date.now())
     try {
-      if (await onSubmit(question, scopeId)) { setScopeId(""); setChoosingStudy(false) }
+      if (await onSubmit(question, scopeId)) { setScopeId(""); setStudySelected(false) }
     } finally {
       sending.current = false
       setStarted(null)
@@ -71,7 +73,7 @@ export function RemoteStudyComposer({ draft, setDraft, disabled, onSubmit }: Pro
 
   return <form className="remote-study-form" onSubmit={event => { event.preventDefault(); void submit() }}>
     {(loading || error || !options?.configured) && <p className="remote-study-status" role="status">
-      {loading ? "Checking Modal configuration…" : error || "Configure the remote endpoint on this Mac to use Modal chat."}
+      {loading ? "Checking study model…" : error || "Set up the local study model or configure a remote endpoint."}
       {!loading && <button type="button" className="text-button" onClick={() => void refresh()}>Refresh</button>}
     </p>}
     {choosingStudy && <div className="chat-toolbar">
@@ -88,10 +90,10 @@ export function RemoteStudyComposer({ draft, setDraft, disabled, onSubmit }: Pro
         if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void submit() }
       }} />
       <div className="chat-composer-actions">
-        <button type="button" className="text-button" aria-expanded={choosingStudy} disabled={loading || disabled || started !== null || !options?.configured} onClick={() => {
+        {!scopedOnly && <button type="button" className="text-button" aria-expanded={choosingStudy} disabled={loading || disabled || started !== null || !options?.configured} onClick={() => {
           setScopeId("")
-          setChoosingStudy(!choosingStudy)
-        }}>{choosingStudy ? "Return to chat" : "Run a verified study"}</button>
+          setStudySelected(!studySelected)
+        }}>{choosingStudy ? "Return to chat" : "Run a verified study"}</button>}
         {started !== null
           ? <span role="status">{choosingStudy ? "Running study…" : "Responding…"} <span aria-hidden="true">{seconds}s</span></span>
           : <small>{oversized ? "Shorten your question to 2,048 UTF-8 bytes." : ""}</small>}

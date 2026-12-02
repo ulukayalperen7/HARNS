@@ -76,6 +76,23 @@ def test_interpretation_profile_pins_the_8bit_base_and_course_adapter() -> None:
     )
 
 
+def test_desktop_study_uses_the_installed_blended_identity(
+    managed_root: Path, tmp_path: Path
+) -> None:
+    adapter = managed_root / "models" / "harns-blended"
+    assert local_runtime.default_local_adapter() is None
+    adapter.mkdir(parents=True)
+    assert local_runtime.default_local_adapter() == adapter
+    api = DesktopAPI(tmp_path / "study", study_adapter=adapter)
+    assert api._study_interpretation.profile == local_runtime.interpretation_model_profile(
+        blended=True
+    )
+    with pytest.raises(local_runtime.LocalModelError, match="missing or invalid"):
+        local_runtime._stage_adapter(
+            adapter, tmp_path / "staged", local_runtime.BLENDED_ADAPTER_FILES
+        )
+
+
 def test_abandoned_stage_offers_retry_without_starting_download(managed_root: Path) -> None:
     staging = managed_root / "runtime" / install.STAGING
     staging.mkdir(parents=True)

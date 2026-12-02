@@ -254,10 +254,13 @@ class LocalChat:
             ChatStudyScope,
         ]
         | None = None,
+        *,
+        mlx_model: Callable[[str], str] | None = None,
     ) -> None:
         self._tool_dispatch = tool_dispatch
         self._context_resolver = context_resolver
         self._study_factory = study_factory
+        self._mlx_model = mlx_model
 
     def _request(
         self,
@@ -426,11 +429,12 @@ class LocalChat:
         advertised = status["models"]
         if not isinstance(advertised, list) or model not in advertised:
             raise ValueError("Choose a model advertised by the connected local runtime.")
+        request_model = self._mlx_model(model) if runtime == "mlx" and self._mlx_model else model
         activity: list[dict[str, object]] = []
         for turn in range(3):
             cancellation._check()
             body: dict[str, object] = {
-                "model": model,
+                "model": request_model,
                 "messages": messages,
                 "max_tokens": 512,
                 "stream": emit is not None,

@@ -24,6 +24,7 @@ from mcp.types import Tool
 from harns.application.course_workflow import CourseWorkflow
 from harns.application.disclosure_research import _wall_time
 from harns.application.local_model_install import LocalModelError
+from harns.application.local_runtime import default_local_adapter
 from harns.application.model_routing import (
     MAX_STUDIES,
     SETTINGS,
@@ -32,6 +33,7 @@ from harns.application.model_routing import (
     admitted_view,
     authorize,
     cutoff_day,
+    expand_routing_choice,
     grant_indices,
     proposal_json,
     question_grants,
@@ -533,6 +535,9 @@ async def route_event_studies(
         target["prompt"] = asdict(retain_verified(prompt, store))
         with timed(target, "proposal_generation"):
             raw = model.generate(prompt)
+        if "offered_calls" in read_json(prompt):
+            target["model_proposal"] = asdict(retain_verified(raw, store))
+            raw = expand_routing_choice(prompt, raw)
         target["proposal"] = asdict(retain_verified(raw, store))
         if multi and finished(raw):
             target["finished"] = True
@@ -680,7 +685,13 @@ if __name__ == "__main__":
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--scope", type=Path, required=True)
     parser.add_argument("--question", required=True)
-    parser.add_argument("--study-adapter", type=Path, required=not remote_model_enabled())
+    local_adapter = None if remote_model_enabled() else default_local_adapter()
+    parser.add_argument(
+        "--study-adapter",
+        type=Path,
+        default=local_adapter,
+        required=not remote_model_enabled() and local_adapter is None,
+    )
     parser.add_argument("--study-runtime", type=Path)
     parser.add_argument("--language", choices=("en", "tr"), default="en")
     args = parser.parse_args()
