@@ -5,12 +5,51 @@ The [course model](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/
 ## Blended adapter
 
 The [blended release](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/1b41e1d351dfb1085e17eaf5ed769c1361384bf5)
-combines two compatible LoRA updates with equal coefficients. It passed 17 of 20
-independent general cases and six of 14 classroom scope checks through the
-regular HARNS interface on Modal H100 using NF4 inference. The course adapter
-passed zero in both matched tests. Classroom checks cover registered tools,
-verified interpretations and correct refusals. The blended adapter passed nine
-of 12 separate strategy cases and dispatched the wrong registered study three times.
+follows the idea of training on the actual tool contract and measuring complete
+episodes in the real harness. The [Hugging Face experiment](https://huggingface.co/blog/harness-adapters-at-scale)
+uses in-harness reinforcement learning and a tool-efficiency reward. HARNS ships
+supervised QLoRA and a checkpoint blend. HARNS evaluated online reward variants
+separately, with limited evidence for an efficiency bonus.
+
+### Training handoff
+
+1. **Record supervision with real tools.** Author Turkish and English questions,
+   including scope boundaries and legitimate refusals. Codex drafted and audited
+   wording. The HARNS controller binds each question to allowed calls. MCP and
+   deterministic verifiers establish the routing and interpretation targets.
+   Keep related issuers, windows and paraphrases together when splitting data.
+   Keep classroom questions and evaluation instruments out of training.
+2. **Train against the serving contract.** Freeze `Qwen/Qwen3.5-4B` at
+   `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`. Use NF4 QLoRA on Modal H100,
+   the pinned tokenizer and chat template, and loss on assistant targets only.
+   Each parent uses rank 16 and alpha 32. The fresh routing and interpretation
+   adapter trained on 276 assistant turns for two epochs at `8e-5`. The scope
+   boundary refinement continued the focused checkpoint on 290 turns for one
+   epoch at `2e-5`.
+3. **Blend, export and evaluate.** Average the fresh and boundary updates with
+   coefficient 0.5 each. Concatenation produces a rank-32 PEFT adapter with no
+   extra training step. Convert it with the [MLX exporter](../../../experiments/model-training/mlx_adapter.py).
+   Compare checkpoints under identical tool contracts and decoding, then test
+   changed wording, denied calls and new task families. Count verified completion
+   and incorrect dispatches before comparing token or tool-call cost.
+
+Start with [the checked-in corpus workflow](#record-and-validate-a-reviewed-plan).
+Exact Modal jobs, parent checkpoint hashes, merge script and per-case receipts
+are in the private pilot archive under `harness-adapter-pilot/overnight` in the
+HARNS application support directory. Read its `README.md` and `RESULTS.md` and
+request access from the maintainer for an exact replay. Keep raw questions, market
+snapshots and weights outside Git.
+
+### Evaluation scope
+
+On Modal H100 with NF4, the blend passed 17/20 independent cases and 6/14
+classroom scope checks with the full JSON contract. The course adapter passed
+0 in both matched tests. Numbered choices and selected evidence fields lifted the
+blend to 18/20 and 12/14 on those suites. Classroom scope checks include correct
+refusals and verified components. The strategy holdout scored 9/12 with three
+incorrect dispatches. The separate 12/14 desktop result measures
+full answers in the main composer with the updated research tools and populated
+workspace. Use that entry point when validating a presentation build.
 
 Provision the release's two files from `mlx/` under
 `~/Library/Application Support/HARNS/models/harns-blended` for the Apple Silicon
