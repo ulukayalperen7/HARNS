@@ -173,8 +173,14 @@ def load_price_research(
         "latest_vintage_not_point_in_time",
         "instrument_identity_requires_source_verification",
     ]
-    if details.get("derivation"):
-        warnings.append("explicit_missing_ohlc_quarantine")
+    derivation = details.get("derivation")
+    if derivation:
+        if derivation.get("kind") == "cross_checked_session_supplement":
+            artifacts.read(artifact_ref(derivation["primary_capture"]))
+            artifacts.read(artifact_ref(derivation["crosscheck_capture"]))
+            warnings.append("cross_checked_session_supplement")
+        else:
+            warnings.append("explicit_missing_ohlc_quarantine")
     coverage: dict[str, object] = {
         "start": sessions[0] if sessions else None,
         "end": sessions[-1] if sessions else None,

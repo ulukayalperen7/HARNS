@@ -47,7 +47,7 @@ export function ChatTurnMessages({ prompt, answer, status, context, runIds, tool
 }) {
   const interrupted = status === "failed" || status === "stopped" || status === "interrupted"
   const citations = citedRunIds(runIds)
-  const label = remoteChat && status === "completed" ? (research ? "Research result" : "Chat") : attemptStatus[status]
+  const label = status === "completed" && research ? "Research result" : remoteChat && status === "completed" ? "Chat" : attemptStatus[status]
   return <>
     <article className="chat-message is-user"><strong>You</strong><div className="chat-message-content">{prompt}</div></article>
     <article className={`chat-message is-assistant${interrupted ? " is-interrupted" : ""}`}>

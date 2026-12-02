@@ -110,7 +110,9 @@ class ChatGeneration:
     """Commit the terminal turn status while its workspace generation lock is held."""
 
     def __init__(
-        self, save: Callable[[str, str | None, tuple[str, ...]], None], release: Callable[[], None]
+        self,
+        save: Callable[[str, str | None, tuple[str, ...], str | None], None],
+        release: Callable[[], None],
     ) -> None:
         self._save = save
         self.release = release
@@ -121,6 +123,7 @@ class ChatGeneration:
             return
         answer = None
         references: tuple[str, ...] = ()
+        receipt = None
         if result is not None:
             answer = _text(result.get("message"))
             cited = result.get("cited_run_ids", [])
@@ -132,5 +135,7 @@ class ChatGeneration:
             for identity in identities:
                 identifier(identity)
             references = tuple(dict.fromkeys(str(value) for value in identities))
-        self._save(status, answer, references)
+            if result.get("research_receipt_id") is not None:
+                receipt = str(UUID(_text(result["research_receipt_id"])))
+        self._save(status, answer, references, receipt)
         self._settled = True

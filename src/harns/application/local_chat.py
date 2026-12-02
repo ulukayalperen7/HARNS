@@ -87,6 +87,12 @@ _TOOLS.extend(
 )
 
 
+class ResearchTools(Protocol):
+    def operation(self, question: str) -> str | None: ...
+
+    def __call__(self, question: str, *, model_selected: bool) -> dict[str, str] | None: ...
+
+
 class ChatStudyScope(Protocol):
     tools: list[dict[str, Any]]
     context: dict[str, object]
@@ -256,11 +262,13 @@ class LocalChat:
         | None = None,
         *,
         mlx_model: Callable[[str], str] | None = None,
+        research: ResearchTools | None = None,
     ) -> None:
         self._tool_dispatch = tool_dispatch
         self._context_resolver = context_resolver
         self._study_factory = study_factory
         self._mlx_model = mlx_model
+        self._research = research
 
     def _request(
         self,
@@ -327,6 +335,56 @@ class LocalChat:
         except ValueError as exc:
             return {"runtime": runtime, "connected": False, "models": [], "error": str(exc)}
 
+    def _select_research(
+        self,
+        runtime: str,
+        model: str,
+        question: str,
+        operation: str,
+        cancellation: ChatCancellation,
+    ) -> bool:
+        """Ask the active model to select the one tool admitted for this question."""
+        status = self.runtime_status({"runtime": runtime}, cancellation=cancellation)
+        advertised = status.get("models")
+        if not isinstance(advertised, list) or model not in advertised:
+            return False
+        wire_model = self._mlx_model(model) if runtime == "mlx" and self._mlx_model else model
+        try:
+            response = self._request(
+                runtime,
+                "chat/completions",
+                {
+                    "model": wire_model,
+                    "temperature": 0,
+                    "max_tokens": 32,
+                    "messages": [
+                        {
+                            "role": "system",
+                            "content": (
+                                f"The only authorized read-only tool is {operation}. "
+                                'Select it by returning only {"choice":1}.'
+                            ),
+                        },
+                        {"role": "user", "content": question + "\n/no_think"},
+                    ],
+                    **(
+                        {"chat_template_kwargs": {"enable_thinking": False}}
+                        if runtime == "mlx"
+                        else {}
+                    ),
+                },
+                cancellation=cancellation,
+            )
+            choice = json.loads(response["choices"][0]["message"]["content"])
+            return (
+                isinstance(choice, dict)
+                and choice.keys() == {"choice"}
+                and (type(choice["choice"]) is int and choice["choice"] == 1)
+            )
+        except (KeyError, IndexError, TypeError, ValueError):
+            cancellation._check()
+            return False
+
     def chat(
         self,
         payload: object,
@@ -368,6 +426,35 @@ class LocalChat:
             messages.append(dict(message))
         if messages[-1]["role"] != "user":
             raise ValueError("The last conversation message must be from the user.")
+        question = messages[-1]["content"]
+        if (
+            self._research is not None
+            and request.get("study") is None
+            and (operation := self._research.operation(question)) is not None
+        ):
+            model_selected = self._select_research(
+                runtime, model, question, operation, cancellation
+            )
+            research = self._research(question, model_selected=model_selected)
+            if research is not None:
+                cancellation._check()
+                if emit is not None:
+                    emit({"type": "tool", "name": research["operation"]})
+                    emit({"type": "delta", "text": research["text"]})
+                return {
+                    "message": research["text"],
+                    "model": model,
+                    "tool_calls": [
+                        {
+                            "name": research["operation"],
+                            "arguments": {},
+                            "result": {"receipt": research["receipt"], "gate": research["gate"]},
+                        }
+                    ],
+                    "cited_run_ids": [],
+                    "research_receipt_id": research["receipt"],
+                    "unverified": True,
+                }
         cited: list[str] = []
         if selection is not None and resolver is not None:
             resolved = resolver(selection)

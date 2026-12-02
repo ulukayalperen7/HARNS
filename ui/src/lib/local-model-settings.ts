@@ -1,4 +1,5 @@
 export type LocalModelSettings = {
+  managed_chat?: boolean
   model_id: string
   revision: string
   runtime_version: string

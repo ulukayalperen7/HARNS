@@ -1241,6 +1241,24 @@ def test_native_chat_stream_drains_completed_result_without_research_writes(
     api._chat_sessions.close()
 
 
+def test_plain_chat_retains_research_and_marks_missing_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = DesktopAPI(tmp_path)
+    monkeypatch.setattr(api._chat, "_select_research", lambda *args: True)
+    question = "SYN 01.01.2024 – 31.12.2025 toplam getiri ve maksimum düşüş nedir?"
+    response = api.chat(
+        {"runtime": "mlx", "model": "local", "messages": [{"role": "user", "content": question}]}
+    )
+    assert response["ok"]
+    reply = response["data"]
+    assert reply["tool_calls"][0]["name"] == "period_performance"
+    run = api._research.get_run(UUID(reply["research_receipt_id"]))
+    retained = json.loads(api._artifacts.read(run.report))
+    assert retained["question"] == question and retained["gate"] == "INVESTIGATE"
+    assert not retained["evidence"] and not run.snapshot_ids
+
+
 @pytest.mark.parametrize(
     "payload",
     [

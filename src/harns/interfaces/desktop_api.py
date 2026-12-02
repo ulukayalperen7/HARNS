@@ -29,6 +29,7 @@ from harns.application.chat_conversations import (
     chat_model_preference,
     chat_title,
 )
+from harns.application.chat_research import ChatResearch
 from harns.application.chat_sessions import ChatSessions
 from harns.application.chat_studies import ChatStudies
 from harns.application.context_selection import ContextSelectionConfig
@@ -292,6 +293,13 @@ class DesktopAPI:
                 lambda run_id: self._chat_tool("inspect_run", {"run_id": run_id}),
             ),
             mlx_model=lambda model: self._local_model.chat_model(model),
+            research=ChatResearch(
+                self._artifacts,
+                self._research,
+                self._catalog,
+                self._calendar,
+                self._disclosure_catalog,
+            ),
         )
         self._chat_sessions = ChatSessions(self._chat)
         self._chat_conversations = SQLiteConversationStore(database)
@@ -1728,8 +1736,12 @@ class DesktopAPI:
                 )
                 worker_lock = lock.pop_all()
                 generation = ChatGeneration(
-                    lambda status, answer, run_ids: self._chat_conversations.finish(
-                        turn_id, status, answer=answer, cited_run_ids=run_ids
+                    lambda status, answer, run_ids, receipt: self._chat_conversations.finish(
+                        turn_id,
+                        status,
+                        answer=answer,
+                        cited_run_ids=run_ids,
+                        routing_receipt_id=receipt,
                     ),
                     worker_lock.close,
                 )
@@ -1781,7 +1793,9 @@ class DesktopAPI:
 
     def get_local_model_settings(self) -> dict[str, Any]:
         try:
-            return {"ok": True, "data": self._local_model.settings()}
+            data = self._local_model.settings()
+            data["managed_chat"] = "study_protocol" in self._study_interpretation.profile
+            return {"ok": True, "data": data}
         except Exception as error:
             return _error(error)
 

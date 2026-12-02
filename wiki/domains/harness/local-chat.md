@@ -5,7 +5,7 @@ The MLX and Ollama providers in Chat connect to a local OpenAI-compatible MLX se
 the API accepts no cloud URL, API key, caller-selected executable or filesystem path.
 Model selection is restricted to models advertised by the selected local server.
 
-Conversation is separate from verified financial research. Model text does not approve
+Model text does not approve
 evidence, certify numbers or complete human review. Read tools provide a bounded workspace
 preview, saved-run inspection and an actual capability catalog. A user-configured study
 scope enables exactly one corresponding weekday or technical action for that message.
@@ -20,35 +20,28 @@ unadvertised models and malformed responses fail explicitly. Source inspection i
 the original parameters, caveats and a bounded preview of retained summaries; omitted
 rows are not inferred.
 
-## Verified research
+## Historical research in Chat
 
-Choose **Verified studies** to send a question to the configured study model.
-On Apple Silicon with the blended adapter installed, the chat uses managed MLX
-and hides model selection. The **Verified studies** button opens the scope and
-cutoff controls in the same conversation using the same weights. The study model receives up to three
-recent completed study exchanges from this conversation, including the measurements
-behind a verified weekday result. A conversational reply has no verification receipt.
-Select the study and cutoff and submit a question to request new measurements.
-The desktop binds the exact question to
-the selected grants. The model proposes an action, the local controller authorizes
-it, MCP executes it and the verifier checks the interpretation. Reopen the
-conversation to see the result, its source limitations and routing receipt. Weekday
-results compare pattern counts, gross returns, assumed costs and unconditional
-returns across discovery and holdout. The display reads the saved evidence bundle.
-For a brief explanation of that result, the study model selects the focus and the
-launcher renders the corresponding retained figures in Turkish or English.
-A rejected interpretation remains visible as an unsuccessful study.
+Submit a supported historical research question from the main composer. HARNS
+identifies the requested measurement and binds a read-only calculation to
+retained workspace snapshots. The active local model can select the admitted tool
+using a constrained response. The controller also supports that same calculation
+when no valid tool choice arrives. The tool owns the results, formatting and the
+evidence receipts. It records whether the model or controller selected the tool.
 
-The native launcher reads `remote-study.json` in the default HARNS application
-support directory. Its six string keys are `HARNS_MODEL_BASE_URL`,
-`HARNS_MODEL_API_KEY`, `HARNS_MODEL_NAME`, `HARNS_MODEL_RUNTIME`,
-`HARNS_MODEL_ADAPTER_SHA256` and `HARNS_MODEL_ADAPTER_CONFIG_SHA256`.
-The private `study-scopes.json` in the active workspace holds an array of
-`{label, scope, grants}` entries. Each scope uses the production event-study,
-macro-context or refusal contract without a question binding. Each grant selects
-a permitted study action for that scope. The launcher accepts owner-only regular
-files on macOS. Credentials stay in the native process. The browser receives the
-model alias, scope labels, cutoff dates and opaque selection IDs.
+Supported measurements include period returns and drawdowns, RSI and Bollinger
+events, divergence, squeeze and regime comparisons, relative rally measurements,
+next-open backtests and filed disclosure reactions. Dates are inclusive cutoffs.
+The strategies use a default 10 basis points per side when costs are unspecified.
+Missing scheduled prices block exact next-open backtests. Price series are
+latest-vintage descriptive inputs. KAP windows use the displayed publication
+clock and the market close assumptions recorded in the receipt. Source quality
+warnings remain visible and research receipts do not grant investment authority.
+
+On Apple Silicon with the managed adapter provisioned, Chat starts the single
+local model and hides provider and model selection. A request outside the
+calculation catalog uses ordinary model conversation. The explicit scoped routing
+CLI remains an evaluation entry point.
 
 ## Saved conversations
 
