@@ -126,6 +126,26 @@ decision weighting uses the top-level tool name, refusal/finish key, or
 interpretation label span. Each accumulation group uses total target weight
 across its actual examples as its loss denominator.
 
+An enrolled plan can carry an independently reviewed `intent` list of
+`{"name": "...", "request": {...}}` entries, with an empty list for refusal.
+Each request is typed and pins the original snapshot roles, dates and analytical
+parameters. The recorder checks this list against the authorized grants. Validate
+the wording with a bilingual reviewer. The independent currency check rejects
+an explicit ISO currency/TRY pair when the authorized FX call uses another
+currency. Normalized duplicate questions cannot enter both splits. Historical
+corpora stay immutable when a planned variant is rejected. Use
+`validate_production_corpus.py --require-reviewed-intent --tokenizer-contract CONTRACT.json`
+for the expanded corpus, along with both corpus and workspace paths and the
+candidate tokenizer directory.
+
+For a future BF16 experiment, `routing_trainer.py` accepts explicit `base`,
+`revision` and `precision: "bf16"` with a fresh adapter. Pin the tokenizer
+files for the same immutable revision. The BF16 path requires native CUDA
+BF16 support and omits the NF4 loader and k-bit preparation. The current trainer
+still supervises controller JSON turns. Free-form final answers require an
+evidence-grounded target and separate acceptance checks before inclusion.
+The existing assistant-only target and end-token masks apply to recorded JSON.
+
 ### Record and validate a reviewed plan
 
 To regenerate `production-contract-examples.json` on another machine, run

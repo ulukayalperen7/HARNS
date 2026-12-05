@@ -1,9 +1,48 @@
 """Load reviewed bilingual questions, frozen grants and source-family split assignments."""
 
+import re
+import unicodedata
 from hashlib import sha256
 
 from harns.application.model_routing import question_grants, scope_digest
+from harns.application.snapshots import canonical_json
 from harns.application.verification import read_json, require_fields, require_string
+
+_FX_PAIR = re.compile(r"(?<![A-Z0-9])([A-Z]{3})\s*[/\u2013-]\s*TRY(?![A-Z0-9])")
+
+
+def normalize_question(question):
+    return " ".join(unicodedata.normalize("NFKC", question).casefold().split())
+
+
+def verify_semantics(question, calls, intent=None):
+    """Cross-check independently reviewed requests and explicit ISO FX pairs."""
+    if intent is not None:
+        if not isinstance(intent, list) or any(
+            not isinstance(item, dict)
+            or set(item) != {"name", "request"}
+            or not isinstance(item["name"], str)
+            or not isinstance(item["request"], dict)
+            for item in intent
+        ):
+            raise ValueError("intent requires reviewed tool names and typed requests")
+        if sorted(map(canonical_json, calls)) != sorted(map(canonical_json, intent)):
+            raise ValueError("authorized calls differ from reviewed scenario intent")
+    pairs = {
+        match.upper() for match in _FX_PAIR.findall(unicodedata.normalize("NFKC", question).upper())
+    }
+    fx = [call for call in calls if call.get("name") == "start_fx_stock"]
+    if pairs and calls and pairs != {call["request"]["parameters"]["currency"] for call in fx}:
+        raise ValueError("explicit FX pair differs from the authorized scenario")
+
+
+def verify_bound_semantics(question, scope, selected, intent=None):
+    grants = scope["grants"]
+    calls = [
+        {key: grants[index][key] for key in ("name", "request") if key in grants[index]}
+        for index in selected
+    ]
+    verify_semantics(question, calls, intent)
 
 
 def load_plan(path):
@@ -12,12 +51,15 @@ def load_plan(path):
     families = {}
     questions = set()
     for raw in payload.splitlines():
+        value = read_json(raw)
+        required = {"split", "family", "language", "question", "scope", "gold"}
         row = require_fields(
-            read_json(raw), {"split", "family", "language", "question", "scope", "gold"}
+            value, required | (value.keys() & {"intent"} if isinstance(value, dict) else set())
         )
         split, language = row["split"], row["language"]
         family = require_string(row["family"])
         question = require_string(row["question"])
+        normalized = normalize_question(question)
         scope = row["scope"]
         gold = row["gold"]
         if (
@@ -25,8 +67,9 @@ def load_plan(path):
             or split not in cases
             or not isinstance(language, str)
             or language not in {"tr", "en"}
-            or not family.strip()
-            or question in questions
+            or not family
+            or family != family.strip()
+            or normalized in questions
             or families.setdefault(family, split) != split
             or not isinstance(scope, dict)
             or "question_binding" in scope
@@ -55,17 +98,23 @@ def load_plan(path):
                 "scope_sha256": scope_digest(scope),
             }
         }
-        question_grants(question, scope)
+        allowed = question_grants(question, scope)
+        if "intent" in row and row["intent"] is None:
+            raise ValueError("scenario intent cannot be null")
+        verify_bound_semantics(question, scope, allowed, row.get("intent"))
+        metadata = {"family": family, "language": language}
+        if "intent" in row:
+            metadata["intent"] = row["intent"]
         cases[split].append(
             (
                 question,
                 scope,
                 gold,
                 "human_review_pending" if selected else "model_refused",
-                {"family": family, "language": language},
+                metadata,
             )
         )
-        questions.add(question)
+        questions.add(normalized)
     if not all(cases.values()):
         raise ValueError("enrolled plan requires independent train and validation cases")
     return cases, sha256(payload).hexdigest()

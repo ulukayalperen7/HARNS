@@ -16,11 +16,14 @@ with patch.object(sys, "path", [str(Path(__file__).parent), *sys.path]):
     from routing_notebook import CONFIG, CONTINUATION_CONFIG
     from routing_trainer import (
         BASE,
+        REVISION,
         accumulation_losses,
         decision_mask,
         encode,
         initialize_adapter,
+        load_base,
         serialize_target,
+        training_profile,
         weighted_loss_sum,
     )
 
@@ -204,3 +207,39 @@ class AdapterTests(unittest.TestCase):
                 self.assertEqual(peft.LoraConfig.call_args.kwargs["r"], 16)
                 self.assertEqual(peft.LoraConfig.call_args.kwargs["lora_alpha"], 32)
                 peft.get_peft_model.assert_called_once_with(model, peft.LoraConfig.return_value)
+
+
+def test_bf16_training_profile_requires_fresh_adapter_and_explicit_revision():
+    assert training_profile({}) == (BASE, REVISION, "nf4")
+    candidate = {"base": "Qwen/Qwen3.5-9B", "revision": "a" * 40, "precision": "bf16"}
+    assert training_profile(candidate) == (candidate["base"], candidate["revision"], "bf16")
+    with pytest.raises(ValueError, match="explicit pinned"):
+        training_profile(candidate | {"initial_adapter": {"revision": REVISION}})
+    with pytest.raises(ValueError, match="explicit pinned"):
+        training_profile(candidate | {"revision": "main"})
+
+
+def test_bf16_loader_uses_no_quantization_and_requires_native_hardware():
+    dtype = object()
+    supported = Mock(return_value=True)
+    torch = SimpleNamespace(
+        bfloat16=dtype,
+        cuda=SimpleNamespace(is_available=lambda: True, is_bf16_supported=supported),
+    )
+    model = SimpleNamespace(from_pretrained=Mock())
+    with patch.dict(
+        sys.modules,
+        {
+            "torch": torch,
+            "transformers": SimpleNamespace(
+                AutoModelForCausalLM=model,
+            ),
+        },
+    ):
+        load_base("sdpa", "Qwen/Qwen3.5-9B", "a" * 40, "bf16")
+        assert model.from_pretrained.call_args.kwargs["dtype"] is dtype
+        assert "quantization_config" not in model.from_pretrained.call_args.kwargs
+        supported.assert_called_once_with(including_emulation=False)
+        supported.return_value = False
+        with pytest.raises(ValueError, match="native BF16"):
+            load_base("sdpa", "Qwen/Qwen3.5-9B", "a" * 40, "bf16")

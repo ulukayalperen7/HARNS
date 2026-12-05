@@ -8,13 +8,14 @@ from pathlib import Path
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from enrolled_plan import normalize_question, verify_bound_semantics
 from interpretation_pairs import variants
 from interpretation_report import report as interpretation_report
 from jsonschema import FormatChecker, validate
 from mcp_server import _SCHEMAS
 from routing_notebook import INTERPRETATION_BUDGETS, TOKENIZER_CONTRACT
 from routing_report import report as routing_report
-from routing_trainer import encode, load_tokenizer, serialize_target
+from routing_trainer import encode, load_tokenizer, serialize_target, training_profile
 
 from harns.application.model_routing import (
     SETTINGS,
@@ -55,6 +56,7 @@ def verify_route(row, trace, store):
     if question != row["question"]:
         raise ValueError("question differs from receipt")
     allowed = question_grants(question, scope)
+    verify_bound_semantics(question, scope, allowed, row.get("intent"))
     for step in trace.get("steps", [trace]):
         prompt = read_json(read_ref(store, step["prompt"]))
         if row["messages"][:-1] != prompt["messages"]:
@@ -99,7 +101,15 @@ def verified_rows(directory, name, manifest):
     return (read_json(line) for line in payload.splitlines())
 
 
-def validate_corpora(routing, routing_workspace, pairs, pairs_workspace, tokenizer=None):
+def validate_corpora(
+    routing,
+    routing_workspace,
+    pairs,
+    pairs_workspace,
+    tokenizer=None,
+    *,
+    require_intent=False,
+):
     manifests = {
         directory: (directory / "manifest.json").read_bytes() for directory in (routing, pairs)
     }
@@ -132,6 +142,24 @@ def validate_corpora(routing, routing_workspace, pairs, pairs_workspace, tokeniz
             canonical_json(bundle) for bundle in variants(verified_source(identity), pair_api)
         )
 
+    question_splits = {}
+    family_splits = {}
+
+    def check_declared_family(row, split):
+        if require_intent and (
+            not isinstance(row.get("intent"), list)
+            or row.get("language") not in {"tr", "en"}
+            or not isinstance(row.get("family"), str)
+            or not row["family"].strip()
+        ):
+            raise ValueError("reviewed intent, language and family are required")
+        question = normalize_question(row["question"])
+        if question_splits.setdefault(question, split) != split:
+            raise ValueError("normalized wording crosses train and validation")
+        family = row.get("family")
+        if family is not None and family_splits.setdefault(family, split) != split:
+            raise ValueError("declared source family crosses train and validation")
+
     counts = Counter()
     economic_splits = {}
     language_counts = Counter()
@@ -141,6 +169,7 @@ def validate_corpora(routing, routing_workspace, pairs, pairs_workspace, tokeniz
         for row in verified_rows(routing, f"routing-{split}.jsonl", route_manifest):
             if (row["kind"], row["split"]) != ("routing", split):
                 raise ValueError("routing kind or split mismatch")
+            check_declared_family(row, split)
             step = verify_route(row, trace(route_api, row["receipt"]), route_api._artifacts)
             if step.get("executed"):
                 identity = canonical_json([step["tool"], step["arguments"]["request"]])
@@ -177,9 +206,16 @@ def validate_corpora(routing, routing_workspace, pairs, pairs_workspace, tokeniz
             verified_rows(pairs, f"verification/{split}.jsonl", pair_manifest),
             strict=True,
         ):
+            check_declared_family(row, split)
             value = trace(pair_api, row["receipt"])
             if value["question"] != row["question"] or value["reason"] != "human_review_pending":
                 raise ValueError("interpretation receipt question or completion differs")
+            verify_bound_semantics(
+                value["question"],
+                value["scope"],
+                question_grants(value["question"], value["scope"]),
+                row.get("intent"),
+            )
             identities = {
                 step["study_run_id"]
                 for step in value.get("steps", [value])
@@ -265,14 +301,30 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("routing", "routing-workspace", "pairs", "pairs-workspace", "tokenizer"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--require-reviewed-intent", action="store_true")
+    parser.add_argument("--tokenizer-contract", type=Path)
     args = parser.parse_args()
     try:
+        contract = TOKENIZER_CONTRACT
+        if args.tokenizer_contract is not None:
+            contract = read_json(args.tokenizer_contract.read_bytes())
+            base, revision, _ = training_profile(
+                {
+                    "base": contract["base"],
+                    "revision": contract["revision"],
+                    "precision": "bf16",
+                }
+            )
+            tokenizer = load_tokenizer(args.tokenizer, contract, base, revision)
+        else:
+            tokenizer = load_tokenizer(args.tokenizer, contract)
         summary = validate_corpora(
             args.routing,
             args.routing_workspace,
             args.pairs,
             args.pairs_workspace,
-            load_tokenizer(args.tokenizer, TOKENIZER_CONTRACT),
+            tokenizer,
+            require_intent=args.require_reviewed_intent,
         )
     except (ValueError, OSError, KeyError, TypeError) as error:
         parser.exit(1, f"Corpus validation failed: {error}\n")

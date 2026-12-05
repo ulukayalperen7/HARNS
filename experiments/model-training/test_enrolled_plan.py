@@ -68,3 +68,49 @@ def test_rejects_source_family_crossing_the_split_and_boolean_indexes(tmp_path):
     )
     with pytest.raises(ValueError, match="invalid_question_binding"):
         load_plan(plan)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "SYN ile EUR/TRY arasindaki iliskiyi olc.",
+        "Measure the SYN relationship to EUR / TRY.",
+    ],
+)
+def test_rejects_mismatched_fx_even_when_operator_authorized(tmp_path, question):
+    plan = tmp_path / "plan.jsonl"
+    row = case("train", question, "market-one", {"grant": 0})
+    row["scope"]["grants"] = [
+        {"name": "start_fx_stock", "request": {"parameters": {"currency": "USD"}}}
+    ]
+    holdout = case("valid", "Different question.", "market-two", {"grant": None})
+    write(plan, row, holdout)
+    with pytest.raises(ValueError, match="explicit FX pair"):
+        load_plan(plan)
+    row["scope"]["grants"][0]["request"]["parameters"]["currency"] = "EUR"
+    write(plan, row, holdout)
+    load_plan(plan)
+
+
+def test_reviewed_parameter_intent_has_to_match_bound_grant(tmp_path):
+    plan = tmp_path / "plan.jsonl"
+    row = case("train", "Check reversal.", "market-one", {"grant": 0})
+    row["scope"]["grants"] = [
+        {"name": "start_technical", "request": {"parameters": {"horizons": [1, 3]}}}
+    ]
+    row["intent"] = [{"name": "start_technical", "request": {"parameters": {"horizons": [5, 10]}}}]
+    holdout = case("valid", "Different question.", "market-two", {"grant": None})
+    write(plan, row, holdout)
+    with pytest.raises(ValueError, match="reviewed scenario intent"):
+        load_plan(plan)
+
+
+def test_exact_wording_cannot_cross_splits_through_spacing_or_case(tmp_path):
+    plan = tmp_path / "plan.jsonl"
+    write(
+        plan,
+        case("train", "Check    SYN", "first", {"grant": None}),
+        case("valid", "check syn", "second", {"grant": None}),
+    )
+    with pytest.raises(ValueError, match="overlapping"):
+        load_plan(plan)
