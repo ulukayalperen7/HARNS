@@ -209,3 +209,42 @@ successful exclusion check only. Reopening historical admission requires new sou
 
 Run the item-level acceptance check with the two retained manifests and source index
 as described in [the context contract](../../domains/market-data/context-ingestion.md#course-source-selection).
+
+
+## Acquisition sequence for a broader universe
+
+1. Publish the existing 30-stock course cohort separately. Build a second
+   versioned, dated listing universe from authorized BIST identity and sector
+   records. Keep stable instrument IDs, dated symbols, active periods, corporate
+   actions, and peer/index definitions. Start with a few overlapping controls
+   before extending to 100?200 eligible listings. Extend the independently sourced
+   session calendar before requesting earlier or later years.
+2. Reuse retained Yahoo/yfinance daily OHLCV for descriptive work within
+   its permitted use. Record per-symbol requests, failures, currency, action
+   fields and adjustment basis. For strict historical work, obtain an authorized
+   exchange archive or data license that supplies original-time bars, availability,
+   trading sessions and corporate-action vintages. Reconcile the April 9 half-day
+   against exchange prices and adjustment factors. Leave unreconciled prices
+   missing. Rate limits, reuse rights and any costs require source-specific
+   confirmation before a batch is run.
+3. Capture issuer-bound original KAP filings and amendments with first-publication
+   and revision metadata. Use separately sourced comparable standalone-quarter
+   and trailing metrics. Preserve TCMB FX and policy, T??K CPI releases and any
+   approved commentary with observation, publication, capture and revision clocks.
+   Leave unknown clocks unset and preserve descriptive eligibility only.
+4. Stage batches privately by provider and vintage. Record date coverage,
+   scheduled gaps, returns basis, issuer/date deduplication, and separate strict
+   and descriptive admission outcomes before any corpus export. Preserve fixture
+   IDs and counterfactual provenance separately from genuine financial evidence.
+
+Examples for an approved small batch from the private workspace:
+
+```sh
+harns --database PRIVATE_WORKSPACE/harns.sqlite storage-init
+harns --database PRIVATE_WORKSPACE/harns.sqlite capture TUPRS --start 2024-01-01 --end 2026-09-11
+harns import-bist-bulletin --input APPROVED_BULLETIN.zip --date 2024-04-09 --artifacts PRIVATE_ARTIFACTS
+harns import-kap --input ORIGINAL_FILING.html --disclosure-id DISCLOSURE_ID --artifacts PRIVATE_ARTIFACTS
+harns import-cbrt-fx --input ORIGINAL_FIXING.xml --date FIXING_DATE --artifacts PRIVATE_ARTIFACTS
+harns import-policy --source cbrt --input OFFICIAL_POLICY_CAPTURE --artifacts PRIVATE_ARTIFACTS
+harns import-cbrt-cpi --input OFFICIAL_CPI_CAPTURE --artifacts PRIVATE_ARTIFACTS
+```

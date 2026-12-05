@@ -60,6 +60,8 @@ def run_command(arguments: argparse.Namespace) -> int:
                 "interpret-study-evidence",
                 "inspect-study-interpretation",
                 "replay",
+                "market-window",
+                "replay-market-window",
                 "report-package",
             }
             and not artifact_path.is_dir()
@@ -175,6 +177,22 @@ def run_command(arguments: argparse.Namespace) -> int:
             manifest = publish_acquisition(uuid4(), result, artifacts, repository)
             print(json.dumps(manifest.to_dict()))
             return 0 if manifest.prices is not None else 1
+        if arguments.command in {"market-window", "replay-market-window"}:
+            from harns.application.market_window import measure_market_window, replay_market_window
+            from harns.application.verification import read_json
+
+            if arguments.command == "market-window":
+                with arguments.request.open("rb") as stream:
+                    payload = stream.read(4097)
+                if len(payload) > 4096:
+                    raise ValueError("market window JSON request exceeds size limit")
+                report = measure_market_window(
+                    read_json(payload), artifacts, repository, bist_calendar()
+                )
+            else:
+                report = replay_market_window(arguments.run_id, artifacts, repository)
+            print(json.dumps(report))
+            return 1 if report["blocked"] else 0
         if arguments.command == "replay":
             print(json.dumps(replay_run(arguments.run_id, artifacts, repository)))
             return 0

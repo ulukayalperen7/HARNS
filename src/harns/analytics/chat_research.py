@@ -21,7 +21,7 @@ def pct(value: Decimal | None) -> str:
 
 
 def advance(bars: dict[date, PriceBar], days: tuple[date, ...], i: int, n: int) -> Decimal | None:
-    if i + n >= len(days):
+    if n < 1 or i < 0 or i + n >= len(days) or any(day not in bars for day in days[i : i + n + 1]):
         return None
     base, end = bars.get(days[i]), bars.get(days[i + n])
     return end.close / base.close - 1 if base and end else None

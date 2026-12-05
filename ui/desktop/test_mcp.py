@@ -39,6 +39,8 @@ TOOLS = {
     "start_fx_stock",
     "review_scenario",
     "inspect_run",
+    "measure_market_window",
+    "replay_market_window",
     *MEASUREMENT_TOOLS,
     "preview_course_study",
     "run_backtest",
@@ -118,6 +120,29 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
+
+    async def test_market_window_uses_real_stdio_and_retains_replayable_result(self):
+        source = weekday_request(Path(self.temporary.name))
+        request = {
+            "snapshot_id": str(source.snapshot_id),
+            "start": "2026-01-05",
+            "end": "2026-01-09",
+            "descriptive": True,
+            "measurement": "performance",
+            "parameters": {},
+        }
+        async with self.connection() as client:
+            invalid = await client.call_tool("measure_market_window", request | {"unexpected": 1})
+            self.assertTrue(invalid.is_error)
+            measurement = await client.call_tool("measure_market_window", request)
+            self.assertFalse(measurement.is_error, measurement)
+            data = measurement.structured_content["data"]
+            self.assertEqual(data["measurements"]["price_return"], "0")
+            replay = await client.call_tool(
+                "replay_market_window", {"receipt_id": data["receipt_id"]}
+            )
+            self.assertFalse(replay.is_error, replay)
+            self.assertEqual(replay.structured_content["data"], data)
 
     @asynccontextmanager
     async def connection(self):

@@ -18,6 +18,11 @@ from mcp.server.stdio import stdio_server
 from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool, ToolAnnotations
 
 from harns.application.course_workflow import CourseWorkflow
+from harns.application.market_window import (
+    MARKET_WINDOW_DESCRIPTION,
+    MARKET_WINDOW_SCHEMA,
+    MARKET_WINDOW_TOOL,
+)
 from harns.application.retained_measurements import MEASUREMENT_DESCRIPTIONS, MEASUREMENT_SCHEMAS
 
 if TYPE_CHECKING:
@@ -230,6 +235,8 @@ _SCHEMAS = {
         }
     ),
     "inspect_run": _schema({"run_id": _STRING}),
+    MARKET_WINDOW_TOOL: MARKET_WINDOW_SCHEMA,
+    "replay_market_window": _schema({"receipt_id": _STRING}),
     **MEASUREMENT_SCHEMAS,
     **COURSE_SCHEMAS,
 }
@@ -283,6 +290,8 @@ _DESCRIPTIONS = {
         "Verify a saved research report and return its persisted lifecycle events without "
         "publishing a new run."
     ),
+    MARKET_WINDOW_TOOL: MARKET_WINDOW_DESCRIPTION,
+    "replay_market_window": "Reproduce one retained market-window receipt using pinned inputs.",
     **MEASUREMENT_DESCRIPTIONS,
     **COURSE_DESCRIPTIONS,
 }
@@ -307,6 +316,8 @@ def create_server(api: DesktopAPI) -> Server:
         "start_fx_stock": api.start_fx_stock,
         "review_scenario": api.review_scenario,
         "inspect_run": api.inspect_run,
+        MARKET_WINDOW_TOOL: api.measure_market_window,
+        "replay_market_window": api.replay_market_window,
         "get_measurement_catalog": api.get_measurement_catalog,
         "get_measurement_summaries": api.get_measurement_summaries,
     }
@@ -316,6 +327,7 @@ def create_server(api: DesktopAPI) -> Server:
         *no_payload,
         "get_research_context_catalog",
         "inspect_run",
+        "replay_market_window",
         *MEASUREMENT_SCHEMAS,
         *COURSE_READS,
     }
@@ -327,7 +339,7 @@ def create_server(api: DesktopAPI) -> Server:
             annotations=ToolAnnotations(
                 readOnlyHint=name in reads,
                 destructiveHint=False,
-                idempotentHint=True,
+                idempotentHint=name != MARKET_WINDOW_TOOL,
                 openWorldHint=name == "capture_prices",
             ),
         )

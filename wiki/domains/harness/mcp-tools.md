@@ -301,3 +301,31 @@ presenter did not record a device-authenticated disposition for that episode.
 
 For the CLI command, source runs, expected partial fill and closing risk assessment,
 see the [retained shared-cash portfolio check](../research/backtesting/portfolio-risk.md#retained-portfolio-execution-check).
+
+## Market-window measurements
+
+`measure_market_window` accepts `snapshot_id`, inclusive ISO `start` and
+`end`, explicit `descriptive`, `measurement`, and `parameters`. It uses
+retained daily prices and the BIST session calendar. It never fetches prices.
+Use `parameters: {}` for `ohlcv` or `performance`. OHLCV and event requests
+cover at most 60 scheduled sessions. Performance supports complete windows up
+to 3,700 calendar days. Dividend return is unavailable if a required dividend
+field is unknown. Drawdown is a signed fraction from closing prices.
+
+`rsi_bollinger_events` accepts `rsi_period`, `threshold`, `crossing`
+(`above` or `below`), `bb_period`, `bb_multiplier`, `band` (`any`,
+`touch_lower` or `touch_upper`), and unique positive `horizons` in sessions.
+Threshold equality belongs to the prior side of a crossing. Band touches use
+intraday lows or highs. A forward return is null when the requested horizon is
+outside the window or contains a missing scheduled price. The event count is
+accompanied by the number of sessions eligible for the crossing test.
+
+The response pins the snapshot, prices, calendar and calculation receipt. It
+carries the analytical state, missing sessions and warnings without implying
+human review. `replay_market_window` takes a `receipt_id` and reproduces the
+exact saved calculation using the original inputs.
+
+```sh
+harns --database PRIVATE_WORKSPACE/harns.sqlite market-window --request REQUEST.json
+harns --database PRIVATE_WORKSPACE/harns.sqlite replay-market-window RECEIPT_UUID
+```
