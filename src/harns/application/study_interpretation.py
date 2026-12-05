@@ -21,7 +21,13 @@ from harns.application.local_runtime import (
 from harns.application.remote_model_runtime import FAILURE_REASON, RUNTIMES, RemoteModelError
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
 from harns.application.study_evidence import StudyEvidence
-from harns.application.verification import artifact_ref, read_json, require_fields, retain_verified
+from harns.application.verification import (
+    artifact_ref,
+    read_json,
+    require_fields,
+    require_string,
+    retain_verified,
+)
 from harns.domain.reference import identifier
 
 _MAX_REQUEST_BYTES = 16384
@@ -625,10 +631,11 @@ class StudyInterpretation:
                     }
                 else:
                     response = retain_verified(raw, self.artifacts)
+                    prompt = read_json(request)
+                    assert isinstance(prompt, dict)
+                    version = require_string(prompt["prompt_version"])
                     state, reason, _ = _verified_response(
-                        raw,
-                        saved["bundle"],
-                        compact=read_json(request)["prompt_version"].endswith("/compact"),
+                        raw, saved["bundle"], compact=version.endswith("/compact")
                     )
                     result = {"state": state, "reason": reason, "response": asdict(response)}
             result_ref = retain_verified(canonical_json(result), self.artifacts)

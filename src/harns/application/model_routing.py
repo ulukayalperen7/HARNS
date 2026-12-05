@@ -224,9 +224,14 @@ def _compact_routing_context(context: dict[str, Any]) -> tuple[str, dict[str, An
 
 
 def expand_routing_choice(prompt: bytes, raw: bytes) -> bytes:
-    offers = read_json(prompt).get("offered_calls")
+    parsed = read_json(prompt)
+    if not isinstance(parsed, dict):
+        raise RoutingRejected("invalid_routing_prompt")
+    offers = parsed.get("offered_calls")
     if offers is None:
         return raw
+    if not isinstance(offers, list):
+        raise RoutingRejected("invalid_routing_prompt")
     action = proposal_json(raw)
     if action in ({"refuse": True}, {"finish": True}):
         return raw

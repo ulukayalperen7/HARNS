@@ -29,6 +29,13 @@ _NAME = "HARNS_MODEL_NAME"
 _ADAPTER = "HARNS_MODEL_ADAPTER_SHA256"
 _ADAPTER_CONFIG = "HARNS_MODEL_ADAPTER_CONFIG_SHA256"
 _RUNTIME = "HARNS_MODEL_RUNTIME"
+CANDIDATE_PROFILE_FIELDS = frozenset(
+    {
+        "HARNS_MODEL_BASE_ID",
+        "HARNS_MODEL_BASE_REVISION",
+        "HARNS_MODEL_ADAPTER_REPO",
+    }
+)
 # Budget for JSON escaping around the worker-compatible payload and API metadata.
 _MAX_HTTP_RESPONSE = 6 * MAX_INTERPRETATION_RESPONSE_BYTES + 4096
 
@@ -48,7 +55,7 @@ def configured_remote_profile(settings: Mapping[str, str] | None = None) -> dict
     if name is None:
         return None
     weights, config = settings.get(_ADAPTER, ""), settings.get(_ADAPTER_CONFIG, "")
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}", name) or name == MODEL_ID:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}", name):
         raise LocalModelError("Set HARNS_MODEL_NAME to the served LoRA alias.")
     if not all(re.fullmatch(r"[a-f0-9]{64}", digest) for digest in (weights, config)):
         raise LocalModelError(
@@ -58,11 +65,26 @@ def configured_remote_profile(settings: Mapping[str, str] | None = None) -> dict
     runtime = settings.get(_RUNTIME, RUNTIME)
     if runtime not in RUNTIMES:
         raise LocalModelError(f"Set HARNS_MODEL_RUNTIME to one of: {', '.join(RUNTIMES)}.")
+    base, revision, adapter = MODEL_ID, MODEL_REVISION, ADAPTER_REPO
+    if CANDIDATE_PROFILE_FIELDS & settings.keys():
+        base = settings.get("HARNS_MODEL_BASE_ID", "")
+        revision = settings.get("HARNS_MODEL_BASE_REVISION", "")
+        adapter = settings.get("HARNS_MODEL_ADAPTER_REPO", "")
+        repo_id = r"[A-Za-z0-9][A-Za-z0-9._-]{0,95}/[A-Za-z0-9][A-Za-z0-9._-]{0,95}"
+        if (
+            runtime != RUNTIME
+            or not re.fullmatch(repo_id, base)
+            or not re.fullmatch(repo_id, adapter)
+            or not re.fullmatch(r"[a-f0-9]{40}", revision)
+        ):
+            raise LocalModelError("A candidate profile requires a pinned base, adapter and BF16.")
+    if name == base:
+        raise LocalModelError("Set HARNS_MODEL_NAME to the served LoRA alias.")
     profile = {
         "runtime": runtime,
-        "model_id": MODEL_ID,
-        "revision": MODEL_REVISION,
-        "adapter_repo": ADAPTER_REPO,
+        "model_id": base,
+        "revision": revision,
+        "adapter_repo": adapter,
         "adapter_sha256": weights,
         "adapter_config_sha256": config,
         "server_model": name,

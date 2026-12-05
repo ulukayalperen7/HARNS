@@ -17,7 +17,11 @@ from route_study import route
 
 from harns.application.local_runtime import COMPACT_STUDY_PROTOCOL
 from harns.application.model_routing import question_grants, scope_digest
-from harns.application.remote_model_runtime import RemoteStudyModel
+from harns.application.remote_model_runtime import (
+    CANDIDATE_PROFILE_FIELDS,
+    RemoteStudyModel,
+    remote_model_enabled,
+)
 from harns.application.snapshots import canonical_json
 from harns.application.study_interpretation import StudyInterpretation
 from harns.application.verification import read_json, require_fields
@@ -54,11 +58,11 @@ def read_private(path: Path, limit: int) -> Any:
 
 def remote_worker() -> RemoteStudyModel | None:
     try:
-        config = require_fields(
-            read_private(default_workspace() / "remote-study.json", 8192), _CONFIG_FIELDS
-        )
+        raw = read_private(default_workspace() / "remote-study.json", 8192)
+        candidate = CANDIDATE_PROFILE_FIELDS & raw.keys() if isinstance(raw, dict) else set()
+        config = require_fields(raw, _CONFIG_FIELDS | candidate)
     except FileNotFoundError:
-        return None
+        return RemoteStudyModel() if remote_model_enabled() else None
     if any(type(value) is not str for value in config.values()):
         raise ValueError("Expected string settings.")
     return RemoteStudyModel(config)
@@ -123,10 +127,13 @@ class RemoteStudyChat:
         self.command = command
 
     def _worker(self) -> RemoteStudyModel | StudyInterpretation | None:
+        configured = remote_worker()
+        if configured is not None:
+            return configured
         local = self.api._study_interpretation
         if local.profile.get("study_protocol") == COMPACT_STUDY_PROTOCOL:
             return local
-        return remote_worker()
+        return None
 
     def get_remote_study_options(self, payload: object) -> dict[str, Any]:
         try:

@@ -109,6 +109,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                 "--workspace",
                 str(workspace),
             ],
+            env={"PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src")},
         )
         self.server = server
 

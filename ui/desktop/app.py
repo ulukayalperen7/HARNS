@@ -70,7 +70,12 @@ def main(argv: list[str] | None = None) -> int:
         else (sys.executable, str(Path(__file__).resolve()))
     )
     adapter = args.study_adapter.resolve() if args.study_adapter else None
-    if adapter is None and args.study_runtime is None and not remote_model_enabled():
+    if (
+        sys.platform == "darwin"
+        and adapter is None
+        and args.study_runtime is None
+        and not remote_model_enabled()
+    ):
         adapter = default_local_adapter()
     api = DesktopAPI(
         workspace,

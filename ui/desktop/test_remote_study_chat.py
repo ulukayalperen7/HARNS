@@ -81,6 +81,30 @@ class ComposerTests(unittest.TestCase):
         self.assertIn("No verified answer", saved["answer"])
         self.assertEqual(saved["cited_run_ids"], [])
 
+    def test_candidate_configuration_is_explicit_and_keeps_private_settings_out_of_ui(self):
+        config = json.loads(self.settings.read_text(encoding="utf-8"))
+        config.update(
+            HARNS_MODEL_BASE_ID="Qwen/Qwen3.5-9B",
+            HARNS_MODEL_BASE_REVISION="a" * 40,
+            HARNS_MODEL_ADAPTER_REPO="private/candidate",
+        )
+        self.settings.write_text(json.dumps(config), encoding="utf-8")
+        self.assertEqual(self.chat._worker().profile["revision"], "a" * 40)
+        options = self.chat.get_remote_study_options({})
+        self.assertTrue(options["ok"])
+        self.assertTrue(options["data"]["configured"])
+        self.assertNotIn("fixture-token", json.dumps(options))
+        self.assertNotIn("example.test", json.dumps(options))
+
+    def test_controlled_composer_can_use_operator_environment_without_private_file(self):
+        config = json.loads(self.settings.read_text(encoding="utf-8"))
+        self.settings.unlink()
+        with patch.dict(os.environ, config, clear=True):
+            reply = self.chat.get_remote_study_options({})
+        self.assertTrue(reply["ok"])
+        self.assertEqual(reply["data"]["model"], "fixture")
+        self.assertNotIn("fixture-token", json.dumps(reply))
+
     def test_conversation_needs_no_scope_and_sends_only_recent_remote_turns(self):
         (self.workspace / "study-scopes.json").unlink()
         for runtime, prompt in [("mlx", "Private local message"), ("remote_study", "Hello")]:

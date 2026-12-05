@@ -22,26 +22,25 @@ rows are not inferred.
 
 ## Historical research in Chat
 
-Submit a supported historical research question from the main composer. HARNS
-identifies the requested measurement and binds a read-only calculation to
-retained workspace snapshots. The active local model can select the admitted tool
-using a constrained response. The controller also supports that same calculation
-when no valid tool choice arrives. The tool owns the results, formatting and the
-evidence receipts. It records whether the model or controller selected the tool.
+Select a retained price snapshot in Chat before asking for a market-window
+measurement. The model selects the tool and supplies the request. A response
+without a tool call creates no calculation. Selected snapshot IDs are checked
+before dispatch. An explicitly configured Analysis window bounds the
+allowed dates and enables descriptive data only when the user consents. Without
+that consent, historical source eligibility remains required.
 
-Supported measurements include period returns and drawdowns, RSI and Bollinger
-events, divergence, squeeze and regime comparisons, relative rally measurements,
-next-open backtests and filed disclosure reactions. Dates are inclusive cutoffs.
-The strategies use a default 10 basis points per side when costs are unspecified.
-Missing scheduled prices block exact next-open backtests. Price series are
-latest-vintage descriptive inputs. KAP windows use the displayed publication
-clock and the market close assumptions recorded in the receipt. Source quality
-warnings remain visible and research receipts do not grant investment authority.
+The market-window tool returns scheduled OHLCV, complete-window returns and
+closing drawdown, or configurable RSI crossings with optional intraday
+Bollinger band touches and forward closes. Missing sessions stay visible.
+Reproduce the calculation with its receipt through the CLI or MCP. The
+model's chat text remains unverified. [MCP and replay](mcp-tools.md#market-window-measurements)
 
-On Apple Silicon with the managed adapter provisioned, Chat starts the single
-local model and hides provider and model selection. A request outside the
-calculation catalog uses ordinary model conversation. The explicit scoped routing
-CLI remains an evaluation entry point.
+When a controlled model is configured, select a registered research scope
+in the main composer to run the controlled MCP and evidence-verification path.
+The selected scope supplies the grants, date cutoff and mode. Controlled
+conversation is a separate selection and does not run financial calculations.
+The registered scope and current question are used for controlled study requests.
+The local streaming path remains available from the same composer.
 
 ## Saved conversations
 

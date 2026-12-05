@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 from threading import Event
 from typing import Any
@@ -84,10 +85,17 @@ def test_desktop_study_uses_the_installed_blended_identity(
     adapter.mkdir(parents=True)
     assert local_runtime.default_local_adapter() == adapter
     api = DesktopAPI(tmp_path / "study", study_adapter=adapter)
-    assert api._study_interpretation.profile == local_runtime.interpretation_model_profile(
-        blended=True
-    )
-    with pytest.raises(local_runtime.LocalModelError, match="missing or invalid"):
+    if sys.platform == "win32":
+        from harns.application.windows_study_runtime import (
+            interpretation_model_profile as windows_study_profile,
+        )
+
+        assert api._study_interpretation.profile == windows_study_profile(adapted=True)
+    else:
+        assert api._study_interpretation.profile == local_runtime.interpretation_model_profile(
+            blended=True
+        )
+    with pytest.raises(install.LocalModelError, match="missing or invalid"):
         local_runtime._stage_adapter(
             adapter, tmp_path / "staged", local_runtime.BLENDED_ADAPTER_FILES
         )

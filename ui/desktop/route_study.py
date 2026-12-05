@@ -685,7 +685,9 @@ if __name__ == "__main__":
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--scope", type=Path, required=True)
     parser.add_argument("--question", required=True)
-    local_adapter = None if remote_model_enabled() else default_local_adapter()
+    local_adapter = (
+        default_local_adapter() if sys.platform == "darwin" and not remote_model_enabled() else None
+    )
     parser.add_argument(
         "--study-adapter",
         type=Path,

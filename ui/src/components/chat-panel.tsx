@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { applyChatStreamEvents, createChatStreamState, desktopError, getDesktopBridge, onDesktopReady, unwrapDesktop, type ChatConversation, type ChatConversationSummary, type ChatModelPreference, type ChatRuntime, type ChatStreamState, type DesktopBridge, type StudyOperationView } from "@/lib/desktop"
+import { applyChatStreamEvents, createChatStreamState, desktopError, getDesktopBridge, onDesktopReady, unwrapDesktop, type ChatConversation, type ChatConversationSummary, type ChatModelPreference, type ChatRuntime, type ChatStreamState, type DesktopBridge, type RemoteStudyOptions, type StudyOperationView } from "@/lib/desktop"
 import { conversationOperationIds, createStudyHandoff, freezeContext, restoreConversationEvidence, visibleStudyResults, type SnapshotEvidence, type ToolReceipt } from "@/lib/chat-evidence"
 import type { ResearchChatProps, SelectedEvidence, StudyKind, SubmittedChatContext } from "@/lib/research-workspace"
 import { ChatContextChips } from "@/components/chat-context-chips"
@@ -22,6 +22,8 @@ type StreamSession = { id: string | null; cancelRequested: boolean; cancelSent: 
 type ActiveTurn = { admitted: boolean; prompt: string; turnId: string | null; context: SubmittedChatContext; stream: ChatStreamState }
 
 export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, onOpenRun, onOpenModelSettings, onDiscussResult, onStartStudy, studyResults }: ResearchChatProps) {
+  const [controlled, setControlled] = useState<RemoteStudyOptions | null>(null)
+  const [controlledScope, setControlledScope] = useState<string | null>(null)
   const [runtime, setRuntime] = useState<ChatRuntime>("mlx")
   const [managedLocal, setManagedLocal] = useState(false)
   const [models, setModels] = useState<string[]>([])
@@ -56,6 +58,8 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
   const session = useRef<StreamSession | null>(null)
   const mounted = useRef(false)
   const conversationReady = conversation !== null
+  const scopeAvailable = controlledScope === "" ? Boolean(controlled)
+    : controlled?.scopes.some(scope => scope.id === controlledScope) === true
 
   const connect = useCallback(async (selected: ChatRuntime) => {
     if (session.current) return
@@ -101,6 +105,24 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
     const unsubscribe = onDesktopReady(() => { if (active) void connect(runtime) })
     return () => { active = false; unsubscribe() }
   }, [conversationReady, connect, runtime])
+
+  useEffect(() => {
+    if (!conversationReady) return
+    let active = true
+    async function load() {
+      const bridge = getDesktopBridge()
+      if (!bridge?.get_remote_study_options) return
+      try {
+        const options = await unwrapDesktop(bridge.get_remote_study_options({}))
+        if (active) setControlled(options.configured ? options : null)
+      } catch (failure) {
+        if (active) setError(desktopError(failure))
+      }
+    }
+    void load()
+    const unsubscribe = onDesktopReady(() => void load())
+    return () => { active = false; unsubscribe() }
+  }, [conversationReady])
 
   const runConversationAction = useCallback(async (task: (bridge: DesktopBridge) => Promise<void>) => {
     if (conversationWorking.current) return false
@@ -314,12 +336,53 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
     rememberConversation(detail)
   }
 
+  async function sendControlled(bridge: DesktopBridge, question: string, identity: string, scope: string) {
+    const current: StreamSession = { id: null, cancelRequested: false, cancelSent: false, bridge }
+    const payload = { conversation_id: identity, turn_id: crypto.randomUUID(), question }
+    session.current = current
+    setPending(true)
+    setError("")
+    try {
+      if (scope === "") {
+        if (!bridge.run_remote_chat) throw new Error("Controlled conversation is unavailable.")
+        await unwrapDesktop(bridge.run_remote_chat(payload))
+      } else {
+        if (!bridge.run_remote_study) throw new Error("Controlled research is unavailable.")
+        await unwrapDesktop(bridge.run_remote_study({ ...payload, scope_id: scope }))
+      }
+      if (mounted.current && session.current === current) setDraft("")
+    } catch (failure) {
+      if (mounted.current && session.current === current) setError(desktopError(failure))
+    } finally {
+      try {
+        const detail = await unwrapDesktop(bridge.get_chat_conversation({ conversation_id: identity }))
+        if (mounted.current && session.current === current) applyLatestConversation(detail)
+      } catch (failure) {
+        if (mounted.current && session.current === current) setError(desktopError(failure))
+      } finally {
+        if (session.current === current) {
+          session.current = null
+          if (mounted.current) setPending(false)
+        }
+      }
+    }
+  }
+
   async function send() {
     const content = draft.trim()
-    if (!content || !model || !connected || !conversationId || session.current || operationWorking.current || conversationWorking.current) return
+    if (!content || !conversationId || session.current || operationWorking.current || conversationWorking.current) return
     if (new TextEncoder().encode(content).length > 16384) { setError("Messages can contain up to 16 KiB of text."); return }
     const bridge = getDesktopBridge()
     if (!bridge) { setError("The desktop connection is unavailable."); return }
+    if (controlledScope !== null) {
+      if (!scopeAvailable || new TextEncoder().encode(content).length > 2048) {
+        setError("Controlled requests require a configured model and up to 2 KiB of text.")
+        return
+      }
+      await sendControlled(bridge, content, conversationId, controlledScope)
+      return
+    }
+    if (!model || !connected) return
     const context = freezeContext(selectedEvidence)
     let study: ReturnType<typeof captureStudyConfiguration>
     try { study = captureStudyConfiguration(analysis, selectedEvidence) }
@@ -450,6 +513,16 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
           <ChatConversationTitle key={conversationId} conversation={conversation} disabled={disableNavigation} onRename={renameConversation} />
         </div>
         <div className="chat-toolbar">
+          {(controlled || controlledScope !== null) && <select aria-label="Research mode"
+            value={controlledScope ?? "local-chat"} disabled={disableNavigation || !conversationReady}
+            onChange={event => setControlledScope(event.target.value === "local-chat" ? null : event.target.value)}>
+            <option value="local-chat">Local chat</option>
+            {controlled && <option value="">Controlled conversation</option>}
+            {controlledScope !== null && !scopeAvailable &&
+              <option value={controlledScope} disabled>Selected scope unavailable</option>}
+            {controlled?.scopes.map(scope => <option key={scope.id} value={scope.id}>{scope.label} ({scope.as_of})</option>)}
+          </select>}
+          {controlledScope === null && <>
           {!managedLocal && <select aria-label="Chat runtime" value={runtime} disabled={disableNavigation || !conversationReady} onChange={event => {
             setError("")
             saveModelPreference({ runtime: event.target.value as ChatRuntime, model: null })
@@ -464,6 +537,8 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
             {runtime === "mlx" && !connected && <button type="button" disabled={connecting || pending || !conversationReady} onClick={() => void startLocalModel()}>Start local model</button>}
             <span className="chat-status" role="status">{connected ? "Local model connected" : "Offline"}</span>
             {!connected && <button type="button" className="text-button" onClick={onOpenModelSettings}>Model settings</button>}
+          </>}
+          {controlledScope !== null && <span className="chat-status" role="status">{controlled?.model ?? "Unavailable"}</span>}
         </div>
         <div className="chat-messages" aria-live="polite" aria-busy={pending}>
           {!conversation && <div className="chat-empty"><h2>{conversationBusy ? "Opening conversations…" : "Local conversations"}</h2>
@@ -483,13 +558,13 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
           <div ref={scrollEnd} />
         </div>
         {[conversationError, modelError, operationError, error].filter(Boolean).map((message, index) => <p key={index} className="chat-error" role="alert">{message}</p>)}
-          <ChatContextChips evidence={selectedEvidence} disabled={conversationBusy || startingTurn} onRemove={(kind, id) => void saveEvidence(selectedEvidence.filter(item => item.kind !== kind || item.id !== id))} onStartStudy={startStudy} />
-          {!managedLocal && <ChatAnalysisSettings value={analysis} onChange={setAnalysis} evidence={selectedEvidence} disabled={disableNavigation || !conversation} />}
+          {controlledScope === null && <ChatContextChips evidence={selectedEvidence} disabled={conversationBusy || startingTurn} onRemove={(kind, id) => void saveEvidence(selectedEvidence.filter(item => item.kind !== kind || item.id !== id))} onStartStudy={startStudy} />}
+          {controlledScope === null && <ChatAnalysisSettings value={analysis} onChange={setAnalysis} evidence={selectedEvidence} disabled={disableNavigation || !conversation} />}
           <form className="chat-composer" onSubmit={event => { event.preventDefault(); void send() }}>
             <textarea ref={composer} aria-label="Message HARNS" placeholder="Ask HARNS a question…" value={draft} disabled={pending || !conversation} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send() }
             }} />
-            <div className="chat-composer-actions"><small>Enter to send · Shift+Enter for a new line</small><span>{pending ? <button type="button" disabled={stopping} onClick={() => { const current = session.current; if (current) void requestStop(current) }}>{stopping ? "Stopping…" : "Stop"}</button> : <button type="submit" disabled={!conversation || !connected || !model || !draft.trim() || disableNavigation}>Send</button>}</span></div>
+            <div className="chat-composer-actions"><small>Enter to send · Shift+Enter for a new line</small><span>{pending ? controlledScope === null && <button type="button" disabled={stopping} onClick={() => { const current = session.current; if (current) void requestStop(current) }}>{stopping ? "Stopping…" : "Stop"}</button> : <button type="submit" disabled={!conversation || (controlledScope === null ? !connected || !model : !scopeAvailable) || !draft.trim() || disableNavigation}>Send</button>}</span></div>
           </form>
       </div>
     </div>
