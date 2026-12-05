@@ -110,6 +110,7 @@ def outcome(result: dict[str, Any], label: str) -> tuple[str, bool, tuple[str, .
     else:
         explanations = {
             "unverified_interpretation": "The verifier rejected the model’s interpretation.",
+            "question_currency_mismatch": "The selected FX calculation used a different currency.",
             "model_refused": "The model declined to run the requested study.",
             "remote_model_request_failed": "The remote model request failed.",
             "mcp_timeout": "The tool request timed out.",

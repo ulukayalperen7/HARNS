@@ -35,6 +35,7 @@ from harns.application.local_runtime import interpretation_model_profile
 from harns.application.macro_bundle import build_macro_bundle
 from harns.application.model_routing import (
     MAX_ROUTING_PROMPT_BYTES,
+    RoutingRejected,
     authorize,
     routing_prompt,
     scope_digest,
@@ -67,6 +68,50 @@ def reply(value):
 
 
 class RoutingDisplayTests(unittest.TestCase):
+    def test_explicit_fx_pair_blocks_wrong_currency_even_in_a_permitted_grant(self):
+        attempt = uuid4()
+        name = "start_fx_stock"
+        request = {"parameters": {"as_of": "2026-01-09", "currency": "USD"}}
+        base = {
+            "as_of": "2026-01-09",
+            "purpose": "event_study",
+            "grants": [{"name": name, "request": request}],
+        }
+        proposed = reply(
+            {
+                "name": name,
+                "arguments": {
+                    "attempt_id": str(attempt),
+                    "request": request,
+                },
+            }
+        )
+        for question in (
+            "SYN ile EUR/TRY arasindaki iliskiyi olc.",
+            "Measure the relationship between EUR / TRY and SYN.",
+        ):
+            with self.subTest(question=question):
+                scope = base | {
+                    "question_binding": {
+                        "question": question,
+                        "grants": [0],
+                        "scope_sha256": scope_digest(base),
+                    }
+                }
+                with self.assertRaisesRegex(RoutingRejected, "question_currency_mismatch"):
+                    authorize(proposed, scope, attempt, {name: {}}, ZoneInfo("Europe/Istanbul"))
+        matching = base | {
+            "question_binding": {
+                "question": "Measure SYN against USD/TRY.",
+                "grants": [0],
+                "scope_sha256": scope_digest(base),
+            }
+        }
+        self.assertEqual(
+            authorize(proposed, matching, attempt, {name: {}}, ZoneInfo("Europe/Istanbul"))[0],
+            name,
+        )
+
     def test_turkish_display_preserves_the_verified_payload(self):
         answer = {"endpoint_vs_window": "equal", "summary": "English", "verification": {"id": "x"}}
         wrapped = [{"tool": "start_technical", "interpretation": answer}]

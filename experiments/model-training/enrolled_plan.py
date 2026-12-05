@@ -1,14 +1,11 @@
 """Load reviewed bilingual questions, frozen grants and source-family split assignments."""
 
-import re
 import unicodedata
 from hashlib import sha256
 
-from harns.application.model_routing import question_grants, scope_digest
+from harns.application.model_routing import explicit_try_pairs, question_grants, scope_digest
 from harns.application.snapshots import canonical_json
 from harns.application.verification import read_json, require_fields, require_string
-
-_FX_PAIR = re.compile(r"(?<![A-Z0-9])([A-Z]{3})\s*[/\u2013-]\s*TRY(?![A-Z0-9])")
 
 
 def normalize_question(question):
@@ -28,9 +25,7 @@ def verify_semantics(question, calls, intent=None):
             raise ValueError("intent requires reviewed tool names and typed requests")
         if sorted(map(canonical_json, calls)) != sorted(map(canonical_json, intent)):
             raise ValueError("authorized calls differ from reviewed scenario intent")
-    pairs = {
-        match.upper() for match in _FX_PAIR.findall(unicodedata.normalize("NFKC", question).upper())
-    }
+    pairs = explicit_try_pairs(question)
     fx = [call for call in calls if call.get("name") == "start_fx_stock"]
     if pairs and calls and pairs != {call["request"]["parameters"]["currency"] for call in fx}:
         raise ValueError("explicit FX pair differs from the authorized scenario")

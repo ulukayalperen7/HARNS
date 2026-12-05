@@ -329,3 +329,9 @@ exact saved calculation using the original inputs.
 harns --database PRIVATE_WORKSPACE/harns.sqlite market-window --request REQUEST.json
 harns --database PRIVATE_WORKSPACE/harns.sqlite replay-market-window RECEIPT_UUID
 ```
+
+An operator grant alone does not authorize a different currency from a single
+explicit ISO currency/TRY pair in the question. The controlled FX router checks
+the proposed parameter before dispatch, including compact menu choices expanded
+to their original requests. This check validates a parameter and does not select
+a tool or interpret alternate wording.
