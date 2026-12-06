@@ -11,7 +11,19 @@ import pytest
 from harns.application.model_routing import question_grants
 
 with patch.object(sys, "path", [str(Path(__file__).parent), *sys.path]):
-    from enrolled_plan import load_plan
+    from enrolled_plan import CrossSplitWording, load_plan, normalize_question
+
+
+def test_close_variants_fail_across_splits_but_not_within_one_split():
+    check = CrossSplitWording()
+    question = normalize_question(
+        "Compare exactly these eligible daily returns over the two windows and explain the "
+        "benchmark cutoff using the attached evidence before reaching your conclusion"
+    )
+    check.add(question, "train")
+    check.add(question + " briefly", "train")
+    with pytest.raises(ValueError, match="near-duplicate wording"):
+        check.add(question + " briefly", "valid")
 
 
 def case(split, text, family, gold):

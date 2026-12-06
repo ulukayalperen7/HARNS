@@ -1,6 +1,7 @@
 """Load reviewed bilingual questions, frozen grants and source-family split assignments."""
 
 import unicodedata
+from collections import defaultdict
 from hashlib import sha256
 
 from harns.application.model_routing import (
@@ -16,6 +17,31 @@ from harns.application.verification import read_json, require_fields, require_st
 
 def normalize_question(question):
     return " ".join(unicodedata.normalize("NFKC", question).casefold().split())
+
+
+class CrossSplitWording:
+    """Find high-overlap word trigrams for review; family IDs cover translations."""
+
+    def __init__(self):
+        self.seen = set()
+        self.index = defaultdict(set)
+
+    def add(self, normalized, split):
+        entry = (split, normalized)
+        if entry in self.seen:
+            return
+        words = normalized.split()
+        grams = frozenset(zip(words, words[1:], words[2:], strict=False))
+        if len(grams) >= 6:
+            candidates = set().union(*(self.index[gram] for gram in grams))
+            if any(
+                other != split and 10 * len(previous & grams) >= 9 * len(previous | grams)
+                for other, previous in candidates
+            ):
+                raise ValueError("near-duplicate wording crosses train and validation")
+            for gram in grams:
+                self.index[gram].add((split, grams))
+        self.seen.add(entry)
 
 
 def verify_semantics(question, calls, intent=None):

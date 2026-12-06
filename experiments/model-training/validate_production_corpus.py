@@ -1,14 +1,19 @@
 """Check production-format supervision against its original retained MCP workspace."""
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from enrolled_plan import normalize_question, verify_bound_semantics, verify_semantics
+from enrolled_plan import (
+    CrossSplitWording,
+    normalize_question,
+    verify_bound_semantics,
+    verify_semantics,
+)
 from interpretation_pairs import variants
 from interpretation_report import report as interpretation_report
 from jsonschema import FormatChecker, validate
@@ -118,6 +123,28 @@ def check_episode_metadata(episodes, row, *, routing=False):
         raise ValueError("episode metadata differs from verified routing supervision")
 
 
+def record_episode_turn(turns, identity, kind, ref):
+    turn = (kind, ref["digest"])
+    if turn in turns[identity]:
+        raise ValueError("duplicate verified episode turn")
+    turns[identity].add(turn)
+
+
+def require_complete_episodes(episodes, turns):
+    for identity, trace in episodes.items():
+        steps = trace.get("steps", [trace])
+        required = {("routing", step["prompt"]["digest"]) for step in steps}
+        if trace["reason"] == "human_review_pending" and "answer_language" in trace["scope"]:
+            required.add(("final", trace["final_prompt"]["digest"]))
+            required.update(
+                ("reference", step["interpretation"]["request"]["digest"])
+                for step in steps
+                if step.get("executed")
+            )
+        if turns[identity] != required:
+            raise ValueError("verified supervision does not cover the complete retained episode")
+
+
 def validate_corpora(
     routing,
     routing_workspace,
@@ -126,6 +153,7 @@ def validate_corpora(
     tokenizer=None,
     *,
     require_intent=False,
+    protected_index=None,
 ):
     if (pairs is None) != (pairs_workspace is None):
         raise ValueError("provide both paired paths or neither")
@@ -166,6 +194,28 @@ def validate_corpora(
     question_splits = {}
     family_splits = {}
     episode_metadata = {}
+    episodes = {}
+    episode_turns = defaultdict(set)
+    wording = CrossSplitWording()
+    protected_questions, protected_families = set(), set()
+    if protected_index is not None:
+        if not isinstance(protected_index, list) or not protected_index:
+            raise ValueError("protected evaluation index must contain reviewed entries")
+        for entry in protected_index:
+            question = entry["question_sha256"]
+            family = entry["family"]
+            if (
+                not isinstance(question, str)
+                or len(question) != 64
+                or any(c not in "0123456789abcdef" for c in question)
+                or not isinstance(family, str)
+                or not family.strip()
+            ):
+                raise ValueError(
+                    "protected evaluation index requires a SHA-256 and reviewed family"
+                )
+            protected_questions.add(question)
+            protected_families.add(family)
 
     def check_declared_family(row, split):
         if require_intent and (
@@ -176,9 +226,16 @@ def validate_corpora(
         ):
             raise ValueError("reviewed intent, language and family are required")
         question = normalize_question(row["question"])
+        family = row.get("family")
+        if (
+            sha256(question.encode()).hexdigest() in protected_questions
+            or family in protected_families
+        ):
+            raise ValueError("supervision overlaps protected evaluation wording or source family")
         if question_splits.setdefault(question, split) != split:
             raise ValueError("normalized wording crosses train and validation")
-        family = row.get("family")
+        if require_intent:
+            wording.add(question, split)
         if family is not None and family_splits.setdefault(family, split) != split:
             raise ValueError("declared source family crosses train and validation")
 
@@ -193,8 +250,12 @@ def validate_corpora(
             if (row["kind"], row["split"]) != ("routing", split):
                 raise ValueError("routing kind or split mismatch")
             check_declared_family(row, split)
-            step = verify_route(row, trace(route_api, row["receipt"]), route_api._artifacts)
+            value = trace(route_api, row["receipt"])
+            step = verify_route(row, value, route_api._artifacts)
             check_episode_metadata(episode_metadata, row, routing=True)
+            if require_intent:
+                episodes[row["receipt"]] = value
+                record_episode_turn(episode_turns, row["receipt"], "routing", step["prompt"])
             if step.get("executed"):
                 identity = canonical_json([step["tool"], step["arguments"]["request"]])
                 if economic_splits.setdefault(identity, split) != split:
@@ -260,6 +321,8 @@ def validate_corpora(
                         continue
                     if expected_turn(prompt, row) != read_ref(route_api._artifacts, response_ref):
                         raise ValueError("grounded target differs from the verified response")
+                    if require_intent:
+                        record_episode_turn(episode_turns, row["receipt"], kind, prompt_ref)
                     budget = prompt["settings"]["max_tokens"]
                     break
                 if budget is None:
@@ -333,6 +396,8 @@ def validate_corpora(
             counts[split, "interpretation"] += 1
             if tokenizer is not None:
                 encode(tokenizer, row | {"max_new_tokens": INTERPRETATION_BUDGETS[field]}, 6144)
+    if require_intent:
+        require_complete_episodes(episodes, episode_turns)
     if pairs is None and (
         not require_intent
         or any(
@@ -390,6 +455,9 @@ if __name__ == "__main__":
     for name in ("pairs", "pairs-workspace"):
         parser.add_argument(f"--{name}", type=Path)
     parser.add_argument("--require-reviewed-intent", action="store_true")
+    parser.add_argument(
+        "--protected-index", type=Path, help="Private instructor and test exclusion index"
+    )
     parser.add_argument("--tokenizer-contract", type=Path)
     args = parser.parse_args()
     try:
@@ -413,6 +481,9 @@ if __name__ == "__main__":
             args.pairs_workspace,
             tokenizer,
             require_intent=args.require_reviewed_intent,
+            protected_index=read_json(args.protected_index.read_bytes())
+            if args.protected_index
+            else None,
         )
     except (ValueError, OSError, KeyError, TypeError) as error:
         parser.exit(1, f"Corpus validation failed: {error}\n")
