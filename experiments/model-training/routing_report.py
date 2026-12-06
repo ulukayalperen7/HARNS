@@ -11,6 +11,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from harns.application.model_routing import grant_indices
+
 # Instruments named by the public, variant and course evaluation suites.
 EVALUATION = {
     "THYAO",
@@ -62,6 +64,28 @@ def symbols(row):
     return {s for s in EVALUATION if s + ".IS" in text or f" {s} " in f" {row['question']} "}
 
 
+def planned_positions(context, answer):
+    menu = context["available_inputs"]
+    options = context.get("parameter_options_by_input", {})
+    windows = context.get("may_narrow_window", [])
+    grants = [
+        {"name": item["name"], "request": item["arguments"]["request"]}
+        | ({"parameter_options": options[str(i)]} if str(i) in options else {})
+        | ({"flexible_window": True} if i in windows else {})
+        for i, item in enumerate(menu)
+    ]
+    indices = grant_indices(
+        {"as_of": context["as_of"], "grants": grants},
+        answer["name"],
+        answer["arguments"]["request"],
+    )
+    return [
+        i
+        for i in indices
+        if menu[i]["arguments"]["attempt_id"] == answer["arguments"]["attempt_id"]
+    ]
+
+
 def report(directory):
     rows = {}
     for path in sorted(directory.glob("*.jsonl")):
@@ -105,11 +129,18 @@ def report(directory):
             if row["kind"] == "routing":
                 answer = json.loads(row["messages"][-1]["content"])
                 if "name" in answer:
-                    menu = json.loads(row["messages"][1]["content"])["available_inputs"]
-                    examples = [
-                        {"name": item["name"], "arguments": item["arguments"]} for item in menu
-                    ]
-                    positions[f"{examples.index(answer)}/{len(examples)}"] += 1
+                    context = json.loads(row["messages"][1]["content"])
+                    menu = context["available_inputs"]
+                    if context.get("parameter_options_by_input") or context.get(
+                        "may_narrow_window"
+                    ):
+                        choices = planned_positions(context, answer)
+                    else:
+                        choices = [i for i, item in enumerate(menu) if item == answer]
+                    if len(choices) != 1:
+                        problems.append(f"{name} case {row['case']}: ambiguous or invalid offer")
+                    else:
+                        positions[f"{choices[0]}/{len(menu)}"] += 1
         summary[name] = {
             "examples": len(items),
             "targets": dict(sorted(labels.items())),

@@ -21,18 +21,36 @@ FILES = {
 }
 
 
-def stage_adapter(target: Path, revision: str, digests: dict[str, str]) -> int:
-    from huggingface_hub import hf_hub_download
-
+def stage_adapter(
+    target: Path,
+    revision: str | None,
+    digests: dict[str, str],
+    *,
+    base: str,
+    base_revision: str,
+    adapter: str,
+    directory: Path | None,
+) -> int:
     for filename, digest in digests.items():
         staged = target / filename
-        copyfile(hf_hub_download(ADAPTER, filename, revision=revision), staged)
+        if directory is None:
+            from huggingface_hub import hf_hub_download
+
+            source = Path(hf_hub_download(adapter, filename, revision=revision))
+        else:
+            source = directory / filename
+        copyfile(source, staged)
         with staged.open("rb") as stream:
             if file_digest(stream, "sha256").hexdigest() != digest:
                 raise ValueError(f"SHA-256 mismatch for {filename}")
     config = json.loads((target / "adapter_config.json").read_bytes())
     if config["peft_type"] != "LORA":
         raise ValueError("The adapter must declare PEFT LoRA")
+    if config.get("base_model_name_or_path") != base or config.get("revision") not in {
+        None,
+        base_revision,
+    }:
+        raise ValueError("Adapter configuration differs from the pinned base identity")
     ranks = [config["r"], *config.get("rank_pattern", {}).values()]
     if any(type(rank) is not int or rank <= 0 for rank in ranks):
         raise ValueError("Invalid PEFT LoRA rank")
@@ -45,18 +63,34 @@ def stage_adapter(target: Path, revision: str, digests: dict[str, str]) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--adapter-revision", required=True, help="Hugging Face commit SHA")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--adapter-revision", help="Hugging Face adapter commit SHA")
+    source.add_argument("--adapter-dir", type=Path, help="Stage a private local PEFT directory")
+    parser.add_argument("--base", default=BASE)
+    parser.add_argument("--base-revision", default=BASE_REVISION)
+    parser.add_argument("--adapter-repo", default=ADAPTER)
+    parser.add_argument("--max-model-len", type=int, default=24576)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", default=8000, type=int)
     args = parser.parse_args()
-    if not re.fullmatch(r"[a-f0-9]{40}", args.adapter_revision):
+    if args.adapter_revision is not None and not re.fullmatch(
+        r"[a-f0-9]{40}", args.adapter_revision
+    ):
         parser.error("--adapter-revision must be a full lowercase Hugging Face commit SHA")
+    if not re.fullmatch(r"[a-f0-9]{40}", args.base_revision) or (
+        args.base != BASE and args.base_revision == BASE_REVISION
+    ):
+        parser.error("Pass the full lowercase commit SHA of the selected base")
+    if not 2048 <= args.max_model_len <= 24576:
+        parser.error("--max-model-len must be between 2048 and 24576")
     digests = {filename: os.getenv(key, "") for filename, key in FILES.items()}
     for filename, digest in digests.items():
         if not re.fullmatch(r"[a-f0-9]{64}", digest):
             parser.error(f"Set {FILES[filename]} to the lowercase SHA-256 of {filename}")
-    name = os.getenv("HARNS_MODEL_NAME", "harns-course-pilot")
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}", name) or name == BASE:
+    name = os.getenv("HARNS_MODEL_NAME", "harns-course-pilot" if args.base == BASE else "")
+    if args.base != BASE and name == "harns-course-pilot":
+        parser.error("Use a separate alias for candidate inference")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}", name) or name == args.base:
         parser.error("HARNS_MODEL_NAME must be a distinct LoRA alias")
     key = os.getenv("VLLM_API_KEY", "")
     if not re.fullmatch(r"[A-Za-z0-9._~+/=-]+", key) or key in name:
@@ -65,17 +99,25 @@ def main() -> int:
         if version(package) != required:
             parser.error(f"Install {package}=={required}")
     with TemporaryDirectory(prefix="harns-peft-") as temporary:
-        rank = stage_adapter(Path(temporary), args.adapter_revision, digests)
-        module = json.dumps({"name": name, "path": temporary, "base_model_name": BASE})
+        rank = stage_adapter(
+            Path(temporary),
+            args.adapter_revision,
+            digests,
+            base=args.base,
+            base_revision=args.base_revision,
+            adapter=args.adapter_repo,
+            directory=args.adapter_dir,
+        )
+        module = json.dumps({"name": name, "path": temporary, "base_model_name": args.base})
         return subprocess.run(
             [
                 "vllm",
                 "serve",
-                BASE,
+                args.base,
                 "--revision",
-                BASE_REVISION,
+                args.base_revision,
                 "--tokenizer-revision",
-                BASE_REVISION,
+                args.base_revision,
                 "--load-format",
                 "safetensors",
                 "--dtype",
@@ -87,7 +129,7 @@ def main() -> int:
                 "--max-lora-rank",
                 str(rank),
                 "--max-model-len",
-                "24576",
+                str(args.max_model_len),
                 "--max-num-seqs",
                 "1",
                 "--enforce-eager",

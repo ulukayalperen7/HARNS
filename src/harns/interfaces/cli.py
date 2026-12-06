@@ -571,6 +571,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     replay = commands.add_parser("replay", help="Read a stored report without fetching source data")
     replay.add_argument("run_id", type=UUID)
     _workspace_artifacts(replay)
+    market_window = commands.add_parser(
+        "market-window", help="Measure a retained OHLCV window from a typed JSON request"
+    )
+    market_window.add_argument("--request", type=Path, required=True)
+    _workspace_artifacts(market_window)
+    replay_window = commands.add_parser(
+        "replay-market-window", help="Reproduce a retained market window from pinned inputs"
+    )
+    replay_window.add_argument("run_id", type=UUID)
+    _workspace_artifacts(replay_window)
     bulletin = commands.add_parser(
         "import-bist-bulletin", help="Archive a local official-format equity bulletin ZIP"
     )
@@ -730,6 +740,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "report-package",
         "disclosure-reaction",
         "replay",
+        "market-window",
+        "replay-market-window",
         "fx-stock-relationship",
         "indicators",
         "backtest-sma",

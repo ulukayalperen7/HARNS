@@ -537,6 +537,8 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
     assert (tmp_path / "new-workspace" / "harns.sqlite").is_file()
     assert (tmp_path / "new-workspace" / "artifacts").is_dir()
     assert {name for name in dir(api) if not name.startswith("_")} == {
+        "measure_market_window",
+        "replay_market_window",
         "get_workspace",
         "get_asset_catalog",
         "get_market_screener",
@@ -1241,22 +1243,36 @@ def test_native_chat_stream_drains_completed_result_without_research_writes(
     api._chat_sessions.close()
 
 
-def test_plain_chat_retains_research_and_marks_missing_source(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    "question",
+    [
+        "SYN 01.01.2024 toplam getiri ve maksimum düşüş nedir?",
+        "How did SYN perform and what was its maximum drawdown?",
+    ],
+)
+def test_plain_chat_does_not_dispatch_research_without_a_tool_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, question: str
 ) -> None:
     api = DesktopAPI(tmp_path)
-    monkeypatch.setattr(api._chat, "_select_research", lambda *args: True)
-    question = "SYN 01.01.2024 – 31.12.2025 toplam getiri ve maksimum düşüş nedir?"
-    response = api.chat(
-        {"runtime": "mlx", "model": "local", "messages": [{"role": "user", "content": question}]}
+    before = api.get_workspace()
+    monkeypatch.setattr(
+        api._chat,
+        "runtime_status",
+        lambda *args, **kwargs: {"connected": True, "models": ["local"]},
     )
-    assert response["ok"]
-    reply = response["data"]
-    assert reply["tool_calls"][0]["name"] == "period_performance"
-    run = api._research.get_run(UUID(reply["research_receipt_id"]))
-    retained = json.loads(api._artifacts.read(run.report))
-    assert retained["question"] == question and retained["gate"] == "INVESTIGATE"
-    assert not retained["evidence"] and not run.snapshot_ids
+
+    def generate(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        request = args[2]
+        assert request["messages"][-1]["content"] == question
+        return {"choices": [{"message": {"role": "assistant", "content": "Select evidence."}}]}
+
+    monkeypatch.setattr(api._chat, "_request", generate)
+    response = api.chat(
+        {"runtime": "ollama", "model": "local", "messages": [{"role": "user", "content": question}]}
+    )
+    assert response["ok"], response
+    assert response["data"]["tool_calls"] == []
+    assert api.get_workspace()["data"]["runs"] == before["data"]["runs"]
 
 
 @pytest.mark.parametrize(

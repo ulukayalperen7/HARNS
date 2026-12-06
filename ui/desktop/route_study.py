@@ -23,6 +23,12 @@ from mcp.types import Tool
 
 from harns.application.course_workflow import CourseWorkflow
 from harns.application.disclosure_research import _wall_time
+from harns.application.grounded_answer import (
+    DETAIL_LIMIT,
+    answer_prompt,
+    grounded_caveats,
+    render_answer,
+)
 from harns.application.local_model_install import LocalModelError
 from harns.application.local_runtime import default_local_adapter
 from harns.application.model_routing import (
@@ -35,6 +41,8 @@ from harns.application.model_routing import (
     cutoff_day,
     expand_routing_choice,
     grant_indices,
+    parameter_variants,
+    planning_enabled,
     proposal_json,
     question_grants,
     routing_prompt,
@@ -47,7 +55,11 @@ from harns.application.remote_model_runtime import (
 from harns.application.research import CompletedRun
 from harns.application.snapshots import canonical_json
 from harns.application.strategy_comparison import StrategyComparisonRequest
-from harns.application.study_interpretation import StudyInterpretation
+from harns.application.study_interpretation import (
+    StudyInterpretation,
+    _verified_response,
+    approved_study_evidence,
+)
 from harns.application.verification import artifact_ref, read_json, require_fields, retain_verified
 from harns.domain.calendar import MarketCalendar
 from harns.interfaces.desktop_api import DesktopAPI
@@ -113,13 +125,18 @@ def scope_sources(
     market_timezone: ZoneInfo,
 ) -> list[dict[str, str]]:
     keys = {"as_of", "purpose", "descriptive", "grants"}
-    require_fields(scope, keys | (scope.keys() & {"required_grants", "question_binding"}))
+    require_fields(
+        scope, keys | (scope.keys() & {"required_grants", "question_binding", "answer_language"})
+    )
     day = date.fromisoformat(scope["as_of"])
     if scope["purpose"] not in {"event_study", "macro_context_only", "strategy", "refusal_only"}:
         raise RoutingRejected("invalid_scope_purpose")
     if type(scope["descriptive"]) is not bool or not isinstance(scope["grants"], list):
         raise RoutingRejected("invalid_scope")
-    if not 2 <= len(scope["grants"]) <= 12:
+    if "answer_language" in scope and scope["answer_language"] not in ("en", "tr"):
+        raise RoutingRejected("invalid_answer_language")
+    planning = planning_enabled(scope)
+    if not (1 if planning else 2) <= len(scope["grants"]) <= 12:
         raise RoutingRejected("expected_two_to_twelve_grants")
     if "required_grants" in scope:
         required = scope["required_grants"]
@@ -133,7 +150,9 @@ def scope_sources(
             raise RoutingRejected("invalid_required_grants")
     sources = {}
     for grant in scope["grants"]:
-        keys = {"name", "request"}
+        if not isinstance(grant, dict):
+            raise RoutingRejected("invalid_grant")
+        keys = {"name", "request"} | (grant.keys() & {"parameter_options"})
         if "flexible_window" in grant:
             keys.add("flexible_window")
             if type(grant["flexible_window"]) is not bool:
@@ -142,11 +161,12 @@ def scope_sources(
         name, request = grant["name"], grant["request"]
         if name not in definitions:
             raise RoutingRejected("unregistered_grant")
-        validate(
-            {"attempt_id": str(attempt), "request": request},
-            definitions[name]["inputSchema"],
-            format_checker=FormatChecker(),
-        )
+        for candidate in [request, *parameter_variants(grant)]:
+            validate(
+                {"attempt_id": str(attempt), "request": candidate},
+                definitions[name]["inputSchema"],
+                format_checker=FormatChecker(),
+            )
         if (
             request["descriptive"] is not scope["descriptive"]
             or cutoff_day(request["parameters"]["as_of"], market_timezone) != day
@@ -408,6 +428,9 @@ async def execute_study(
     if bundle["as_of"] != args["request"]["parameters"]["as_of"]:
         raise RoutingRejected("evidence_cutoff_mismatch")
     trace["evidence"] = evidence["data"]["binding"]["evidence"]
+    if planning_enabled(scope):
+        approved = approved_study_evidence(bundle)["measurements"]
+        trace["measurement_preview"] = dict(list(approved.items())[:10])
     trace["study_assessment"] = view["run"]["assessment"]
     trace["point_in_time_eligible"] = view["point_in_time_eligible"]
     return indices[0], snapshots
@@ -420,9 +443,11 @@ async def route(
     scope: dict[str, Any],
     *,
     study_model: StudyInterpretation | None = None,
+    followup: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Caller owns the workspace, explicit cutoff, permitted inputs and task purpose."""
-    attempt = uuid5(NAMESPACE_URL, "harns:routing:1:" + canonical_json([scope, question]).decode())
+    binding = [scope, question] if not followup else [scope, question, followup]
+    attempt = uuid5(NAMESPACE_URL, "harns:routing:1:" + canonical_json(binding).decode())
     started = monotonic()
     model = study_model or api._study_interpretation
     if not model.profile.get("adapter_sha256"):
@@ -443,6 +468,8 @@ async def route(
         started_at=datetime.now(UTC).isoformat(),
         inference_seed=None,
     )
+    if followup:
+        trace["prior_research"] = followup
     if scope.get("purpose") == "macro_context_only":
         trace["refusal"] = "Investment recommendations and target prices are withheld."
     snapshots: tuple[UUID, ...] = ()
@@ -453,7 +480,7 @@ async def route(
             await route_strategy(api, client, question, scope, attempt, trace)
         else:
             snapshots = await route_event_studies(
-                api, client, question, scope, attempt, trace, permitted, model
+                api, client, question, scope, attempt, trace, permitted, model, followup
             )
     except TimeoutError:
         trace["reason"] = "mcp_timeout"
@@ -504,6 +531,7 @@ async def route_event_studies(
     trace: dict[str, Any],
     permitted: frozenset[int],
     model: StudyInterpretation,
+    followup: dict[str, str] | None = None,
 ) -> tuple[UUID, ...]:
     market_timezone = ZoneInfo(api._calendar.timezone)
     store = api._artifacts
@@ -515,7 +543,7 @@ async def route_event_studies(
     steps: list[dict[str, Any]] = []
     previous: list[dict[str, Any]] = []
     used: set[int] = set()
-    multi = "required_grants" in scope
+    multi = "required_grants" in scope or planning_enabled(scope)
     if multi:
         trace["steps"] = steps
     for _ in range(MAX_STUDIES + 1 if multi else 1):
@@ -531,6 +559,7 @@ async def route_event_studies(
             attempt,
             model.profile,
             previous if multi else None,
+            followup,
         )
         target["prompt"] = asdict(retain_verified(prompt, store))
         with timed(target, "proposal_generation"):
@@ -541,7 +570,7 @@ async def route_event_studies(
         target["proposal"] = asdict(retain_verified(raw, store))
         if multi and finished(raw):
             target["finished"] = True
-            if not set(scope["required_grants"]) <= used:
+            if not used or not set(scope.get("required_grants", [])) <= used:
                 raise RoutingRejected("required_studies_missing")
             break
         if len(used) == MAX_STUDIES:
@@ -577,13 +606,24 @@ async def route_event_studies(
                     "assessment": target["study_assessment"],
                     "point_in_time_eligible": target["point_in_time_eligible"],
                     "evidence_sha256": target["evidence"]["digest"],
+                    **(
+                        {"measurement_preview": target["measurement_preview"]}
+                        if "measurement_preview" in target
+                        else {}
+                    ),
                 }
             )
     study_steps = steps[:-1] if multi else [trace]
     answers = []
+    language = scope.get("answer_language")
     for step in study_steps:
         with timed(step, "interpretation_execution"):
-            record = model.start(UUID(step["study_run_id"]), uuid4(), question=question)
+            record = model.start(
+                UUID(step["study_run_id"]),
+                uuid4(),
+                question=question,
+                reference=language is not None,
+            )
         step["interpretation"] = record
         if record["state"] == "runtime_failed" and record["reason"] == FAILURE_REASON:
             raise RoutingRejected(FAILURE_REASON)
@@ -597,12 +637,87 @@ async def route_event_studies(
                 "interpretation": record["interpretation"],
             }
         )
+    if language is not None:
+        catalog = grounded_catalog(api, study_steps, language)
+        prompt = answer_prompt(question, language, catalog, model.profile)
+        trace["final_prompt"] = asdict(retain_verified(prompt, store))
+        with timed(trace, "final_generation"):
+            response = model.generate(prompt)
+        if len(response) > 32768:
+            raise RoutingRejected("unverified_final_answer")
+        trace["final_response"] = asdict(retain_verified(response, store))
+        try:
+            trace["final_answer"] = render_answer(response, language, catalog)
+        except ValueError as error:
+            raise RoutingRejected("unverified_final_answer") from error
     trace.update(
         answer=answers if multi else answers[0]["interpretation"],
         analytical_state="INVESTIGATE",
         reason="human_review_pending",
     )
     return snapshots
+
+
+def grounded_catalog(
+    api: DesktopAPI, steps: list[dict[str, Any]], language: str
+) -> list[dict[str, Any]]:
+    catalog = []
+    for step in steps:
+        saved = api._study_evidence.get(UUID(step["study_run_id"]))
+        if saved is None or saved["binding"]["evidence"] != step["evidence"]:
+            raise RoutingRejected("grounded_answer_evidence_mismatch")
+        bundle = saved["bundle"]
+        record = step["interpretation"]
+        raw = api._artifacts.read(artifact_ref(record["response"]))
+        state, _, interpretation = _verified_response(raw, bundle, compact=True)
+        if (
+            state != "verified"
+            or interpretation is None
+            or interpretation != record["interpretation"]
+        ):
+            raise RoutingRejected("grounded_answer_conclusion_mismatch")
+        if language == "tr":
+            interpretation = turkish_answer(interpretation)
+        approved = approved_study_evidence(bundle)
+        details = list(approved["measurements"].items())[:DETAIL_LIMIT]
+        catalog.append(
+            {
+                "study": len(catalog) + 1,
+                "instruments": [
+                    api._research.get_snapshot(UUID(identity)).symbol
+                    for identity in step["snapshots"]
+                ],
+                "as_of": bundle["as_of"],
+                "run_id": step["study_run_id"],
+                "evidence_sha256": step["evidence"]["digest"],
+                "conclusion": interpretation["summary"],
+                "assessment": bundle["assessment"],
+                "point_in_time_eligible": step["point_in_time_eligible"],
+                "details": [
+                    {"id": i, "field": key, "value": value}
+                    for i, (key, value) in enumerate(details, 1)
+                ],
+                "caveats": grounded_caveats(bundle),
+            }
+        )
+    return catalog
+
+
+def replay_grounded_answer(api: DesktopAPI, trace: dict[str, Any]) -> str:
+    """Rebuild the exact final prompt and conclusion from committed evidence without inference."""
+    if trace["reason"] != "human_review_pending":
+        raise ValueError("completed grounded answer required")
+    language = trace["scope"]["answer_language"]
+    steps = [step for step in trace.get("steps", [trace]) if step.get("executed")]
+    catalog = grounded_catalog(api, steps, language)
+    stored = api._artifacts.read(artifact_ref(trace["final_prompt"]))
+    if answer_prompt(trace["question"], language, catalog, trace["model"]) != stored:
+        raise ValueError("retained final answer prompt differs from verified evidence")
+    response = api._artifacts.read(artifact_ref(trace["final_response"]))
+    rendered = render_answer(response, language, catalog)
+    if rendered != trace["final_answer"]:
+        raise ValueError("retained final answer differs from verified response")
+    return rendered
 
 
 async def run(args: argparse.Namespace) -> dict[str, Any]:
@@ -685,7 +800,9 @@ if __name__ == "__main__":
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--scope", type=Path, required=True)
     parser.add_argument("--question", required=True)
-    local_adapter = None if remote_model_enabled() else default_local_adapter()
+    local_adapter = (
+        default_local_adapter() if sys.platform == "darwin" and not remote_model_enabled() else None
+    )
     parser.add_argument(
         "--study-adapter",
         type=Path,
@@ -699,7 +816,14 @@ if __name__ == "__main__":
     trace = result["trace"]
     output = {
         key: trace.get(key)
-        for key in ("analytical_state", "answer", "reason", "refusal", "data_limits")
+        for key in (
+            "analytical_state",
+            "answer",
+            "final_answer",
+            "reason",
+            "refusal",
+            "data_limits",
+        )
     } | {
         "receipt": result["receipt"],
         "cutoff": trace["scope"]["as_of"],

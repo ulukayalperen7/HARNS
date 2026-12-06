@@ -20,24 +20,52 @@ REVISION = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
 OUT = Path("/kaggle/working")
 
 
-def load_base(attention):
-    import torch
-    from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+def training_profile(config):
+    """Preserve the archived NF4 recipe and require explicit fresh BF16 identity."""
+    precision = config.get("precision", "nf4")
+    base, revision = config.get("base", BASE), config.get("revision", REVISION)
+    if precision == "nf4" and (base, revision) == (BASE, REVISION):
+        return base, revision, precision
+    if (
+        precision == "bf16"
+        and config.get("base") == base
+        and config.get("revision") == revision
+        and re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", base)
+        and re.fullmatch(r"[a-f0-9]{40}", revision)
+        and (base == BASE or revision != REVISION)
+        and config.get("initial_adapter") is None
+    ):
+        return base, revision, precision
+    raise ValueError("Use the archived NF4 pin or an explicit pinned, fresh BF16 LoRA profile")
 
-    return AutoModelForCausalLM.from_pretrained(
-        BASE,
-        revision=REVISION,
-        device_map={"": 0},
-        dtype=torch.float16,
-        use_safetensors=True,
-        trust_remote_code=False,
-        attn_implementation=attention,
-        quantization_config=BitsAndBytesConfig(
+
+def load_base(attention, base=BASE, revision=REVISION, precision="nf4"):
+    import torch
+    from transformers import AutoModelForCausalLM
+
+    options = {}
+    if precision == "nf4":
+        from transformers import BitsAndBytesConfig
+
+        options["quantization_config"] = BitsAndBytesConfig(
             load_in_4bit=True,
             bnb_4bit_quant_type="nf4",
             bnb_4bit_use_double_quant=True,
             bnb_4bit_compute_dtype=torch.float16,
-        ),
+        )
+    elif not torch.cuda.is_available() or not torch.cuda.is_bf16_supported(
+        including_emulation=False
+    ):
+        raise ValueError("BF16 LoRA requires a CUDA GPU with native BF16 support")
+    return AutoModelForCausalLM.from_pretrained(
+        base,
+        revision=revision,
+        device_map={"": 0},
+        dtype=torch.bfloat16 if precision == "bf16" else torch.float16,
+        use_safetensors=True,
+        trust_remote_code=False,
+        attn_implementation=attention,
+        **options,
     )
 
 
@@ -56,6 +84,16 @@ def decision_mask(content, offsets, start):
     if "measurements" in answer:
         (field,) = answer.keys() - {"measurements", "caveats"}
         label = field
+    elif answer.keys() == {"sections"}:
+        field = label = "sections"
+    elif len(answer) == 1 and next(iter(answer)) in {
+        "holdout_pattern",
+        "endpoint_vs_window",
+        "majority_above_benchmark",
+        "direction",
+        "largest_lag_symbol",
+    }:
+        field = label = next(iter(answer))
     elif answer.keys() == {"name", "arguments"}:
         field, label = "name", answer["name"]
     elif answer == {"refuse": True} or answer == {"finish": True}:
@@ -119,12 +157,14 @@ def encode(tok, row, max_tokens):
     return ids[:end], len(prefix), label, positions
 
 
-def load_tokenizer(directory, contract):
+def load_tokenizer(directory, contract, base=BASE, revision=REVISION):
     """Check the same control files that the offline Transformers worker stages."""
     from transformers import AutoTokenizer
 
-    if (contract["base"], contract["revision"]) != (BASE, REVISION):
+    if (contract["base"], contract["revision"]) != (base, revision):
         raise ValueError("Tokenizer provenance differs from the pinned base")
+    if set(contract["files"]) != {"chat_template.jinja", "tokenizer.json", "tokenizer_config.json"}:
+        raise ValueError("Tokenizer contract must pin all three control files")
     for name, expected in contract["files"].items():
         payload = (directory / name).read_bytes()
         if len(expected) == 40:
@@ -155,6 +195,7 @@ def initialize_adapter(model, config):
                 lora_dropout=0.0,
                 target_modules=["q_proj", "v_proj"],
                 task_type="CAUSAL_LM",
+                revision=config.get("revision"),
             ),
         )
     from huggingface_hub import hf_hub_download, list_repo_files
@@ -206,7 +247,8 @@ def run(train, valid, config, provenance, mode="train"):
     os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
     import torch
     from huggingface_hub import snapshot_download
-    from peft import prepare_model_for_kbit_training
+
+    base, revision, precision = training_profile(config)
 
     label_weight = config.get("label_weight", 1.0)
     if not math.isfinite(label_weight) or label_weight <= 0:
@@ -217,17 +259,22 @@ def run(train, valid, config, provenance, mode="train"):
     contract = provenance["tokenizer_contract"]
     tokenizer_path = Path(
         snapshot_download(
-            BASE, revision=REVISION, allow_patterns=[*contract["files"], "config.json"]
+            base, revision=revision, allow_patterns=[*contract["files"], "config.json"]
         )
     )
-    tok = load_tokenizer(tokenizer_path, contract)
+    tok = load_tokenizer(tokenizer_path, contract, base, revision)
     train = [encode(tok, r, config["max_tokens"]) for r in train]
     valid = [encode(tok, r, config["max_tokens"]) for r in valid]
-    model = load_base(config["attention"])
+    model = load_base(config["attention"], base, revision, precision)
     model.config.use_cache = False
-    model = prepare_model_for_kbit_training(
-        model, gradient_checkpointing_kwargs={"use_reentrant": False}
-    )
+    if precision == "nf4":
+        from peft import prepare_model_for_kbit_training
+
+        model = prepare_model_for_kbit_training(
+            model, gradient_checkpointing_kwargs={"use_reentrant": False}
+        )
+    else:
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     model = initialize_adapter(model, config)
 
     def loss_sum(sample, *, score=False):
@@ -336,8 +383,9 @@ def run(train, valid, config, provenance, mode="train"):
     adapter = OUT / "adapter"
     model.save_pretrained(adapter)
     record = dict(
-        base=BASE,
-        revision=REVISION,
+        base=base,
+        revision=revision,
+        precision=precision,
         seed=seed,
         gpu=torch.cuda.get_device_name(),
         validation=history,
@@ -351,7 +399,8 @@ def run(train, valid, config, provenance, mode="train"):
         training_target_tokens=token_counts,
         versions={
             k: metadata.version(k)
-            for k in ("transformers", "torch", "peft", "accelerate", "bitsandbytes")
+            for k in ("transformers", "torch", "peft", "accelerate")
+            + (("bitsandbytes",) if precision == "nf4" else ())
         },
         adapter_sha256=hashlib.sha256(
             (adapter / "adapter_model.safetensors").read_bytes()

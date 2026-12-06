@@ -126,6 +126,26 @@ decision weighting uses the top-level tool name, refusal/finish key, or
 interpretation label span. Each accumulation group uses total target weight
 across its actual examples as its loss denominator.
 
+An enrolled plan can carry an independently reviewed `intent` list of
+`{"name": "...", "request": {...}}` entries, with an empty list for refusal.
+Each request is typed and pins the original snapshot roles, dates and analytical
+parameters. The recorder checks this list against the authorized grants. Validate
+the wording with a bilingual reviewer. The independent currency check rejects
+an explicit ISO currency/TRY pair when the authorized FX call uses another
+currency. Normalized duplicate questions cannot enter both splits. Historical
+corpora stay immutable when a planned variant is rejected. Use
+`validate_production_corpus.py --require-reviewed-intent --tokenizer-contract CONTRACT.json`
+for the expanded corpus, along with both corpus and workspace paths and the
+candidate tokenizer directory.
+
+For a future BF16 experiment, `routing_trainer.py` accepts explicit `base`,
+`revision` and `precision: "bf16"` with a fresh adapter. Pin the tokenizer
+files for the same immutable revision. The BF16 path requires native CUDA
+BF16 support and omits the NF4 loader and k-bit preparation. The current trainer
+still supervises controller JSON turns. Free-form final answers require an
+evidence-grounded target and separate acceptance checks before inclusion.
+The existing assistant-only target and end-token masks apply to recorded JSON.
+
 ### Record and validate a reviewed plan
 
 To regenerate `production-contract-examples.json` on another machine, run
@@ -781,3 +801,77 @@ Implementation references:
 - [Hugging Face TRL — PEFT/LoRA/QLoRA integration](https://huggingface.co/docs/trl/peft_integration)
 
 All third-party claims, licenses, access rights, dataset versions and package compatibility must be rechecked at the time of actual use. These links are references, not approved dependencies.
+
+
+## Planned and grounded supervision
+
+Record on a writable private copy. Each reviewed planned row includes split,
+family, language, question, scope, gold, and intent. The intent is the full
+ordered tool name and request list without transient attempt IDs. It records the
+reviewer's intended parameters independently of the allowed alternatives.
+Use answer_language matching the row language to record reference and final
+turns. An exact refusal uses an empty intent. Keep instrument, issuer document
+and event-window families on one side of the split. Keep independent acceptance
+queries outside this input.
+
+Each JSONL row preserves the exact production system and user messages and one
+assistant turn. A second routing prompt includes committed prior measurements
+as data in its user message. The single-field reference answer chooses a
+policy conclusion. The final target selects study and detail IDs. The deployed
+renderer resolves measurements from evidence and includes every caveat. Do
+not train on hand-edited renderings, fictitious amounts or embedded answer labels.
+
+With the desktop Python/MCP environment and a 9B tokenizer snapshot containing
+config.json and all three pinned tokenizer files:
+
+```powershell
+python experiments/model-training/routing_corpus.py PRIVATE_WORKSPACE REVIEWED_PLAN.jsonl PRIVATE_ADAPTER_PROFILE ROUTE_CORPUS --questions enrolled
+python experiments/model-training/validate_production_corpus.py --routing ROUTE_CORPUS --routing-workspace PRIVATE_WORKSPACE --tokenizer PINNED_TOKENIZER_DIR --tokenizer-contract experiments/model-training/qwen35_9b_tokenizer.json --require-reviewed-intent > VALIDATION.json
+python experiments/model-training/routing_notebook.py ROUTE_CORPUS PRIVATE_NOTEBOOK_DIR PRIVATE_OWNER --config BF16_CONFIG.json --validation-report VALIDATION.json --mode feasibility
+```
+
+The standalone planned validator requires verified reference and final turns in
+both splits. All turns from a grounded episode must share the reviewed intent,
+source family, split, question and language of its verified routing rows.
+The optional paired corpus still has its historical full-answer
+and counterfactual checks. Use a fresh BF16 configuration with base
+Qwen/Qwen3.5-9B, revision c202236235762e1c871ad0ccb60c8ee5ba337b9a and precision
+bf16. Notebook assembly writes local files and does not submit a job. The
+trainer masks prompts, supervises assistant targets through the one EOS token
+and rejects truncation. Check balanced language and independent-family counts
+before promoting a recorded plan to corpus construction.
+
+### Bounded BF16 H100 compatibility probe
+
+From the repository root in an isolated Python environment, install the local
+CLI and tokenizer dependencies. This preflight downloads only the four public
+control files. [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/en/package_reference/cli)
+
+```powershell
+python -m pip install modal transformers==5.17.0 jinja2
+hf download Qwen/Qwen3.5-9B config.json chat_template.jinja tokenizer.json tokenizer_config.json --revision c202236235762e1c871ad0ccb60c8ee5ba337b9a --local-dir tmp/qwen35-9b-tokenizer
+python experiments/model-training/check_qwen35_9b.py tmp/qwen35-9b-tokenizer
+```
+
+Use an authorized Modal workspace with H100 quota and access to the public
+Hugging Face weights. Run once in the foreground after GPU approval. Use
+`modal setup` if the CLI has no configured workspace. [Modal CLI setup](https://modal.com/docs/guide/getting-started)
+
+```powershell
+modal run experiments/model-training/modal_qwen35_9b_smoke.py::main --approve-gpu --context-tokens 2048
+```
+
+The probe uses native BF16, public weights and synthetic text. It checks finite
+loss and finite, nonzero LoRA gradients with the base frozen. It then exports a
+temporary synthetic LoRA, verifies its base revision and file hashes, reloads
+it under a fresh adapter name, and compares active, disabled and reloaded
+logits. The temporary adapter is deleted and the probe takes no optimizer step.
+Success reports `adapter_roundtrip: passed`, measurable adapter activation,
+five tokenizer probes and peak allocated, reserved and total GPU memory.
+Use measured headroom and the actual longest sequence before authorizing a
+wider run. Verify production serving and bilingual answers separately.
+
+The function has one attempt and a 600-second execution timeout. At
+0.001192 USD per H100 GPU-second, 600 seconds of GPU compute costs about 0.72 USD.
+Startup, idle, CPU, memory and any build or transfer charges can add to the
+bill. [Modal pricing](https://modal.com/pricing) · [Function timeouts](https://modal.com/docs/guide/timeouts)

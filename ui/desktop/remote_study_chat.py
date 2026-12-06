@@ -17,7 +17,11 @@ from route_study import route
 
 from harns.application.local_runtime import COMPACT_STUDY_PROTOCOL
 from harns.application.model_routing import question_grants, scope_digest
-from harns.application.remote_model_runtime import RemoteStudyModel
+from harns.application.remote_model_runtime import (
+    CANDIDATE_PROFILE_FIELDS,
+    RemoteStudyModel,
+    remote_model_enabled,
+)
 from harns.application.snapshots import canonical_json
 from harns.application.study_interpretation import StudyInterpretation
 from harns.application.verification import read_json, require_fields
@@ -54,11 +58,11 @@ def read_private(path: Path, limit: int) -> Any:
 
 def remote_worker() -> RemoteStudyModel | None:
     try:
-        config = require_fields(
-            read_private(default_workspace() / "remote-study.json", 8192), _CONFIG_FIELDS
-        )
+        raw = read_private(default_workspace() / "remote-study.json", 8192)
+        candidate = CANDIDATE_PROFILE_FIELDS & raw.keys() if isinstance(raw, dict) else set()
+        config = require_fields(raw, _CONFIG_FIELDS | candidate)
     except FileNotFoundError:
-        return None
+        return RemoteStudyModel() if remote_model_enabled() else None
     if any(type(value) is not str for value in config.values()):
         raise ValueError("Expected string settings.")
     return RemoteStudyModel(config)
@@ -96,7 +100,9 @@ def outcome(result: dict[str, Any], label: str) -> tuple[str, bool, tuple[str, .
     rows = [f"{label} · {trace['scope']['as_of']}"]
     if trace.get("refusal"):
         rows.append(trace["refusal"])
-    if verified:
+    if verified and trace.get("final_answer"):
+        rows.append(trace["final_answer"])
+    elif verified:
         answers = trace["answer"]
         if not isinstance(answers, list):
             answers = [{"interpretation": answers}]
@@ -106,6 +112,7 @@ def outcome(result: dict[str, Any], label: str) -> tuple[str, bool, tuple[str, .
     else:
         explanations = {
             "unverified_interpretation": "The verifier rejected the model’s interpretation.",
+            "question_currency_mismatch": "The selected FX calculation used a different currency.",
             "model_refused": "The model declined to run the requested study.",
             "remote_model_request_failed": "The remote model request failed.",
             "mcp_timeout": "The tool request timed out.",
@@ -123,10 +130,13 @@ class RemoteStudyChat:
         self.command = command
 
     def _worker(self) -> RemoteStudyModel | StudyInterpretation | None:
+        configured = remote_worker()
+        if configured is not None:
+            return configured
         local = self.api._study_interpretation
         if local.profile.get("study_protocol") == COMPACT_STUDY_PROTOCOL:
             return local
-        return remote_worker()
+        return None
 
     def get_remote_study_options(self, payload: object) -> dict[str, Any]:
         try:
@@ -226,7 +236,16 @@ class RemoteStudyChat:
                         reply = self._conversation_answer(identity, question, worker)
                         store.finish(turn, "completed", answer=reply)
                         return {"ok": True, "data": {"turn_id": str(turn)}}
-                    result = asyncio.run(self._route(question, scope, worker))
+                    prior = (
+                        self._same_scope_prior(identity, scope)
+                        if "answer_language" in scope
+                        else None
+                    )
+                    result = asyncio.run(
+                        self._route(question, scope, worker, followup=prior)
+                        if prior
+                        else self._route(question, scope, worker)
+                    )
                     message, verified, ids = outcome(result, entry["label"])
                     receipt_id = result["receipt"]["run_id"]
                     store.finish(
@@ -442,8 +461,46 @@ class RemoteStudyChat:
             )
         return answer
 
+    def _same_scope_prior(self, conversation: UUID, scope: dict[str, Any]) -> dict[str, str] | None:
+        for turn in reversed(self.api._chat_conversations.open(conversation, None)["turns"]):
+            if turn["status"] != "completed" or turn["runtime"] != "remote_study":
+                continue
+            identity = turn["routing_receipt_id"]
+            if not identity:
+                continue
+            try:
+                receipt = self.api._research.get_run(UUID(identity))
+                if receipt.report.size > 131072:
+                    continue
+                value = read_json(self.api._artifacts.read(receipt.report))
+                if (
+                    not isinstance(value, dict)
+                    or value.get("reason") != "human_review_pending"
+                    or scope_digest(value["scope"]) != scope_digest(scope)
+                    or value["scope"]["question_binding"]["grants"]
+                    != scope["question_binding"]["grants"]
+                    or not value.get("final_answer")
+                ):
+                    continue
+                # Reproduce the grounded answer before allowing it into follow-up context.
+                from route_study import replay_grounded_answer
+
+                return {
+                    "receipt_id": identity,
+                    "question": value["question"][:400],
+                    "answer": replay_grounded_answer(self.api, value)[:1500],
+                }
+            except (KeyError, ValueError, OSError):
+                continue
+        return None
+
     async def _route(
-        self, question: str, scope: dict[str, Any], worker: RemoteStudyModel | StudyInterpretation
+        self,
+        question: str,
+        scope: dict[str, Any],
+        worker: RemoteStudyModel | StudyInterpretation,
+        *,
+        followup: dict[str, str] | None = None,
     ):
         api = self.api
         model = (
@@ -455,4 +512,4 @@ class RemoteStudyChat:
         )
         params = StdioServerParameters(command=self.command[0], args=list(self.command[1:]))
         async with Client(params) as client:
-            return await route(api, client, question, scope, study_model=model)
+            return await route(api, client, question, scope, study_model=model, followup=followup)

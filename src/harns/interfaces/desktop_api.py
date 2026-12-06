@@ -29,7 +29,6 @@ from harns.application.chat_conversations import (
     chat_model_preference,
     chat_title,
 )
-from harns.application.chat_research import ChatResearch
 from harns.application.chat_sessions import ChatSessions
 from harns.application.chat_studies import ChatStudies
 from harns.application.context_selection import ContextSelectionConfig
@@ -51,6 +50,10 @@ from harns.application.local_runtime import (
     run_interpretation_model,
 )
 from harns.application.market_screener import inspect_market_screener, read_screener_bounds
+from harns.application.market_window import (
+    measure_market_window,
+    replay_market_window,
+)
 from harns.application.price_demo import acquire_selected_price
 from harns.application.quarantine import quarantine_snapshot
 from harns.application.research import CompletedRun
@@ -292,14 +295,8 @@ class DesktopAPI:
                 self._study_operations,
                 lambda run_id: self._chat_tool("inspect_run", {"run_id": run_id}),
             ),
+            market_window=self.measure_market_window,
             mlx_model=lambda model: self._local_model.chat_model(model),
-            research=ChatResearch(
-                self._artifacts,
-                self._research,
-                self._catalog,
-                self._calendar,
-                self._disclosure_catalog,
-            ),
         )
         self._chat_sessions = ChatSessions(self._chat)
         self._chat_conversations = SQLiteConversationStore(database)
@@ -1434,6 +1431,31 @@ class DesktopAPI:
             return response
         except Exception as error:
             return _operation_error(error)
+
+    def measure_market_window(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            return {
+                "ok": True,
+                "data": measure_market_window(
+                    payload, self._artifacts, self._research, self._calendar
+                ),
+            }
+        except Exception as error:
+            return _error(error)
+
+    def replay_market_window(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            data = require_fields(payload, {"receipt_id"})
+            return {
+                "ok": True,
+                "data": replay_market_window(
+                    _uuid(data["receipt_id"]), self._artifacts, self._research
+                ),
+            }
+        except Exception as error:
+            return _error(error)
 
     def _chat_tool(self, name: str, arguments: dict[str, object]) -> dict[str, Any]:
         if name == "get_workspace" and not arguments:

@@ -21,7 +21,13 @@ from harns.application.local_runtime import (
 from harns.application.remote_model_runtime import FAILURE_REASON, RUNTIMES, RemoteModelError
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
 from harns.application.study_evidence import StudyEvidence
-from harns.application.verification import artifact_ref, read_json, require_fields, retain_verified
+from harns.application.verification import (
+    artifact_ref,
+    read_json,
+    require_fields,
+    require_string,
+    retain_verified,
+)
 from harns.domain.reference import identifier
 
 _MAX_REQUEST_BYTES = 16384
@@ -408,6 +414,11 @@ def _policy(bundle: dict[str, Any]) -> InterpretationPolicy:
     return policy
 
 
+def approved_study_evidence(bundle: dict[str, Any]) -> dict[str, Any]:
+    """Return the registered policy's measurement projection of committed evidence."""
+    return _policy(bundle).approved(bundle)
+
+
 _LABEL_RULES = {
     "endpoint_vs_window": (
         'Use only keys prefixed with "all:" to choose the label. For horizons 1, 3, 5 and 10, '
@@ -480,9 +491,10 @@ def _request(
             compact_version if profile.get("study_protocol") == COMPACT_STUDY_PROTOCOL else revised
         )
     system_prompt = policy.system_prompt
-    compact = prompt_version == compact_version
+    reference = prompt_version == f"{policy.prompt_version}/reference"
+    compact = prompt_version == compact_version or reference
     if compact:
-        if profile.get("study_protocol") != COMPACT_STUDY_PROTOCOL:
+        if not reference and profile.get("study_protocol") != COMPACT_STUDY_PROTOCOL:
             raise ValueError("Compact evidence requires the registered study protocol.")
         system_prompt = (
             "Interpret the approved research evidence using the decision rule. "
@@ -586,19 +598,34 @@ class StudyInterpretation:
         return saved
 
     def start(
-        self, run_id: UUID, attempt_id: UUID, *, question: str | None = None
+        self,
+        run_id: UUID,
+        attempt_id: UUID,
+        *,
+        question: str | None = None,
+        reference: bool = False,
     ) -> dict[str, Any]:
         identifier(run_id)
         identifier(attempt_id)
         retained = self.repository.get(attempt_id)
         if retained is not None:
             header = read_json(self._read(retained.request, _MAX_REQUEST_BYTES))
-            if not isinstance(header, dict) or header.get("routing_question") != question:
+            if (
+                not isinstance(header, dict)
+                or header.get("routing_question") != question
+                or require_string(header.get("prompt_version")).endswith("/reference") != reference
+            ):
                 raise ValueError("Interpretation attempt belongs to a different question.")
             return self._replay(retained, run_id)
         saved = self._evidence(run_id)
         request = _request(
-            saved["bundle"], self.profile, saved["binding"]["evidence"], question=question
+            saved["bundle"],
+            self.profile,
+            saved["binding"]["evidence"],
+            question=question,
+            prompt_version=(
+                f"{_policy(saved['bundle']).prompt_version}/reference" if reference else None
+            ),
         )
         request_ref = retain_verified(request, self.artifacts)
         binding = saved["binding"]
@@ -625,10 +652,11 @@ class StudyInterpretation:
                     }
                 else:
                     response = retain_verified(raw, self.artifacts)
+                    prompt = read_json(request)
+                    assert isinstance(prompt, dict)
+                    version = require_string(prompt["prompt_version"])
                     state, reason, _ = _verified_response(
-                        raw,
-                        saved["bundle"],
-                        compact=read_json(request)["prompt_version"].endswith("/compact"),
+                        raw, saved["bundle"], compact=version.endswith(("/compact", "/reference"))
                     )
                     result = {"state": state, "reason": reason, "response": asdict(response)}
             result_ref = retain_verified(canonical_json(result), self.artifacts)
@@ -712,7 +740,7 @@ class StudyInterpretation:
             return {**view, **result}
         raw = self._read(artifact_ref(result["response"]), MAX_INTERPRETATION_RESPONSE_BYTES)
         state, reason, interpretation = _verified_response(
-            raw, saved["bundle"], compact=version.endswith("/compact")
+            raw, saved["bundle"], compact=version.endswith(("/compact", "/reference"))
         )
         if (state, reason) != (result["state"], result["reason"]):
             raise ValueError("Retained interpretation outcome differs from verified response.")

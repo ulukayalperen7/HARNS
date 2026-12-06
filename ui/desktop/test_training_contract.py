@@ -27,7 +27,37 @@ with patch.object(sys, "path", [str(ROOT / "experiments/model-training"), *sys.p
     from routing_corpus import bind
     from routing_notebook import TOKENIZER_CONTRACT
     from routing_trainer import encode, load_tokenizer, serialize_target
-    from validate_production_corpus import validate_corpora, verify_route
+    from validate_production_corpus import check_episode_metadata, validate_corpora, verify_route
+
+
+class EpisodeMetadataTests(unittest.TestCase):
+    def test_grounded_rows_require_same_reviewed_intent_and_family_as_routing(self):
+        row = {
+            "receipt": "fixture",
+            "question": "Compare the one- and three-session horizons.",
+            "split": "train",
+            "language": "en",
+            "family": "fixture-family",
+            "intent": [{"name": "start_technical", "request": {"horizons": [1, 3]}}],
+        }
+        episodes = {}
+        with self.assertRaisesRegex(ValueError, "episode metadata"):
+            check_episode_metadata(episodes, row)
+        check_episode_metadata(episodes, row | {"kind": "routing"}, routing=True)
+        for kind in ("reference", "final"):
+            check_episode_metadata(episodes, row | {"kind": kind})
+            for mismatch in (
+                {"family": "unrelated-family"},
+                {"intent": [{"name": "start_technical", "request": {"horizons": [1, 5]}}]},
+                {"split": "valid"},
+            ):
+                with (
+                    self.subTest(kind=kind, mismatch=mismatch),
+                    self.assertRaisesRegex(ValueError, "episode metadata"),
+                ):
+                    check_episode_metadata(episodes, row | {"kind": kind} | mismatch)
+        with self.assertRaisesRegex(ValueError, "episode metadata"):
+            check_episode_metadata(episodes, row | {"family": "different"}, routing=True)
 
 
 class ProductionContractTests(unittest.IsolatedAsyncioTestCase):

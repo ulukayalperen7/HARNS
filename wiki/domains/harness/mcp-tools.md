@@ -301,3 +301,92 @@ presenter did not record a device-authenticated disposition for that episode.
 
 For the CLI command, source runs, expected partial fill and closing risk assessment,
 see the [retained shared-cash portfolio check](../research/backtesting/portfolio-risk.md#retained-portfolio-execution-check).
+
+## Market-window measurements
+
+`measure_market_window` accepts `snapshot_id`, inclusive ISO `start` and
+`end`, explicit `descriptive`, `measurement`, and `parameters`. It uses
+retained daily prices and the BIST session calendar. It never fetches prices.
+Use `parameters: {}` for `ohlcv` or `performance`. OHLCV and event requests
+cover at most 60 scheduled sessions. Performance supports complete windows up
+to 3,700 calendar days. Dividend return is unavailable if a required dividend
+field is unknown. Drawdown is a signed fraction from closing prices.
+
+`rsi_bollinger_events` accepts `rsi_period`, `threshold`, `crossing`
+(`above` or `below`), `bb_period`, `bb_multiplier`, `band` (`any`,
+`touch_lower` or `touch_upper`), and unique positive `horizons` in sessions.
+Threshold equality belongs to the prior side of a crossing. Band touches use
+intraday lows or highs. A forward return is null when the requested horizon is
+outside the window or contains a missing scheduled price. The event count is
+accompanied by the number of sessions eligible for the crossing test.
+
+The response pins the snapshot, prices, calendar and calculation receipt. It
+carries the analytical state, missing sessions and warnings without implying
+human review. `replay_market_window` takes a `receipt_id` and reproduces the
+exact saved calculation using the original inputs.
+
+```sh
+harns --database PRIVATE_WORKSPACE/harns.sqlite market-window --request REQUEST.json
+harns --database PRIVATE_WORKSPACE/harns.sqlite replay-market-window RECEIPT_UUID
+```
+
+An operator grant alone does not authorize a different currency from a single
+explicit ISO currency/TRY pair in the question. The controlled FX router checks
+the proposed parameter before dispatch, including compact menu choices expanded
+to their original requests. This check validates a parameter and does not select
+a tool or interpret alternate wording.
+
+
+## Bounded planning in a registered scope
+
+A grant may include operator-authored parameter_options. Each key is an enumerated
+allowed path inside request.parameters. A value is an explicit nonempty list of
+finite JSON alternatives, including the default. The model can combine permitted
+alternatives in an exact name/arguments proposal. HARNS checks leaf values, the
+resulting MCP schema and the existing financial use case. Existing flexible
+start/split windows still require explicit enrollment. Snapshot IDs, source roles,
+benchmark IDs, evidence mode, cutoff and attempt identity stay pinned. A grant can
+execute once per episode, up to three grants. An overlapping match is rejected.
+A finish requires at least one completed study and every operator-required grant.
+
+Options cover weekday costs, technical indicator periods, pivots, volume thresholds
+and course-policy-compatible horizons, catch-up threshold and reference type,
+disclosure period comparison, and FX currency and sample size. Existing strategy
+comparison execution remains separately scoped. Planning uses the normal full
+request envelope even when a model supports the older compact menu protocol.
+A subsequent call sees a bounded measurement preview and the prior study receipt.
+A controlled composer follow-up can receive the last reproduced answer from its
+own conversation, with the same scope digest and permitted grant indices.
+
+For an operator scope with answer_language set to en or tr, a separate versioned
+reference interpretation asks the model for the verified conclusion field only.
+The verifier inserts approved measurements and caveats from committed evidence.
+Final synthesis chooses sections and detail references. Every completed study
+must appear once. Zero to five distinct references per study may be selected.
+HARNS replays the evidence, renders numbers and unavailable values itself, and
+includes all retained caveats, analytical state, evidence digests and pending
+human-review status. Free-form claims and causal assertions are outside the
+verified answer contract. The trace retains final prompt, response and rendered
+text. replay_grounded_answer reproduces the final answer without inference.
+
+## Technical structure and strategy window modes
+
+The shared market-window MCP and CLI entry points now accept technical_structure
+and rsi_band_backtest modes. These calculations can also be selected through
+the desktop's scoped local tool loop. They produce immutable calculation receipts.
+They are not registered controlled-study interpretation policies.
+
+Technical structure uses explicit pivot span and RSI difference, a fixed
+bandwidth ceiling, minimum squeeze duration, reentry window and forward horizons.
+A divergence appears at confirmation, after the right pivot span is observed.
+The squeeze test uses only bandwidth known by that session. Reentry is null when
+a full monitoring window is unavailable and no return into the band was observed.
+Breakout volume is relative to the requested volume baseline.
+
+The backtest uses the existing next-open simulator and explicitly declared
+chronological folds. A null hold duration chooses RSI crossing entry and
+middle-band crossing exit. An integer hold chooses RSI with lower-band entry
+and a fixed hold. Costs include commission and slippage. Each fold resets capital
+and positions and returns net metrics, a buy-and-hold comparison, and the largest
+absolute closed-trade PnL share. An explicit drawdown limit results in an
+investigation state when breached. No hyperparameter search occurs in the folds.

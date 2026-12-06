@@ -1,5 +1,6 @@
 """Deterministic daily research measurements over a verified price window."""
 
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from statistics import mean, median
@@ -21,7 +22,7 @@ def pct(value: Decimal | None) -> str:
 
 
 def advance(bars: dict[date, PriceBar], days: tuple[date, ...], i: int, n: int) -> Decimal | None:
-    if i + n >= len(days):
+    if n < 1 or i < 0 or i + n >= len(days) or any(day not in bars for day in days[i : i + n + 1]):
         return None
     base, end = bars.get(days[i]), bars.get(days[i + n])
     return end.close / base.close - 1 if base and end else None
@@ -195,6 +196,7 @@ def simulate(
     hold: int | None,
     entry_rsi: Decimal,
     cost: Decimal,
+    slippage: Decimal = Decimal(0),
 ) -> tuple[tuple[PerformanceResult, PerformanceResult, DailyBacktestResult] | None, str | None]:
     """One position and next-open fills in independently reset chronological samples."""
     # Stop the simulation at the first missing bar. A later open could change fills.
@@ -236,7 +238,7 @@ def simulate(
             if bar and p.rsi is not None and p.bb_middle is not None
             else None
         )
-    config = DailyBacktestConfig(start, end, Decimal(10000), cost, Decimal(0), None)
+    config = DailyBacktestConfig(start, end, Decimal(10000), cost, slippage, None)
     strategy = run_daily_backtest(bars, signals, days, config)
     benchmark = run_buy_and_hold(bars, days, config)
 
@@ -255,3 +257,123 @@ def simulate(
         )
 
     return (metrics(strategy), metrics(benchmark), strategy), None
+
+
+@dataclass(frozen=True)
+class StructureConfig:
+    pivot_span: int
+    minimum_rsi_difference: Decimal
+    bandwidth_ceiling: Decimal
+    squeeze_sessions: int
+    reentry_sessions: int
+    horizons: tuple[int, ...]
+
+
+def technical_structure(
+    bars: dict[date, PriceBar],
+    points: tuple[IndicatorPoint, ...],
+    start: date,
+    config: StructureConfig,
+) -> dict[str, list[dict[str, object]]]:
+    """Detect causal band breakouts and confirmed price/RSI divergences."""
+    days = tuple(point.session_date for point in points)
+    divergences: list[dict[str, object]] = []
+    breakouts: list[dict[str, object]] = []
+    for side in ("high", "low"):
+        previous = None
+        span = config.pivot_span
+        for pivot in range(span, len(days) - span):
+            window = [bars.get(day) for day in days[pivot - span : pivot + span + 1]]
+            center = window[span]
+            rsi = points[pivot].rsi
+            if center is None or rsi is None or any(bar is None for bar in window):
+                continue
+            price = center.high if side == "high" else center.low
+            other = [
+                bar.high if side == "high" else bar.low
+                for i, bar in enumerate(window)
+                if i != span and bar is not None
+            ]
+            if not (price > max(other) if side == "high" else price < min(other)):
+                continue
+            confirmed = pivot + span
+            current = (pivot, price, rsi)
+            if previous is not None and days[confirmed] >= start:
+                earlier, old_price, old_rsi = previous
+                difference = old_rsi - rsi if side == "high" else rsi - old_rsi
+                price_extends = price > old_price if side == "high" else price < old_price
+                if (
+                    price_extends
+                    and difference >= config.minimum_rsi_difference
+                    and all(day in bars for day in days[earlier : confirmed + 1])
+                ):
+                    divergences.append(
+                        {
+                            "direction": "bearish" if side == "high" else "bullish",
+                            "previous_pivot": days[earlier],
+                            "pivot": days[pivot],
+                            "confirmed_on": days[confirmed],
+                            "price": price,
+                            "rsi": rsi,
+                            "previous_price": old_price,
+                            "previous_rsi": old_rsi,
+                            "forward_returns": {
+                                str(n): advance(bars, days, confirmed, n) for n in config.horizons
+                            },
+                        }
+                    )
+            previous = current
+
+    streak = 0
+    for index, point in enumerate(points):
+        bar = bars.get(days[index])
+        if (
+            bar is None
+            or point.bb_lower is None
+            or point.bb_upper is None
+            or point.bb_middle is None
+            or point.bb_middle <= 0
+        ):
+            streak = 0
+            continue
+        width = (point.bb_upper - point.bb_lower) / point.bb_middle
+        direction = (
+            "above"
+            if bar.close > point.bb_upper
+            else "below"
+            if bar.close < point.bb_lower
+            else None
+        )
+        if streak >= config.squeeze_sessions and direction and days[index] >= start:
+            follow = points[index + 1 : index + 1 + config.reentry_sessions]
+            available = [
+                (bars.get(item.session_date), item.bb_lower, item.bb_upper) for item in follow
+            ]
+            complete = len(follow) == config.reentry_sessions and all(
+                later is not None and low is not None and high is not None
+                for later, low, high in available
+            )
+            reentered = any(
+                later is not None
+                and low is not None
+                and high is not None
+                and low <= later.close <= high
+                for later, low, high in available
+            )
+            breakouts.append(
+                {
+                    "session_date": days[index],
+                    "direction": direction,
+                    "bandwidth": width,
+                    "prior_squeeze_sessions": streak,
+                    "relative_volume": point.relative_volume,
+                    "reentered_band": True if reentered else False if complete else None,
+                    "forward_returns": {
+                        str(n): advance(bars, days, index, n) for n in config.horizons
+                    },
+                }
+            )
+            streak = 0
+        else:
+            streak = streak + 1 if width <= config.bandwidth_ceiling else 0
+    return {"divergences": divergences, "squeeze_breakouts": breakouts}

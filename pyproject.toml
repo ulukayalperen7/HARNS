@@ -23,11 +23,13 @@ harns = "harns.interfaces.cli:main"
 required-version = "==0.13.8"
 
 [tool.uv.build-backend]
-source-include = ["tests/**", "uv.lock", ".python-version"]
+source-include = ["tests/**", "experiments/acceptance/reports.py", "uv.lock", ".python-version"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--import-mode=importlib --strict-config --strict-markers"
+# Source-tree tests also exercise the course acceptance report script.
+pythonpath = ["."]
 filterwarnings = ["error"]
 
 [tool.ruff]

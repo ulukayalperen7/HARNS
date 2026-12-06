@@ -40,7 +40,7 @@ Run the checks relevant to the edited layer. Run the integrated set before
 handing off changes that cross the bridge or affect a release:
 
 ```shell
-uv run --locked python -m pytest -q
+uv run --locked pytest -q
 uv run --locked ruff check src tests ui/desktop
 uv run --locked ruff format --check src tests ui/desktop
 uv run --locked mypy
@@ -58,7 +58,9 @@ user journey when changing the UI or bridge. Provider, model inference and packa
 checks run explicitly with their own prerequisites and recorded results.
 
 `uv build` builds a source distribution and wheel under ignored `dist/`. Verify an
-installed wheel outside the checkout if changing packaging. Follow the native guide
+installed wheel outside the checkout if changing packaging. Pytest includes the
+source root for tests that exercise the course acceptance report script. The
+source distribution includes that script with the tests. Follow the native guide
 for DMG creation and a mounted app check in a distinct workspace. The native launcher
 does not bundle model weights or user data.
 

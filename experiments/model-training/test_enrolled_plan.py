@@ -68,3 +68,96 @@ def test_rejects_source_family_crossing_the_split_and_boolean_indexes(tmp_path):
     )
     with pytest.raises(ValueError, match="invalid_question_binding"):
         load_plan(plan)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "SYN ile EUR/TRY arasindaki iliskiyi olc.",
+        "Measure the SYN relationship to EUR / TRY.",
+    ],
+)
+def test_rejects_mismatched_fx_even_when_operator_authorized(tmp_path, question):
+    plan = tmp_path / "plan.jsonl"
+    row = case("train", question, "market-one", {"grant": 0})
+    row["scope"]["grants"] = [
+        {"name": "start_fx_stock", "request": {"parameters": {"currency": "USD"}}}
+    ]
+    holdout = case("valid", "Different question.", "market-two", {"grant": None})
+    write(plan, row, holdout)
+    with pytest.raises(ValueError, match="explicit FX pair"):
+        load_plan(plan)
+    row["scope"]["grants"][0]["request"]["parameters"]["currency"] = "EUR"
+    write(plan, row, holdout)
+    load_plan(plan)
+
+
+def test_reviewed_parameter_intent_has_to_match_bound_grant(tmp_path):
+    plan = tmp_path / "plan.jsonl"
+    row = case("train", "Check reversal.", "market-one", {"grant": 0})
+    row["scope"]["grants"] = [
+        {"name": "start_technical", "request": {"parameters": {"horizons": [1, 3]}}}
+    ]
+    row["intent"] = [{"name": "start_technical", "request": {"parameters": {"horizons": [5, 10]}}}]
+    holdout = case("valid", "Different question.", "market-two", {"grant": None})
+    write(plan, row, holdout)
+    with pytest.raises(ValueError, match="reviewed scenario intent"):
+        load_plan(plan)
+
+
+def test_exact_wording_cannot_cross_splits_through_spacing_or_case(tmp_path):
+    plan = tmp_path / "plan.jsonl"
+    write(
+        plan,
+        case("train", "Check    SYN", "first", {"grant": None}),
+        case("valid", "check syn", "second", {"grant": None}),
+    )
+    with pytest.raises(ValueError, match="overlapping"):
+        load_plan(plan)
+
+
+def test_reviewed_planning_request_cannot_substitute_snapshot_date_or_parameters(tmp_path):
+    import copy
+
+    plan = tmp_path / "plan.jsonl"
+    request = {
+        "snapshot_id": "fixture-source",
+        "parameters": {
+            "as_of": "2026-01-16",
+            "horizons": [1, 3, 5, 10],
+            "indicators": {"rsi_period": 14},
+        },
+    }
+    call = {"name": "start_technical", "request": request}
+    row = case("train", "Please use the predeclared analysis settings.", "train", {"grant": 0})
+    row["scope"]["grants"] = [
+        call
+        | {
+            "parameter_options": {"indicators.rsi_period": [5, 14], "horizons": [[1, 3, 5, 10]]},
+        }
+    ]
+    row["intent"] = [copy.deepcopy(call)]
+    expected = row["intent"][0]["request"]
+    expected["parameters"]["indicators"]["rsi_period"] = 5
+    holdout = case("valid", "Different refusal example.", "valid", {"grant": None})
+    write(plan, row, holdout)
+    load_plan(plan)
+    for key, wrong in (
+        ("snapshot_id", "other-ticker"),
+        ("parameters", request["parameters"] | {"as_of": "2026-01-17"}),
+        ("parameters", request["parameters"] | {"horizons": [1, 3, 5, 30]}),
+        ("parameters", request["parameters"] | {"indicators": {"rsi_period": 6}}),
+    ):
+        changed = copy.deepcopy(row)
+        changed["intent"][0]["request"][key] = wrong
+        write(plan, changed, holdout)
+        with pytest.raises(ValueError, match="exceeds its enrolled grants"):
+            load_plan(plan)
+
+
+def test_research_grants_cannot_relax_benchmark_or_strategy_bindings():
+    from harns.application.model_routing import RoutingRejected, parameter_variants
+
+    for tool, field in (("start_disclosure_reaction", "benchmark"), ("run_backtest", "entry")):
+        with pytest.raises(RoutingRejected, match="invalid_parameter_options"):
+            parameter_variants({"name": tool, "parameter_options": {field: ["unapproved"]}})

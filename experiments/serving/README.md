@@ -65,3 +65,22 @@ deployed URL with `/v1`, the token, the adapter alias and its two PEFT digests.
 Stop the app with `modal app stop harns-serve` after the run.
 
 [HARNS client configuration and trace contract](../../wiki/domains/harness/runtime.md#study-model-selection)
+
+## Explicit BF16 candidate profiles
+
+The default launch arguments retain the course base and revision. A separately
+validated candidate can pass its exact `--base` and `--base-revision`, its
+own alias, and `--adapter-dir` for a locally staged PEFT checkpoint.
+The launcher verifies both adapter files and checks the declared base in its
+configuration. Select a context bound with `--max-model-len` after measuring
+startup and representative requests. No adapter repository upload is needed
+for the local adapter option.
+
+For the matching private HARNS client configuration, set
+`HARNS_MODEL_BASE_ID`, `HARNS_MODEL_BASE_REVISION` and
+`HARNS_MODEL_ADAPTER_REPO` together. The adapter repository field is a
+provenance identifier, including a private namespace/name for a locally
+staged adapter. The configured weight and configuration digests identify the
+artifact pair. An endpoint alias is a consistency check. Validate actual GPU
+memory, generation EOS, tool JSON and end-to-end evidence with a bounded real
+run before promoting a candidate.

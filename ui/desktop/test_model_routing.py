@@ -35,6 +35,7 @@ from harns.application.local_runtime import interpretation_model_profile
 from harns.application.macro_bundle import build_macro_bundle
 from harns.application.model_routing import (
     MAX_ROUTING_PROMPT_BYTES,
+    RoutingRejected,
     authorize,
     routing_prompt,
     scope_digest,
@@ -67,6 +68,50 @@ def reply(value):
 
 
 class RoutingDisplayTests(unittest.TestCase):
+    def test_explicit_fx_pair_blocks_wrong_currency_even_in_a_permitted_grant(self):
+        attempt = uuid4()
+        name = "start_fx_stock"
+        request = {"parameters": {"as_of": "2026-01-09", "currency": "USD"}}
+        base = {
+            "as_of": "2026-01-09",
+            "purpose": "event_study",
+            "grants": [{"name": name, "request": request}],
+        }
+        proposed = reply(
+            {
+                "name": name,
+                "arguments": {
+                    "attempt_id": str(attempt),
+                    "request": request,
+                },
+            }
+        )
+        for question in (
+            "SYN ile EUR/TRY arasindaki iliskiyi olc.",
+            "Measure the relationship between EUR / TRY and SYN.",
+        ):
+            with self.subTest(question=question):
+                scope = base | {
+                    "question_binding": {
+                        "question": question,
+                        "grants": [0],
+                        "scope_sha256": scope_digest(base),
+                    }
+                }
+                with self.assertRaisesRegex(RoutingRejected, "question_currency_mismatch"):
+                    authorize(proposed, scope, attempt, {name: {}}, ZoneInfo("Europe/Istanbul"))
+        matching = base | {
+            "question_binding": {
+                "question": "Measure SYN against USD/TRY.",
+                "grants": [0],
+                "scope_sha256": scope_digest(base),
+            }
+        }
+        self.assertEqual(
+            authorize(proposed, matching, attempt, {name: {}}, ZoneInfo("Europe/Istanbul"))[0],
+            name,
+        )
+
     def test_turkish_display_preserves_the_verified_payload(self):
         answer = {"endpoint_vs_window": "equal", "summary": "English", "verification": {"id": "x"}}
         wrapped = [{"tool": "start_technical", "interpretation": answer}]
@@ -109,6 +154,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                 "--workspace",
                 str(workspace),
             ],
+            env={"PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src")},
         )
         self.server = server
 
@@ -125,6 +171,131 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         scope = self.scope | {"question_binding": self.binding(question, grants)}
         async with Client(self.server) as client:
             return await route(self.api, client, question, scope)
+
+    async def test_planning_uses_parametric_calls_and_grounded_answer_over_real_mcp(self):
+        from route_study import replay_grounded_answer
+
+        from harns.application.grounded_answer import render_answer
+
+        self.scope["answer_language"] = "tr"
+        self.scope["grants"][0]["parameter_options"] = {
+            "indicators.rsi_period": [14, 5],
+            "indicators.bb_period": [20, 3],
+        }
+        self.scope["grants"][1]["parameter_options"] = {"per_side_cost_bps": ["0", "12"]}
+        question = "SYN icin RSI(5), Bollinger(3) ve hafta ici getirilerini incele."
+
+        def generate(raw):
+            payload = json.loads(raw)
+            body = json.loads(payload["messages"][1]["content"])
+            if "answer_version" in payload:
+                self.assertEqual(body["language"], "tr")
+                self.assertEqual(len(body["studies"]), 2)
+                return reply(
+                    {"sections": [{"study": 2, "details": [1]}, {"study": 1, "details": [1]}]}
+                )
+            if "prompt_version" in payload:
+                self.assertTrue(payload["prompt_version"].endswith("/reference"))
+                measured = body["measurements"]
+                if "out_of_sample:completed" in measured:
+                    label = (
+                        "unavailable"
+                        if not measured["out_of_sample:completed"]
+                        else (
+                            "observed"
+                            if measured["out_of_sample:full_pattern_matches"]
+                            else "not_observed"
+                        )
+                    )
+                    return reply({"holdout_pattern": label})
+                available = [h for h in (1, 3, 5, 10) if measured[f"all:{h}:completed"]]
+                different = any(
+                    measured[f"all:{h}:within_window_positive"]
+                    > measured[f"all:{h}:endpoint_positive"]
+                    for h in available
+                )
+                return reply(
+                    {
+                        "endpoint_vs_window": (
+                            ("within_window_more" if different else "equal")
+                            if available
+                            else "unavailable"
+                        )
+                    }
+                )
+            previous = body["verified_studies"]
+            if len(previous) == 2:
+                return reply({"finish": True})
+            name = "start_weekday" if previous else "start_technical"
+            call = next(call for call in body["available_inputs"] if call["name"] == name)
+            params = call["arguments"]["request"]["parameters"]
+            if previous:
+                self.assertTrue(previous[0]["measurement_preview"])
+                params["per_side_cost_bps"] = "12"
+            else:
+                params["indicators"].update(rsi_period=5, bb_period=3)
+            return reply(call)
+
+        self.model.generate = generate
+        result = await self.run_question(question, [0, 1])
+        trace = result["trace"]
+        self.assertEqual(trace["reason"], "human_review_pending", trace)
+        self.assertEqual(len(trace["evidence"]), 2)
+        tool_request = trace["steps"][0]["arguments"]["request"]
+        self.assertEqual(tool_request["parameters"]["indicators"]["rsi_period"], 5)
+        raw = self.api._artifacts.read(artifact_ref(trace["final_response"]))
+        prompt = json.loads(self.api._artifacts.read(artifact_ref(trace["final_prompt"])))
+        catalog = json.loads(prompt["messages"][1]["content"])["studies"]
+        self.assertEqual(render_answer(raw, "tr", catalog), trace["final_answer"])
+        self.assertEqual(replay_grounded_answer(self.api, trace), trace["final_answer"])
+        from remote_study_chat import RemoteStudyChat
+
+        store = self.api._chat_conversations
+        identity, turn = uuid4(), uuid4()
+        store.create(identity)
+        store.begin(identity, turn, question, "remote_study", "fixture", None)
+        receipt = result["receipt"]["run_id"]
+        store.finish(turn, "completed", answer=trace["final_answer"], routing_receipt_id=receipt)
+        bridge = RemoteStudyChat(self.api, ("unused",))
+        prior = bridge._same_scope_prior(identity, trace["scope"])
+        self.assertEqual(prior["receipt_id"], receipt)
+        wrong_permissions = trace["scope"] | {
+            "question_binding": trace["scope"]["question_binding"] | {"grants": [0]}
+        }
+        self.assertIsNone(bridge._same_scope_prior(identity, wrong_permissions))
+        other = uuid4()
+        store.create(other)
+        self.assertIsNone(bridge._same_scope_prior(other, trace["scope"]))
+
+        # The opt-in export contains only this synthetic stdio fixture.
+        if target := os.environ.get("HARNS_GROUNDED_EXAMPLE"):
+            rows = []
+
+            def add_row(kind, prompt_ref, response_ref):
+                request = json.loads(self.api._artifacts.read(artifact_ref(prompt_ref)))
+                response = json.loads(self.api._artifacts.read(artifact_ref(response_ref)))
+                rows.append(
+                    {
+                        "kind": kind,
+                        "max_new_tokens": request["settings"]["max_tokens"],
+                        "messages": [
+                            *request["messages"],
+                            {"role": "assistant", "content": response["text"]},
+                        ],
+                    }
+                )
+
+            for step in trace["steps"]:
+                add_row("routing", step["prompt"], step["proposal"])
+            for step in trace["steps"][:-1]:
+                item = step["interpretation"]
+                add_row("reference", item["request"], item["response"])
+            add_row("final", trace["final_prompt"], trace["final_response"])
+            with Path(target).open("x", encoding="utf8") as stream:
+                stream.writelines(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
+
+        with self.assertRaises(ValueError):
+            render_answer(reply({"sections": [{"study": 1, "details": [99]}]}), "tr", catalog)
 
     async def test_weekend_enrollment_uses_last_scheduled_session(self):
         self.scope["as_of"] = "2026-01-18"

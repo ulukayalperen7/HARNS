@@ -63,9 +63,39 @@ def test_actual_model_tool_roundtrip_creates_saved_study_and_reopens_report(
         "get_capabilities",
         "get_measurement_catalog",
         "get_measurement_summaries",
+        "measure_market_window",
         "analyze_weekday",
     }
     assert all("attempt_id" not in str(schema) for schema in schemas)
+
+
+def test_selected_market_window_reaches_normal_conversation_tool_loop(
+    tmp_path: Path,
+    server: Any,
+) -> None:
+    payload = configured(tmp_path)
+    selected = payload["context"]["snapshot_ids"][0]
+    request = {
+        "snapshot_id": selected,
+        "start": payload["study"]["start"],
+        "end": payload["study"]["as_of"],
+        "descriptive": True,
+        "measurement": "ohlcv",
+        "parameters": {},
+    }
+    call = tool("measure_market_window", json.dumps(request))
+    replies, requests = server
+    replies.extend([response(None, [call]), response("Historical window is ready.")])
+    local = DesktopAPI(tmp_path)
+    result = local.chat(payload)
+    assert result["ok"], result
+    used = result["data"]["tool_calls"][0]
+    assert used["arguments"] == request
+    saved = used["result"]
+    assert saved["request"] == request
+    assert saved["receipt_id"] in result["data"]["message"]
+    assert local.replay_market_window({"receipt_id": saved["receipt_id"]})["data"] == saved
+    assert requests[2]["messages"][-1]["role"] == "tool"
 
 
 def test_bad_sibling_call_prevents_any_financial_dispatch(tmp_path: Path, server: Any) -> None:
