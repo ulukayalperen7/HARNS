@@ -156,3 +156,65 @@ def test_model_tool_json_rejects_ambiguous_argument_keys() -> None:
             },
             {MARKET_WINDOW_TOOL: MARKET_WINDOW_SCHEMA},
         )
+
+
+def test_fixed_rules_reset_between_costed_holdout_folds(tmp_path: Path) -> None:
+    artifacts, repository, snapshot, _ = inputs(tmp_path)
+    args = request(snapshot.snapshot_id, descriptive=True) | {
+        "end": "2026-01-16",
+        "measurement": "rsi_band_backtest",
+        "parameters": {
+            "rsi_period": 1,
+            "bb_period": 2,
+            "bb_multiplier": "1.5",
+            "threshold": "50",
+            "hold_sessions": None,
+            "commission_bps": "10",
+            "slippage_bps": "5",
+            "maximum_drawdown": "0.25",
+            "holdout_starts": ["2026-01-09", "2026-01-13"],
+        },
+    }
+    result = measure_market_window(args, artifacts, repository, bist_calendar())
+    report: Any = result["measurements"]
+    folds = report["folds"]
+    assert [fold["period"] for fold in folds] == ["in_sample", "holdout", "holdout"]
+    assert folds[0]["end"] == "2026-01-08"
+    for fold in folds:
+        assert "annualized_sharpe" in fold["strategy"]
+        assert "largest_absolute_closed_trade_pnl_share" in fold
+        assert "total_return" in fold["buy_and_hold"]
+    assert replay_market_window(UUID(str(result["receipt_id"])), artifacts, repository) == result
+
+
+def test_structure_reports_numeric_indicators_and_validates_parameters(tmp_path: Path) -> None:
+    artifacts, repository, snapshot, _ = inputs(tmp_path)
+    args = request(snapshot.snapshot_id, descriptive=True) | {
+        "end": "2026-01-16",
+        "measurement": "technical_structure",
+        "parameters": {
+            "rsi_period": 1,
+            "bb_period": 2,
+            "bb_multiplier": "0.5",
+            "volume_period": 2,
+            "pivot_span": 1,
+            "minimum_rsi_difference": "3",
+            "bandwidth_ceiling": "0.3",
+            "squeeze_sessions": 1,
+            "reentry_sessions": 2,
+            "horizons": [1, 3],
+        },
+    }
+    result = measure_market_window(args, artifacts, repository, bist_calendar())
+    report: Any = result["measurements"]
+    assert report["squeeze_breakouts"]
+    assert set(report["squeeze_breakouts"][0]["forward_returns"]) == {"1", "3"}
+    assert report["squeeze_breakouts"][-1]["reentered_band"] is None
+    assert replay_market_window(UUID(str(result["receipt_id"])), artifacts, repository) == result
+    with pytest.raises(ValueError):
+        measure_market_window(
+            args | {"parameters": args["parameters"] | {"horizons": [1, 1]}},
+            artifacts,
+            repository,
+            bist_calendar(),
+        )
