@@ -801,3 +801,54 @@ Implementation references:
 - [Hugging Face TRL — PEFT/LoRA/QLoRA integration](https://huggingface.co/docs/trl/peft_integration)
 
 All third-party claims, licenses, access rights, dataset versions and package compatibility must be rechecked at the time of actual use. These links are references, not approved dependencies.
+
+
+## Planned and grounded supervision
+
+Record on a writable private copy. Each reviewed planned row includes split,
+family, language, question, scope, gold, and intent. The intent is the full
+ordered tool name and request list without transient attempt IDs. It records the
+reviewer's intended parameters independently of the allowed alternatives.
+Use answer_language matching the row language to record reference and final
+turns. An exact refusal uses an empty intent. Keep instrument, issuer document
+and event-window families on one side of the split. Keep independent acceptance
+queries outside this input.
+
+Each JSONL row preserves the exact production system and user messages and one
+assistant turn. A second routing prompt includes committed prior measurements
+as data in its user message. The single-field reference answer chooses a
+policy conclusion. The final target selects study and detail IDs. The deployed
+renderer resolves measurements from evidence and includes every caveat. Do
+not train on hand-edited renderings, fictitious amounts or embedded answer labels.
+
+With the desktop Python/MCP environment and a 9B tokenizer snapshot containing
+config.json and all three pinned tokenizer files:
+
+```powershell
+python experiments/model-training/routing_corpus.py PRIVATE_WORKSPACE REVIEWED_PLAN.jsonl PRIVATE_ADAPTER_PROFILE ROUTE_CORPUS --questions enrolled
+python experiments/model-training/validate_production_corpus.py --routing ROUTE_CORPUS --routing-workspace PRIVATE_WORKSPACE --tokenizer PINNED_TOKENIZER_DIR --tokenizer-contract experiments/model-training/qwen35_9b_tokenizer.json --require-reviewed-intent > VALIDATION.json
+python experiments/model-training/routing_notebook.py ROUTE_CORPUS PRIVATE_NOTEBOOK_DIR PRIVATE_OWNER --config BF16_CONFIG.json --validation-report VALIDATION.json --mode feasibility
+```
+
+The standalone planned validator requires verified reference and final turns in
+both splits. The optional paired corpus still has its historical full-answer
+and counterfactual checks. Use a fresh BF16 configuration with base
+Qwen/Qwen3.5-9B, revision c202236235762e1c871ad0ccb60c8ee5ba337b9a and precision
+bf16. Notebook assembly writes local files and does not submit a job. The
+trainer masks prompts, supervises assistant targets through the one EOS token
+and rejects truncation. Check balanced language and independent-family counts
+before promoting a recorded plan to corpus construction.
+
+```powershell
+python experiments/model-training/check_qwen35_9b.py PINNED_TOKENIZER_DIR
+# Only after GPU approval, from the repository root:
+modal run experiments/model-training/modal_qwen35_9b_smoke.py --approve-gpu --context-tokens 2048
+```
+
+The H100 smoke function runs once, caps execution at 600 seconds, uses only
+public weights and synthetic text, checks finite loss and LoRA gradients, and
+reports allocated and reserved GPU memory. It takes no optimizer step and saves
+no weights. Start at 2,048 tokens. Use the measured peak and actual longest
+sequence before approving a wider run. The H100 rate inspected on December 6,
+2026 was 0.001192 USD per GPU-second, or about 0.72 USD for 600 seconds of GPU time
+before CPU, memory, transfer and build charges. [Modal pricing](https://modal.com/pricing)

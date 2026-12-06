@@ -3,7 +3,13 @@
 import unicodedata
 from hashlib import sha256
 
-from harns.application.model_routing import explicit_try_pairs, question_grants, scope_digest
+from harns.application.model_routing import (
+    explicit_try_pairs,
+    grant_indices,
+    planning_enabled,
+    question_grants,
+    scope_digest,
+)
 from harns.application.snapshots import canonical_json
 from harns.application.verification import read_json, require_fields, require_string
 
@@ -37,6 +43,14 @@ def verify_bound_semantics(question, scope, selected, intent=None):
         {key: grants[index][key] for key in ("name", "request") if key in grants[index]}
         for index in selected
     ]
+    if planning_enabled(scope) and intent is not None:
+        verify_semantics(question, intent, intent)
+        matches = [grant_indices(scope, call["name"], call["request"]) for call in intent]
+        if any(len(match) != 1 for match in matches) or sorted(
+            match[0] for match in matches
+        ) != sorted(selected):
+            raise ValueError("reviewed scenario intent exceeds its enrolled grants")
+        return
     verify_semantics(question, calls, intent)
 
 
@@ -94,6 +108,10 @@ def load_plan(path):
             }
         }
         allowed = question_grants(question, scope)
+        if planning_enabled(scope) and selected and not isinstance(row.get("intent"), list):
+            raise ValueError("planning cases require independently reviewed intent")
+        if "answer_language" in scope and scope["answer_language"] != language:
+            raise ValueError("answer language differs from the training row")
         if "intent" in row and row["intent"] is None:
             raise ValueError("scenario intent cannot be null")
         verify_bound_semantics(question, scope, allowed, row.get("intent"))

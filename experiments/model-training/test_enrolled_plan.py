@@ -114,3 +114,50 @@ def test_exact_wording_cannot_cross_splits_through_spacing_or_case(tmp_path):
     )
     with pytest.raises(ValueError, match="overlapping"):
         load_plan(plan)
+
+
+def test_reviewed_planning_request_cannot_substitute_snapshot_date_or_parameters(tmp_path):
+    import copy
+
+    plan = tmp_path / "plan.jsonl"
+    request = {
+        "snapshot_id": "fixture-source",
+        "parameters": {
+            "as_of": "2026-01-16",
+            "horizons": [1, 3, 5, 10],
+            "indicators": {"rsi_period": 14},
+        },
+    }
+    call = {"name": "start_technical", "request": request}
+    row = case("train", "Please use the predeclared analysis settings.", "train", {"grant": 0})
+    row["scope"]["grants"] = [
+        call
+        | {
+            "parameter_options": {"indicators.rsi_period": [5, 14], "horizons": [[1, 3, 5, 10]]},
+        }
+    ]
+    row["intent"] = [copy.deepcopy(call)]
+    expected = row["intent"][0]["request"]
+    expected["parameters"]["indicators"]["rsi_period"] = 5
+    holdout = case("valid", "Different refusal example.", "valid", {"grant": None})
+    write(plan, row, holdout)
+    load_plan(plan)
+    for key, wrong in (
+        ("snapshot_id", "other-ticker"),
+        ("parameters", request["parameters"] | {"as_of": "2026-01-17"}),
+        ("parameters", request["parameters"] | {"horizons": [1, 3, 5, 30]}),
+        ("parameters", request["parameters"] | {"indicators": {"rsi_period": 6}}),
+    ):
+        changed = copy.deepcopy(row)
+        changed["intent"][0]["request"][key] = wrong
+        write(plan, changed, holdout)
+        with pytest.raises(ValueError, match="exceeds its enrolled grants"):
+            load_plan(plan)
+
+
+def test_research_grants_cannot_relax_benchmark_or_strategy_bindings():
+    from harns.application.model_routing import RoutingRejected, parameter_variants
+
+    for tool, field in (("start_disclosure_reaction", "benchmark"), ("run_backtest", "entry")):
+        with pytest.raises(RoutingRejected, match="invalid_parameter_options"):
+            parameter_variants({"name": tool, "parameter_options": {field: ["unapproved"]}})

@@ -84,6 +84,16 @@ def decision_mask(content, offsets, start):
     if "measurements" in answer:
         (field,) = answer.keys() - {"measurements", "caveats"}
         label = field
+    elif answer.keys() == {"sections"}:
+        field = label = "sections"
+    elif len(answer) == 1 and next(iter(answer)) in {
+        "holdout_pattern",
+        "endpoint_vs_window",
+        "majority_above_benchmark",
+        "direction",
+        "largest_lag_symbol",
+    }:
+        field = label = next(iter(answer))
     elif answer.keys() == {"name", "arguments"}:
         field, label = "name", answer["name"]
     elif answer == {"refuse": True} or answer == {"finish": True}:

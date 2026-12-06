@@ -24,7 +24,8 @@ sys.path.insert(0, str(ROOT / "ui/desktop"))
 
 from enrolled_plan import load_plan  # noqa: E402
 
-from harns.application.model_routing import scope_digest  # noqa: E402
+from harns.application.grounded_answer import MAX_DETAILS  # noqa: E402
+from harns.application.model_routing import grant_indices, scope_digest  # noqa: E402
 from harns.application.snapshots import canonical_json  # noqa: E402
 from harns.application.study_interpretation import INTERPRETATION_POLICIES  # noqa: E402
 from harns.interfaces.desktop_api import DesktopAPI  # noqa: E402
@@ -380,6 +381,7 @@ class Oracle:
     def __init__(self, api):
         self.api = api
         self.gold = None
+        self.intent = None
         self.scope = None
         self.proposed = set()
         self.turns = []
@@ -401,17 +403,43 @@ class Oracle:
         grant = self.scope["grants"][remaining[0]]
         self.proposed.add(remaining[0])
         # The production menu may reorder entries; identify the operator's grant by content.
-        return next(
+        offer = next(
             entry
             for entry in context["available_inputs"]
             if entry["name"] == grant["name"]
             and canonical_json(entry["arguments"]["request"]) == canonical_json(grant["request"])
         )
+        if self.intent is not None:
+            reviewed = next(
+                call
+                for call in self.intent
+                if grant_indices(self.scope, call["name"], call["request"]) == [remaining[0]]
+            )
+            return offer | {"arguments": offer["arguments"] | {"request": reviewed["request"]}}
+        return offer
 
     def __call__(self, request):
         payload = json.loads(request)
-        kind = "interpretation" if "prompt_version" in payload else "routing"
-        answer = self.interpretation(payload) if kind == "interpretation" else self.routing(payload)
+        if "answer_version" in payload:
+            kind = "final"
+            context = json.loads(payload["messages"][1]["content"])
+            answer = {
+                "sections": [
+                    {
+                        "study": row["study"],
+                        "details": [d["id"] for d in row["details"][:MAX_DETAILS]],
+                    }
+                    for row in context["studies"]
+                ]
+            }
+        elif "prompt_version" in payload:
+            answer = self.interpretation(payload)
+            kind = "interpretation"
+            if payload["prompt_version"].endswith("/reference"):
+                kind = "reference"
+                answer = {k: v for k, v in answer.items() if k not in {"measurements", "caveats"}}
+        else:
+            kind, answer = "routing", self.routing(payload)
         text = canonical_json(answer).decode()
         self.turns.append(
             {
@@ -458,6 +486,7 @@ async def record(
     params = StdioServerParameters(
         command=sys.executable,
         args=[str(ROOT / "ui/desktop/app.py"), "--mcp", "--workspace", str(workspace)],
+        env={"PYTHONPATH": str(ROOT / "src")},
     )
     output.mkdir(parents=True, exist_ok=False)
     stats = {}
@@ -480,6 +509,7 @@ async def record(
                 ):
                     continue
                 oracle.gold, oracle.scope, oracle.proposed, oracle.turns = gold, value, set(), []
+                oracle.intent = group.get("intent")
                 result = await route(api, client, question, value)
                 reason = result["trace"]["reason"]
                 key = f"{split}:{expected}:{reason}"
@@ -501,7 +531,9 @@ async def record(
                     )
             kept = unique(kept, seen)
             # Routing and interpretation contracts can change independently; keep them apart.
-            for kind in ("routing", "interpretation"):
+            for kind in ("routing", "interpretation", "reference", "final"):
+                if kind in {"reference", "final"} and not any(row["kind"] == kind for row in kept):
+                    continue
                 with (output / f"{kind}-{split}.jsonl").open("x", encoding="utf8") as stream:
                     for row in kept:
                         if row["kind"] == kind:

@@ -8,11 +8,12 @@ from pathlib import Path
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from enrolled_plan import normalize_question, verify_bound_semantics
+from enrolled_plan import normalize_question, verify_bound_semantics, verify_semantics
 from interpretation_pairs import variants
 from interpretation_report import report as interpretation_report
 from jsonschema import FormatChecker, validate
 from mcp_server import _SCHEMAS
+from route_study import replay_grounded_answer
 from routing_notebook import INTERPRETATION_BUDGETS, TOKENIZER_CONTRACT
 from routing_report import report as routing_report
 from routing_trainer import encode, load_tokenizer, serialize_target, training_profile
@@ -57,6 +58,13 @@ def verify_route(row, trace, store):
         raise ValueError("question differs from receipt")
     allowed = question_grants(question, scope)
     verify_bound_semantics(question, scope, allowed, row.get("intent"))
+    if row.get("intent") is not None and trace["reason"] == "human_review_pending":
+        actual = [
+            {"name": step["tool"], "request": step["arguments"]["request"]}
+            for step in trace.get("steps", [trace])
+            if step.get("executed")
+        ]
+        verify_semantics(question, actual, row["intent"])
     for step in trace.get("steps", [trace]):
         prompt = read_json(read_ref(store, step["prompt"]))
         if row["messages"][:-1] != prompt["messages"]:
@@ -110,19 +118,23 @@ def validate_corpora(
     *,
     require_intent=False,
 ):
-    manifests = {
-        directory: (directory / "manifest.json").read_bytes() for directory in (routing, pairs)
-    }
-    route_manifest, pair_manifest = (read_json(manifests[path]) for path in (routing, pairs))
+    if (pairs is None) != (pairs_workspace is None):
+        raise ValueError("provide both paired paths or neither")
+    directories = (routing,) if pairs is None else (routing, pairs)
+    manifests = {directory: (directory / "manifest.json").read_bytes() for directory in directories}
+    route_manifest = read_json(manifests[routing])
+    pair_manifest = read_json(manifests[pairs]) if pairs is not None else None
     route_summary, route_problems = routing_report(routing)
-    interpretation_summary, interpretation_problems = interpretation_report(pairs)
+    interpretation_summary, interpretation_problems = (
+        interpretation_report(pairs) if pairs is not None else ({}, [])
+    )
     if route_problems or interpretation_problems:
         raise ValueError("\n".join([*route_problems, *interpretation_problems]))
-    for workspace in {routing_workspace, pairs_workspace}:
+    for workspace in {routing_workspace, pairs_workspace} - {None}:
         if not (workspace / "harns.sqlite").is_file():
             raise ValueError("use restored copies of the corpus recording workspaces")
     route_api = DesktopAPI(routing_workspace)
-    pair_api = DesktopAPI(pairs_workspace)
+    pair_api = DesktopAPI(pairs_workspace) if pairs_workspace is not None else None
 
     @lru_cache
     def trace(api, identity):
@@ -161,6 +173,7 @@ def validate_corpora(
             raise ValueError("declared source family crosses train and validation")
 
     counts = Counter()
+    supplemental = Counter()
     economic_splits = {}
     language_counts = Counter()
     real_sources = {"train": set(), "valid": set()}
@@ -201,6 +214,49 @@ def validate_corpora(
                     },
                     6144,
                 )
+        for kind in ("reference", "final"):
+            name = f"{kind}-{split}.jsonl"
+            if name not in route_manifest["files"]:
+                continue
+            for row in verified_rows(routing, name, route_manifest):
+                check_declared_family(row, split)
+                value = trace(route_api, row["receipt"])
+                if (
+                    row["kind"] != kind
+                    or row["split"] != split
+                    or value["question"] != row["question"]
+                    or value["scope"].get("answer_language") != row.get("language")
+                    or value["reason"] != "human_review_pending"
+                ):
+                    raise ValueError("grounded supervision differs from its receipt")
+                if kind == "final":
+                    replay_grounded_answer(route_api, value)
+                    refs = [(value["final_prompt"], value["final_response"])]
+                else:
+                    refs = [
+                        (entry["request"], entry["response"])
+                        for step in value.get("steps", [value])
+                        if (entry := step.get("interpretation"))
+                        and entry["state"] == "verified"
+                        and entry["prompt_version"].endswith("/reference")
+                    ]
+                    replay_grounded_answer(route_api, value)
+                budget = None
+                for prompt_ref, response_ref in refs:
+                    prompt = read_json(read_ref(route_api._artifacts, prompt_ref))
+                    if prompt["messages"] != row["messages"][:-1]:
+                        continue
+                    if expected_turn(prompt, row) != read_ref(route_api._artifacts, response_ref):
+                        raise ValueError("grounded target differs from the verified response")
+                    budget = prompt["settings"]["max_tokens"]
+                    break
+                if budget is None:
+                    raise ValueError("no retained prompt matches grounded supervision")
+                if tokenizer is not None:
+                    encode(tokenizer, row | {"max_new_tokens": budget}, 6144)
+                supplemental[split, kind] += 1
+        if pairs is None:
+            continue
         for row, proof in zip(
             verified_rows(pairs, f"interpretation-{split}.jsonl", pair_manifest),
             verified_rows(pairs, f"verification/{split}.jsonl", pair_manifest),
@@ -265,23 +321,41 @@ def validate_corpora(
             counts[split, "interpretation"] += 1
             if tokenizer is not None:
                 encode(tokenizer, row | {"max_new_tokens": INTERPRETATION_BUDGETS[field]}, 6144)
-    if len(counts) != 4 or route_cases["train"] & route_cases["valid"]:
+    if pairs is None and (
+        not require_intent
+        or any(
+            not supplemental[split, kind]
+            for split in ("train", "valid")
+            for kind in ("reference", "final")
+        )
+    ):
+        raise ValueError(
+            "standalone planning requires reviewed intent and grounded turns in both splits"
+        )
+    if (
+        len(counts) != (4 if pairs is not None else 2)
+        or route_cases["train"] & route_cases["valid"]
+    ):
         raise ValueError("empty category split or shared routing receipts")
     if any((path / "manifest.json").read_bytes() != raw for path, raw in manifests.items()):
         raise ValueError("corpus manifest changed during validation")
-    train_labels = interpretation_summary["train"]
+    train_labels = interpretation_summary.get("train", {})
     missing = {
         field: sorted(labels - train_labels.get(field, {}).keys())
         for field, labels in TRAIN_LABEL_COVERAGE.items()
-        if labels - train_labels.get(field, {}).keys()
+        if pairs is not None and labels - train_labels.get(field, {}).keys()
     }
     return {
         "schema": "harns.production-corpus-validation/1",
         "corpus_manifest_sha256": {
             kind: sha256(manifests[path]).hexdigest()
             for kind, path in (("routing", routing), ("interpretation", pairs))
+            if path is not None
         },
         "counts": {f"{split}:{kind}": count for (split, kind), count in counts.items()},
+        "supplemental_counts": {
+            f"{split}:{kind}": count for (split, kind), count in supplemental.items()
+        },
         "routing_languages": {
             f"{split}:{label}": n for (split, label), n in language_counts.items()
         },
@@ -299,8 +373,10 @@ if __name__ == "__main__":
     import json
 
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("routing", "routing-workspace", "pairs", "pairs-workspace", "tokenizer"):
+    for name in ("routing", "routing-workspace", "tokenizer"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    for name in ("pairs", "pairs-workspace"):
+        parser.add_argument(f"--{name}", type=Path)
     parser.add_argument("--require-reviewed-intent", action="store_true")
     parser.add_argument("--tokenizer-contract", type=Path)
     args = parser.parse_args()
@@ -328,4 +404,4 @@ if __name__ == "__main__":
         )
     except (ValueError, OSError, KeyError, TypeError) as error:
         parser.exit(1, f"Corpus validation failed: {error}\n")
-    print(json.dumps(summary, indent=2))
+    print(json.dumps(summary | {"tokenizer_contract": contract}, indent=2))

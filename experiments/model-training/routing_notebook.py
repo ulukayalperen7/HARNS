@@ -12,6 +12,7 @@ from pathlib import Path
 
 from routing_trainer import serialize_target
 
+from harns.application.grounded_answer import MAX_TOKENS as FINAL_BUDGET
 from harns.application.model_routing import SETTINGS
 from harns.application.study_interpretation import INTERPRETATION_POLICIES
 from harns.application.windows_study_runtime import BASE_FILES, MODEL, REVISION
@@ -119,8 +120,16 @@ def build(
     config = (CONTINUATION_CONFIG if continuing else CONFIG) | (overrides or {})
     if not continuing and config.get("initial_adapter") is not None:
         raise SystemExit("The clean run requires a fresh adapter. Select continuation explicitly.")
+    result = {}
+    tokenizer_contract = TOKENIZER_CONTRACT
     if validation_report is not None:
         result = json.loads(validation_report)
+        tokenizer_contract = result.get("tokenizer_contract", TOKENIZER_CONTRACT)
+        if (tokenizer_contract["base"], tokenizer_contract["revision"]) != (
+            config.get("base", TOKENIZER_CONTRACT["base"]),
+            config.get("revision", TOKENIZER_CONTRACT["revision"]),
+        ):
+            raise SystemExit("Corpus tokenizer contract differs from the requested model")
         if (
             result.get("schema") != "harns.production-corpus-validation/1"
             or result.get("tokenizer_verified") is not True
@@ -135,6 +144,17 @@ def build(
         provenance = provenance | {
             "validation_report_sha256": hashlib.sha256(validation_report).hexdigest()
         }
+    if "routing" in sources and not routing_continuation:
+        source, manifest = sources["routing"]
+        for kind in ("reference", "final"):
+            names = {f"{kind}-{split}.jsonl" for split in ("train", "valid")}
+            if names & manifest["files"].keys():
+                if not names <= manifest["files"].keys() or not all(
+                    result.get("supplemental_counts", {}).get(f"{split}:{kind}", 0)
+                    for split in ("train", "valid")
+                ):
+                    raise SystemExit("Grounded supervision requires two verified splits")
+                sources[kind] = (source, manifest)
     if not continuing:
         name = "clean-" + name
     splits = {}
@@ -160,6 +180,10 @@ def build(
                     if answer.keys() == {"name", "arguments"}:
                         messages[-1]["content"] = serialize_target(answer)
                     budget = SETTINGS["max_tokens"]
+                elif kind == "reference":
+                    budget = 80
+                elif kind == "final":
+                    budget = FINAL_BUDGET
                 else:
                     (conclusion,) = answer.keys() - {"measurements", "caveats"}
                     budget = INTERPRETATION_BUDGETS[conclusion]
@@ -179,7 +203,7 @@ def build(
     trainer_source = (HERE / "routing_trainer.py").read_text(encoding="utf-8")
     provenance = provenance | {
         "trainer_sha256": hashlib.sha256(trainer_source.encode()).hexdigest(),
-        "tokenizer_contract": TOKENIZER_CONTRACT,
+        "tokenizer_contract": tokenizer_contract,
         "supervision_sha256": {
             split: hashlib.sha256(data).hexdigest() for split, data in supervision.items()
         },
@@ -193,7 +217,11 @@ def build(
         "run(**json.loads(payload))"
     )
     cells = [
-        "%pip install -q transformers==5.5.4 peft==0.19.1 bitsandbytes==0.49.2",
+        (
+            "%pip install -q transformers==5.17.0 peft==0.19.1 accelerate==1.15.0"
+            if config.get("precision") == "bf16"
+            else "%pip install -q transformers==5.5.4 peft==0.19.1 bitsandbytes==0.49.2"
+        ),
         trainer_source,
         launch,
     ]
