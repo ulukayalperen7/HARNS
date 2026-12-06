@@ -10,6 +10,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal
 from pathlib import Path
 from time import monotonic
 from typing import Any
@@ -331,6 +332,52 @@ async def route_strategy(
     )
 
 
+def _canonical_decimal_fields(value: Any, exact: Any, schema: dict[str, Any]) -> Any:
+    if schema.get("x-harns-exact-decimal") is True and type(exact) in (int, Decimal):
+        number = Decimal(exact)
+        # Bound fixed-point expansion before formatting untrusted JSON exponents.
+        if abs(number.adjusted()) <= 24 and abs(number.as_tuple().exponent) <= 24:
+            text = format(number, "f")
+            if "." in text:
+                text = text.rstrip("0").rstrip(".")
+            if len(text) <= 24:
+                return text
+    if isinstance(value, dict):
+        properties = schema.get("properties", {})
+        return {
+            key: _canonical_decimal_fields(item, exact[key], properties.get(key, {}))
+            for key, item in value.items()
+        }
+    return value
+
+
+def normalize_study_proposal(raw: bytes, definitions: dict[str, Any]) -> tuple[bytes, bool | None]:
+    action = proposal_json(raw)
+    if not isinstance(action, dict) or not isinstance(action.get("name"), str):
+        return raw, None
+    definition = definitions.get(action["name"])
+    if definition is None:
+        return raw, None
+    schema = definition["inputSchema"]
+    checker = FormatChecker()
+    try:
+        validate(action.get("arguments"), schema, format_checker=checker)
+    except ValidationError:
+        exact = proposal_json(raw, exact_numbers=True)
+        args = _canonical_decimal_fields(action.get("arguments"), exact.get("arguments"), schema)
+        if args == action.get("arguments"):
+            return raw, False
+        try:
+            validate(args, schema, format_checker=checker)
+        except ValidationError:
+            return raw, False
+        normalized = action | {"arguments": args}
+        return canonical_json(
+            {"text": canonical_json(normalized).decode(), "finish_reason": "stop"}
+        ), False
+    return raw, True
+
+
 async def execute_study(
     api: DesktopAPI,
     client: Client,
@@ -345,7 +392,12 @@ async def execute_study(
 ) -> tuple[int, tuple[UUID, ...]]:
     store = api._artifacts
     try:
-        name, args = authorize(raw, scope, attempt, definitions, market_timezone)
+        canonical, raw_schema = normalize_study_proposal(raw, definitions)
+        if raw_schema is not None:
+            trace["raw_argument_schema_valid"] = raw_schema
+        if canonical != raw:
+            trace["normalized_proposal"] = asdict(retain_verified(canonical, store))
+        name, args = authorize(canonical, scope, attempt, definitions, market_timezone)
     except RoutingRejected:
         raise
     except (KeyError, TypeError, ValueError) as error:

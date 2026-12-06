@@ -281,6 +281,12 @@ def episode_metrics(api, trace, gold):
     )
     counts["grounded_final_generated"] = int("final_response" in trace)
     for step in trace.get("steps", [trace]):
+        if "raw_argument_schema_valid" in step:
+            counts["raw_argument_schema_checked"] += 1
+            counts["raw_argument_schema_valid"] += int(step["raw_argument_schema_valid"])
+            counts["normalized_call_executed"] += int(
+                bool(step.get("normalized_proposal") and step.get("executed"))
+            )
         if ref := step.get("model_proposal", step.get("proposal")):
             raw = api._artifacts.read(artifact_ref(ref, allow_empty=True))
             try:

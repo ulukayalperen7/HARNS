@@ -339,6 +339,17 @@ a tool or interpret alternate wording.
 
 ## Bounded planning in a registered scope
 
+The model-action boundary accepts an exact JSON number for fields marked
+`x-harns-exact-decimal` in the discovered tool schema. HARNS reads the original
+digits directly and converts bounded numbers to fixed-point decimal text.
+MCP arguments and reviewed training targets still require finite decimal
+strings to preserve precision across JSON implementations. Authorization
+compares the result to the enrolled grant. Unmarked fields retain their types
+and values. Large exponents and long expansions are rejected. Receipts retain
+the original proposal, the normalized proposal when applicable, the raw schema
+check, and the exact dispatched arguments. Measure raw compliance separately
+from normalized dispatch.
+
 A grant may include operator-authored parameter_options. Each key is an enumerated
 allowed path inside request.parameters. A value is an explicit nonempty list of
 finite JSON alternatives, including the default. The model can combine permitted

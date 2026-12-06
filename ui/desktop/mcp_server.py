@@ -43,6 +43,7 @@ _DATE = {"type": "string", "format": "date"}
 _PERIOD = {"type": "integer", "minimum": 1}
 _DECIMAL = {
     "type": "string",
+    "x-harns-exact-decimal": True,
     "description": "Finite decimal string; core financial validation applies.",
 }
 _PERIODS = {"type": "array", "items": _PERIOD, "minItems": 1, "uniqueItems": True}
