@@ -84,3 +84,24 @@ staged adapter. The configured weight and configuration digests identify the
 artifact pair. An endpoint alias is a consistency check. Validate actual GPU
 memory, generation EOS, tool JSON and end-to-end evidence with a bounded real
 run before promoting a candidate.
+
+## Unchanged base research
+
+`serve.py --base-only --base REPO --base-revision SHA` serves the pinned model
+and tokenizer in BF16. The request uses the base model ID. Set the remote
+client variant to `HARNS_MODEL_VARIANT=base`, set `HARNS_MODEL_NAME` and
+`HARNS_MODEL_BASE_ID` to REPO, and set `HARNS_MODEL_BASE_REVISION` to SHA.
+Set `HARNS_MODEL_MAX_LEN` to the launcher's context limit if it differs from
+24,576. Base-only profiles reject all adapter settings. Saved traces record
+the base and tokenizer revisions, precision, context limit, and any reported
+prompt and completion tokens. The endpoint model ID is a consistency check.
+The trusted launcher supplies revision and precision provenance.
+
+For the pinned 9B baseline, use `modal_base_baseline.py` after offline manifest
+validation and GPU approval. It runs one ephemeral H100, downloads public
+weights remotely, and opens a temporary TLS tunnel with a per-run bearer
+token generated in the container. The local evaluation process keeps workspaces
+and receipts on the host and sends only normal production inference requests.
+Use frozen working copies and `routing.py --preflight --desktop --repeat 1`
+before invoking Modal. Keep the model usage, answer replay, and evidence-block
+counters separate from semantic accuracy.
