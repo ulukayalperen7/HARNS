@@ -248,3 +248,25 @@ harns import-cbrt-fx --input ORIGINAL_FIXING.xml --date FIXING_DATE --artifacts 
 harns import-policy --source cbrt --input OFFICIAL_POLICY_CAPTURE --artifacts PRIVATE_ARTIFACTS
 harns import-cbrt-cpi --input OFFICIAL_CPI_CAPTURE --artifacts PRIVATE_ARTIFACTS
 ```
+
+
+For a bounded, descriptive Yahoo batch, use the frozen course membership or an
+independent reviewed list. A broader manifest has 100 to 200 unique rows with
+symbol (provider alias including .IS), identity_ref and permission_ref. The
+references point to privately reviewed records. The dry run prints the exact
+command vector. Execute at most five captures at a time and inspect failures
+before advancing the offset.
+
+```powershell
+harns --database PRIVATE_WORKSPACE/harns.sqlite storage-init
+python experiments/acceptance/price_capture_batch.py --cohort course --workspace PRIVATE_WORKSPACE --start 2024-01-01 --end 2026-09-11 --offset 0 --limit 3
+python experiments/acceptance/price_capture_batch.py --cohort broader --broader-file REVIEWED_UNIVERSE.json --workspace PRIVATE_WORKSPACE --start 2024-01-01 --end 2026-09-11 --offset 0 --limit 3
+```
+
+Only add --execute when access and reuse are authorized. --include-xu100
+adds the index as a separate row at the end. Yahoo captures are descriptive.
+A multi-year window outside the independently sourced 2024-2026 calendar
+requires a verified calendar extension. Review stable identities before joining
+snapshots from different capture calls. Use the official KAP, bulletin, FX,
+policy and CPI import commands above with publisher releases and permission
+records. Captured revisions and unavailable release timestamps remain explicit.
