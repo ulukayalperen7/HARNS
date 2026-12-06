@@ -79,6 +79,7 @@ def build_study_interpretation(
         profile,
         generate,
         replay_profiles=profiles,
+        take_usage=remote.take_usage if remote is not None else tuple,
     )
 
 

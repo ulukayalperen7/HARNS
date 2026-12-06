@@ -177,6 +177,17 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
 
         from harns.application.grounded_answer import render_answer
 
+        profile = configured_remote_profile(
+            {
+                "HARNS_MODEL_VARIANT": "base",
+                "HARNS_MODEL_NAME": "Qwen/Qwen3.5-9B",
+                "HARNS_MODEL_BASE_ID": "Qwen/Qwen3.5-9B",
+                "HARNS_MODEL_BASE_REVISION": "c" * 40,
+            }
+        )
+        assert profile is not None
+        self.model.profile = profile
+        self.model.replay_profiles = (profile,)
         self.scope["answer_language"] = "tr"
         self.scope["grants"][0]["parameter_options"] = {
             "indicators.rsi_period": [14, 5],
@@ -240,6 +251,8 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         result = await self.run_question(question, [0, 1])
         trace = result["trace"]
         self.assertEqual(trace["reason"], "human_review_pending", trace)
+        self.assertEqual(trace["model"]["variant"], "base")
+        self.assertNotIn("adapter_sha256", trace["model"])
         self.assertEqual(len(trace["evidence"]), 2)
         tool_request = trace["steps"][0]["arguments"]["request"]
         self.assertEqual(tool_request["parameters"]["indicators"]["rsi_period"], 5)

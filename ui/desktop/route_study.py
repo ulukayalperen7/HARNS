@@ -50,6 +50,7 @@ from harns.application.model_routing import (
 from harns.application.remote_model_runtime import (
     FAILURE_REASON,
     RemoteModelError,
+    pinned_base_profile,
     remote_model_enabled,
 )
 from harns.application.research import CompletedRun
@@ -212,6 +213,7 @@ async def route_strategy(
     scope: dict[str, Any],
     attempt: UUID,
     trace: dict[str, Any],
+    model: StudyInterpretation,
 ) -> None:
     require_fields(
         scope,
@@ -236,7 +238,6 @@ async def route_strategy(
     checker = FormatChecker()
     validate(preview, tools["preview_course_study"].input_schema, format_checker=checker)
     store = api._artifacts
-    model = api._study_interpretation
     prompt = canonical_json(
         {
             "model": model.profile,
@@ -450,8 +451,9 @@ async def route(
     attempt = uuid5(NAMESPACE_URL, "harns:routing:1:" + canonical_json(binding).decode())
     started = monotonic()
     model = study_model or api._study_interpretation
-    if not model.profile.get("adapter_sha256"):
-        raise ValueError("A pinned study adapter is required")
+    if not model.profile.get("adapter_sha256") and not pinned_base_profile(model.profile):
+        raise ValueError("A pinned study model is required")
+    model.take_usage()
     store = api._artifacts
     market_timezone = ZoneInfo(api._calendar.timezone)
     trace: dict[str, Any] = dict(
@@ -477,7 +479,7 @@ async def route(
         permitted = question_grants(question, scope)
         if scope.get("purpose") == "strategy" and "strategy" in scope:
             trace["workflow"] = "model_directed_strategy_comparison_v1"
-            await route_strategy(api, client, question, scope, attempt, trace)
+            await route_strategy(api, client, question, scope, attempt, trace, model)
         else:
             snapshots = await route_event_studies(
                 api, client, question, scope, attempt, trace, permitted, model, followup
@@ -515,6 +517,8 @@ async def route(
         snapshots = StrategyComparisonRequest.from_dict(scope["strategy"]).snapshot_ids
     elif trace.get("snapshots"):
         snapshots = tuple(UUID(identity) for identity in trace["snapshots"])
+    if usage := model.take_usage():
+        trace["model_usage"] = list(usage)
     trace["elapsed_ms"] = round(1000 * (monotonic() - started))
     trace["finished_at"] = datetime.now(UTC).isoformat()
     ref = retain_verified(canonical_json(trace), store)

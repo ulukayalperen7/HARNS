@@ -5,6 +5,7 @@ import re
 import ssl
 from collections.abc import Mapping
 from contextlib import closing
+from contextvars import ContextVar
 from http.client import HTTPConnection, HTTPException, HTTPSConnection
 from urllib.parse import urlsplit
 
@@ -29,13 +30,16 @@ _NAME = "HARNS_MODEL_NAME"
 _ADAPTER = "HARNS_MODEL_ADAPTER_SHA256"
 _ADAPTER_CONFIG = "HARNS_MODEL_ADAPTER_CONFIG_SHA256"
 _RUNTIME = "HARNS_MODEL_RUNTIME"
+_VARIANT = "HARNS_MODEL_VARIANT"
+_BASE_ID = "HARNS_MODEL_BASE_ID"
+_BASE_REVISION = "HARNS_MODEL_BASE_REVISION"
+_MAX_MODEL_LEN = "HARNS_MODEL_MAX_LEN"
+_ADAPTER_REPO = "HARNS_MODEL_ADAPTER_REPO"
+REMOTE_ADAPTER_FIELDS = frozenset({_ADAPTER, _ADAPTER_CONFIG, _ADAPTER_REPO})
 CANDIDATE_PROFILE_FIELDS = frozenset(
-    {
-        "HARNS_MODEL_BASE_ID",
-        "HARNS_MODEL_BASE_REVISION",
-        "HARNS_MODEL_ADAPTER_REPO",
-    }
+    {_BASE_ID, _BASE_REVISION, _ADAPTER_REPO, _VARIANT, _MAX_MODEL_LEN}
 )
+_REPO_ID = r"[A-Za-z0-9][A-Za-z0-9._-]{0,95}/[A-Za-z0-9][A-Za-z0-9._-]{0,95}"
 # Budget for JSON escaping around the worker-compatible payload and API metadata.
 _MAX_HTTP_RESPONSE = 6 * MAX_INTERPRETATION_RESPONSE_BYTES + 4096
 
@@ -48,12 +52,57 @@ def remote_model_enabled() -> bool:
     return any(name in os.environ for name in (_ENDPOINT, _API_KEY, _NAME))
 
 
+def pinned_base_profile(profile: Mapping[str, str]) -> bool:
+    budget = profile.get("max_model_len", "")
+    return (
+        set(profile)
+        == {
+            "variant",
+            "runtime",
+            "model_id",
+            "revision",
+            "tokenizer_revision",
+            "precision",
+            "server_model",
+            "max_model_len",
+        }
+        and profile["variant"] == "base"
+        and profile["runtime"] == RUNTIME
+        and profile["precision"] == "bfloat16"
+        and profile["model_id"] == profile["server_model"]
+        and bool(re.fullmatch(_REPO_ID, profile["model_id"]))
+        and bool(re.fullmatch(r"[a-f0-9]{40}", profile["revision"]))
+        and profile["tokenizer_revision"] == profile["revision"]
+        and bool(re.fullmatch(r"[0-9]{4,5}", budget))
+        and 2048 <= int(budget) <= 24576
+    )
+
+
 def configured_remote_profile(settings: Mapping[str, str] | None = None) -> dict[str, str] | None:
     """Read the expected public identity without opening a connection."""
     settings = os.environ if settings is None else settings
     name = settings.get(_NAME)
     if name is None:
         return None
+    variant = settings.get(_VARIANT, "adapter")
+    runtime = settings.get(_RUNTIME, RUNTIME)
+    if variant == "base":
+        revision = settings.get(_BASE_REVISION, "")
+        profile = {
+            "variant": "base",
+            "runtime": runtime,
+            "model_id": settings.get(_BASE_ID, ""),
+            "revision": revision,
+            "tokenizer_revision": revision,
+            "precision": "bfloat16",
+            "server_model": name,
+            "max_model_len": settings.get(_MAX_MODEL_LEN, "24576"),
+        }
+        if REMOTE_ADAPTER_FIELDS & settings.keys() or not pinned_base_profile(profile):
+            raise LocalModelError("Base-only research requires a pinned BF16 base and no adapter.")
+        return _public_profile(profile, settings)
+    if variant != "adapter" or _MAX_MODEL_LEN in settings:
+        raise LocalModelError("Select a supported remote model profile.")
     weights, config = settings.get(_ADAPTER, ""), settings.get(_ADAPTER_CONFIG, "")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}", name):
         raise LocalModelError("Set HARNS_MODEL_NAME to the served LoRA alias.")
@@ -62,19 +111,17 @@ def configured_remote_profile(settings: Mapping[str, str] | None = None) -> dict
             "Set HARNS_MODEL_ADAPTER_SHA256 and HARNS_MODEL_ADAPTER_CONFIG_SHA256 "
             "to the lowercase PEFT file digests."
         )
-    runtime = settings.get(_RUNTIME, RUNTIME)
     if runtime not in RUNTIMES:
         raise LocalModelError(f"Set HARNS_MODEL_RUNTIME to one of: {', '.join(RUNTIMES)}.")
     base, revision, adapter = MODEL_ID, MODEL_REVISION, ADAPTER_REPO
-    if CANDIDATE_PROFILE_FIELDS & settings.keys():
-        base = settings.get("HARNS_MODEL_BASE_ID", "")
-        revision = settings.get("HARNS_MODEL_BASE_REVISION", "")
-        adapter = settings.get("HARNS_MODEL_ADAPTER_REPO", "")
-        repo_id = r"[A-Za-z0-9][A-Za-z0-9._-]{0,95}/[A-Za-z0-9][A-Za-z0-9._-]{0,95}"
+    if {_BASE_ID, _BASE_REVISION, _ADAPTER_REPO} & settings.keys():
+        base = settings.get(_BASE_ID, "")
+        revision = settings.get(_BASE_REVISION, "")
+        adapter = settings.get(_ADAPTER_REPO, "")
         if (
             runtime != RUNTIME
-            or not re.fullmatch(repo_id, base)
-            or not re.fullmatch(repo_id, adapter)
+            or not re.fullmatch(_REPO_ID, base)
+            or not re.fullmatch(_REPO_ID, adapter)
             or not re.fullmatch(r"[a-f0-9]{40}", revision)
         ):
             raise LocalModelError("A candidate profile requires a pinned base, adapter and BF16.")
@@ -89,6 +136,10 @@ def configured_remote_profile(settings: Mapping[str, str] | None = None) -> dict
         "adapter_config_sha256": config,
         "server_model": name,
     }
+    return _public_profile(profile, settings)
+
+
+def _public_profile(profile: dict[str, str], settings: Mapping[str, str]) -> dict[str, str]:
     key = settings.get(_API_KEY)
     if key and any(key in value for value in profile.values()):
         raise LocalModelError("Keep the remote model API key separate from the public profile.")
@@ -100,8 +151,9 @@ class RemoteStudyModel:
         settings = os.environ if settings is None else settings
         profile = configured_remote_profile(settings)
         if profile is None:
-            raise LocalModelError("Configure the remote study model alias and PEFT digests.")
+            raise LocalModelError("Configure a pinned remote study model profile.")
         self.profile = profile
+        self._usage: ContextVar[tuple[dict[str, int], ...]] = ContextVar("model_usage", default=())
         self._api_key = settings.get(_API_KEY, "")
         if not re.fullmatch(r"[A-Za-z0-9._~+/=-]+", self._api_key):
             raise LocalModelError("Set HARNS_MODEL_API_KEY to a valid bearer token.")
@@ -171,7 +223,7 @@ class RemoteStudyModel:
                     if response.status != 200:
                         raise RemoteModelError(
                             f"Remote model returned HTTP {response.status}. "
-                            "Check endpoint access and the served LoRA alias."
+                            "Check endpoint access and the served model identity."
                         )
                     raw = response.read(_MAX_HTTP_RESPONSE + 1)
         except TimeoutError:
@@ -189,7 +241,8 @@ class RemoteStudyModel:
                 raise ValueError
             # The alias is a consistency check. It cannot attest to the served weights.
             if response.get("model") != self.profile["server_model"]:
-                raise RemoteModelError("Remote model reported a different LoRA alias.")
+                identity = "base model" if self.profile.get("variant") == "base" else "LoRA alias"
+                raise RemoteModelError(f"Remote model reported a different {identity}.")
             (choice,) = response["choices"]
             content, finish = choice["message"]["content"], choice["finish_reason"]
             if not isinstance(content, str) or not isinstance(finish, str):
@@ -203,4 +256,15 @@ class RemoteStudyModel:
             raise RemoteModelError("Remote model returned an invalid chat completion.") from None
         if len(payload) > MAX_INTERPRETATION_RESPONSE_BYTES:
             raise RemoteModelError("Remote model response exceeds the size limit.")
+        usage = response.get("usage")
+        if isinstance(usage, dict):
+            prompt, completion = usage.get("prompt_tokens"), usage.get("completion_tokens")
+            if type(prompt) is int and type(completion) is int and min(prompt, completion) >= 0:
+                counts = {"prompt_tokens": prompt, "completion_tokens": completion}
+                self._usage.set((*self._usage.get()[-15:], counts))
         return payload
+
+    def take_usage(self) -> tuple[dict[str, int], ...]:
+        usage = self._usage.get()
+        self._usage.set(())
+        return usage
