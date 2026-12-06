@@ -84,3 +84,40 @@ staged adapter. The configured weight and configuration digests identify the
 artifact pair. An endpoint alias is a consistency check. Validate actual GPU
 memory, generation EOS, tool JSON and end-to-end evidence with a bounded real
 run before promoting a candidate.
+
+## Unchanged base research
+
+`serve.py --base-only --base REPO --base-revision SHA` serves the pinned model
+and tokenizer in BF16. The request uses the base model ID. Set the remote
+client variant to `HARNS_MODEL_VARIANT=base`, set `HARNS_MODEL_NAME` and
+`HARNS_MODEL_BASE_ID` to REPO, and set `HARNS_MODEL_BASE_REVISION` to SHA.
+Set `HARNS_MODEL_MAX_LEN` to the launcher's context limit if it differs from
+24,576. Base-only profiles reject all adapter settings. Saved traces record
+the base and tokenizer revisions, precision, context limit, and any reported
+prompt and completion tokens. The endpoint model ID is a consistency check.
+The trusted launcher supplies revision and precision provenance.
+
+For the pinned 9B baseline, use `modal_base_baseline.py` after offline manifest
+validation and GPU approval. It runs one ephemeral H100, downloads public
+weights remotely, and opens a temporary TLS tunnel with a per-run bearer
+token generated in the container. The local evaluation process keeps workspaces
+and receipts on the host and sends only normal production inference requests.
+Use frozen working copies and `routing.py --preflight --desktop --repeat 1`
+before invoking Modal. Keep the model usage, answer replay, and evidence-block
+counters separate from semantic accuracy.
+
+In the pinned vLLM BF16 baseline, one H100 process served one sequence with an
+8,192-token context and eager execution. The engine reported 16.8 GiB for weights,
+17.08 GiB for weights plus non-PyTorch memory, 0.88 GiB peak profile activations,
+zero CUDA graph memory, and 54.9 GiB of KV cache. Its target utilization was 0.92.
+Hybrid Qwen3.5 cache sizing includes aligned recurrent-state pages and attention
+KV. The log reported 1,268,270 cache tokens despite the one-sequence limit.
+Sampled device memory peaked at 74,561 MiB. The KV cache allocation accounts
+for most of the difference from the earlier training-path allocator measurement.
+The run did not establish that memory was growing between requests.
+
+A separate low-memory serving trial can start at 0.60 GPU memory utilization.
+Keep the 8,192-token limit, BF16, eager mode and one sequence. Check that startup
+allocates capacity for a full context, then compare peak memory, latency and
+exact request/response behavior on the same cases. Leave the existing serving
+configuration in place until this is measured. [vLLM cache options](https://docs.vllm.ai/en/v0.31.0/cli/serve/)

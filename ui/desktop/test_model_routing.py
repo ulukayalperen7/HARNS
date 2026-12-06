@@ -172,11 +172,53 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         async with Client(self.server) as client:
             return await route(self.api, client, question, scope)
 
+    def test_decimal_action_normalization_preserves_fractional_digits_and_other_types(self):
+        from mcp_server import _SCHEMAS
+        from route_study import normalize_study_proposal
+
+        grant = self.scope["grants"][0]
+        name = grant["name"]
+        definitions = {name: {"inputSchema": _SCHEMAS[name]}}
+        args = {"attempt_id": str(uuid4()), "request": grant["request"]}
+        text = canonical_json({"name": name, "arguments": args}).decode()
+        original = '"high_volume_ratio":"1.5"'
+        for value, expected in (("1.5", "1.5"), ("1.5000000000000001", "1.5000000000000001")):
+            raw = canonical_json(
+                {
+                    "text": text.replace(original, f'"high_volume_ratio":{value}'),
+                    "finish_reason": "stop",
+                }
+            )
+            normalized, valid = normalize_study_proposal(raw, definitions)
+            self.assertIs(valid, False)
+            normalized_text = json.loads(normalized)["text"]
+            self.assertIn(f'"high_volume_ratio":"{expected}"', normalized_text)
+            for bad in ("true", "1e999", '"unknown"'):
+                invalid = canonical_json(
+                    {
+                        "text": text.replace(original, f'"high_volume_ratio":{bad}'),
+                        "finish_reason": "stop",
+                    }
+                )
+                retained, _ = normalize_study_proposal(invalid, definitions)
+                self.assertEqual(retained, invalid)
+
     async def test_planning_uses_parametric_calls_and_grounded_answer_over_real_mcp(self):
         from route_study import replay_grounded_answer
 
         from harns.application.grounded_answer import render_answer
 
+        profile = configured_remote_profile(
+            {
+                "HARNS_MODEL_VARIANT": "base",
+                "HARNS_MODEL_NAME": "Qwen/Qwen3.5-9B",
+                "HARNS_MODEL_BASE_ID": "Qwen/Qwen3.5-9B",
+                "HARNS_MODEL_BASE_REVISION": "c" * 40,
+            }
+        )
+        assert profile is not None
+        self.model.profile = profile
+        self.model.replay_profiles = (profile,)
         self.scope["answer_language"] = "tr"
         self.scope["grants"][0]["parameter_options"] = {
             "indicators.rsi_period": [14, 5],
@@ -231,7 +273,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             params = call["arguments"]["request"]["parameters"]
             if previous:
                 self.assertTrue(previous[0]["measurement_preview"])
-                params["per_side_cost_bps"] = "12"
+                params["per_side_cost_bps"] = 12
             else:
                 params["indicators"].update(rsi_period=5, bb_period=3)
             return reply(call)
@@ -240,9 +282,20 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         result = await self.run_question(question, [0, 1])
         trace = result["trace"]
         self.assertEqual(trace["reason"], "human_review_pending", trace)
+        self.assertEqual(trace["model"]["variant"], "base")
+        self.assertNotIn("adapter_sha256", trace["model"])
         self.assertEqual(len(trace["evidence"]), 2)
         tool_request = trace["steps"][0]["arguments"]["request"]
         self.assertEqual(tool_request["parameters"]["indicators"]["rsi_period"], 5)
+        weekday = trace["steps"][1]
+        original = self.api._artifacts.read(artifact_ref(weekday["proposal"]))
+        canonical = self.api._artifacts.read(artifact_ref(weekday["normalized_proposal"]))
+        self.assertIn('"per_side_cost_bps":12', json.loads(original)["text"])
+        self.assertIn('"per_side_cost_bps":"12"', json.loads(canonical)["text"])
+        self.assertIs(weekday["raw_argument_schema_valid"], False)
+        self.assertEqual(
+            weekday["dispatched_arguments"]["request"]["parameters"]["per_side_cost_bps"], "12"
+        )
         raw = self.api._artifacts.read(artifact_ref(trace["final_response"]))
         prompt = json.loads(self.api._artifacts.read(artifact_ref(trace["final_prompt"])))
         catalog = json.loads(prompt["messages"][1]["content"])["studies"]
@@ -286,7 +339,9 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                 )
 
             for step in trace["steps"]:
-                add_row("routing", step["prompt"], step["proposal"])
+                add_row(
+                    "routing", step["prompt"], step.get("normalized_proposal", step["proposal"])
+                )
             for step in trace["steps"][:-1]:
                 item = step["interpretation"]
                 add_row("reference", item["request"], item["response"])

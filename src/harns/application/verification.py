@@ -88,12 +88,15 @@ class RetainedArtifacts:
         return ref
 
 
-def read_json(payload: bytes) -> object:
+def read_json(payload: bytes, *, exact_numbers: bool = False) -> object:
     try:
         return json.loads(
             payload.decode("utf-8"),
             object_pairs_hook=_unique,
             parse_constant=_constant,
+            parse_float=Decimal if exact_numbers else None,
         )
     except RecursionError as error:
         raise ValueError("evidence JSON nesting limit") from error
+    except DecimalException as error:
+        raise ValueError("invalid exact JSON number") from error

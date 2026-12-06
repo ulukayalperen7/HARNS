@@ -1,4 +1,4 @@
-"""Serve the pinned HARNS PEFT checkpoint on a bf16-capable CUDA host."""
+"""Serve a pinned base or HARNS PEFT checkpoint on a BF16-capable CUDA host."""
 
 import argparse
 import json
@@ -66,13 +66,18 @@ def main() -> int:
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--adapter-revision", help="Hugging Face adapter commit SHA")
     source.add_argument("--adapter-dir", type=Path, help="Stage a private local PEFT directory")
-    parser.add_argument("--base", default=BASE)
-    parser.add_argument("--base-revision", default=BASE_REVISION)
+    source.add_argument("--base-only", action="store_true", help="Serve unchanged research weights")
+    parser.add_argument("--base")
+    parser.add_argument("--base-revision")
     parser.add_argument("--adapter-repo", default=ADAPTER)
     parser.add_argument("--max-model-len", type=int, default=24576)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", default=8000, type=int)
     args = parser.parse_args()
+    if args.base_only and (args.base is None or args.base_revision is None):
+        parser.error("Set --base and --base-revision for base-only research")
+    args.base = args.base or BASE
+    args.base_revision = args.base_revision or BASE_REVISION
     if args.adapter_revision is not None and not re.fullmatch(
         r"[a-f0-9]{40}", args.adapter_revision
     ):
@@ -83,6 +88,20 @@ def main() -> int:
         parser.error("Pass the full lowercase commit SHA of the selected base")
     if not 2048 <= args.max_model_len <= 24576:
         parser.error("--max-model-len must be between 2048 and 24576")
+    key = os.getenv("VLLM_API_KEY", "")
+    if not re.fullmatch(r"[A-Za-z0-9._~+/=-]+", key):
+        parser.error("Set VLLM_API_KEY to a bearer token")
+    for package, required in PACKAGES.items():
+        if version(package) != required:
+            parser.error(f"Install {package}=={required}")
+    if args.base_only:
+        if (
+            set(FILES.values()) & os.environ.keys()
+            or os.getenv("HARNS_MODEL_NAME", args.base) != args.base
+            or key in args.base
+        ):
+            parser.error("Base-only serving requires the base name and no adapter digests")
+        return serve(args, [])
     digests = {filename: os.getenv(key, "") for filename, key in FILES.items()}
     for filename, digest in digests.items():
         if not re.fullmatch(r"[a-f0-9]{64}", digest):
@@ -92,12 +111,8 @@ def main() -> int:
         parser.error("Use a separate alias for candidate inference")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}", name) or name == args.base:
         parser.error("HARNS_MODEL_NAME must be a distinct LoRA alias")
-    key = os.getenv("VLLM_API_KEY", "")
-    if not re.fullmatch(r"[A-Za-z0-9._~+/=-]+", key) or key in name:
-        parser.error("Set VLLM_API_KEY to a bearer token separate from the model alias")
-    for package, required in PACKAGES.items():
-        if version(package) != required:
-            parser.error(f"Install {package}=={required}")
+    if key in name:
+        parser.error("Keep VLLM_API_KEY separate from the model alias")
     with TemporaryDirectory(prefix="harns-peft-") as temporary:
         rank = stage_adapter(
             Path(temporary),
@@ -109,45 +124,47 @@ def main() -> int:
             directory=args.adapter_dir,
         )
         module = json.dumps({"name": name, "path": temporary, "base_model_name": args.base})
-        return subprocess.run(
-            [
-                "vllm",
-                "serve",
-                args.base,
-                "--revision",
-                args.base_revision,
-                "--tokenizer-revision",
-                args.base_revision,
-                "--load-format",
-                "safetensors",
-                "--dtype",
-                "bfloat16",
-                "--language-model-only",
-                "--enable-lora",
-                "--lora-modules",
-                module,
-                "--max-lora-rank",
-                str(rank),
-                "--max-model-len",
-                str(args.max_model_len),
-                "--max-num-seqs",
-                "1",
-                "--enforce-eager",
-                "--generation-config",
-                "vllm",
-                "--no-enable-log-requests",
-                "--host",
-                args.host,
-                "--port",
-                str(args.port),
-            ],
-            env=os.environ
-            | {
-                "VLLM_ALLOW_RUNTIME_LORA_UPDATING": "0",
-                "VLLM_DEBUG_LOG_API_SERVER_RESPONSE": "false",
-            },
-            check=False,
-        ).returncode
+        return serve(
+            args, ["--enable-lora", "--lora-modules", module, "--max-lora-rank", str(rank)]
+        )
+
+
+def serve(args: argparse.Namespace, adapter_options: list[str]) -> int:
+    return subprocess.run(
+        [
+            "vllm",
+            "serve",
+            args.base,
+            "--revision",
+            args.base_revision,
+            "--tokenizer-revision",
+            args.base_revision,
+            "--load-format",
+            "safetensors",
+            "--dtype",
+            "bfloat16",
+            "--language-model-only",
+            *adapter_options,
+            "--max-model-len",
+            str(args.max_model_len),
+            "--max-num-seqs",
+            "1",
+            "--enforce-eager",
+            "--generation-config",
+            "vllm",
+            "--no-enable-log-requests",
+            "--host",
+            args.host,
+            "--port",
+            str(args.port),
+        ],
+        env=os.environ
+        | {
+            "VLLM_ALLOW_RUNTIME_LORA_UPDATING": "0",
+            "VLLM_DEBUG_LOG_API_SERVER_RESPONSE": "false",
+        },
+        check=False,
+    ).returncode
 
 
 if __name__ == "__main__":

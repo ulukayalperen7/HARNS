@@ -583,12 +583,14 @@ class StudyInterpretation:
         generate: Callable[[bytes], bytes],
         *,
         replay_profiles: tuple[dict[str, str], ...] = (),
+        take_usage: Callable[[], tuple[dict[str, int], ...]] = tuple,
     ) -> None:
         self.evidence = evidence
         self.artifacts = artifacts
         self.repository = repository
         self.profile = profile
         self.generate = generate
+        self.take_usage = take_usage
         self.replay_profiles = (profile, *replay_profiles)
 
     def _evidence(self, run_id: UUID) -> dict[str, Any]:

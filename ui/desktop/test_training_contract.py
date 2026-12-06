@@ -27,10 +27,40 @@ with patch.object(sys, "path", [str(ROOT / "experiments/model-training"), *sys.p
     from routing_corpus import bind
     from routing_notebook import TOKENIZER_CONTRACT
     from routing_trainer import encode, load_tokenizer, serialize_target
-    from validate_production_corpus import check_episode_metadata, validate_corpora, verify_route
+    from validate_production_corpus import (
+        check_episode_metadata,
+        require_complete_episodes,
+        validate_corpora,
+        verify_route,
+    )
 
 
 class EpisodeMetadataTests(unittest.TestCase):
+    def test_missing_finish_or_reference_rejects_grounded_episode(self):
+        trace = {
+            "reason": "human_review_pending",
+            "scope": {"answer_language": "en"},
+            "final_prompt": {"digest": "final"},
+            "steps": [
+                {
+                    "executed": True,
+                    "prompt": {"digest": "call"},
+                    "interpretation": {"request": {"digest": "reference"}},
+                },
+                {"prompt": {"digest": "finish"}},
+            ],
+        }
+        turns = {
+            ("routing", "call"),
+            ("routing", "finish"),
+            ("reference", "reference"),
+            ("final", "final"),
+        }
+        require_complete_episodes({"fixture": trace}, {"fixture": turns})
+        for missing in (("routing", "finish"), ("reference", "reference")):
+            with self.assertRaisesRegex(ValueError, "complete retained episode"):
+                require_complete_episodes({"fixture": trace}, {"fixture": turns - {missing}})
+
     def test_grounded_rows_require_same_reviewed_intent_and_family_as_routing(self):
         row = {
             "receipt": "fixture",

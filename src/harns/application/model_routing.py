@@ -387,7 +387,7 @@ def _matches_grant(request: dict[str, Any], grant: dict[str, Any], deadline: dat
     return canonical_json(request) == canonical_json(expected)
 
 
-def proposal_json(raw: bytes) -> object:
+def proposal_json(raw: bytes, *, exact_numbers: bool = False) -> object:
     if len(raw) > 32768:
         raise RoutingRejected("proposal_too_large")
     try:
@@ -400,7 +400,7 @@ def proposal_json(raw: bytes) -> object:
     # Accept a single complete Markdown fence, never extract JSON from surrounding prose.
     fence = re.fullmatch(r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n```", text, re.DOTALL | re.IGNORECASE)
     try:
-        return read_json((fence[1] if fence else text).encode())
+        return read_json((fence[1] if fence else text).encode(), exact_numbers=exact_numbers)
     except ValueError as error:
         raise RoutingRejected("malformed_proposal") from error
 

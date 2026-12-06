@@ -833,6 +833,16 @@ python experiments/model-training/routing_notebook.py ROUTE_CORPUS PRIVATE_NOTEB
 The standalone planned validator requires verified reference and final turns in
 both splits. All turns from a grounded episode must share the reviewed intent,
 source family, split, question and language of its verified routing rows.
+With `--require-reviewed-intent`, validation requires every retained routing,
+reference and final turn for the enrolled episode. It rejects cross-split
+questions with at least six word trigrams and 90% or greater trigram Jaccard
+similarity. Keep translations, shared events and overlapping windows in the same
+reviewed evidence family. Use `--protected-index PRIVATE_EXCLUSIONS.json` with a
+private array of `question_sha256` and `family` entries for instructor and sealed
+evaluation cases. Hash the UTF-8 result of `enrolled_plan.normalize_question`.
+Include all known evaluation families. The lexical check does not establish
+semantic independence. Reject mis-typed supervision and record a fresh reviewed
+canonical episode. Live-call normalization leaves training targets alone.
 The optional paired corpus still has its historical full-answer
 and counterfactual checks. Use a fresh BF16 configuration with base
 Qwen/Qwen3.5-9B, revision c202236235762e1c871ad0ccb60c8ee5ba337b9a and precision
@@ -840,6 +850,26 @@ bf16. Notebook assembly writes local files and does not submit a job. The
 trainer masks prompts, supervises assistant targets through the one EOS token
 and rejects truncation. Check balanced language and independent-family counts
 before promoting a recorded plan to corpus construction.
+
+### BF16 training feasibility
+
+The 2,048-token probe measured 40.65 GiB allocated and about 40.93 GiB
+reserved by the PyTorch CUDA allocator. It ran a backward pass and an adapter
+round-trip. It did not allocate AdamW states by taking an optimizer step. The
+serving process uses a different allocator and reserves a large cache.
+
+After separate GPU approval, measure a fresh rank-16, alpha-32 adapter on one
+H100 with BF16 base, SDPA, microbatch one, accumulation four, non-reentrant
+gradient checkpointing and no training cache. Use the existing feasibility
+mode and a reviewed private validation set. Measure 2,048 tokens, the longest
+reviewed full sequence, and the longest assistant target, up to 6,144 total
+tokens. Long targets can add full-vocabulary logits even with target-only
+projection. Run through the first optimizer update, then measure stable peak
+allocated and reserved memory and actual total/assistant tokens per second.
+Log optimizer state placement, step latency, context lengths and validation
+overhead. Reserve at least 10% device headroom before scaling. Keep assistant
+loss through EOS 248046 and refuse truncation. The single-step feasibility
+measurements must precede a full training budget estimate.
 
 ### Bounded BF16 H100 compatibility probe
 

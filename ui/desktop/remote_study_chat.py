@@ -19,6 +19,7 @@ from harns.application.local_runtime import COMPACT_STUDY_PROTOCOL
 from harns.application.model_routing import question_grants, scope_digest
 from harns.application.remote_model_runtime import (
     CANDIDATE_PROFILE_FIELDS,
+    REMOTE_ADAPTER_FIELDS,
     RemoteStudyModel,
     remote_model_enabled,
 )
@@ -60,7 +61,10 @@ def remote_worker() -> RemoteStudyModel | None:
     try:
         raw = read_private(default_workspace() / "remote-study.json", 8192)
         candidate = CANDIDATE_PROFILE_FIELDS & raw.keys() if isinstance(raw, dict) else set()
-        config = require_fields(raw, _CONFIG_FIELDS | candidate)
+        required = _CONFIG_FIELDS
+        if isinstance(raw, dict) and raw.get("HARNS_MODEL_VARIANT") == "base":
+            required = required - REMOTE_ADAPTER_FIELDS
+        config = require_fields(raw, required | candidate)
     except FileNotFoundError:
         return RemoteStudyModel() if remote_model_enabled() else None
     if any(type(value) is not str for value in config.values()):
