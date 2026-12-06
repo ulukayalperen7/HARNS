@@ -60,6 +60,11 @@ FED_RELEASE = re.compile(
 FED_STATEMENT_HEADING = re.compile(
     r'<h3 class="title">\s*Federal Reserve issues FOMC statement\s*</h3>'
 )
+FED_ARTICLE_DATE = re.compile(r'<p class="article__time">\s*([^<]+?)\s*</p>')
+CBRT_STATEMENT_HEADING = re.compile(
+    r"<h[12][^>]*>\s*(?:Faiz Oranlarına İlişkin Basın Duyurusu|"
+    r"Para Politikası Kurulu Ara Toplantı Kararı)\s*(?:\(|<)"
+)
 PAYLOAD_LIMIT = 2 * 1024 * 1024
 FX_LIMIT = 16 * 1024
 ECB_CSV_LIMIT = 4 * 1024 * 1024
@@ -248,7 +253,7 @@ def _archive(
     if source == "cbrt-statement":
         assert day is not None
         doc = payload.decode("utf-8")
-        if not re.search(r"<h[12][^>]*>\s*Faiz Oranlarına İlişkin Basın Duyurusu", doc):
+        if not CBRT_STATEMENT_HEADING.search(doc):
             raise ValueError("TCMB announcement is not a rate decision")
         return {"publisher_index_decision_date": str(day), "point_in_time_eligible": False}, 1
     links = _Links()
@@ -257,13 +262,10 @@ def _archive(
     links.close()
     if source == "fed-calendar" and links.statements:
         return {"statement_dates": {url: str(day) for url, day in links.statements.items()}}, 0
-    if (
-        source == "fed-statement"
-        and day is not None
-        and f'<p class="article__time">{day:%B} {day.day}, {day.year}</p>' in document
-        and FED_STATEMENT_HEADING.search(document)
-    ):
-        return {"publisher_document_date": str(day), "point_in_time_eligible": False}, 1
+    if source == "fed-statement" and day is not None and FED_STATEMENT_HEADING.search(document):
+        label = FED_ARTICLE_DATE.search(document)
+        if label and datetime.strptime(label[1], "%B %d, %Y").date() == day:
+            return {"publisher_document_date": str(day), "point_in_time_eligible": False}, 1
     raise ValueError("official document failed its structural identity check")
 
 

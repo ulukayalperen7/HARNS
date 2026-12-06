@@ -86,10 +86,10 @@ def test_fed_date_and_article_heading_distinguish_context_from_rate_decision(
     tmp_path: Path,
 ) -> None:
     store = LocalArtifacts(tmp_path)
-    day = date(2026, 7, 29)
+    day = date(2026, 7, 9)
     now = datetime(2026, 12, 7, tzinfo=UTC)
     body = (
-        b'<p class="article__time">July 29, 2026</p>'
+        b'<p class="article__time">July 09, 2026</p>'
         b'<h3 class="title">Federal Reserve issues FOMC statement</h3>'
     )
     result, total = acquisition._archive("fed-statement", body, day, now, store, day, day)
@@ -128,6 +128,16 @@ def test_cbrt_calendar_only_indexes_the_decision_column() -> None:
     }
     with pytest.raises(ValueError, match="calendar year disagree"):
         acquisition._cbrt_decision_links(html, 2025)
+
+
+def test_cbrt_extraordinary_policy_decision_is_recognized(tmp_path: Path) -> None:
+    store = LocalArtifacts(tmp_path)
+    day = date(2025, 3, 20)
+    now = datetime(2026, 12, 7, tzinfo=UTC)
+    body = "<h1>Para Politikası Kurulu Ara Toplantı Kararı (2025-20)</h1>".encode()
+    result, total = acquisition._archive("cbrt-statement", body, day, now, store, day, day)
+    assert total == 1
+    assert result == {"publisher_index_decision_date": str(day), "point_in_time_eligible": False}
 
 
 def test_ecb_archive_preserves_source_quote_basis_and_rejects_duplicates() -> None:
