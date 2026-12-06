@@ -13,7 +13,6 @@ from time import monotonic, sleep
 import modal
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
 BASE = "Qwen/Qwen3.5-9B"
 REVISION = "c202236235762e1c871ad0ccb60c8ee5ba337b9a"
 CONTEXT = 8192
@@ -23,7 +22,7 @@ app = modal.App("harns-qwen35-9b-base-baseline")
 image = (
     modal.Image.debian_slim(python_version="3.13")
     .pip_install("vllm==0.31.0", "transformers==5.17.0")
-    .add_local_file(str(HERE / "serve.py"), "/root/harns_serve.py")
+    .add_local_file(str(HERE / "serve.py"), "/root/serve.py")
 )
 
 
@@ -39,7 +38,7 @@ def serve(ready, stop):
         process = subprocess.Popen(
             [
                 sys.executable,
-                "/root/harns_serve.py",
+                "/root/serve.py",
                 "--base-only",
                 "--base",
                 BASE,
@@ -107,6 +106,7 @@ def serve(ready, stop):
 def main(plan: str, python: str, approve_gpu: bool = False):
     if not approve_gpu:
         raise SystemExit("GPU authorization is required before setting --approve-gpu")
+    root = HERE.parents[1]
     batches = json.loads(Path(plan).read_bytes())
     if not isinstance(batches, list) or not 1 <= len(batches) <= 3:
         raise ValueError("One to three locally frozen batches are required")
@@ -142,7 +142,7 @@ def main(plan: str, python: str, approve_gpu: bool = False):
         commands.append(
             [
                 str(Path(python).resolve(strict=True)),
-                str(ROOT / "experiments/acceptance/routing.py"),
+                str(root / "experiments/acceptance/routing.py"),
                 str(paths["workspace"]),
                 str(paths["cases"]),
                 str(paths["output"]),
@@ -174,12 +174,12 @@ def main(plan: str, python: str, approve_gpu: bool = False):
                     "HARNS_MODEL_MAX_LEN": str(CONTEXT),
                     "HARNS_MODEL_BASE_URL": f"{url}/v1",
                     "HARNS_MODEL_API_KEY": token,
-                    "PYTHONPATH": str(ROOT / "src"),
+                    "PYTHONPATH": str(root / "src"),
                 }
             )
             for command in commands:
                 subprocess.run(
-                    command, cwd=ROOT, env=env, check=True, timeout=max(1, deadline - monotonic())
+                    command, cwd=root, env=env, check=True, timeout=max(1, deadline - monotonic())
                 )
         finally:
             stop.put("done")
