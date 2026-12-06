@@ -219,6 +219,14 @@ def test_bf16_training_profile_requires_fresh_adapter_and_explicit_revision():
         training_profile(candidate | {"revision": "main"})
 
 
+def test_fresh_adapter_records_base_revision_in_peft_configuration():
+    revision = "a" * 40
+    peft = SimpleNamespace(PeftModel=Mock(), LoraConfig=Mock(), get_peft_model=Mock())
+    with patch.dict(sys.modules, peft=peft):
+        initialize_adapter(object(), {"rank": 16, "alpha": 32, "revision": revision})
+    assert peft.LoraConfig.call_args.kwargs["revision"] == revision
+
+
 def test_bf16_loader_uses_no_quantization_and_requires_native_hardware():
     dtype = object()
     supported = Mock(return_value=True)

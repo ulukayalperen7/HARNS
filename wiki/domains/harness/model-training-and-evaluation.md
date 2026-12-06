@@ -831,7 +831,9 @@ python experiments/model-training/routing_notebook.py ROUTE_CORPUS PRIVATE_NOTEB
 ```
 
 The standalone planned validator requires verified reference and final turns in
-both splits. The optional paired corpus still has its historical full-answer
+both splits. All turns from a grounded episode must share the reviewed intent,
+source family, split, question and language of its verified routing rows.
+The optional paired corpus still has its historical full-answer
 and counterfactual checks. Use a fresh BF16 configuration with base
 Qwen/Qwen3.5-9B, revision c202236235762e1c871ad0ccb60c8ee5ba337b9a and precision
 bf16. Notebook assembly writes local files and does not submit a job. The
@@ -839,16 +841,37 @@ trainer masks prompts, supervises assistant targets through the one EOS token
 and rejects truncation. Check balanced language and independent-family counts
 before promoting a recorded plan to corpus construction.
 
+### Bounded BF16 H100 compatibility probe
+
+From the repository root in an isolated Python environment, install the local
+CLI and tokenizer dependencies. This preflight downloads only the four public
+control files. [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/en/package_reference/cli)
+
 ```powershell
-python experiments/model-training/check_qwen35_9b.py PINNED_TOKENIZER_DIR
-# Only after GPU approval, from the repository root:
-modal run experiments/model-training/modal_qwen35_9b_smoke.py --approve-gpu --context-tokens 2048
+python -m pip install modal transformers==5.17.0 jinja2
+hf download Qwen/Qwen3.5-9B config.json chat_template.jinja tokenizer.json tokenizer_config.json --revision c202236235762e1c871ad0ccb60c8ee5ba337b9a --local-dir tmp/qwen35-9b-tokenizer
+python experiments/model-training/check_qwen35_9b.py tmp/qwen35-9b-tokenizer
 ```
 
-The H100 smoke function runs once, caps execution at 600 seconds, uses only
-public weights and synthetic text, checks finite loss and LoRA gradients, and
-reports allocated and reserved GPU memory. It takes no optimizer step and saves
-no weights. Start at 2,048 tokens. Use the measured peak and actual longest
-sequence before approving a wider run. The H100 rate inspected on December 6,
-2026 was 0.001192 USD per GPU-second, or about 0.72 USD for 600 seconds of GPU time
-before CPU, memory, transfer and build charges. [Modal pricing](https://modal.com/pricing)
+Use an authorized Modal workspace with H100 quota and access to the public
+Hugging Face weights. Run once in the foreground after GPU approval. Use
+`modal setup` if the CLI has no configured workspace. [Modal CLI setup](https://modal.com/docs/guide/getting-started)
+
+```powershell
+modal run experiments/model-training/modal_qwen35_9b_smoke.py::main --approve-gpu --context-tokens 2048
+```
+
+The probe uses native BF16, public weights and synthetic text. It checks finite
+loss and finite, nonzero LoRA gradients with the base frozen. It then exports a
+temporary synthetic LoRA, verifies its base revision and file hashes, reloads
+it under a fresh adapter name, and compares active, disabled and reloaded
+logits. The temporary adapter is deleted and the probe takes no optimizer step.
+Success reports `adapter_roundtrip: passed`, measurable adapter activation,
+five tokenizer probes and peak allocated, reserved and total GPU memory.
+Use measured headroom and the actual longest sequence before authorizing a
+wider run. Verify production serving and bilingual answers separately.
+
+The function has one attempt and a 600-second execution timeout. At
+0.001192 USD per H100 GPU-second, 600 seconds of GPU compute costs about 0.72 USD.
+Startup, idle, CPU, memory and any build or transfer charges can add to the
+bill. [Modal pricing](https://modal.com/pricing) · [Function timeouts](https://modal.com/docs/guide/timeouts)

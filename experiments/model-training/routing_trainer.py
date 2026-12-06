@@ -195,6 +195,7 @@ def initialize_adapter(model, config):
                 lora_dropout=0.0,
                 target_modules=["q_proj", "v_proj"],
                 task_type="CAUSAL_LM",
+                revision=config.get("revision"),
             ),
         )
     from huggingface_hub import hf_hub_download, list_repo_files

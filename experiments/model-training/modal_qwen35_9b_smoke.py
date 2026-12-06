@@ -1,10 +1,13 @@
 """Opt-in H100 smoke plan using public 9B weights and synthetic prompts.
 
 Running Modal incurs resource use. It accepts no private paths or examples,
-writes no adapters, and takes no optimizer step.
+uses a temporary synthetic adapter, and takes no optimizer step.
 """
 
+import json
+from hashlib import file_digest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import modal
 
@@ -42,9 +45,14 @@ def probe(context_tokens: int):
     tokenizer, checks = check(Path(local))
     torch.cuda.reset_peak_memory_stats()
     model = load_base("sdpa", base, revision, "bf16")
+    if model.dtype != torch.bfloat16:
+        raise ValueError("Expected a BF16 base")
     model.config.use_cache = False
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
-    model = initialize_adapter(model, {"rank": 16, "alpha": 32})
+    model = initialize_adapter(model, {"rank": 16, "alpha": 32, "revision": revision})
+    trainable = [(name, param) for name, param in model.named_parameters() if param.requires_grad]
+    if not trainable or any("lora_" not in name for name, _ in trainable):
+        raise ValueError("Expected only LoRA parameters to be trainable")
     tokens = tokenizer.encode(
         "A synthetic historical research placeholder. ", add_special_tokens=False
     )
@@ -55,20 +63,61 @@ def probe(context_tokens: int):
     if not torch.isfinite(loss):
         raise ValueError("Nonfinite smoke loss")
     loss.backward()
-    gradients = [p.grad for p in model.parameters() if p.requires_grad and p.grad is not None]
-    if not gradients or not all(torch.isfinite(g).all().item() for g in gradients):
-        raise ValueError("Adapter gradients are missing or nonfinite")
+    gradients = [p.grad for _, p in trainable]
+    if any(g is None or not torch.isfinite(g).all().item() for g in gradients) or not any(
+        torch.count_nonzero(g).item() for g in gradients if g is not None
+    ):
+        raise ValueError("Adapter gradients are missing, all zero, or nonfinite")
+    loss_value = loss.detach().item()
+    del output, loss, gradients
+    model.zero_grad(set_to_none=True)
+    model.eval()
+    with torch.no_grad(), TemporaryDirectory(prefix="harns-synthetic-lora-") as tmp:
+        # Fresh LoRA initially has no effect. Seed a synthetic B tensor so activation is testable.
+        torch.manual_seed(481)
+        for name, param in trainable:
+            if ".lora_B." in name:
+                param.normal_(std=0.01)
+        sample = x[:, :128]
+        active = model(input_ids=sample, use_cache=False, logits_to_keep=1).logits.float()
+        with model.disable_adapter():
+            inactive = model(input_ids=sample, use_cache=False, logits_to_keep=1).logits.float()
+        activation_delta = (active - inactive).abs().max().item()
+        if not torch.isfinite(active).all().item() or not activation_delta > 0.02:
+            raise ValueError("Synthetic adapter produced no measurable change in logits")
+
+        model.save_pretrained(tmp, safe_serialization=True, save_embedding_layers=False)
+        config_path = Path(tmp) / "adapter_config.json"
+        weights_path = Path(tmp) / "adapter_model.safetensors"
+        config = json.loads(config_path.read_bytes())
+        if (config["base_model_name_or_path"], config["revision"], config["peft_type"]) != (
+            base,
+            revision,
+            "LORA",
+        ):
+            raise ValueError("Exported adapter differs from the pinned base or adapter format")
+        with config_path.open("rb") as config_file, weights_path.open("rb") as weights_file:
+            config_sha256 = file_digest(config_file, "sha256").hexdigest()
+            weights_sha256 = file_digest(weights_file, "sha256").hexdigest()
+        model.load_adapter(tmp, adapter_name="roundtrip", is_trainable=False)
+        model.set_adapter("roundtrip")
+        reloaded = model(input_ids=sample, use_cache=False, logits_to_keep=1).logits.float()
+        torch.testing.assert_close(reloaded, active, rtol=0, atol=0)
     torch.cuda.synchronize()
     device = torch.cuda.get_device_properties(0)
     return {
         "base_revision": revision,
         "context_tokens": context_tokens,
-        "finite_loss": float(loss),
+        "finite_loss": loss_value,
         "device": device.name,
         "capacity_bytes": device.total_memory,
         "peak_allocated_bytes": torch.cuda.max_memory_allocated(),
         "peak_reserved_bytes": torch.cuda.max_memory_reserved(),
         "tokenizer_checks": checks,
+        "adapter_roundtrip": "passed",
+        "adapter_activation_max_logit_delta": activation_delta,
+        "adapter_config_sha256": config_sha256,
+        "adapter_weights_sha256": weights_sha256,
     }
 
 
