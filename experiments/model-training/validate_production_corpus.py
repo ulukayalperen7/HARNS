@@ -109,6 +109,15 @@ def verified_rows(directory, name, manifest):
     return (read_json(line) for line in payload.splitlines())
 
 
+def check_episode_metadata(episodes, row, *, routing=False):
+    identity = row["receipt"]
+    fields = ("question", "split", "language", "family", "intent")
+    metadata = canonical_json({key: row[key] for key in fields if key in row})
+    expected = episodes.setdefault(identity, metadata) if routing else episodes.get(identity)
+    if expected != metadata:
+        raise ValueError("episode metadata differs from verified routing supervision")
+
+
 def validate_corpora(
     routing,
     routing_workspace,
@@ -156,6 +165,7 @@ def validate_corpora(
 
     question_splits = {}
     family_splits = {}
+    episode_metadata = {}
 
     def check_declared_family(row, split):
         if require_intent and (
@@ -184,6 +194,7 @@ def validate_corpora(
                 raise ValueError("routing kind or split mismatch")
             check_declared_family(row, split)
             step = verify_route(row, trace(route_api, row["receipt"]), route_api._artifacts)
+            check_episode_metadata(episode_metadata, row, routing=True)
             if step.get("executed"):
                 identity = canonical_json([step["tool"], step["arguments"]["request"]])
                 if economic_splits.setdefault(identity, split) != split:
@@ -220,6 +231,7 @@ def validate_corpora(
                 continue
             for row in verified_rows(routing, name, route_manifest):
                 check_declared_family(row, split)
+                check_episode_metadata(episode_metadata, row)
                 value = trace(route_api, row["receipt"])
                 if (
                     row["kind"] != kind
