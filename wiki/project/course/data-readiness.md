@@ -270,3 +270,49 @@ requires a verified calendar extension. Review stable identities before joining
 snapshots from different capture calls. Use the official KAP, bulletin, FX,
 policy and CPI import commands above with publisher releases and permission
 records. Captured revisions and unavailable release timestamps remain explicit.
+
+### Bounded official macro acquisition
+
+The optional [`acquire_official_macro.py`](../../../experiments/acceptance/acquire_official_macro.py)
+runner uses the existing local artifact store and CBRT FX, policy and CPI importers.
+Use an existing private root outside Git and run one writer at a time. The
+operational SQLite journal is separate from the HARNS research database. It
+records each attempt's response body bytes, status and time. A successful
+capture records its SHA-256, selected HTTP headers and import manifest. The
+runner skips completed URLs, retains invalid successful HTTP responses for
+inspection, and stops on rate limits or transient failures. A later manual
+resume honors backoff and `Retry-After`, with at most three attempts per URL.
+The byte count measures response bodies read by the process and excludes
+headers, TLS overhead and requests made outside the runner.
+
+```powershell
+python experiments/acceptance/acquire_official_macro.py PRIVATE_ROOT cbrt-fx --start 2024-01-01 --end 2026-09-10 --limit 100
+python experiments/acceptance/acquire_official_macro.py PRIVATE_ROOT cbrt-policy --start 2024-01-01 --end 2026-09-10 --limit 1
+python experiments/acceptance/acquire_official_macro.py PRIVATE_ROOT cbrt-cpi --start 2024-01-01 --end 2026-09-10 --limit 1
+python experiments/acceptance/acquire_official_macro.py PRIVATE_ROOT cbrt-calendar --start 2024-01-01 --end 2026-09-10 --limit 3
+python experiments/acceptance/acquire_official_macro.py PRIVATE_ROOT cbrt-statement --start 2024-01-01 --end 2026-09-10 --limit 40
+python experiments/acceptance/acquire_official_macro.py PRIVATE_ROOT fed-policy --start 2024-01-01 --end 2026-09-10 --limit 1
+python experiments/acceptance/acquire_official_macro.py PRIVATE_ROOT fed-calendar --start 2024-01-01 --end 2026-09-10 --limit 1
+python experiments/acceptance/acquire_official_macro.py PRIVATE_ROOT fed-statement --start 2024-01-01 --end 2026-09-10 --limit 30
+python experiments/acceptance/acquire_official_macro.py PRIVATE_ROOT nyfed-effr --start 2016-03-01 --end 2026-09-10 --limit 1
+python experiments/acceptance/acquire_official_macro.py PRIVATE_ROOT ecb-fx --start 2016-01-01 --end 2026-09-10 --limit 1
+```
+
+FX dates select archived daily bulletins. The CPI and policy requests capture
+whole published tables, so filter their observation or effective dates at
+analysis time. The ECB request retains its whole historical reference archive.
+Keep its EUR-base quotes separate from CBRT fixings and label any derived cross
+rate as a calculation. Publisher calendars supply statement links. The CBRT capture
+keeps the decision-date column separate from the meeting-summary dates. Statement captures
+and EFFR remain research staging inputs pending evidence admission. EFFR is an
+observed market rate. The Board table contains policy targets and has a parser
+scope of 2023–2026. A present-day `Last-Modified` header, a dated announcement,
+and the declared FX determination time do not certify the original vintage or
+its availability at an earlier decision. Keep strict source admission intact.
+
+Retain publisher attribution and review permitted downstream uses before exporting
+training material. See the [CBRT terms](https://www.tcmb.gov.tr/wps/wcm/connect/EN/TCMB%2BEN/Bottom%2BMenu/Other),
+[Board terms](https://www.federalreserve.gov/disclaimer.htm) and the
+[New York Fed terms and EFFR presentation notice](https://www.newyorkfed.org/privacy/termsofuse.html).
+The [ECB terms](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html)
+also require source credit and labeling of transformations.
