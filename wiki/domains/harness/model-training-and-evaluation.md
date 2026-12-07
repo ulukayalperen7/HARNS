@@ -833,6 +833,7 @@ python experiments/model-training/routing_notebook.py ROUTE_CORPUS PRIVATE_NOTEB
 The standalone planned validator requires verified reference and final turns in
 both splits. All turns from a grounded episode must share the reviewed intent,
 source family, split, question and language of its verified routing rows.
+Executed calls must match the reviewed intent in sequence as well as in parameters.
 With `--require-reviewed-intent`, validation requires every retained routing,
 reference and final turn for the enrolled episode. It rejects cross-split
 questions with at least six word trigrams and 90% or greater trigram Jaccard

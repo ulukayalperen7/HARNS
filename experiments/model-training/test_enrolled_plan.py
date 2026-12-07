@@ -11,7 +11,7 @@ import pytest
 from harns.application.model_routing import question_grants
 
 with patch.object(sys, "path", [str(Path(__file__).parent), *sys.path]):
-    from enrolled_plan import CrossSplitWording, load_plan, normalize_question
+    from enrolled_plan import CrossSplitWording, load_plan, normalize_question, verify_semantics
 
 
 def test_close_variants_fail_across_splits_but_not_within_one_split():
@@ -115,6 +115,18 @@ def test_reviewed_parameter_intent_has_to_match_bound_grant(tmp_path):
     write(plan, row, holdout)
     with pytest.raises(ValueError, match="reviewed scenario intent"):
         load_plan(plan)
+
+
+def test_executed_calls_must_follow_the_reviewed_intent_order():
+    calls = [
+        {"name": "start_technical", "request": {"horizons": [1, 3]}},
+        {"name": "start_weekday", "request": {"split": "2026-03-01"}},
+    ]
+    question = "Check reversal first, then compare the weekday folds."
+    verify_semantics(question, calls, calls, ordered=True)
+    with pytest.raises(ValueError, match="order differs"):
+        verify_semantics(question, calls[::-1], calls, ordered=True)
+    verify_semantics(question, calls[::-1], calls)
 
 
 def test_exact_wording_cannot_cross_splits_through_spacing_or_case(tmp_path):

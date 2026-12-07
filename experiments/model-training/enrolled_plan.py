@@ -44,7 +44,7 @@ class CrossSplitWording:
         self.seen.add(entry)
 
 
-def verify_semantics(question, calls, intent=None):
+def verify_semantics(question, calls, intent=None, *, ordered=False):
     """Cross-check independently reviewed requests and explicit ISO FX pairs."""
     if intent is not None:
         if not isinstance(intent, list) or any(
@@ -55,8 +55,12 @@ def verify_semantics(question, calls, intent=None):
             for item in intent
         ):
             raise ValueError("intent requires reviewed tool names and typed requests")
-        if sorted(map(canonical_json, calls)) != sorted(map(canonical_json, intent)):
+        actual = list(map(canonical_json, calls))
+        expected = list(map(canonical_json, intent))
+        if sorted(actual) != sorted(expected):
             raise ValueError("authorized calls differ from reviewed scenario intent")
+        if ordered and actual != expected:
+            raise ValueError("executed call order differs from reviewed scenario intent")
     pairs = explicit_try_pairs(question)
     fx = [call for call in calls if call.get("name") == "start_fx_stock"]
     if pairs and calls and pairs != {call["request"]["parameters"]["currency"] for call in fx}:

@@ -69,7 +69,7 @@ def verify_route(row, trace, store):
             for step in trace.get("steps", [trace])
             if step.get("executed")
         ]
-        verify_semantics(question, actual, row["intent"])
+        verify_semantics(question, actual, row["intent"], ordered=True)
     for step in trace.get("steps", [trace]):
         prompt = read_json(read_ref(store, step["prompt"]))
         if row["messages"][:-1] != prompt["messages"]:
