@@ -21,7 +21,14 @@ from zoneinfo import ZoneInfo
 
 from jsonschema import FormatChecker, validate
 from mcp import Client, StdioServerParameters
-from route_study import discovered_tools, last_price_session, route, scope_sources, turkish_answer
+from route_study import (
+    discovered_tools,
+    last_price_session,
+    replay_grounded_answer,
+    route,
+    scope_sources,
+    turkish_answer,
+)
 from test_mcp import weekday_request
 
 from harns.analytics.technical_events import TechnicalEventConfig
@@ -830,6 +837,49 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         for snapshot in records.records.values():
             self.api._research.publish(snapshot)
         return {"name": name, "request": request}, target
+
+    async def test_grounded_fx_uses_verified_lifecycle_assessment(self):
+        grant, target = self.durable_grant("start_fx_stock")
+        cutoff = datetime.fromisoformat(grant["request"]["parameters"]["as_of"])
+        day = cutoff.astimezone(ZoneInfo(self.api._calendar.timezone)).date()
+        technical = TechnicalRequest(
+            target, TechnicalEventConfig(day.replace(day=8), day.replace(day=10), day), True
+        )
+        self.scope.update(
+            as_of=day.isoformat(),
+            answer_language="tr",
+            grants=[grant, {"name": "start_technical", "request": technical.to_dict()}],
+        )
+        question = "Döviz kuru ilişkisini ölç."
+
+        def generate(raw):
+            request = json.loads(raw)
+            body = json.loads(request["messages"][1]["content"])
+            if "answer_version" in request:
+                self.assertEqual(body["studies"][0]["assessment"], "INCONCLUSIVE")
+                return reply({"sections": [{"study": 1, "details": [1]}]})
+            if "prompt_version" in request:
+                coefficient = Decimal(body["measurements"]["pearson_correlation"])
+                return reply(
+                    {
+                        "direction": "positive"
+                        if coefficient > 0
+                        else "negative"
+                        if coefficient < 0
+                        else "zero"
+                    }
+                )
+            return reply(
+                next(call for call in body["available_inputs"] if call["name"] == "start_fx_stock")
+            )
+
+        self.model.generate = generate
+        result = await self.run_question(question, [0])
+        trace = result["trace"]
+        self.assertEqual(trace["reason"], "human_review_pending", trace["reason"])
+        self.assertEqual(replay_grounded_answer(self.api, trace), trace["final_answer"])
+        with self.assertRaisesRegex(RoutingRejected, "grounded_answer_assessment_mismatch"):
+            replay_grounded_answer(self.api, trace | {"study_assessment": "PASS"})
 
     async def test_durable_routing_binds_disclosure_and_fx_to_their_persisted_attempts(self):
         for name in ("start_disclosure_reaction", "start_fx_stock"):

@@ -719,9 +719,13 @@ def grounded_catalog(
 ) -> list[dict[str, Any]]:
     catalog = []
     for step in steps:
-        saved = api._study_evidence.get(UUID(step["study_run_id"]))
+        run_id = UUID(step["study_run_id"])
+        saved = api._study_evidence.get(run_id)
         if saved is None or saved["binding"]["evidence"] != step["evidence"]:
             raise RoutingRejected("grounded_answer_evidence_mismatch")
+        assessment = api._lifecycle.get(run_id).assessment
+        if assessment != step["study_assessment"]:
+            raise RoutingRejected("grounded_answer_assessment_mismatch")
         bundle = saved["bundle"]
         record = step["interpretation"]
         raw = api._artifacts.read(artifact_ref(record["response"]))
@@ -747,7 +751,7 @@ def grounded_catalog(
                 "run_id": step["study_run_id"],
                 "evidence_sha256": step["evidence"]["digest"],
                 "conclusion": interpretation["summary"],
-                "assessment": bundle["assessment"],
+                "assessment": assessment,
                 "point_in_time_eligible": step["point_in_time_eligible"],
                 "details": [
                     {"id": i, "field": key, "value": value}
