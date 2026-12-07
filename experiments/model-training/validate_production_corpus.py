@@ -8,6 +8,7 @@ from pathlib import Path
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from corpus_exclusions import CorpusExclusions
 from enrolled_plan import (
     CrossSplitWording,
     normalize_question,
@@ -24,12 +25,14 @@ from routing_report import report as routing_report
 from routing_report import symbols as routing_symbols
 from routing_trainer import encode, load_tokenizer, serialize_target, training_profile
 
+from harns.application.course_workflow import CourseWorkflow
 from harns.application.model_routing import (
     SETTINGS,
     authorize,
     grant_indices,
     proposal_json,
     question_grants,
+    scope_digest,
 )
 from harns.application.snapshots import canonical_json
 from harns.application.study_interpretation import _verified_response
@@ -64,13 +67,18 @@ def verify_route(row, trace, store):
         raise ValueError("question differs from receipt")
     allowed = question_grants(question, scope)
     verify_bound_semantics(question, scope, allowed, row.get("intent"))
-    if row.get("intent") is not None and trace["reason"] == "human_review_pending":
+    if row.get("intent") is not None and trace["reason"] in {
+        "human_review_pending",
+        "study_quality_or_lifecycle_blocked",
+    }:
         actual = [
             {"name": step["tool"], "request": step["arguments"]["request"]}
             for step in trace.get("steps", [trace])
             if step.get("executed")
         ]
         verify_semantics(question, actual, row["intent"], ordered=True)
+    if trace["reason"] == "study_quality_or_lifecycle_blocked" and trace.get("final_answer"):
+        raise ValueError("withheld evidence cannot produce a grounded answer")
     for step in trace.get("steps", [trace]):
         prompt = read_json(read_ref(store, step["prompt"]))
         if row["messages"][:-1] != prompt["messages"]:
@@ -117,7 +125,16 @@ def verified_rows(directory, name, manifest):
 
 def check_episode_metadata(episodes, row, *, routing=False):
     identity = row["receipt"]
-    fields = ("question", "split", "language", "family", "intent")
+    fields = (
+        "question",
+        "split",
+        "language",
+        "family",
+        "intent",
+        "id",
+        "followup_of",
+        "evidence_kind",
+    )
     metadata = canonical_json({key: row[key] for key in fields if key in row})
     expected = episodes.setdefault(identity, metadata) if routing else episodes.get(identity)
     if expected != metadata:
@@ -146,6 +163,65 @@ def require_complete_episodes(episodes, turns):
             raise ValueError("verified supervision does not cover the complete retained episode")
 
 
+def verify_strategy(row, trace, api):
+    scope, store = trace["scope"], api._artifacts
+    attempt = trace["attempt_id"]
+    args = {"study_id": attempt}
+    action = {"name": "run_backtest", "arguments": args}
+    prompt = read_json(read_ref(store, trace["prompt"]))
+    if (
+        trace["question"] != row["question"]
+        or question_grants(row["question"], scope)
+        or trace["reason"] != "human_review_pending"
+        or not trace["executed"]
+        or not trace["authorized"]
+        or row.get("intent") != [{"name": "run_backtest", "request": scope["strategy"]}]
+        or proposal_json(expected_turn(prompt, row)) != action
+        or proposal_json(read_ref(store, trace["proposal"])) != action
+        or trace["tool"] != "run_backtest"
+        or trace["arguments"] != args
+    ):
+        raise ValueError("strategy target differs from the verified enrolled scope")
+    verified = CourseWorkflow(api._workspace).inspect(UUID(attempt))
+    steps = trace["strategy_steps"]
+    ordered = ("preview_course_study", "run_backtest", "explain_course_study")
+    if tuple(step["tool"] for step in steps) != ordered or not verified["requires_local_human"]:
+        raise ValueError("strategy receipts differ from the authorized workflow")
+    for step in steps:
+        retained = read_json(read_ref(store, step["result"]))
+        if retained.get("ok") is not True or not any(
+            r["action"] == step["tool"] and r in verified["receipts"]
+            for r in retained["data"]["receipts"]
+        ):
+            raise ValueError("strategy receipt no longer replays")
+    return trace
+
+
+def verify_prior(row, value, enrolled, find_trace, api):
+    prior_ref = value.get("prior_research")
+    if "followup_of" not in row:
+        if prior_ref is not None:
+            raise ValueError("unlabeled follow-up in routing supervision")
+        return
+    prior = enrolled.get(row["followup_of"])
+    if (
+        not prior
+        or not prior_ref
+        or prior[:2] != (row["split"], row["family"])
+        or prior[2] != prior_ref["receipt_id"]
+    ):
+        raise ValueError("follow-up differs from its retained family and parent")
+    parent = find_trace(api, prior[2])
+    if (
+        scope_digest(parent["scope"]) != scope_digest(value["scope"])
+        or parent["scope"]["question_binding"]["grants"]
+        != value["scope"]["question_binding"]["grants"]
+        or prior_ref["question"] != parent["question"][:400]
+        or prior_ref["answer"] != replay_grounded_answer(api, parent)[:1500]
+    ):
+        raise ValueError("follow-up prior answer or authority failed replay")
+
+
 def validate_corpora(
     routing,
     routing_workspace,
@@ -162,8 +238,11 @@ def validate_corpora(
     manifests = {directory: (directory / "manifest.json").read_bytes() for directory in directories}
     route_manifest = read_json(manifests[routing])
     pair_manifest = read_json(manifests[pairs]) if pairs is not None else None
+    exclusions = CorpusExclusions(protected_index)
     route_summary, route_problems = routing_report(
-        routing, allow_shared_disclosure=not require_intent
+        routing,
+        allow_shared_disclosure=not require_intent,
+        legacy_issuer_screen=not exclusions.versioned,
     )
     interpretation_summary, interpretation_problems = (
         interpretation_report(pairs) if pairs is not None else ({}, [])
@@ -180,13 +259,20 @@ def validate_corpora(
     def trace(api, identity):
         saved = api._research.get_run(UUID(identity))
         value = read_json(api._artifacts.read(saved.report))
-        if value["workflow"] != "model_directed_event_study_v2":
-            raise ValueError("expected a retained event-study routing receipt")
+        if value["workflow"] not in {
+            "model_directed_event_study_v2",
+            "model_directed_strategy_comparison_v1",
+        }:
+            raise ValueError("expected a retained production routing receipt")
         return value
 
     @lru_cache
     def verified_source(identity):
         return pair_api._study_evidence.get(UUID(identity))["bundle"]
+
+    @lru_cache
+    def replay_grounded(identity):
+        return replay_grounded_answer(route_api, trace(route_api, identity))
 
     @lru_cache
     def siblings(identity):
@@ -200,30 +286,6 @@ def validate_corpora(
     episodes = {}
     episode_turns = defaultdict(set)
     wording = CrossSplitWording()
-    protected_questions, protected_families = set(), set()
-    if protected_index is not None:
-        if not isinstance(protected_index, list) or not protected_index:
-            raise ValueError("protected evaluation index must contain reviewed entries")
-        for entry in protected_index:
-            question = entry["question_sha256"]
-            family = entry["family"]
-            if (
-                not isinstance(question, str)
-                or len(question) != 64
-                or any(c not in "0123456789abcdef" for c in question)
-                or not isinstance(family, str)
-                or not family.strip()
-            ):
-                raise ValueError(
-                    "protected evaluation index requires a SHA-256 and reviewed family"
-                )
-            protected_questions.add(question)
-            protected_families.add(family)
-    protected_symbols = {
-        family.removeprefix("issuer:").upper().removesuffix(".IS")
-        for family in protected_families
-        if family.startswith("issuer:")
-    }
 
     def check_declared_family(row, split):
         if require_intent and (
@@ -235,11 +297,7 @@ def validate_corpora(
             raise ValueError("reviewed intent, language and family are required")
         question = normalize_question(row["question"])
         family = row.get("family")
-        if (
-            sha256(question.encode()).hexdigest() in protected_questions
-            or family in protected_families
-        ):
-            raise ValueError("supervision overlaps protected evaluation wording or source family")
+        exclusions.verify_question(question, family)
         if question_splits.setdefault(question, split) != split:
             raise ValueError("normalized wording crosses train and validation")
         if require_intent:
@@ -253,21 +311,51 @@ def validate_corpora(
     language_counts = Counter()
     real_sources = {"train": set(), "valid": set()}
     route_cases = {"train": set(), "valid": set()}
+    enrolled_receipts = {}
     for split in ("train", "valid"):
         for row in verified_rows(routing, f"routing-{split}.jsonl", route_manifest):
             if (row["kind"], row["split"]) != ("routing", split):
                 raise ValueError("routing kind or split mismatch")
             check_declared_family(row, split)
-            if protected_symbols & routing_symbols(row):
-                raise ValueError("routing inputs contain a protected issuer")
             value = trace(route_api, row["receipt"])
-            step = verify_route(row, value, route_api._artifacts)
+            strategy = value["workflow"] == "model_directed_strategy_comparison_v1"
+            step = (
+                verify_strategy(row, value, route_api)
+                if strategy
+                else verify_route(row, value, route_api._artifacts)
+            )
+            grants = value["scope"].get("grants", [])
+            symbols = routing_symbols(row)
+            if strategy:
+                settings = value["scope"]["strategy"]
+                ids = [settings["target"], settings["benchmark"], *settings["peers"]]
+                symbols = {route_api._research.get_snapshot(UUID(k)).symbol for k in ids}
+                grants = [
+                    {
+                        "request": {
+                            "snapshot_ids": ids,
+                            "parameters": {"as_of": settings["as_of"]},
+                            "evidence": settings.get("evidence"),
+                        }
+                    }
+                ]
+            exclusions.verify_scope(
+                symbols,
+                grants,
+                route_api._research.get_snapshot,
+            )
+            verify_prior(row, value, enrolled_receipts, trace, route_api)
+            if (case_id := row.get("id")) is not None:
+                enrollment = (split, row["family"], row["receipt"])
+                if enrolled_receipts.setdefault(case_id, enrollment) != enrollment:
+                    raise ValueError("enrolled identity maps to more than one routing receipt")
             check_episode_metadata(episode_metadata, row, routing=True)
             if require_intent:
                 episodes[row["receipt"]] = value
                 record_episode_turn(episode_turns, row["receipt"], "routing", step["prompt"])
             if step.get("executed"):
-                identity = canonical_json([step["tool"], step["arguments"]["request"]])
+                request = value["scope"]["strategy"] if strategy else step["arguments"]["request"]
+                identity = canonical_json([step["tool"], request])
                 if economic_splits.setdefault(identity, split) != split:
                     raise ValueError(
                         "identical authorized economic request crosses train and validation"
@@ -313,7 +401,7 @@ def validate_corpora(
                 ):
                     raise ValueError("grounded supervision differs from its receipt")
                 if kind == "final":
-                    replay_grounded_answer(route_api, value)
+                    replay_grounded(row["receipt"])
                     refs = [(value["final_prompt"], value["final_response"])]
                 else:
                     refs = [
@@ -323,7 +411,7 @@ def validate_corpora(
                         and entry["state"] == "verified"
                         and entry["prompt_version"].endswith("/reference")
                     ]
-                    replay_grounded_answer(route_api, value)
+                    replay_grounded(row["receipt"])
                 budget = None
                 for prompt_ref, response_ref in refs:
                     prompt = read_json(read_ref(route_api._artifacts, prompt_ref))

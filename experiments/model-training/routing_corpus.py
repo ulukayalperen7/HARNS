@@ -15,7 +15,7 @@ import subprocess
 import sys
 from hashlib import sha256
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import question_bank
 
@@ -392,6 +392,10 @@ class Oracle:
 
     def routing(self, payload):
         context = json.loads(payload["messages"][1]["content"])
+        if self.gold == {"strategy": True}:
+            return {"name": "run_backtest", "arguments": {"study_id": context["study_id"]}}
+        if "withhold" in self.gold:
+            self.gold = {"grant": self.gold["withhold"]}
         targets = self.gold.get("steps") or (
             [] if self.gold["grant"] is None else [self.gold["grant"]]
         )
@@ -472,6 +476,7 @@ async def record(
     shared_disclosure_validation=False,
 ):
     from mcp import Client, StdioServerParameters
+    from remote_study_chat import RemoteStudyChat
     from route_study import route
 
     enrolled, source_digest = (
@@ -491,6 +496,7 @@ async def record(
     output.mkdir(parents=True, exist_ok=False)
     stats = {}
     seen = set()  # shared across splits so validation never repeats a training turn
+    completed = {}
     async with Client(params) as client:
         for split, count in counts.items():
             kept = []
@@ -510,13 +516,44 @@ async def record(
                     continue
                 oracle.gold, oracle.scope, oracle.proposed, oracle.turns = gold, value, set(), []
                 oracle.intent = group.get("intent")
-                result = await route(api, client, question, value)
+                prior = None
+                if "followup_of" in group:
+                    parent = completed.get(group["followup_of"])
+                    if parent is not None:
+                        conversation, turn = uuid4(), uuid4()
+                        chats = api._chat_conversations
+                        chats.create(conversation)
+                        chats.begin(
+                            conversation,
+                            turn,
+                            parent["trace"]["question"],
+                            "remote_study",
+                            "Corpus recording",
+                            None,
+                        )
+                        chats.finish(
+                            turn,
+                            "completed",
+                            answer=parent["trace"]["final_answer"],
+                            routing_receipt_id=parent["receipt"]["run_id"],
+                        )
+                        prior = RemoteStudyChat(api, ("unused",))._same_scope_prior(
+                            conversation, value
+                        )
+                    if prior is None:
+                        stats[f"{split}:missing_verified_followup_parent"] = (
+                            stats.get(f"{split}:missing_verified_followup_parent", 0) + 1
+                        )
+                        continue
+                result = await route(api, client, question, value, followup=prior)
                 reason = result["trace"]["reason"]
                 key = f"{split}:{expected}:{reason}"
                 stats[key] = stats.get(key, 0) + 1
                 if reason != expected:
                     print("discard", split, number, reason, question, file=sys.stderr, flush=True)
                     continue
+                if "id" in group and result["trace"].get("final_answer"):
+                    completed[group["id"]] = result
                 for turn in oracle.turns:
                     kept.append(
                         {

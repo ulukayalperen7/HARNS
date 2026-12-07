@@ -140,6 +140,44 @@ def test_exact_wording_cannot_cross_splits_through_spacing_or_case(tmp_path):
         load_plan(plan)
 
 
+def test_followup_must_bind_an_earlier_case_with_identical_scope_and_family(tmp_path):
+    plan = tmp_path / "plan.jsonl"
+    parent = case("train", "Review the original scope.", "shared", {"grant": 0}) | {"id": "first"}
+    follow = parent | {
+        "id": "second",
+        "followup_of": "first",
+        "question": "Review the same evidence again.",
+    }
+    holdout = case("valid", "Other wording.", "unrelated", {"grant": None})
+    write(plan, parent, follow, holdout)
+    rows, _ = load_plan(plan)
+    assert rows["train"][1][-1]["followup_of"] == "first"
+    write(plan, follow, parent, holdout)
+    with pytest.raises(ValueError, match="earlier answer"):
+        load_plan(plan)
+    write(plan, parent, follow | {"family": "other"}, holdout)
+    with pytest.raises(ValueError, match="same scope"):
+        load_plan(plan)
+
+
+def test_strategy_plan_pins_intent_and_strict_withholding(tmp_path):
+    plan = tmp_path / "plan.jsonl"
+    request = {"target": "example-bound-snapshot"}
+    strategy = case("train", "Run the approved backtest.", "strategy", {"strategy": True}) | {
+        "scope": {"purpose": "strategy", "as_of": "2026-01-16", "strategy": request},
+        "intent": [{"name": "run_backtest", "request": request}],
+    }
+    withholding = case("valid", "Use strict evidence only.", "withhold", {"withhold": 0})
+    withholding["scope"]["descriptive"] = False
+    write(plan, strategy, withholding)
+    rows, _ = load_plan(plan)
+    assert rows["train"][0][3] == "human_review_pending"
+    assert rows["valid"][0][3] == "study_quality_or_lifecycle_blocked"
+    write(plan, strategy | {"intent": []}, withholding)
+    with pytest.raises(ValueError, match="strategy scope differs"):
+        load_plan(plan)
+
+
 def test_reviewed_planning_request_cannot_substitute_snapshot_date_or_parameters(tmp_path):
     import copy
 
