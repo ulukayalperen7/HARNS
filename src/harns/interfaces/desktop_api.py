@@ -102,7 +102,7 @@ from harns.application.verification import (
 )
 from harns.application.weekday_analysis import inspect_weekday_analysis, start_weekday_analysis
 from harns.application.weekday_requests import WeekdayRequest
-from harns.data.bist_calendar import bist_calendar
+from harns.data.bist_calendar import bist_archived_calendar, bist_calendar
 from harns.data.kap import MAX_BYTES as KAP_MAX_BYTES
 from harns.data.providers import ProviderError
 from harns.data.transcripts import MAX_CONTEXT_BYTES
@@ -1435,11 +1435,18 @@ class DesktopAPI:
     def measure_market_window(self, payload: object) -> dict[str, Any]:
         try:
             _bounded_json(payload)
+            calendar = self._calendar
+            if isinstance(payload, dict) and all(
+                isinstance(payload.get(key), str) for key in ("start", "end")
+            ):
+                start, end = (date.fromisoformat(payload[key]) for key in ("start", "end"))
+                if not any(calendar.coverage.contains(day) for day in (start, end)):
+                    archived = bist_archived_calendar()
+                    if archived.coverage.contains(start) and archived.coverage.contains(end):
+                        calendar = archived
             return {
                 "ok": True,
-                "data": measure_market_window(
-                    payload, self._artifacts, self._research, self._calendar
-                ),
+                "data": measure_market_window(payload, self._artifacts, self._research, calendar),
             }
         except Exception as error:
             return _error(error)

@@ -1,0 +1,16 @@
+{
+  "calendar_id": "xist-equity-annual-notices-2022",
+  "years": [
+    {
+      "year": 2022,
+      "source_url": "https://www.borsaistanbul.com/files/equity-market-2022-holiday-schedule.pdf",
+      "source_sha256": "d156be4b8bab8198c6f6b17a575db8b33327d768d846715bedc494f7d0e23ccf",
+      "closed_days": [
+        "2022-01-01", "2022-04-23", "2022-05-01", "2022-05-02", "2022-05-03",
+        "2022-05-04", "2022-05-19", "2022-07-09", "2022-07-10", "2022-07-11",
+        "2022-07-12", "2022-07-15", "2022-08-30", "2022-10-29"
+      ],
+      "half_days": ["2022-07-08", "2022-10-28"]
+    }
+  ]
+}
