@@ -844,6 +844,9 @@ evaluation cases. Hash the UTF-8 result of `enrolled_plan.normalize_question`.
 Include all known evaluation families. The lexical check does not establish
 semantic independence. Reject mis-typed supervision and record a fresh reviewed
 canonical episode. Live-call normalization leaves training targets alone.
+Mark an issuer-wide exclusion as `issuer:TICKER` to reject its presence in the
+routing inputs regardless of the episode's declared family. Strict reviewed
+validation excludes the shared filing instruments used in older experiments.
 The optional paired corpus still has its historical full-answer
 and counterfactual checks. Use a fresh BF16 configuration with base
 Qwen/Qwen3.5-9B, revision c202236235762e1c871ad0ccb60c8ee5ba337b9a and precision

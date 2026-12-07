@@ -86,7 +86,7 @@ def planned_positions(context, answer):
     ]
 
 
-def report(directory):
+def report(directory, *, allow_shared_disclosure=True):
     rows = {}
     for path in sorted(directory.glob("*.jsonl")):
         with path.open(encoding="utf-8") as stream:
@@ -121,7 +121,7 @@ def report(directory):
                 "start_disclosure_reaction" in row["messages"][1]["content"]
                 or "majority_above_benchmark" in row["messages"][-1]["content"]
             )
-            used_shared = leaked <= SHARED and disclosure
+            used_shared = allow_shared_disclosure and leaked <= SHARED and disclosure
             if leaked and not used_shared:
                 problems.append(
                     f"{name} case {row['case']}: evaluation instruments {sorted(leaked)}"

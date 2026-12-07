@@ -21,6 +21,7 @@ from mcp_server import _SCHEMAS
 from route_study import replay_grounded_answer
 from routing_notebook import INTERPRETATION_BUDGETS, TOKENIZER_CONTRACT
 from routing_report import report as routing_report
+from routing_report import symbols as routing_symbols
 from routing_trainer import encode, load_tokenizer, serialize_target, training_profile
 
 from harns.application.model_routing import (
@@ -161,7 +162,9 @@ def validate_corpora(
     manifests = {directory: (directory / "manifest.json").read_bytes() for directory in directories}
     route_manifest = read_json(manifests[routing])
     pair_manifest = read_json(manifests[pairs]) if pairs is not None else None
-    route_summary, route_problems = routing_report(routing)
+    route_summary, route_problems = routing_report(
+        routing, allow_shared_disclosure=not require_intent
+    )
     interpretation_summary, interpretation_problems = (
         interpretation_report(pairs) if pairs is not None else ({}, [])
     )
@@ -216,6 +219,11 @@ def validate_corpora(
                 )
             protected_questions.add(question)
             protected_families.add(family)
+    protected_symbols = {
+        family.removeprefix("issuer:").upper().removesuffix(".IS")
+        for family in protected_families
+        if family.startswith("issuer:")
+    }
 
     def check_declared_family(row, split):
         if require_intent and (
@@ -250,6 +258,8 @@ def validate_corpora(
             if (row["kind"], row["split"]) != ("routing", split):
                 raise ValueError("routing kind or split mismatch")
             check_declared_family(row, split)
+            if protected_symbols & routing_symbols(row):
+                raise ValueError("routing inputs contain a protected issuer")
             value = trace(route_api, row["receipt"])
             step = verify_route(row, value, route_api._artifacts)
             check_episode_metadata(episode_metadata, row, routing=True)
