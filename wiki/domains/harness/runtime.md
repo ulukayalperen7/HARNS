@@ -62,6 +62,16 @@ Use an endpoint operated by a trusted party. Credentials are transport headers a
 stay out of retained model artifacts. Replay of a retained remote interpretation
 requires the same configured profile and makes no inference request.
 
+The router allows one corrective generation after a premature finish and one
+after a final selection fails verification. Finish remains gated on completed
+required studies. A corrected call goes through the same authorization and MCP
+dispatch checks. A corrected final selection still covers every study and
+selects at most five distinct detail IDs per study. The controller preserves
+the rejected prompt and proposal alongside the replacement. Replay checks the
+rejected final selection and reconstructs the corrective prompt from evidence.
+Paired evaluations report these recovery attempts separately from initial
+compliance and keep the existing case pass rules.
+
 ## Lifecycle and replay
 
 The lifecycle journal records transitions, skips, actor attribution and artifact

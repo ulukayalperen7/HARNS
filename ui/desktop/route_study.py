@@ -600,13 +600,12 @@ async def route_event_studies(
     previous: list[dict[str, Any]] = []
     used: set[int] = set()
     multi = "required_grants" in scope or planning_enabled(scope)
+    required = set(scope.get("required_grants", []))
+    finish_retry_used = False
     if multi:
         trace["steps"] = steps
-    for _ in range(MAX_STUDIES + 1 if multi else 1):
-        target: dict[str, Any] = {} if multi else trace
-        if multi:
-            steps.append(target)
-            target.update(authorized=False, executed=False)
+
+    def propose(target: dict[str, Any], *, finish_rejected: bool = False) -> bytes:
         prompt = routing_prompt(
             question,
             scope,
@@ -616,6 +615,7 @@ async def route_event_studies(
             model.profile,
             previous if multi else None,
             followup,
+            finish_rejected=finish_rejected,
         )
         target["prompt"] = asdict(retain_verified(prompt, store))
         with timed(target, "proposal_generation"):
@@ -624,10 +624,30 @@ async def route_event_studies(
             target["model_proposal"] = asdict(retain_verified(raw, store))
             raw = expand_routing_choice(prompt, raw)
         target["proposal"] = asdict(retain_verified(raw, store))
-        if multi and finished(raw):
-            target["finished"] = True
-            if not used or not set(scope.get("required_grants", [])) <= used:
+        return raw
+
+    for _ in range(MAX_STUDIES + 1 if multi else 1):
+        target: dict[str, Any] = {} if multi else trace
+        if multi:
+            steps.append(target)
+            target.update(authorized=False, executed=False)
+        raw = propose(target)
+        if multi and finished(raw) and (not used or not required <= used):
+            if finish_retry_used:
+                target["finish_rejected"] = True
                 raise RoutingRejected("required_studies_missing")
+            finish_retry_used = True
+            target["finish_retry"] = {
+                key: target.pop(key)
+                for key in ("prompt", "model_proposal", "proposal", "proposal_generation")
+                if key in target
+            }
+            raw = propose(target, finish_rejected=True)
+        if multi and finished(raw):
+            if not used or not required <= used:
+                target["finish_rejected"] = True
+                raise RoutingRejected("required_studies_missing")
+            target["finished"] = True
             break
         if len(used) == MAX_STUDIES:
             raise RoutingRejected("study_budget_exhausted")
@@ -695,17 +715,24 @@ async def route_event_studies(
         )
     if language is not None:
         catalog = grounded_catalog(api, study_steps, language)
-        prompt = answer_prompt(question, language, catalog, model.profile)
-        trace["final_prompt"] = asdict(retain_verified(prompt, store))
-        with timed(trace, "final_generation"):
-            response = model.generate(prompt)
-        if len(response) > 32768:
-            raise RoutingRejected("unverified_final_answer")
-        trace["final_response"] = asdict(retain_verified(response, store))
-        try:
-            trace["final_answer"] = render_answer(response, language, catalog)
-        except ValueError as error:
-            raise RoutingRejected("unverified_final_answer") from error
+        for retry in (False, True):
+            prompt = answer_prompt(question, language, catalog, model.profile, retry=retry)
+            trace["final_prompt"] = asdict(retain_verified(prompt, store))
+            with timed(trace, "final_generation"):
+                response = model.generate(prompt)
+            if len(response) > 32768:
+                raise RoutingRejected("unverified_final_answer")
+            trace["final_response"] = asdict(retain_verified(response, store))
+            try:
+                trace["final_answer"] = render_answer(response, language, catalog)
+                break
+            except ValueError as error:
+                if retry:
+                    raise RoutingRejected("unverified_final_answer") from error
+                trace["final_retry"] = {
+                    key: trace.pop(key)
+                    for key in ("final_prompt", "final_response", "final_generation")
+                }
     trace.update(
         answer=answers if multi else answers[0]["interpretation"],
         analytical_state="INVESTIGATE",
@@ -770,8 +797,20 @@ def replay_grounded_answer(api: DesktopAPI, trace: dict[str, Any]) -> str:
     language = trace["scope"]["answer_language"]
     steps = [step for step in trace.get("steps", [trace]) if step.get("executed")]
     catalog = grounded_catalog(api, steps, language)
+    question, model = trace["question"], trace["model"]
+    if retry := trace.get("final_retry"):
+        initial = api._artifacts.read(artifact_ref(retry["final_prompt"]))
+        if answer_prompt(question, language, catalog, model) != initial:
+            raise ValueError("retained initial final-answer prompt differs from verified evidence")
+        rejected = api._artifacts.read(artifact_ref(retry["final_response"]))
+        try:
+            render_answer(rejected, language, catalog)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("final-answer retry requires a rejected initial response")
     stored = api._artifacts.read(artifact_ref(trace["final_prompt"]))
-    if answer_prompt(trace["question"], language, catalog, trace["model"]) != stored:
+    if answer_prompt(question, language, catalog, model, retry=bool(retry)) != stored:
         raise ValueError("retained final answer prompt differs from verified evidence")
     response = api._artifacts.read(artifact_ref(trace["final_response"]))
     rendered = render_answer(response, language, catalog)

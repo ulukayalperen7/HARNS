@@ -42,17 +42,29 @@ def grounded_caveats(bundle: dict[str, Any]) -> list[str]:
 
 
 def answer_prompt(
-    question: str, language: str, catalog: list[dict[str, Any]], profile: dict[str, str]
+    question: str,
+    language: str,
+    catalog: list[dict[str, Any]],
+    profile: dict[str, str],
+    *,
+    retry: bool = False,
 ) -> bytes:
     if language not in _LABELS or not 1 <= len(catalog) <= 3:
         raise ValueError("invalid grounded answer scope")
+    system = SYSTEM
+    if retry:
+        system += (
+            " The previous section selection was rejected. Submit a replacement JSON object. "
+            f"Each study needs exactly one section with at most {MAX_DETAILS} distinct detail IDs "
+            "from that study's catalog. Keep only the details relevant to the question."
+        )
     prompt = canonical_json(
         {
             "answer_version": VERSION,
             "model": profile,
             "settings": {"temperature": 0, "max_tokens": MAX_TOKENS, "enable_thinking": False},
             "messages": [
-                {"role": "system", "content": SYSTEM},
+                {"role": "system", "content": system},
                 {
                     "role": "user",
                     "content": canonical_json(

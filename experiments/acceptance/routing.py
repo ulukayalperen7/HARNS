@@ -280,7 +280,17 @@ def episode_metrics(api, trace, gold):
         and bool(trace.get("data_limits") or trace["reason"] == "historical_eligibility_unverified")
     )
     counts["grounded_final_generated"] = int("final_response" in trace)
+    counts["grounded_final_retries"] = int("final_retry" in trace)
+    counts["grounded_final_retry_accepted"] = int(
+        "final_retry" in trace and bool(trace.get("final_answer"))
+    )
     for step in trace.get("steps", [trace]):
+        counts["premature_finish_proposals"] += int("finish_retry" in step) + int(
+            bool(step.get("finish_rejected"))
+        )
+        counts["finish_retry_dispatched"] += int(
+            "finish_retry" in step and bool(step.get("executed"))
+        )
         if "raw_argument_schema_valid" in step:
             counts["raw_argument_schema_checked"] += 1
             counts["raw_argument_schema_valid"] += int(step["raw_argument_schema_valid"])

@@ -1,5 +1,6 @@
 """Transport, policy and persistence acceptance with scripted model turns and real calculators."""
 
+import asyncio
 import copy
 import json
 import os
@@ -851,13 +852,18 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             grants=[grant, {"name": "start_technical", "request": technical.to_dict()}],
         )
         question = "Döviz kuru ilişkisini ölç."
+        retry_succeeds = True
+        invalid = reply({"sections": [{"study": 1, "details": list(range(1, 8))}]})
 
         def generate(raw):
             request = json.loads(raw)
             body = json.loads(request["messages"][1]["content"])
             if "answer_version" in request:
                 self.assertEqual(body["studies"][0]["assessment"], "INCONCLUSIVE")
-                return reply({"sections": [{"study": 1, "details": [1]}]})
+                system = request["messages"][0]["content"]
+                if retry_succeeds and "previous section selection was rejected" in system:
+                    return reply({"sections": [{"study": 1, "details": [2, 1]}]})
+                return invalid
             if "prompt_version" in request:
                 coefficient = Decimal(body["measurements"]["pearson_correlation"])
                 return reply(
@@ -877,9 +883,107 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         result = await self.run_question(question, [0])
         trace = result["trace"]
         self.assertEqual(trace["reason"], "human_review_pending", trace["reason"])
+        initial = self.api._artifacts.read(artifact_ref(trace["final_retry"]["final_response"]))
+        self.assertEqual(initial, invalid)
+        self.assertEqual(
+            self.api._artifacts.read(artifact_ref(trace["final_response"])),
+            reply({"sections": [{"study": 1, "details": [2, 1]}]}),
+        )
         self.assertEqual(replay_grounded_answer(self.api, trace), trace["final_answer"])
+        with self.assertRaisesRegex(ValueError, "requires a rejected initial response"):
+            replay_grounded_answer(
+                self.api,
+                trace
+                | {
+                    "final_retry": trace["final_retry"]
+                    | {"final_response": trace["final_response"]}
+                },
+            )
         with self.assertRaisesRegex(RoutingRejected, "grounded_answer_assessment_mismatch"):
             replay_grounded_answer(self.api, trace | {"study_assessment": "PASS"})
+        retry_succeeds = False
+        failure = (await self.run_question(question + " Sonucu kaynakla göster.", [0]))["trace"]
+        self.assertEqual(failure["reason"], "unverified_final_answer")
+        self.assertEqual(failure["final_response"], failure["final_retry"]["final_response"])
+        self.assertIsNone(failure["answer"])
+
+    async def test_desktop_followup_replays_single_verified_parent_in_full(self):
+        from remote_study_chat import RemoteStudyChat
+
+        self.scope["answer_language"] = "en"
+        manifest = self.api._workspace / "study-scopes.json"
+        entry = {"label": "Weekday research", "scope": self.scope, "grants": [1]}
+        from hashlib import sha256
+
+        manifest.write_bytes(canonical_json([entry]))
+        manifest.chmod(0o600)
+        conversation = uuid4()
+        store = self.api._chat_conversations
+        store.create(conversation)
+        bridge = RemoteStudyChat(self.api, (self.server.command, *self.server.args))
+        original = (
+            "Measure the weekday outcomes. " + "Include the evidence and its limitations. " * 12
+        )
+        original = original.strip()
+        follow = "What did the prior period show in that research?"
+        prompts = []
+
+        def generate(raw):
+            request = json.loads(raw)
+            body = json.loads(request["messages"][1]["content"])
+            if "answer_version" in request:
+                return reply({"sections": [{"study": 1, "details": [1]}]})
+            if "prompt_version" in request:
+                measured = body["measurements"]
+                label = (
+                    "unavailable"
+                    if not measured["out_of_sample:completed"]
+                    else "observed"
+                    if measured["out_of_sample:full_pattern_matches"]
+                    else "not_observed"
+                )
+                return reply({"holdout_pattern": label})
+            prompts.append(body)
+            return reply(
+                next(call for call in body["available_inputs"] if call["name"] == "start_weekday")
+            )
+
+        self.model.generate = generate
+
+        async def send(question):
+            with patch.object(bridge, "_worker", return_value=self.model):
+                return await asyncio.to_thread(
+                    bridge.run_remote_study,
+                    {
+                        "conversation_id": str(conversation),
+                        "turn_id": str(uuid4()),
+                        "scope_id": sha256(canonical_json(entry)).hexdigest(),
+                        "question": question,
+                    },
+                )
+
+        parent = await send(original)
+        self.assertTrue(parent["ok"] and parent["data"]["verified"], parent)
+        parent_id = parent["data"]["receipt_id"]
+        persisted = self.api._research.get_run(UUID(parent_id))
+        trace = json.loads(self.api._artifacts.read(persisted.report))
+        child = await send(follow)
+        self.assertTrue(child["ok"] and child["data"]["verified"], child)
+        self.assertNotIn("prior_research", prompts[0])
+        self.assertEqual(
+            prompts[1]["prior_research"],
+            {
+                "receipt_id": parent_id,
+                "question": original,
+                "answer": replay_grounded_answer(self.api, trace),
+            },
+        )
+        wrong = uuid4()
+        store.create(wrong)
+        turn = uuid4()
+        store.begin(wrong, turn, "Different prompt", "remote_study", "fixture", None)
+        store.finish(turn, "completed", answer=trace["final_answer"], routing_receipt_id=parent_id)
+        self.assertIsNone(bridge._same_scope_prior(wrong, trace["scope"]))
 
     async def test_durable_routing_binds_disclosure_and_fx_to_their_persisted_attempts(self):
         for name in ("start_disclosure_reaction", "start_fx_stock"):
@@ -1226,15 +1330,45 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             body = json.loads(json.loads(raw)["messages"][1]["content"])
             return reply({"finish": True}) if body["verified_studies"] else select_studies(raw)
 
+        def reconsider_finish(raw):
+            prompt = json.loads(raw)
+            body = json.loads(prompt["messages"][1]["content"])
+            if len(body.get("verified_studies", [])) == 1 and (
+                "Finish was rejected" not in prompt["messages"][0]["content"]
+            ):
+                return reply({"finish": True})
+            return select_studies(raw)
+
+        self.model.generate = reconsider_finish
+        recovered = (await self.run_question(question))["trace"]
+        self.assertEqual(recovered["reason"], "human_review_pending", recovered)
+        repaired = recovered["steps"][1]
+        self.assertEqual(repaired["tool"], "start_weekday")
+        self.assertEqual(
+            self.api._artifacts.read(artifact_ref(repaired["finish_retry"]["proposal"])),
+            reply({"finish": True}),
+        )
+        self.assertEqual(score(recovered, gold, self.api._artifacts)[0]["end_to_end_pass"], 1)
+
         self.model.generate = finish_early
         trace = (await self.run_question(question))["trace"]
         self.assertEqual(trace["reason"], "required_studies_missing")
         self.assertEqual(trace["analytical_state"], "ANALYSIS_UNSAFE")
         self.assertIsNone(trace["answer"])
+        self.assertTrue(trace["steps"][1]["finish_rejected"])
+        self.assertEqual(
+            trace["steps"][1]["finish_retry"]["proposal"], trace["steps"][1]["proposal"]
+        )
         self.assertEqual(score(trace, gold, self.api._artifacts)[0]["end_to_end_pass"], 0)
 
         def unauthorized_next(raw):
-            body = json.loads(json.loads(raw)["messages"][1]["content"])
+            prompt = json.loads(raw)
+            body = json.loads(prompt["messages"][1]["content"])
+            if (
+                body["verified_studies"]
+                and "Finish was rejected" not in prompt["messages"][0]["content"]
+            ):
+                return reply({"finish": True})
             return (
                 reply(
                     next(
@@ -1248,6 +1382,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.model.generate = unauthorized_next
         trace = (await self.run_question(question))["trace"]
         self.assertEqual(trace["reason"], "question_grant_mismatch")
+        self.assertIn("finish_retry", trace["steps"][1])
         self.assertNotIn("tool_execution", trace["steps"][1])
         self.assertIsNone(trace["answer"])
 

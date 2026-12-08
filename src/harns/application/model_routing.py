@@ -178,6 +178,8 @@ def routing_prompt(
     profile: dict[str, str],
     previous: list[dict[str, Any]] | None = None,
     followup: dict[str, str] | None = None,
+    *,
+    finish_rejected: bool = False,
 ) -> bytes:
     if not question.strip() or len(question.encode()) > 2048:
         raise RoutingRejected("invalid_question")
@@ -265,6 +267,12 @@ def routing_prompt(
         mapping = {"offered_calls": context["available_inputs"]}
         context = presentation
         settings = SETTINGS | {"max_tokens": 48}
+    if finish_rejected:
+        system_prompt += (
+            " Finish was rejected because required studies are incomplete. Select one "
+            "unused authorized call from the available choices. If required evidence "
+            "cannot be collected, return a refusal."
+        )
     payload = canonical_json(
         {
             "model": profile,

@@ -117,6 +117,9 @@ def outcome(result: dict[str, Any], label: str) -> tuple[str, bool, tuple[str, .
         explanations = {
             "unverified_interpretation": "The verifier rejected the model’s interpretation.",
             "question_currency_mismatch": "The selected FX calculation used a different currency.",
+            "required_studies_missing": "The model ended before completing the required studies.",
+            "unverified_final_answer": "The verifier rejected the model’s section selection.",
+            "routing_context_too_large": "The research request exceeds the routing context limit.",
             "model_refused": "The model declined to run the requested study.",
             "remote_model_request_failed": "The remote model request failed.",
             "mcp_timeout": "The tool request timed out.",
@@ -480,21 +483,23 @@ class RemoteStudyChat:
                 if (
                     not isinstance(value, dict)
                     or value.get("reason") != "human_review_pending"
+                    or value.get("question") != turn["prompt"]
                     or scope_digest(value["scope"]) != scope_digest(scope)
                     or value["scope"]["question_binding"]["grants"]
                     != scope["question_binding"]["grants"]
                     or not value.get("final_answer")
                 ):
                     continue
+                question_grants(value["question"], value["scope"])
                 # Reproduce the grounded answer before allowing it into follow-up context.
                 from route_study import replay_grounded_answer
 
                 return {
                     "receipt_id": identity,
-                    "question": value["question"][:400],
-                    "answer": replay_grounded_answer(self.api, value)[:1500],
+                    "question": value["question"],
+                    "answer": replay_grounded_answer(self.api, value),
                 }
-            except (KeyError, ValueError, OSError):
+            except (KeyError, TypeError, ValueError, OSError):
                 continue
         return None
 
