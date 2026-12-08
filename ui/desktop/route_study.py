@@ -47,6 +47,7 @@ from harns.application.model_routing import (
     proposal_json,
     question_grants,
     routing_prompt,
+    scope_digest,
 )
 from harns.application.remote_model_runtime import (
     FAILURE_REASON,
@@ -55,6 +56,14 @@ from harns.application.remote_model_runtime import (
     remote_model_enabled,
 )
 from harns.application.research import CompletedRun
+from harns.application.research_plan import (
+    WITHHELD_REASONS,
+    PlannedStudy,
+    ResearchPlan,
+    deterministic_execution_id,
+    parse_model_plan,
+    validate_scope_dependencies,
+)
 from harns.application.snapshots import canonical_json
 from harns.application.strategy_comparison import StrategyComparisonRequest
 from harns.application.study_interpretation import (
@@ -151,10 +160,11 @@ def scope_sources(
         ):
             raise RoutingRejected("invalid_required_grants")
     sources = {}
+    validate_scope_dependencies(scope["grants"])
     for grant in scope["grants"]:
         if not isinstance(grant, dict):
             raise RoutingRejected("invalid_grant")
-        keys = {"name", "request"} | (grant.keys() & {"parameter_options"})
+        keys = {"name", "request"} | (grant.keys() & {"parameter_options", "depends_on"})
         if "flexible_window" in grant:
             keys.add("flexible_window")
             if type(grant["flexible_window"]) is not bool:
@@ -378,19 +388,17 @@ def normalize_study_proposal(raw: bytes, definitions: dict[str, Any]) -> tuple[b
     return raw, True
 
 
-async def execute_study(
-    api: DesktopAPI,
-    client: Client,
+def authorize_study_proposal(
     raw: bytes,
     scope: dict[str, Any],
     attempt: UUID,
     definitions: dict[str, dict[str, Any]],
     market_timezone: ZoneInfo,
+    store: Any,
     trace: dict[str, Any],
     used: set[int] | None,
     permitted: frozenset[int],
-) -> tuple[int, tuple[UUID, ...]]:
-    store = api._artifacts
+) -> tuple[int, str, dict[str, Any]]:
     try:
         canonical, raw_schema = normalize_study_proposal(raw, definitions)
         if raw_schema is not None:
@@ -410,7 +418,22 @@ async def execute_study(
         raise RoutingRejected("question_grant_mismatch")
     if used is not None and indices[0] in used:
         raise RoutingRejected("ambiguous_or_repeated_grant")
-    execution_id = uuid5(attempt, canonical_json([name, args["request"]]).decode())
+    return indices[0], name, args
+
+
+async def dispatch_authorized_study(
+    api: DesktopAPI,
+    client: Client,
+    name: str,
+    args: dict[str, Any],
+    scope: dict[str, Any],
+    attempt: UUID,
+    definitions: dict[str, dict[str, Any]],
+    trace: dict[str, Any],
+) -> tuple[UUID, ...]:
+    store = api._artifacts
+    validate(args, definitions[name]["inputSchema"], format_checker=FormatChecker())
+    execution_id = deterministic_execution_id(attempt, name, args["request"])
     dispatch_args = args | {"attempt_id": str(execution_id)}
     trace.update(
         tool=name,
@@ -486,7 +509,36 @@ async def execute_study(
         trace["measurement_preview"] = dict(list(approved.items())[:10])
     trace["study_assessment"] = view["run"]["assessment"]
     trace["point_in_time_eligible"] = view["point_in_time_eligible"]
-    return indices[0], snapshots
+    return snapshots
+
+
+async def execute_study(
+    api: DesktopAPI,
+    client: Client,
+    raw: bytes,
+    scope: dict[str, Any],
+    attempt: UUID,
+    definitions: dict[str, dict[str, Any]],
+    market_timezone: ZoneInfo,
+    trace: dict[str, Any],
+    used: set[int] | None,
+    permitted: frozenset[int],
+) -> tuple[int, tuple[UUID, ...]]:
+    index, name, args = authorize_study_proposal(
+        raw,
+        scope,
+        attempt,
+        definitions,
+        market_timezone,
+        api._artifacts,
+        trace,
+        used,
+        permitted,
+    )
+    snapshots = await dispatch_authorized_study(
+        api, client, name, args, scope, attempt, definitions, trace
+    )
+    return index, snapshots
 
 
 async def route(
@@ -594,14 +646,21 @@ async def route_event_studies(
     snapshots: tuple[UUID, ...] = ()
     definitions = discovered_tools((await client.list_tools()).tools)
     sources = scope_sources(api, scope, definitions, attempt, market_timezone)
+    scope_deps = validate_scope_dependencies(scope["grants"])
     symbols = {source["snapshot_id"]: source["symbol"] for source in sources}
     names = sorted({grant["name"] for grant in scope["grants"]})
     steps: list[dict[str, Any]] = []
     previous: list[dict[str, Any]] = []
     used: set[int] = set()
     multi = "required_grants" in scope or planning_enabled(scope)
-    required = set(scope.get("required_grants", []))
+    required = tuple(scope.get("required_grants", []))
     finish_retry_used = False
+    plan = ResearchPlan(
+        attempt_id=str(attempt),
+        scope_sha256=scope_digest(scope),
+        required_grants=required,
+        permitted_grants=tuple(sorted(permitted)),
+    )
     if multi:
         trace["steps"] = steps
 
@@ -626,43 +685,10 @@ async def route_event_studies(
         target["proposal"] = asdict(retain_verified(raw, store))
         return raw
 
-    for _ in range(MAX_STUDIES + 1 if multi else 1):
-        target: dict[str, Any] = {} if multi else trace
-        if multi:
-            steps.append(target)
-            target.update(authorized=False, executed=False)
-        raw = propose(target)
-        if multi and finished(raw) and (not used or not required <= used):
-            if finish_retry_used:
-                target["finish_rejected"] = True
-                raise RoutingRejected("required_studies_missing")
-            finish_retry_used = True
-            target["finish_retry"] = {
-                key: target.pop(key)
-                for key in ("prompt", "model_proposal", "proposal", "proposal_generation")
-                if key in target
-            }
-            raw = propose(target, finish_rejected=True)
-        if multi and finished(raw):
-            if not used or not required <= used:
-                target["finish_rejected"] = True
-                raise RoutingRejected("required_studies_missing")
-            target["finished"] = True
-            break
-        if len(used) == MAX_STUDIES:
-            raise RoutingRejected("study_budget_exhausted")
-        index, selected_snapshots = await execute_study(
-            api,
-            client,
-            raw,
-            scope,
-            attempt,
-            definitions,
-            market_timezone,
-            target,
-            used if multi else None,
-            permitted,
-        )
+    def record_completed_step(
+        index: int, selected_snapshots: tuple[UUID, ...], target: dict[str, Any]
+    ) -> None:
+        nonlocal snapshots
         snapshots = tuple(dict.fromkeys((*snapshots, *selected_snapshots)))
         target["snapshots"] = list(map(str, selected_snapshots))
         used.add(index)
@@ -689,7 +715,212 @@ async def route_event_studies(
                     ),
                 }
             )
-    study_steps = steps[:-1] if multi else [trace]
+
+    async def execute_planned(study: PlannedStudy, target: dict[str, Any]) -> None:
+        execution_id = deterministic_execution_id(attempt, study.tool, study.request)
+        plan.mark_running(study.study_id, execution_id)
+        target["study_id"] = study.study_id
+        target["origin"] = study.origin
+        target["grant_index"] = study.grant_index
+        args = {"attempt_id": str(attempt), "request": study.request}
+        try:
+            selected_snapshots = await dispatch_authorized_study(
+                api, client, study.tool, args, scope, attempt, definitions, target
+            )
+        except RoutingRejected as error:
+            reason = str(error)
+            if reason in WITHHELD_REASONS:
+                plan.mark_withheld(study.study_id, reason, tuple(target.get("data_limits", ())))
+            else:
+                plan.mark_failed(study.study_id, reason)
+            raise
+        except TimeoutError:
+            plan.mark_failed(study.study_id, "mcp_timeout")
+            raise
+        except MCPError:
+            plan.mark_failed(study.study_id, "mcp_failed")
+            raise
+        except Exception:
+            plan.mark_failed(study.study_id, "routing_failed")
+            raise
+        plan.mark_completed(study.study_id, target["study_run_id"], target["evidence"]["digest"])
+        record_completed_step(study.grant_index, selected_snapshots, target)
+
+    def admit_model_plan(plan_items: list[dict[str, Any]], target: dict[str, Any]) -> None:
+        if not multi and len(plan_items) != 1:
+            raise RoutingRejected("malformed_plan")
+        if len(plan.studies) + len(plan_items) > MAX_STUDIES:
+            raise RoutingRejected("study_budget_exhausted")
+        validated: list[tuple[int, str, dict[str, Any], tuple[int, ...]]] = []
+        seen_in_plan: set[int] = set()
+        for item in plan_items:
+            encoded = canonical_json(
+                {
+                    "text": canonical_json(
+                        {"name": item["name"], "arguments": item["arguments"]}
+                    ).decode(),
+                    "finish_reason": "stop",
+                }
+            )
+            scratch: dict[str, Any] = {}
+            index, name, args = authorize_study_proposal(
+                encoded,
+                scope,
+                attempt,
+                definitions,
+                market_timezone,
+                store,
+                scratch,
+                used | seen_in_plan,
+                permitted,
+            )
+            seen_in_plan.add(index)
+            validated.append((index, name, args, item["depends_on"]))
+        planned_ids = [f"grant-{index}" for index, _, _, _ in validated]
+        planned_grants = {index for index, _, _, _ in validated}
+        for pos, (index, name, args, item_deps) in enumerate(validated):
+            dep_ids: list[str] = [planned_ids[dep] for dep in item_deps]
+            for scope_dep in scope_deps.get(index, ()):
+                if scope_dep not in used and scope_dep not in planned_grants:
+                    raise RoutingRejected("unmet_study_dependency")
+                dep_id = f"grant-{scope_dep}"
+                if dep_id not in dep_ids:
+                    dep_ids.append(dep_id)
+            plan.add_study(
+                PlannedStudy(
+                    study_id=planned_ids[pos],
+                    grant_index=index,
+                    tool=name,
+                    request=args["request"],
+                    origin="model_plan",
+                    depends_on=tuple(dep_ids),
+                ),
+                validate_deps=False,
+            )
+        plan.validate_dag()
+        target["plan_proposal"] = True
+        if multi and required:
+            plan.complete_from_scope(scope)
+
+    try:
+        if not multi:
+            raw = propose(trace)
+            plan_items = parse_model_plan(raw)
+            if plan_items is not None:
+                admit_model_plan(plan_items, trace)
+                runnable = plan.next_runnable()
+                if runnable is None:
+                    raise RoutingRejected("plan_incomplete")
+                await execute_planned(runnable, trace)
+            else:
+                index, name, args = authorize_study_proposal(
+                    raw,
+                    scope,
+                    attempt,
+                    definitions,
+                    market_timezone,
+                    store,
+                    trace,
+                    None,
+                    permitted,
+                )
+                study = PlannedStudy(
+                    study_id=f"grant-{index}",
+                    grant_index=index,
+                    tool=name,
+                    request=args["request"],
+                    origin="model_proposal",
+                )
+                plan.add_study(study)
+                await execute_planned(study, trace)
+        else:
+            for _ in range(MAX_STUDIES * 3 + 2):
+                runnable = plan.next_runnable()
+                if runnable is not None:
+                    target = {"authorized": False, "executed": False}
+                    steps.append(target)
+                    await execute_planned(runnable, target)
+                    continue
+                if (
+                    plan.studies
+                    and not plan.has_incomplete_required()
+                    and not planning_enabled(scope)
+                    and (
+                        set(permitted) <= used
+                        or any(
+                            study.origin in {"model_plan", "scope_completion"}
+                            for study in plan.studies
+                        )
+                    )
+                ):
+                    break
+                target = {"authorized": False, "executed": False}
+                steps.append(target)
+                raw = propose(target)
+                if finished(raw) and (not used or plan.has_incomplete_required()):
+                    added, underspecified = (
+                        plan.complete_from_scope(scope) if required else ([], [])
+                    )
+                    if added and not underspecified:
+                        plan.record_premature_finish(intercepted=True)
+                        target["finish_rejected"] = True
+                        target["premature_finish_intercepted"] = True
+                        continue
+                    plan.record_premature_finish(intercepted=False)
+                    if finish_retry_used:
+                        target["finish_rejected"] = True
+                        raise RoutingRejected("required_studies_missing")
+                    finish_retry_used = True
+                    target["finish_retry"] = {
+                        key: target.pop(key)
+                        for key in ("prompt", "model_proposal", "proposal", "proposal_generation")
+                        if key in target
+                    }
+                    raw = propose(target, finish_rejected=True)
+                if finished(raw):
+                    if not used or plan.has_incomplete_required():
+                        target["finish_rejected"] = True
+                        raise RoutingRejected("required_studies_missing")
+                    target["finished"] = True
+                    break
+                plan_items = parse_model_plan(raw)
+                if plan_items is not None:
+                    admit_model_plan(plan_items, target)
+                    continue
+                if len(plan.studies) >= MAX_STUDIES:
+                    raise RoutingRejected("study_budget_exhausted")
+                index, name, args = authorize_study_proposal(
+                    raw,
+                    scope,
+                    attempt,
+                    definitions,
+                    market_timezone,
+                    store,
+                    target,
+                    used,
+                    permitted,
+                )
+                dep_ids: list[str] = []
+                for scope_dep in scope_deps.get(index, ()):
+                    existing = plan.study_for_grant(scope_dep)
+                    if existing is None or existing.status != "completed":
+                        raise RoutingRejected("unmet_study_dependency")
+                    dep_ids.append(existing.study_id)
+                study = PlannedStudy(
+                    study_id=f"grant-{index}",
+                    grant_index=index,
+                    tool=name,
+                    request=args["request"],
+                    origin="model_proposal",
+                    depends_on=tuple(dep_ids),
+                )
+                plan.add_study(study)
+                await execute_planned(study, target)
+        plan.verify_completion_invariants()
+    finally:
+        trace["research_plan"] = plan.to_dict()
+        trace["orchestration"] = plan.orchestration_summary()
+    study_steps = [step for step in steps if step.get("executed")] if multi else [trace]
     answers = []
     language = scope.get("answer_language")
     for step in study_steps:

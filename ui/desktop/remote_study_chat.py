@@ -123,6 +123,18 @@ def outcome(result: dict[str, Any], label: str) -> tuple[str, bool, tuple[str, .
             "model_refused": "The model declined to run the requested study.",
             "remote_model_request_failed": "The remote model request failed.",
             "mcp_timeout": "The tool request timed out.",
+            "malformed_plan": "The model proposed an invalid research plan.",
+            "invalid_plan_dependencies": "The research plan contains invalid study dependencies.",
+            "cyclic_plan_dependencies": "The research plan contains circular study dependencies.",
+            "unmet_study_dependency": (
+                "A study was proposed before its required dependency finished."
+            ),
+            "dependency_failed": "A dependent study was skipped because an upstream study failed.",
+            "dependency_withheld": (
+                "A dependent study was skipped because upstream evidence was withheld."
+            ),
+            "duplicate_study_execution": "Duplicate execution of a planned study was prevented.",
+            "plan_incomplete": "The research plan did not finish all scheduled studies.",
         }
         rows.append(f"No verified answer. {explanations.get(reason, reason.replace('_', ' '))}")
     if trace["scope"]["descriptive"]:
@@ -483,12 +495,37 @@ class RemoteStudyChat:
                 if (
                     not isinstance(value, dict)
                     or value.get("reason") != "human_review_pending"
+                    or value.get("analytical_state") != "INVESTIGATE"
                     or value.get("question") != turn["prompt"]
+                    or value["scope"].get("as_of") != scope.get("as_of")
                     or scope_digest(value["scope"]) != scope_digest(scope)
                     or value["scope"]["question_binding"]["grants"]
                     != scope["question_binding"]["grants"]
                     or not value.get("final_answer")
                 ):
+                    continue
+                executed_steps = [
+                    step for step in value.get("steps", [value]) if step.get("executed")
+                ]
+                if not executed_steps or any(
+                    not step.get("study_run_id") or not step.get("evidence")
+                    for step in executed_steps
+                ):
+                    continue
+                executed_run_ids = tuple(
+                    dict.fromkeys(step["study_run_id"] for step in executed_steps)
+                )
+                cited = tuple(turn.get("cited_run_ids") or ())
+                if cited and cited != executed_run_ids:
+                    continue
+                executed_snapshots = tuple(
+                    dict.fromkeys(
+                        UUID(snap_id)
+                        for step in executed_steps
+                        for snap_id in step.get("snapshots", [])
+                    )
+                )
+                if executed_snapshots and receipt.snapshot_ids != executed_snapshots:
                     continue
                 question_grants(value["question"], value["scope"])
                 # Reproduce the grounded answer before allowing it into follow-up context.
