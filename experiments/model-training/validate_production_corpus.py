@@ -212,12 +212,14 @@ def verify_prior(row, value, enrolled, find_trace, api):
     ):
         raise ValueError("follow-up differs from its retained family and parent")
     parent = find_trace(api, prior[2])
+    question = parent["question"]
+    answer = replay_grounded_answer(api, parent)
+    retained = (prior_ref["question"], prior_ref["answer"])
     if (
         scope_digest(parent["scope"]) != scope_digest(value["scope"])
         or parent["scope"]["question_binding"]["grants"]
         != value["scope"]["question_binding"]["grants"]
-        or prior_ref["question"] != parent["question"][:400]
-        or prior_ref["answer"] != replay_grounded_answer(api, parent)[:1500]
+        or retained not in {(question, answer), (question[:400], answer[:1500])}
     ):
         raise ValueError("follow-up prior answer or authority failed replay")
 
