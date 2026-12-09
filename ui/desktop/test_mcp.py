@@ -37,6 +37,8 @@ TOOLS = {
     "start_catchup",
     "start_disclosure_reaction",
     "start_fx_stock",
+    "start_lead_lag_event",
+    "start_pair_correlation_regime",
     "review_scenario",
     "inspect_run",
     "measure_market_window",

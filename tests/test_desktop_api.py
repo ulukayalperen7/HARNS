@@ -560,6 +560,8 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
         "verify_disclosure_input",
         "retain_issuer_manifest",
         "start_fx_stock",
+        "start_lead_lag_event",
+        "start_pair_correlation_regime",
         "get_research_context_catalog",
         "register_research_context",
         "import_observed_context",

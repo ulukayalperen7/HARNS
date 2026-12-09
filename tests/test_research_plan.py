@@ -1,5 +1,6 @@
 """Unit tests for typed research plans, DAG dependencies, completeness and invariants."""
 
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -20,8 +21,8 @@ def _reply(value: object) -> bytes:
     return canonical_json({"text": canonical_json(value).decode(), "finish_reason": "stop"})
 
 
-def _sample_scope(*, with_options: bool = False, with_deps: bool = False) -> dict:
-    grants = [
+def _sample_scope(*, with_options: bool = False, with_deps: bool = False) -> dict[str, Any]:
+    grants: list[dict[str, Any]] = [
         {
             "name": "start_technical",
             "request": {

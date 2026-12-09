@@ -28,6 +28,8 @@ STUDY_TOOLS = frozenset(
         "start_technical",
         "start_disclosure_reaction",
         "start_fx_stock",
+        "start_lead_lag_event",
+        "start_pair_correlation_regime",
     }
 )
 SETTINGS = {"temperature": 0, "max_tokens": 2048, "enable_thinking": False}
@@ -73,6 +75,13 @@ _PARAMETER_OPTIONS = {
     "start_catchup": {"lag_threshold", "reference"},
     "start_disclosure_reaction": {"compare_issuer_periods"},
     "start_fx_stock": {"currency", "minimum_pairs"},
+    "start_lead_lag_event": {
+        "trigger_lookback",
+        "trigger_threshold",
+        "trigger_direction",
+        "forward_horizon",
+    },
+    "start_pair_correlation_regime": {"split", "frequency"},
 }
 
 
@@ -180,6 +189,7 @@ def routing_prompt(
     followup: dict[str, str] | None = None,
     *,
     finish_rejected: bool = False,
+    proposal_retry_reason: str | None = None,
 ) -> bytes:
     if not question.strip() or len(question.encode()) > 2048:
         raise RoutingRejected("invalid_question")
@@ -249,6 +259,11 @@ def routing_prompt(
             " results summarize completed grants. Full committed evidence is verified"
             " separately for each interpretation. Do not repeat completed grants."
         )
+        if previous:
+            system_prompt += (
+                " If verified_studies already answers the question and no remaining input"
+                ' is needed, return {"finish":true} rather than {"refuse":true}.'
+            )
     if followup:
         context["prior_research"] = followup
         system_prompt += (
@@ -272,6 +287,12 @@ def routing_prompt(
             " Finish was rejected because required studies are incomplete. Select one "
             "unused authorized call from the available choices. If required evidence "
             "cannot be collected, return a refusal."
+        )
+    if proposal_retry_reason:
+        system_prompt += (
+            f" Your previous tool proposal was rejected ({proposal_retry_reason}). "
+            "Copy attempt_id and all snapshot_ids character-for-character from available_inputs, "
+            "and use only allowed parameter values."
         )
     payload = canonical_json(
         {

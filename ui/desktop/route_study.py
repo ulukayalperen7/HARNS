@@ -27,8 +27,10 @@ from harns.application.disclosure_research import _wall_time
 from harns.application.grounded_answer import (
     DETAIL_LIMIT,
     answer_prompt,
+    explanation_prompt,
     grounded_caveats,
     render_answer,
+    verify_model_explanation,
 )
 from harns.application.local_model_install import LocalModelError
 from harns.application.local_runtime import default_local_adapter
@@ -137,7 +139,12 @@ def scope_sources(
 ) -> list[dict[str, str]]:
     keys = {"as_of", "purpose", "descriptive", "grants"}
     require_fields(
-        scope, keys | (scope.keys() & {"required_grants", "question_binding", "answer_language"})
+        scope,
+        keys
+        | (
+            scope.keys()
+            & {"required_grants", "question_binding", "answer_language", "narrative_explanation"}
+        ),
     )
     day = date.fromisoformat(scope["as_of"])
     if scope["purpose"] not in {"event_study", "macro_context_only", "strategy", "refusal_only"}:
@@ -146,6 +153,8 @@ def scope_sources(
         raise RoutingRejected("invalid_scope")
     if "answer_language" in scope and scope["answer_language"] not in ("en", "tr"):
         raise RoutingRejected("invalid_answer_language")
+    if "narrative_explanation" in scope and type(scope["narrative_explanation"]) is not bool:
+        raise RoutingRejected("invalid_scope")
     planning = planning_enabled(scope)
     if not (1 if planning else 2) <= len(scope["grants"]) <= 12:
         raise RoutingRejected("expected_two_to_twelve_grants")
@@ -664,7 +673,12 @@ async def route_event_studies(
     if multi:
         trace["steps"] = steps
 
-    def propose(target: dict[str, Any], *, finish_rejected: bool = False) -> bytes:
+    def propose(
+        target: dict[str, Any],
+        *,
+        finish_rejected: bool = False,
+        proposal_retry_reason: str | None = None,
+    ) -> bytes:
         prompt = routing_prompt(
             question,
             scope,
@@ -675,6 +689,7 @@ async def route_event_studies(
             previous if multi else None,
             followup,
             finish_rejected=finish_rejected,
+            proposal_retry_reason=proposal_retry_reason,
         )
         target["prompt"] = asdict(retain_verified(prompt, store))
         with timed(target, "proposal_generation"):
@@ -889,17 +904,52 @@ async def route_event_studies(
                     continue
                 if len(plan.studies) >= MAX_STUDIES:
                     raise RoutingRejected("study_budget_exhausted")
-                index, name, args = authorize_study_proposal(
-                    raw,
-                    scope,
-                    attempt,
-                    definitions,
-                    market_timezone,
-                    store,
-                    target,
-                    used,
-                    permitted,
-                )
+                try:
+                    index, name, args = authorize_study_proposal(
+                        raw,
+                        scope,
+                        attempt,
+                        definitions,
+                        market_timezone,
+                        store,
+                        target,
+                        used,
+                        permitted,
+                    )
+                except RoutingRejected as err:
+                    if not planning_enabled(scope) or str(err) not in {
+                        "outside_approved_scope",
+                        "malformed_proposal",
+                        "invalid_call_binding",
+                    }:
+                        raise
+                    target["proposal_retry"] = {
+                        "reason": str(err),
+                        **{
+                            key: target.pop(key)
+                            for key in (
+                                "prompt",
+                                "model_proposal",
+                                "proposal",
+                                "proposal_generation",
+                                "normalized_proposal",
+                                "raw_argument_schema_valid",
+                            )
+                            if key in target
+                        },
+                    }
+                    raw = propose(target, proposal_retry_reason=str(err))
+                    index, name, args = authorize_study_proposal(
+                        raw,
+                        scope,
+                        attempt,
+                        definitions,
+                        market_timezone,
+                        store,
+                        target,
+                        used,
+                        permitted,
+                    )
                 dep_ids: list[str] = []
                 for scope_dep in scope_deps.get(index, ()):
                     existing = plan.study_for_grant(scope_dep)
@@ -964,6 +1014,74 @@ async def route_event_studies(
                     key: trace.pop(key)
                     for key in ("final_prompt", "final_response", "final_generation")
                 }
+        if scope.get("narrative_explanation") is True:
+            bundles: list[dict[str, Any]] = []
+            evidence_items: list[dict[str, Any]] = []
+            caveats: list[str] = []
+            conclusions: list[str] = []
+            for step, entry in zip(study_steps, catalog, strict=True):
+                saved = api._study_evidence.get(UUID(step["study_run_id"]))
+                if saved is None:
+                    raise RoutingRejected("grounded_answer_evidence_mismatch")
+                bundle = saved["bundle"]
+                bundles.append(bundle)
+                conclusions.append(entry["conclusion"])
+                caveats.extend(entry["caveats"])
+                for row in bundle.get("evidence", []):
+                    evidence_items.append(
+                        {
+                            "ref_id": row.get("ref_id") or row["claim_id"],
+                            "claim_id": row["claim_id"],
+                            "value": row["value"],
+                            "unit": row.get("unit"),
+                            "role": row.get("role"),
+                        }
+                    )
+            dedup_caveats = list(dict.fromkeys(caveats))
+            rejection_reason: str | None = None
+            explanation_retries: list[dict[str, Any]] = []
+            for attempt_idx in range(3):
+                exp_prompt = explanation_prompt(
+                    question,
+                    language,
+                    evidence_items,
+                    " ".join(conclusions),
+                    dedup_caveats,
+                    model.profile,
+                    rejection_reason=rejection_reason,
+                )
+                trace["explanation_prompt"] = asdict(retain_verified(exp_prompt, store))
+                with timed(trace, "explanation_generation"):
+                    exp_raw = model.generate(exp_prompt)
+                if len(exp_raw) > 32768:
+                    raise RoutingRejected("unverified_model_explanation")
+                trace["explanation_response"] = asdict(retain_verified(exp_raw, store))
+                ok, reason, verified_text, report = verify_model_explanation(
+                    exp_raw, question, bundles
+                )
+                if ok and verified_text is not None:
+                    trace["model_explanation"] = verified_text
+                    trace["explanation_verification"] = report
+                    if explanation_retries:
+                        trace["explanation_retries"] = explanation_retries
+                    break
+                rejection_reason = reason
+                if attempt_idx == 2:
+                    trace["explanation_verification"] = {
+                        "verified": False,
+                        "reason": reason,
+                        **report,
+                    }
+                    raise RoutingRejected("unverified_model_explanation")
+                explanation_retries.append(
+                    {
+                        "reason": reason,
+                        "report": report,
+                        "explanation_prompt": trace.pop("explanation_prompt"),
+                        "explanation_response": trace.pop("explanation_response"),
+                        "explanation_generation": trace.pop("explanation_generation"),
+                    }
+                )
     trace.update(
         answer=answers if multi else answers[0]["interpretation"],
         analytical_state="INVESTIGATE",
@@ -1095,6 +1213,36 @@ _TURKISH_SUMMARIES = {
         "negative": "Örneklemde ölçülen Pearson korelasyonu negatif.",
         "zero": "Örneklemde ölçülen Pearson korelasyonu sıfır.",
         "unavailable": "Bu örneklem için Pearson korelasyonu hesaplanamadı.",
+    },
+    "event_signal": {
+        "positive_significant": (
+            "Tetikleyici olayların ardından hedef hissenin ileri getirisi koşulsuz ortalamaya göre "
+            "istatistiksel olarak anlamlı biçimde pozitiftir."
+        ),
+        "negative_significant": (
+            "Tetikleyici olayların ardından hedef hissenin ileri getirisi koşulsuz ortalamaya göre "
+            "istatistiksel olarak anlamlı biçimde negatiftir."
+        ),
+        "not_significant": (
+            "Tetikleyici olayların ardından hedef hissenin ileri getirisi koşulsuz ortalamadan "
+            "istatistiksel olarak anlamlı biçimde ayrışmamaktadır."
+        ),
+        "unavailable": "Çalışma penceresinde tamamlanmış örtüşmeyen tetikleyici olay gözlenmedi.",
+    },
+    "correlation_regime_change": {
+        "weakened_significantly": (
+            "Rejim kırılımı sonrasında dönemsel getiri korelasyonu "
+            "istatistiksel olarak anlamlı biçimde zayıflamıştır."
+        ),
+        "strengthened_significantly": (
+            "Rejim kırılımı sonrasında dönemsel getiri korelasyonu "
+            "istatistiksel olarak anlamlı biçimde güçlenmiştir."
+        ),
+        "no_significant_change": (
+            "Rejim kırılımı sonrasında dönemsel getiri korelasyonunda "
+            "istatistiksel olarak anlamlı bir zayıflama gözlenmemiştir."
+        ),
+        "unavailable": "Bir veya iki rejimde korelasyon hesaplanamadı.",
     },
 }
 

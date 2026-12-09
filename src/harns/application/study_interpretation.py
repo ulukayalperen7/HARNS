@@ -8,6 +8,7 @@ from uuid import UUID
 
 from harns.application import (
     catchup_evidence,
+    cross_instrument_study,
     disclosure_evidence,
     technical_evidence,
     weekday_evidence,
@@ -59,6 +60,21 @@ _COMPACT_RULES = {
         "most negative decimal gap. Break equal gaps alphabetically. If all gaps are nonnegative "
         "or absent, use JSON null. Preserve suffixes such as .IS."
     ),
+    "event_signal": (
+        "Inspect non_overlapping_event_count, non_overlapping_mean_pct_1dp, "
+        "significance_non_overlapping_welch and significance_overlapping_newey_west_hac. "
+        "Choose unavailable if non_overlapping_event_count is 0. "
+        "Choose positive_significant only if both Welch p < 0.05 and HAC p < 0.05 "
+        "with positive mean; negative_significant if both p < 0.05 with negative mean; "
+        "otherwise not_significant."
+    ),
+    "correlation_regime_change": (
+        "Inspect pearson_before, pearson_after, pearson_delta and fisher_z_significance. "
+        "Choose unavailable if pearson_before or pearson_after is null. "
+        "Choose weakened_significantly only if fisher_z_significance reports significant_5pct=True "
+        "and pearson_delta < 0; strengthened_significantly if significant_5pct=True and "
+        "pearson_delta > 0; otherwise no_significant_change."
+    ),
 }
 
 
@@ -82,6 +98,20 @@ def _decision_measurements(measurements: dict[str, Any], conclusion: str) -> dic
                 "benchmark_difference:positive",
                 "benchmark_difference:nonpositive",
             )
+        }
+    elif conclusion == "event_signal":
+        fields = {
+            "non_overlapping_event_count",
+            "non_overlapping_mean_pct_1dp",
+            "significance_non_overlapping_welch",
+            "significance_overlapping_newey_west_hac",
+        }
+    elif conclusion == "correlation_regime_change":
+        fields = {
+            "pearson_before",
+            "pearson_after",
+            "pearson_delta",
+            "fisher_z_significance",
         }
     else:
         fields = {key for key in measurements if key.endswith(":gap")}
@@ -321,6 +351,122 @@ def _catchup_check(answer: dict[str, Any], bundle: dict[str, Any]) -> Outcome:
     )
 
 
+_LEAD_LAG_SUMMARIES = {
+    "positive_significant": (
+        "Conditional forward returns after trigger events were significantly positive "
+        "versus the unconditional baseline."
+    ),
+    "negative_significant": (
+        "Conditional forward returns after trigger events were significantly negative "
+        "versus the unconditional baseline."
+    ),
+    "not_significant": (
+        "Conditional forward returns after trigger events showed no statistically "
+        "significant difference from the unconditional baseline."
+    ),
+    "unavailable": "No completed non-overlapping trigger events were observed in the study window.",
+}
+
+
+def _lead_lag_approved(bundle: dict[str, Any]) -> dict[str, Any]:
+    context = bundle["required_context"]
+    warnings = list(dict.fromkeys([*context["warnings"], *context["measurement_warnings"]]))
+    return {
+        "measurements": {row["claim_id"]: row["value"] for row in bundle["evidence"]},
+        "caveats": list(range(len(warnings))),
+    }
+
+
+def _lead_lag_check(answer: dict[str, Any], bundle: dict[str, Any]) -> Outcome:
+    approved = _lead_lag_approved(bundle)
+    if canonical_json({k: answer[k] for k in approved}) != canonical_json(approved):
+        return _CLAIMS_DIFFER
+    try:
+        verification = cross_instrument_study.verify_lead_lag_claims(bundle, bundle["proposal"])
+    except ValueError:
+        return _CLAIMS_DIFFER
+    m = approved["measurements"]
+    n_non_ov = m["non_overlapping_event_count"]
+    mean_str = m["non_overlapping_mean_pct_1dp"]
+    sig_row = next(
+        row for row in bundle["evidence"] if row["claim_id"] == "significance_non_overlapping_welch"
+    )
+    if n_non_ov == 0 or mean_str is None:
+        expected = "unavailable"
+    elif sig_row["role"] == "supporting":
+        expected = "positive_significant" if Decimal(mean_str) > 0 else "negative_significant"
+    else:
+        expected = "not_significant"
+    if answer["event_signal"] != expected:
+        return "rejected", "event_signal_differs_from_evidence", None
+    return (
+        "verified",
+        None,
+        {
+            "event_signal": expected,
+            "summary": _LEAD_LAG_SUMMARIES[expected],
+            "verification": verification,
+        },
+    )
+
+
+_PAIR_CORR_SUMMARIES = {
+    "weakened_significantly": (
+        "Periodic return correlation weakened by a statistically significant margin "
+        "after the regime split."
+    ),
+    "strengthened_significantly": (
+        "Periodic return correlation strengthened by a statistically significant margin "
+        "after the regime split."
+    ),
+    "no_significant_change": (
+        "Periodic return correlation did not weaken significantly across the regime split."
+    ),
+    "unavailable": "Correlation could not be estimated in one or both regimes.",
+}
+
+
+def _pair_corr_approved(bundle: dict[str, Any]) -> dict[str, Any]:
+    context = bundle["required_context"]
+    warnings = list(dict.fromkeys([*context["warnings"], *context["measurement_warnings"]]))
+    return {
+        "measurements": {row["claim_id"]: row["value"] for row in bundle["evidence"]},
+        "caveats": list(range(len(warnings))),
+    }
+
+
+def _pair_corr_check(answer: dict[str, Any], bundle: dict[str, Any]) -> Outcome:
+    approved = _pair_corr_approved(bundle)
+    if canonical_json({k: answer[k] for k in approved}) != canonical_json(approved):
+        return _CLAIMS_DIFFER
+    try:
+        verification = cross_instrument_study.verify_pair_correlation_claims(
+            bundle, bundle["proposal"]
+        )
+    except ValueError:
+        return _CLAIMS_DIFFER
+    m = approved["measurements"]
+    r_before, r_after, delta = m["pearson_before"], m["pearson_after"], m["pearson_delta"]
+    sig_text = str(m["fisher_z_significance"])
+    if r_before is None or r_after is None or delta is None:
+        expected = "unavailable"
+    elif "significant_5pct=True" in sig_text:
+        expected = "weakened_significantly" if Decimal(delta) < 0 else "strengthened_significantly"
+    else:
+        expected = "no_significant_change"
+    if answer["correlation_regime_change"] != expected:
+        return "rejected", "correlation_regime_change_differs_from_evidence", None
+    return (
+        "verified",
+        None,
+        {
+            "correlation_regime_change": expected,
+            "summary": _PAIR_CORR_SUMMARIES[expected],
+            "verification": verification,
+        },
+    )
+
+
 _CATCHUP_PROMPT = (
     "Interpret only this descriptive catch-up evidence. Return a single JSON object "
     "with exactly three fields: largest_lag_symbol, measurements, caveats. Copy the "
@@ -403,6 +549,37 @@ INTERPRETATION_POLICIES = {
         "largest_lag_symbol",
         _catchup_approved,
         _catchup_check,
+    ),
+    cross_instrument_study.LEAD_LAG_EVIDENCE_POLICY_ID: InterpretationPolicy(
+        "lead-lag-event-signal/1",
+        "lead-lag-event-interpretation/1",
+        {"temperature": 0, "max_tokens": 2048, "enable_thinking": False},
+        (
+            "Interpret only this descriptive lead-lag event study evidence. Return a single JSON "
+            "object with exactly three fields: event_signal, measurements, caveats. Copy "
+            "measurements and caveats exactly. Set event_signal to unavailable if "
+            "non_overlapping_event_count is 0, positive_significant or negative_significant only "
+            "if both Welch p < 0.05 and Newey-West HAC p < 0.05, otherwise not_significant."
+        ),
+        "event_signal",
+        _lead_lag_approved,
+        _lead_lag_check,
+    ),
+    cross_instrument_study.PAIR_CORR_EVIDENCE_POLICY_ID: InterpretationPolicy(
+        "pair-correlation-regime/1",
+        "pair-correlation-regime-interpretation/1",
+        {"temperature": 0, "max_tokens": 2048, "enable_thinking": False},
+        (
+            "Interpret only this descriptive pair-correlation regime evidence. Return a single "
+            "JSON object with exactly three fields: correlation_regime_change, measurements, "
+            "caveats. Copy measurements and caveats exactly. Set correlation_regime_change to "
+            "unavailable if pearson_before or pearson_after is null, weakened_significantly if "
+            "significant_5pct=True and pearson_delta < 0, strengthened_significantly if "
+            "significant_5pct=True and pearson_delta > 0, otherwise no_significant_change."
+        ),
+        "correlation_regime_change",
+        _pair_corr_approved,
+        _pair_corr_check,
     ),
 }
 
