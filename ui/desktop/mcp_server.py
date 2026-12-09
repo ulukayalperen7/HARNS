@@ -180,6 +180,48 @@ _DISCLOSURE = _schema(
         "descriptive": {"type": "boolean"},
     }
 )
+_LEAD_LAG_EVENT = _schema(
+    {
+        "snapshot_ids": {
+            "type": "array",
+            "items": _STRING,
+            "minItems": 2,
+            "maxItems": 2,
+            "uniqueItems": True,
+        },
+        "descriptive": {"type": "boolean"},
+        "parameters": _schema(
+            {
+                "start": _DATE,
+                "as_of": _DATE,
+                "trigger_lookback": {"type": "integer", "minimum": 1, "maximum": 60},
+                "trigger_threshold": _DECIMAL,
+                "trigger_direction": {"enum": ["above", "below"]},
+                "forward_horizon": {"type": "integer", "minimum": 1, "maximum": 60},
+            }
+        ),
+    }
+)
+_PAIR_CORRELATION_REGIME = _schema(
+    {
+        "snapshot_ids": {
+            "type": "array",
+            "items": _STRING,
+            "minItems": 2,
+            "maxItems": 2,
+            "uniqueItems": True,
+        },
+        "descriptive": {"type": "boolean"},
+        "parameters": _schema(
+            {
+                "start": _DATE,
+                "split": _DATE,
+                "as_of": _DATE,
+                "frequency": {"enum": ["weekly", "daily"]},
+            }
+        ),
+    }
+)
 _OPTIONAL_REF = {"anyOf": [_REF, {"type": "null"}]}
 _OPTIONAL_CLOCK = {"anyOf": [_STRING, {"type": "null"}]}
 _FX_STOCK = _schema(
@@ -201,6 +243,48 @@ _FX_STOCK = _schema(
         "descriptive": {"type": "boolean"},
     }
 )
+_LEAD_LAG_EVENT = _schema(
+    {
+        "snapshot_ids": {
+            "type": "array",
+            "items": _STRING,
+            "minItems": 2,
+            "maxItems": 2,
+            "uniqueItems": True,
+        },
+        "descriptive": {"type": "boolean"},
+        "parameters": _schema(
+            {
+                "start": _DATE,
+                "as_of": _DATE,
+                "trigger_lookback": {"type": "integer", "minimum": 1, "maximum": 60},
+                "trigger_threshold": _DECIMAL,
+                "trigger_direction": {"enum": ["above", "below"]},
+                "forward_horizon": {"type": "integer", "minimum": 1, "maximum": 60},
+            }
+        ),
+    }
+)
+_PAIR_CORRELATION_REGIME = _schema(
+    {
+        "snapshot_ids": {
+            "type": "array",
+            "items": _STRING,
+            "minItems": 2,
+            "maxItems": 2,
+            "uniqueItems": True,
+        },
+        "descriptive": {"type": "boolean"},
+        "parameters": _schema(
+            {
+                "start": _DATE,
+                "split": _DATE,
+                "as_of": _DATE,
+                "frequency": {"enum": ["weekly", "daily"]},
+            }
+        ),
+    }
+)
 _SCHEMAS = {
     "get_workspace": _schema({}),
     "get_disclosure_catalog": _schema({}),
@@ -218,6 +302,10 @@ _SCHEMAS = {
     "start_catchup": _schema({"attempt_id": _STRING, "request": _CATCHUP}),
     "start_disclosure_reaction": _schema({"attempt_id": _STRING, "request": _DISCLOSURE}),
     "start_fx_stock": _schema({"attempt_id": _STRING, "request": _FX_STOCK}),
+    "start_lead_lag_event": _schema({"attempt_id": _STRING, "request": _LEAD_LAG_EVENT}),
+    "start_pair_correlation_regime": _schema(
+        {"attempt_id": _STRING, "request": _PAIR_CORRELATION_REGIME}
+    ),
     "review_scenario": _schema(
         {
             "attempt_id": _STRING,
@@ -283,6 +371,16 @@ _DESCRIPTIONS = {
         "Measure historical co-movement between a TRY stock and USD/TRY or EUR/TRY. Report "
         "paired observations and correlation without advice or causal claims."
     ),
+    "start_lead_lag_event": (
+        "Measure a target stock's forward return over t+1..t+h sessions after a trigger stock "
+        "exceeds a lookback return threshold. Reports overlapping and non-overlapping event "
+        "summaries, distribution, unconditional baseline and significance tests."
+    ),
+    "start_pair_correlation_regime": (
+        "Compare periodic (weekly or daily) return correlations between two stocks before and "
+        "after an explicit regime split date. Reports Pearson/Spearman correlations, Fisher z "
+        "significance test, and both instruments' period returns and drawdowns."
+    ),
     "review_scenario": (
         "Review a retained scenario calculation using its original cutoff and explicit descriptive "
         "consent. Does not approve research."
@@ -315,6 +413,8 @@ def create_server(api: DesktopAPI) -> Server:
         "start_catchup": api.start_catchup,
         "start_disclosure_reaction": api.start_disclosure_reaction,
         "start_fx_stock": api.start_fx_stock,
+        "start_lead_lag_event": api.start_lead_lag_event,
+        "start_pair_correlation_regime": api.start_pair_correlation_regime,
         "review_scenario": api.review_scenario,
         "inspect_run": api.inspect_run,
         MARKET_WINDOW_TOOL: api.measure_market_window,

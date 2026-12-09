@@ -243,7 +243,7 @@ def accumulation_losses(samples, accumulate, label_weight, summed_loss):
             yield total / denominator, total / weight, i == len(group)
 
 
-def run(train, valid, config, provenance, mode="train"):
+def run(train, valid, config, provenance, mode="train", *, checkpoint=None):
     os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
     import torch
     from huggingface_hub import snapshot_download
@@ -353,6 +353,23 @@ def run(train, valid, config, provenance, mode="train"):
             },
         }
 
+    if checkpoint is not None:
+        if precision != "bf16" or config["epochs"] != 1 or mode != "train":
+            raise ValueError("Durable epoch requires the fresh single-epoch BF16 recipe")
+        return run_durable_epoch(
+            torch,
+            checkpoint,
+            model,
+            optimizer,
+            params,
+            train,
+            valid,
+            config,
+            provenance,
+            validation,
+            training_loss_sum,
+        )
+
     accumulate = config["accumulate"]
     start = time.monotonic()
     history = [{"epoch": 0, **validation()}]
@@ -408,3 +425,153 @@ def run(train, valid, config, provenance, mode="train"):
     )
     (OUT / "training.json").write_text(json.dumps(record, indent=1))
     print(json.dumps(record), flush=True)
+
+
+def run_durable_epoch(
+    torch,
+    checkpoint,
+    model,
+    optimizer,
+    params,
+    train,
+    valid,
+    config,
+    provenance,
+    validation,
+    loss_sum,
+):
+    from epoch_checkpoint import atomic_file, restore_epoch, save_epoch
+    from peft import get_peft_model_state_dict, set_peft_model_state_dict
+
+    started = time.monotonic()
+    accumulate = config["accumulate"]
+    # The pilot uses constant LR. The serialized scheduler preserves that same schedule.
+    scheduler = torch.optim.lr_scheduler.ConstantLR(optimizer, factor=1.0)
+    state = restore_epoch(
+        torch,
+        checkpoint,
+        model,
+        optimizer,
+        scheduler,
+        set_peft_model_state_dict,
+        len(train),
+        accumulate,
+    )
+    if state is None:
+        baseline = validation()
+        order = list(range(len(train)))
+        random.shuffle(order)
+        progress, cursor, step = [], 0, 0
+        save_epoch(
+            torch,
+            checkpoint,
+            model,
+            optimizer,
+            scheduler,
+            get_peft_model_state_dict,
+            step=step,
+            cursor=cursor,
+            order=order,
+            progress=progress,
+            baseline=baseline,
+        )
+        print(json.dumps({"baseline_validation": baseline}, allow_nan=False), flush=True)
+    else:
+        baseline, order, progress, cursor, step = (
+            state[k] for k in ("baseline", "order", "progress", "cursor", "step")
+        )
+        del state
+        print(json.dumps({"resumed_step": step, "next_batch_cursor": cursor}), flush=True)
+    model.train()
+    torch.cuda.reset_peak_memory_stats()
+    for start in range(cursor, len(order), accumulate):
+        if time.monotonic() >= checkpoint.deadline - 360:
+            raise TimeoutError(
+                "Stopped at a committed optimizer boundary to reserve validation time"
+            )
+        begin = time.monotonic()
+        group = [train[index] for index in order[start : start + accumulate]]
+        total = sum(target_weight(sample, config["label_weight"]) for sample in group)
+        loss = 0.0
+        for sample, (contribution, mean, _) in zip(
+            group,
+            accumulation_losses(group, accumulate, config["label_weight"], loss_sum),
+            strict=True,
+        ):
+            contribution.backward()
+            loss += mean.detach().item() * target_weight(sample, config["label_weight"])
+        norm = torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True).item()
+        optimizer.step()
+        scheduler.step()
+        optimizer.zero_grad(set_to_none=True)
+        torch.cuda.synchronize()
+        step += 1
+        row = {
+            "step": step,
+            "cursor": start + len(group),
+            "loss": loss / total,
+            "gradient_norm": norm,
+            "input_tokens": sum(len(sample[0]) for sample in group),
+            "assistant_tokens": int(total),
+            "step_seconds": time.monotonic() - begin,
+            "peak_allocated_bytes": torch.cuda.max_memory_allocated(),
+            "peak_reserved_bytes": torch.cuda.max_memory_reserved(),
+        }
+        row["input_tokens_per_second"] = row["input_tokens"] / row["step_seconds"]
+        progress.append(row)
+        save_epoch(
+            torch,
+            checkpoint,
+            model,
+            optimizer,
+            scheduler,
+            get_peft_model_state_dict,
+            step=step,
+            cursor=row["cursor"],
+            order=order,
+            progress=progress,
+            baseline=baseline,
+        )
+        print(json.dumps(row, allow_nan=False), flush=True)
+
+    final = validation()
+    model.eval()
+    path = checkpoint.root / "adapter"
+    model.save_pretrained(path, safe_serialization=True, save_embedding_layers=False)
+    names = ("adapter_config.json", "adapter_model.safetensors")
+    hashes = {name: hashlib.sha256((path / name).read_bytes()).hexdigest() for name in names}
+    config_export = json.loads((path / names[0]).read_bytes())
+    if (
+        config_export["base_model_name_or_path"],
+        config_export["revision"],
+        config_export["r"],
+    ) != (
+        config["base"],
+        config["revision"],
+        config["rank"],
+    ):
+        raise ValueError("Exported LoRA identity differs from the pinned configuration")
+    with torch.inference_mode():
+        sample = torch.tensor([valid[0][0][:128]], device="cuda")
+        expected = model(input_ids=sample, use_cache=False, logits_to_keep=1).logits
+        model.load_adapter(path, adapter_name="verified_export", is_trainable=False)
+        model.set_adapter("verified_export")
+        actual = model(input_ids=sample, use_cache=False, logits_to_keep=1).logits
+        torch.testing.assert_close(expected, actual, rtol=0, atol=0)
+    report = {
+        "validation_before": baseline,
+        "validation_after": final,
+        "adapter_sha256": hashes,
+        "reload": "exact_logits",
+        "updates": step,
+        "training_turns": len(train),
+        "validation_turns": len(valid),
+        "seconds_this_invocation": time.monotonic() - started,
+        "config": config,
+        "provenance": provenance,
+    }
+    payload = json.dumps(report, allow_nan=False, indent=2).encode()
+    atomic_file(checkpoint.root / "training.json", lambda stream: stream.write(payload))
+    checkpoint.commit()
+    print(payload.decode(), flush=True)
+    return report

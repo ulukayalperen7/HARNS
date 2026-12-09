@@ -32,6 +32,14 @@ from harns.application.chat_conversations import (
 from harns.application.chat_sessions import ChatSessions
 from harns.application.chat_studies import ChatStudies
 from harns.application.context_selection import ContextSelectionConfig
+from harns.application.cross_instrument_study import (
+    LeadLagEventRequest,
+    PairCorrelationRegimeRequest,
+    inspect_lead_lag_event_analysis,
+    inspect_pair_correlation_regime_analysis,
+    start_lead_lag_event_analysis,
+    start_pair_correlation_regime_analysis,
+)
 from harns.application.disclosure_analysis import inspect_disclosure_reaction_analysis
 from harns.application.disclosure_requests import (
     BoundedDisclosureArtifacts,
@@ -102,7 +110,7 @@ from harns.application.verification import (
 )
 from harns.application.weekday_analysis import inspect_weekday_analysis, start_weekday_analysis
 from harns.application.weekday_requests import WeekdayRequest
-from harns.data.bist_calendar import bist_calendar
+from harns.data.bist_calendar import bist_archived_calendar, bist_calendar
 from harns.data.kap import MAX_BYTES as KAP_MAX_BYTES
 from harns.data.providers import ProviderError
 from harns.data.transcripts import MAX_CONTEXT_BYTES
@@ -518,6 +526,16 @@ class DesktopAPI:
                 elif run.policy.name == "fx_stock_analysis":
                     fx = FxStockRequest.from_dict(config["request"])
                     snapshots, kind, as_of = (fx.snapshot_id,), "fx-stock", fx.config.as_of
+                elif run.policy.name == "lead_lag_event_analysis":
+                    ll = LeadLagEventRequest.from_dict(config["request"])
+                    snapshots, kind, as_of = ll.snapshot_ids, "lead-lag-event", ll.config.as_of
+                elif run.policy.name == "pair_correlation_regime_analysis":
+                    pc = PairCorrelationRegimeRequest.from_dict(config["request"])
+                    snapshots, kind, as_of = (
+                        pc.snapshot_ids,
+                        "pair-correlation-regime",
+                        pc.config.as_of,
+                    )
                 else:
                     continue
                 for snapshot_id in snapshots:
@@ -1013,6 +1031,8 @@ class DesktopAPI:
             "catchup_analysis": inspect_catchup_analysis,
             "disclosure_reaction_analysis": inspect_disclosure_reaction_analysis,
             "fx_stock_analysis": inspect_fx_stock_analysis,
+            "lead_lag_event_analysis": inspect_lead_lag_event_analysis,
+            "pair_correlation_regime_analysis": inspect_pair_correlation_regime_analysis,
         }
         if run.policy.name in originated:
             inspect = originated[run.policy.name]
@@ -1065,6 +1085,8 @@ class DesktopAPI:
                 html = render_scenario_report(view, study_kind="disclosure-reaction")
             elif policy == "fx_stock_analysis":
                 html = render_scenario_report(view, study_kind="fx-stock")
+            elif policy in {"lead_lag_event_analysis", "pair_correlation_regime_analysis"}:
+                html = ""
             else:
                 html = render_scenario_report(view)
             return {
@@ -1417,6 +1439,44 @@ class DesktopAPI:
     def start_fx_stock(self, payload: object) -> dict[str, Any]:
         return self._start_durable_study(payload, "fx-stock")
 
+    def start_lead_lag_event(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(payload, {"attempt_id", "request"})
+            request = LeadLagEventRequest.from_dict(document["request"])
+            for snap_id in request.snapshot_ids:
+                self._require_study_source(snap_id, request.config.start, request.config.as_of)
+            run = start_lead_lag_event_analysis(
+                _uuid(document["attempt_id"]),
+                request,
+                self._artifacts,
+                self._research,
+                self._lifecycle,
+                calendar=self._calendar,
+            )
+            return self.inspect_run(str(run.run_id))
+        except Exception as error:
+            return _error(error)
+
+    def start_pair_correlation_regime(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            document = require_fields(payload, {"attempt_id", "request"})
+            request = PairCorrelationRegimeRequest.from_dict(document["request"])
+            for snap_id in request.snapshot_ids:
+                self._require_study_source(snap_id, request.config.start, request.config.as_of)
+            run = start_pair_correlation_regime_analysis(
+                _uuid(document["attempt_id"]),
+                request,
+                self._artifacts,
+                self._research,
+                self._lifecycle,
+                calendar=self._calendar,
+            )
+            return self.inspect_run(str(run.run_id))
+        except Exception as error:
+            return _error(error)
+
     def _start_durable_study(self, payload: object, kind: str) -> dict[str, Any]:
         try:
             _bounded_json(payload)
@@ -1435,11 +1495,18 @@ class DesktopAPI:
     def measure_market_window(self, payload: object) -> dict[str, Any]:
         try:
             _bounded_json(payload)
+            calendar = self._calendar
+            if isinstance(payload, dict) and all(
+                isinstance(payload.get(key), str) for key in ("start", "end")
+            ):
+                start, end = (date.fromisoformat(payload[key]) for key in ("start", "end"))
+                if not any(calendar.coverage.contains(day) for day in (start, end)):
+                    archived = bist_archived_calendar()
+                    if archived.coverage.contains(start) and archived.coverage.contains(end):
+                        calendar = archived
             return {
                 "ok": True,
-                "data": measure_market_window(
-                    payload, self._artifacts, self._research, self._calendar
-                ),
+                "data": measure_market_window(payload, self._artifacts, self._research, calendar),
             }
         except Exception as error:
             return _error(error)

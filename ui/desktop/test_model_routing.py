@@ -1,5 +1,6 @@
 """Transport, policy and persistence acceptance with scripted model turns and real calculators."""
 
+import asyncio
 import copy
 import json
 import os
@@ -21,7 +22,14 @@ from zoneinfo import ZoneInfo
 
 from jsonschema import FormatChecker, validate
 from mcp import Client, StdioServerParameters
-from route_study import discovered_tools, last_price_session, route, scope_sources, turkish_answer
+from route_study import (
+    discovered_tools,
+    last_price_session,
+    replay_grounded_answer,
+    route,
+    scope_sources,
+    turkish_answer,
+)
 from test_mcp import weekday_request
 
 from harns.analytics.technical_events import TechnicalEventConfig
@@ -831,6 +839,152 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             self.api._research.publish(snapshot)
         return {"name": name, "request": request}, target
 
+    async def test_grounded_fx_uses_verified_lifecycle_assessment(self):
+        grant, target = self.durable_grant("start_fx_stock")
+        cutoff = datetime.fromisoformat(grant["request"]["parameters"]["as_of"])
+        day = cutoff.astimezone(ZoneInfo(self.api._calendar.timezone)).date()
+        technical = TechnicalRequest(
+            target, TechnicalEventConfig(day.replace(day=8), day.replace(day=10), day), True
+        )
+        self.scope.update(
+            as_of=day.isoformat(),
+            answer_language="tr",
+            grants=[grant, {"name": "start_technical", "request": technical.to_dict()}],
+        )
+        question = "Döviz kuru ilişkisini ölç."
+        retry_succeeds = True
+        invalid = reply({"sections": [{"study": 1, "details": list(range(1, 8))}]})
+
+        def generate(raw):
+            request = json.loads(raw)
+            body = json.loads(request["messages"][1]["content"])
+            if "answer_version" in request:
+                self.assertEqual(body["studies"][0]["assessment"], "INCONCLUSIVE")
+                system = request["messages"][0]["content"]
+                if retry_succeeds and "previous section selection was rejected" in system:
+                    return reply({"sections": [{"study": 1, "details": [2, 1]}]})
+                return invalid
+            if "prompt_version" in request:
+                coefficient = Decimal(body["measurements"]["pearson_correlation"])
+                return reply(
+                    {
+                        "direction": "positive"
+                        if coefficient > 0
+                        else "negative"
+                        if coefficient < 0
+                        else "zero"
+                    }
+                )
+            return reply(
+                next(call for call in body["available_inputs"] if call["name"] == "start_fx_stock")
+            )
+
+        self.model.generate = generate
+        result = await self.run_question(question, [0])
+        trace = result["trace"]
+        self.assertEqual(trace["reason"], "human_review_pending", trace["reason"])
+        initial = self.api._artifacts.read(artifact_ref(trace["final_retry"]["final_response"]))
+        self.assertEqual(initial, invalid)
+        self.assertEqual(
+            self.api._artifacts.read(artifact_ref(trace["final_response"])),
+            reply({"sections": [{"study": 1, "details": [2, 1]}]}),
+        )
+        self.assertEqual(replay_grounded_answer(self.api, trace), trace["final_answer"])
+        with self.assertRaisesRegex(ValueError, "requires a rejected initial response"):
+            replay_grounded_answer(
+                self.api,
+                trace
+                | {
+                    "final_retry": trace["final_retry"]
+                    | {"final_response": trace["final_response"]}
+                },
+            )
+        with self.assertRaisesRegex(RoutingRejected, "grounded_answer_assessment_mismatch"):
+            replay_grounded_answer(self.api, trace | {"study_assessment": "PASS"})
+        retry_succeeds = False
+        failure = (await self.run_question(question + " Sonucu kaynakla göster.", [0]))["trace"]
+        self.assertEqual(failure["reason"], "unverified_final_answer")
+        self.assertEqual(failure["final_response"], failure["final_retry"]["final_response"])
+        self.assertIsNone(failure["answer"])
+
+    async def test_desktop_followup_replays_single_verified_parent_in_full(self):
+        from remote_study_chat import RemoteStudyChat
+
+        self.scope["answer_language"] = "en"
+        manifest = self.api._workspace / "study-scopes.json"
+        entry = {"label": "Weekday research", "scope": self.scope, "grants": [1]}
+        from hashlib import sha256
+
+        manifest.write_bytes(canonical_json([entry]))
+        manifest.chmod(0o600)
+        conversation = uuid4()
+        store = self.api._chat_conversations
+        store.create(conversation)
+        bridge = RemoteStudyChat(self.api, (self.server.command, *self.server.args))
+        original = (
+            "Measure the weekday outcomes. " + "Include the evidence and its limitations. " * 12
+        )
+        original = original.strip()
+        follow = "What did the prior period show in that research?"
+        prompts = []
+
+        def generate(raw):
+            request = json.loads(raw)
+            body = json.loads(request["messages"][1]["content"])
+            if "answer_version" in request:
+                return reply({"sections": [{"study": 1, "details": [1]}]})
+            if "prompt_version" in request:
+                measured = body["measurements"]
+                label = (
+                    "unavailable"
+                    if not measured["out_of_sample:completed"]
+                    else "observed"
+                    if measured["out_of_sample:full_pattern_matches"]
+                    else "not_observed"
+                )
+                return reply({"holdout_pattern": label})
+            prompts.append(body)
+            return reply(
+                next(call for call in body["available_inputs"] if call["name"] == "start_weekday")
+            )
+
+        self.model.generate = generate
+
+        async def send(question):
+            with patch.object(bridge, "_worker", return_value=self.model):
+                return await asyncio.to_thread(
+                    bridge.run_remote_study,
+                    {
+                        "conversation_id": str(conversation),
+                        "turn_id": str(uuid4()),
+                        "scope_id": sha256(canonical_json(entry)).hexdigest(),
+                        "question": question,
+                    },
+                )
+
+        parent = await send(original)
+        self.assertTrue(parent["ok"] and parent["data"]["verified"], parent)
+        parent_id = parent["data"]["receipt_id"]
+        persisted = self.api._research.get_run(UUID(parent_id))
+        trace = json.loads(self.api._artifacts.read(persisted.report))
+        child = await send(follow)
+        self.assertTrue(child["ok"] and child["data"]["verified"], child)
+        self.assertNotIn("prior_research", prompts[0])
+        self.assertEqual(
+            prompts[1]["prior_research"],
+            {
+                "receipt_id": parent_id,
+                "question": original,
+                "answer": replay_grounded_answer(self.api, trace),
+            },
+        )
+        wrong = uuid4()
+        store.create(wrong)
+        turn = uuid4()
+        store.begin(wrong, turn, "Different prompt", "remote_study", "fixture", None)
+        store.finish(turn, "completed", answer=trace["final_answer"], routing_receipt_id=parent_id)
+        self.assertIsNone(bridge._same_scope_prior(wrong, trace["scope"]))
+
     async def test_durable_routing_binds_disclosure_and_fx_to_their_persisted_attempts(self):
         for name in ("start_disclosure_reaction", "start_fx_stock"):
             with self.subTest(name=name):
@@ -1174,32 +1328,97 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
 
         def finish_early(raw):
             body = json.loads(json.loads(raw)["messages"][1]["content"])
-            return reply({"finish": True}) if body["verified_studies"] else select_studies(raw)
+            return reply({"finish": True}) if body.get("verified_studies") else select_studies(raw)
+
+        def reconsider_finish(raw):
+            prompt = json.loads(raw)
+            body = json.loads(prompt["messages"][1]["content"])
+            if len(body.get("verified_studies", [])) == 1 and (
+                "Finish was rejected" not in prompt["messages"][0]["content"]
+            ):
+                return reply({"finish": True})
+            return select_studies(raw)
+
+        self.model.generate = reconsider_finish
+        recovered = (await self.run_question(question))["trace"]
+        self.assertEqual(recovered["reason"], "human_review_pending", recovered)
+        self.assertTrue(recovered["orchestration"]["plan_assisted"])
+        self.assertEqual(recovered["orchestration"]["model_proposed_studies"], 1)
+        self.assertEqual(recovered["orchestration"]["orchestration_completed_studies"], 1)
+        self.assertEqual(recovered["orchestration"]["premature_finish_intercepted"], 1)
+        self.assertTrue(recovered["steps"][1]["premature_finish_intercepted"])
+        self.assertEqual(recovered["steps"][2]["tool"], "start_weekday")
+        self.assertEqual(recovered["steps"][2]["origin"], "scope_completion")
+        self.assertEqual(len(recovered["answer"]), 2)
+        self.assertEqual(len(recovered["evidence"]), 2)
+        # Raw model score stays honest: model proposed 1 of 2 calls and emitted premature finish.
+        raw_counts, _ = score(recovered, gold, self.api._artifacts)
+        self.assertEqual(raw_counts["exact_proposals"], 1)
+        self.assertEqual(raw_counts["end_to_end_pass"], 0)
 
         self.model.generate = finish_early
-        trace = (await self.run_question(question))["trace"]
-        self.assertEqual(trace["reason"], "required_studies_missing")
-        self.assertEqual(trace["analytical_state"], "ANALYSIS_UNSAFE")
-        self.assertIsNone(trace["answer"])
-        self.assertEqual(score(trace, gold, self.api._artifacts)[0]["end_to_end_pass"], 0)
+        assisted = (await self.run_question(question))["trace"]
+        self.assertEqual(assisted["reason"], "human_review_pending", assisted)
+        self.assertEqual(assisted["analytical_state"], "INVESTIGATE")
+        self.assertEqual(len(assisted["answer"]), 2)
+        self.assertTrue(assisted["orchestration"]["plan_assisted"])
 
-        def unauthorized_next(raw):
-            body = json.loads(json.loads(raw)["messages"][1]["content"])
-            return (
-                reply(
-                    next(
-                        call for call in body["available_inputs"] if call["name"] == "start_catchup"
-                    )
-                )
-                if body["verified_studies"]
-                else select_studies(raw)
+        # Underspecified required grants (parameter_options) must never be fabricated.
+        self.scope["grants"][1]["parameter_options"] = {"per_side_cost_bps": ["0", "12"]}
+        try:
+            self.model.generate = reconsider_finish
+            recovered_param = (await self.run_question(question))["trace"]
+            self.assertEqual(recovered_param["reason"], "human_review_pending", recovered_param)
+            self.assertFalse(recovered_param["orchestration"]["plan_assisted"])
+            repaired = recovered_param["steps"][1]
+            self.assertEqual(repaired["tool"], "start_weekday")
+            self.assertEqual(
+                self.api._artifacts.read(artifact_ref(repaired["finish_retry"]["proposal"])),
+                reply({"finish": True}),
+            )
+            self.assertEqual(
+                score(recovered_param, gold, self.api._artifacts)[0]["end_to_end_pass"], 1
             )
 
-        self.model.generate = unauthorized_next
-        trace = (await self.run_question(question))["trace"]
-        self.assertEqual(trace["reason"], "question_grant_mismatch")
-        self.assertNotIn("tool_execution", trace["steps"][1])
-        self.assertIsNone(trace["answer"])
+            self.model.generate = finish_early
+            trace = (await self.run_question(question))["trace"]
+            self.assertEqual(trace["reason"], "required_studies_missing")
+            self.assertEqual(trace["analytical_state"], "ANALYSIS_UNSAFE")
+            self.assertIsNone(trace["answer"])
+            self.assertTrue(trace["steps"][1]["finish_rejected"])
+            self.assertEqual(
+                trace["steps"][1]["finish_retry"]["proposal"], trace["steps"][1]["proposal"]
+            )
+            self.assertEqual(score(trace, gold, self.api._artifacts)[0]["end_to_end_pass"], 0)
+
+            def unauthorized_next(raw):
+                prompt = json.loads(raw)
+                body = json.loads(prompt["messages"][1]["content"])
+                if (
+                    body["verified_studies"]
+                    and "Finish was rejected" not in prompt["messages"][0]["content"]
+                ):
+                    return reply({"finish": True})
+                return (
+                    reply(
+                        next(
+                            call
+                            for call in body["available_inputs"]
+                            if call["name"] == "start_catchup"
+                        )
+                    )
+                    if body["verified_studies"]
+                    else select_studies(raw)
+                )
+
+            self.model.generate = unauthorized_next
+            trace = (await self.run_question(question))["trace"]
+            self.assertEqual(trace["reason"], "question_grant_mismatch")
+            self.assertIn("finish_retry", trace["steps"][1])
+            self.assertNotIn("tool_execution", trace["steps"][1])
+            self.assertIsNone(trace["answer"])
+        finally:
+            self.scope["grants"][1].pop("parameter_options", None)
 
         def lose_evidence_before_finish(raw):
             body = json.loads(json.loads(raw)["messages"][1]["content"])
@@ -1213,6 +1432,209 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         trace = (await self.run_question(question))["trace"]
         self.assertEqual(trace["reason"], "routing_failed")
         self.assertIsNone(trace["answer"])
+
+    async def test_plan_driven_three_study_plan_dependencies_refusal_and_followup(self):
+        from hashlib import sha256
+
+        from remote_study_chat import RemoteStudyChat
+
+        from experiments.acceptance.export_trace import export
+
+        filing, _ = self.durable_grant(
+            "start_disclosure_reaction", filing_cutoff=datetime(2026, 1, 16, 16, tzinfo=UTC)
+        )
+        self.scope["grants"].append(filing)
+        self.scope["required_grants"] = [0, 1, 2]
+        self.scope["answer_language"] = "tr"
+
+        def answer_all(raw, *, mode="full_plan"):
+            payload = json.loads(raw)
+            body = json.loads(payload["messages"][1]["content"])
+            if "answer_version" in payload:
+                studies = body["studies"]
+                return reply(
+                    {"sections": [{"study": i + 1, "details": [1]} for i in range(len(studies))]}
+                )
+            if "prompt_version" in payload:
+                measured = body["measurements"]
+                if "out_of_sample:completed" in measured:
+                    label = (
+                        "unavailable"
+                        if not measured["out_of_sample:completed"]
+                        else (
+                            "observed"
+                            if measured["out_of_sample:full_pattern_matches"]
+                            else "not_observed"
+                        )
+                    )
+                    return reply({"holdout_pattern": label})
+                if "all:1:completed" in measured:
+                    avail = [h for h in (1, 3, 5, 10) if measured[f"all:{h}:completed"]]
+                    diff = any(
+                        measured[f"all:{h}:within_window_positive"]
+                        > measured[f"all:{h}:endpoint_positive"]
+                        for h in avail
+                    )
+                    return reply(
+                        {
+                            "endpoint_vs_window": (
+                                ("within_window_more" if diff else "equal")
+                                if avail
+                                else "unavailable"
+                            )
+                        }
+                    )
+                horizons = [h for h in (1, 5, 20) if measured.get(f"h{h}:completed", 0) > 0]
+                if not horizons:
+                    return reply({"majority_above_benchmark": "unavailable"})
+                above = sum(
+                    measured[f"h{h}:benchmark_difference:positive"]
+                    > measured[f"h{h}:benchmark_difference:nonpositive"]
+                    for h in horizons
+                )
+                label = (
+                    "all_horizons"
+                    if above == len(horizons)
+                    else ("some_horizons" if above else "no_horizon")
+                )
+                return reply({"majority_above_benchmark": label})
+            avail = {item["name"]: item for item in body["available_inputs"]}
+            if mode == "full_plan":
+                return reply(
+                    {
+                        "plan": [
+                            avail["start_technical"],
+                            avail["start_weekday"] | {"depends_on": [0]},
+                            avail["start_disclosure_reaction"] | {"depends_on": [1]},
+                        ]
+                    }
+                )
+            if mode == "partial_plan":
+                return reply({"plan": [avail["start_technical"]]})
+            if mode == "refuse":
+                return reply({"refuse": True})
+            if mode == "duplicate_plan":
+                return reply({"plan": [avail["start_technical"], avail["start_technical"]]})
+            if mode == "unauthorized_plan":
+                return reply(
+                    {"plan": [avail["start_technical"], avail["start_disclosure_reaction"]]}
+                )
+            if mode == "premature_finish_after_one":
+                return (
+                    reply({"finish": True})
+                    if body["verified_studies"]
+                    else reply(avail["start_technical"])
+                )
+            raise AssertionError(mode)
+
+        # 1. Full 3-study structured model plan executes deterministically in 1 routing turn.
+        routing_calls = 0
+
+        def full_plan_gen(raw):
+            nonlocal routing_calls
+            payload = json.loads(raw)
+            if "answer_version" not in payload and "prompt_version" not in payload:
+                routing_calls += 1
+            return answer_all(raw, mode="full_plan")
+
+        self.model.generate = full_plan_gen
+        q_tr = "Teknik, hafta ici ve KAP tepkisini birlikte incele."
+        res = await self.run_question(q_tr, [0, 1, 2])
+        trace = res["trace"]
+        self.assertEqual(trace["reason"], "human_review_pending", trace)
+        self.assertEqual(routing_calls, 1)
+        self.assertEqual(trace["orchestration"]["model_planned_studies"], 3)
+        self.assertEqual(trace["orchestration"]["orchestration_completed_studies"], 0)
+        self.assertFalse(trace["orchestration"]["plan_assisted"])
+        self.assertEqual(len(trace["evidence"]), 3)
+        self.assertEqual(replay_grounded_answer(self.api, trace), trace["final_answer"])
+        exported = export(self.api._workspace, UUID(res["receipt"]["run_id"]))
+        self.assertTrue(exported["complete"])
+
+        # 2. Explicit refusal is always respected even in a multi-study scope.
+        self.model.generate = lambda raw: answer_all(raw, mode="refuse")
+        refused = (await self.run_question(q_tr, [0, 1, 2]))["trace"]
+        self.assertEqual(refused["reason"], "model_refused")
+        self.assertFalse(refused["executed"])
+
+        # 3. Duplicate study in model plan is rejected before any dispatch.
+        self.model.generate = lambda raw: answer_all(raw, mode="duplicate_plan")
+        dup = (await self.run_question(q_tr, [0, 1, 2]))["trace"]
+        self.assertEqual(dup["reason"], "ambiguous_or_repeated_grant")
+        self.assertFalse(dup["executed"])
+
+        # 4. Unauthorized study inside a plan rejects the entire plan before dispatch.
+        self.scope["required_grants"] = [0, 1]
+        self.model.generate = lambda raw: answer_all(raw, mode="unauthorized_plan")
+        unauth = (await self.run_question("Technical and weekday only.", [0, 1]))["trace"]
+        self.assertEqual(unauth["reason"], "question_grant_mismatch")
+        self.assertFalse(unauth["executed"])
+
+        # 5. Strict dependency withholding blocks dependent study without dispatching it.
+        self.scope["descriptive"] = False
+        for g in self.scope["grants"]:
+            g["request"]["descriptive"] = False
+        self.scope["grants"][1]["depends_on"] = [0]
+        self.model.generate = lambda raw: answer_all(raw, mode="partial_plan")
+        withheld = (await self.run_question("Strict multi-study.", [0, 1]))["trace"]
+        self.assertEqual(withheld["reason"], "study_quality_or_lifecycle_blocked")
+        self.assertEqual(withheld["analytical_state"], "ANALYSIS_UNSAFE")
+        self.assertEqual(
+            withheld["orchestration"]["study_statuses"],
+            {"grant-0": "withheld", "grant-1": "failed"},
+        )
+        self.assertEqual(withheld["research_plan"]["studies"][1]["reason"], "dependency_withheld")
+        self.assertEqual(sum(1 for s in withheld["steps"] if s.get("executed")), 1)
+
+        # Restore descriptive mode and test multi-study parent -> follow-up replay.
+        self.scope["descriptive"] = True
+        for g in self.scope["grants"]:
+            g["request"]["descriptive"] = True
+        self.scope["grants"][1].pop("depends_on", None)
+        self.scope["answer_language"] = "en"
+        entry = {"label": "Multi-study scope", "scope": copy.deepcopy(self.scope), "grants": [0, 1]}
+        (self.api._workspace / "study-scopes.json").write_bytes(canonical_json([entry]))
+        bridge = RemoteStudyChat(self.api, (self.server.command, *self.server.args))
+        conversation = uuid4()
+        self.api._chat_conversations.create(conversation)
+        seen_prompts = []
+
+        def premature_then_followup(raw):
+            payload = json.loads(raw)
+            if "answer_version" not in payload and "prompt_version" not in payload:
+                seen_prompts.append(json.loads(payload["messages"][1]["content"]))
+            return answer_all(raw, mode="premature_finish_after_one")
+
+        self.model.generate = premature_then_followup
+
+        async def send(q):
+            with patch.object(bridge, "_worker", return_value=self.model):
+                return await asyncio.to_thread(
+                    bridge.run_remote_study,
+                    {
+                        "conversation_id": str(conversation),
+                        "turn_id": str(uuid4()),
+                        "scope_id": sha256(canonical_json(entry)).hexdigest(),
+                        "question": q,
+                    },
+                )
+
+        parent = await send("Run both technical and weekday studies.")
+        self.assertTrue(parent["ok"] and parent["data"]["verified"], parent)
+        parent_id = parent["data"]["receipt_id"]
+        parent_trace = json.loads(
+            self.api._artifacts.read(self.api._research.get_run(UUID(parent_id)).report)
+        )
+        self.assertTrue(parent_trace["orchestration"]["plan_assisted"])
+        child = await send("Now follow up on the same studies.")
+        self.assertTrue(child["ok"] and child["data"]["verified"], child)
+        followup_prompts = [p for p in seen_prompts if "prior_research" in p]
+        self.assertTrue(followup_prompts)
+        self.assertEqual(followup_prompts[0]["prior_research"]["receipt_id"], parent_id)
+        self.assertEqual(
+            followup_prompts[0]["prior_research"]["answer"],
+            replay_grounded_answer(self.api, parent_trace),
+        )
 
     async def test_irreducible_routing_prompt_overflow_precedes_inference_and_dispatch(self):
         filing, _ = self.durable_grant(

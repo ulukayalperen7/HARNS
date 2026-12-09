@@ -8,13 +8,17 @@ from harns.domain.calendar import CalendarSource, MarketCalendar
 from harns.domain.reference import DateRange
 
 
-def bist_calendar() -> MarketCalendar:
-    document = json.loads(files("harns.data").joinpath("bist_holidays.json").read_text())
+def _schedule(resource: str) -> MarketCalendar:
+    document = json.loads(files("harns.data").joinpath(resource).read_text())
+    years = [entry["year"] for entry in document["years"]]
+    first, last = min(years), max(years)
+    if sorted(years) != list(range(first, last + 1)):
+        raise ValueError("scheduled calendar years must be contiguous and unique")
     return MarketCalendar(
         document["calendar_id"],
         "XIST",
         "Europe/Istanbul",
-        DateRange(date(2024, 1, 1), date(2027, 1, 1)),
+        DateRange(date(first, 1, 1), date(last + 1, 1, 1)),
         frozenset(
             date.fromisoformat(day) for year in document["years"] for day in year["closed_days"]
         ),
@@ -26,3 +30,12 @@ def bist_calendar() -> MarketCalendar:
             for year in document["years"]
         ),
     )
+
+
+def bist_calendar() -> MarketCalendar:
+    return _schedule("bist_holidays.json")
+
+
+def bist_archived_calendar() -> MarketCalendar:
+    """Separate reviewed schedule for market-window research on retained 2022 prices."""
+    return _schedule("bist_holidays_2022.json")

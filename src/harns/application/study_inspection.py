@@ -6,6 +6,12 @@ from uuid import UUID
 
 from harns.application.catchup_analysis import POLICY as CATCHUP_POLICY
 from harns.application.catchup_analysis import inspect_catchup_analysis
+from harns.application.cross_instrument_study import (
+    LEAD_LAG_POLICY,
+    PAIR_CORR_POLICY,
+    inspect_lead_lag_event_analysis,
+    inspect_pair_correlation_regime_analysis,
+)
 from harns.application.disclosure_analysis import POLICY as DISCLOSURE_POLICY
 from harns.application.disclosure_analysis import inspect_disclosure_reaction_analysis
 from harns.application.fx_stock_analysis import POLICY as FX_STOCK_POLICY
@@ -25,6 +31,8 @@ STUDY_INSPECTORS: dict[str, Callable[..., dict[str, Any]]] = {
     CATCHUP_POLICY.name: inspect_catchup_analysis,
     DISCLOSURE_POLICY.name: inspect_disclosure_reaction_analysis,
     FX_STOCK_POLICY.name: inspect_fx_stock_analysis,
+    LEAD_LAG_POLICY.name: inspect_lead_lag_event_analysis,
+    PAIR_CORR_POLICY.name: inspect_pair_correlation_regime_analysis,
 }
 
 

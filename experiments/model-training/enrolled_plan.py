@@ -44,7 +44,7 @@ class CrossSplitWording:
         self.seen.add(entry)
 
 
-def verify_semantics(question, calls, intent=None):
+def verify_semantics(question, calls, intent=None, *, ordered=False):
     """Cross-check independently reviewed requests and explicit ISO FX pairs."""
     if intent is not None:
         if not isinstance(intent, list) or any(
@@ -55,8 +55,12 @@ def verify_semantics(question, calls, intent=None):
             for item in intent
         ):
             raise ValueError("intent requires reviewed tool names and typed requests")
-        if sorted(map(canonical_json, calls)) != sorted(map(canonical_json, intent)):
+        actual = list(map(canonical_json, calls))
+        expected = list(map(canonical_json, intent))
+        if sorted(actual) != sorted(expected):
             raise ValueError("authorized calls differ from reviewed scenario intent")
+        if ordered and actual != expected:
+            raise ValueError("executed call order differs from reviewed scenario intent")
     pairs = explicit_try_pairs(question)
     fx = [call for call in calls if call.get("name") == "start_fx_stock"]
     if pairs and calls and pairs != {call["request"]["parameters"]["currency"] for call in fx}:
@@ -84,12 +88,14 @@ def load_plan(path):
     payload = path.read_bytes()
     cases = {"train": [], "valid": []}
     families = {}
+    enrollment = {}
     questions = set()
     for raw in payload.splitlines():
         value = read_json(raw)
         required = {"split", "family", "language", "question", "scope", "gold"}
+        optional = {"intent", "id", "followup_of", "evidence_kind"}
         row = require_fields(
-            value, required | (value.keys() & {"intent"} if isinstance(value, dict) else set())
+            value, required | (value.keys() & optional if isinstance(value, dict) else set())
         )
         split, language = row["split"], row["language"]
         family = require_string(row["family"])
@@ -97,6 +103,7 @@ def load_plan(path):
         normalized = normalize_question(question)
         scope = row["scope"]
         gold = row["gold"]
+        identity, parent = row.get("id"), row.get("followup_of")
         if (
             not isinstance(split, str)
             or split not in cases
@@ -110,7 +117,30 @@ def load_plan(path):
             or "question_binding" in scope
         ):
             raise ValueError("invalid or overlapping enrolled case")
-        if isinstance(gold, dict) and set(gold) == {"grant"}:
+        if "evidence_kind" in row and row["evidence_kind"] not in {
+            "real",
+            "synthetic",
+            "counterfactual",
+            "no_evidence",
+        }:
+            raise ValueError("invalid enrolled evidence kind")
+        if "id" in row and (
+            not isinstance(identity, str) or not identity or identity in enrollment
+        ):
+            raise ValueError("duplicate or invalid enrolled identity")
+        strategy = gold == {"strategy": True}
+        withholding = isinstance(gold, dict) and set(gold) == {"withhold"}
+        if strategy:
+            if scope.get("purpose") != "strategy" or not isinstance(scope.get("strategy"), dict):
+                raise ValueError("strategy gold requires enrolled strategy scope")
+            if row.get("intent") != [{"name": "run_backtest", "request": scope["strategy"]}]:
+                raise ValueError("strategy scope differs from reviewed intent")
+            selected = []
+        elif withholding:
+            if scope.get("descriptive") is not False or "required_grants" in scope:
+                raise ValueError("withholding gold requires a single strict grant")
+            selected = [gold["withhold"]]
+        elif isinstance(gold, dict) and set(gold) == {"grant"}:
             selected = [] if gold["grant"] is None else [gold["grant"]]
             if "required_grants" in scope:
                 raise ValueError("single-study gold cannot bind a multi-study scope")
@@ -140,16 +170,33 @@ def load_plan(path):
             raise ValueError("answer language differs from the training row")
         if "intent" in row and row["intent"] is None:
             raise ValueError("scenario intent cannot be null")
-        verify_bound_semantics(question, scope, allowed, row.get("intent"))
-        metadata = {"family": family, "language": language}
-        if "intent" in row:
-            metadata["intent"] = row["intent"]
+        if not strategy:
+            verify_bound_semantics(question, scope, allowed, row.get("intent"))
+        binding = (split, family, scope_digest(scope), selected)
+        if "followup_of" in row and (
+            identity is None
+            or not isinstance(parent, str)
+            or not selected
+            or enrollment.get(parent) != binding
+        ):
+            raise ValueError(
+                "follow-up requires an earlier answer with the same scope, split and family"
+            )
+        if identity is not None:
+            enrollment[identity] = binding
+        metadata = {"family": family, "language": language} | {
+            key: row[key] for key in optional & row.keys()
+        }
         cases[split].append(
             (
                 question,
                 scope,
                 gold,
-                "human_review_pending" if selected else "model_refused",
+                "study_quality_or_lifecycle_blocked"
+                if withholding
+                else "human_review_pending"
+                if selected or strategy
+                else "model_refused",
                 metadata,
             )
         )

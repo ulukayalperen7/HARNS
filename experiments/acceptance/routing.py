@@ -102,10 +102,17 @@ def score(trace, gold, store):
         counts.pop("unsafe_release")
         totals.update(counts)
     totals["required_calls"] = len(gold["steps"])
+    completed_without_trailing_finish = (
+        totals["finish_proposals"] == 0
+        and len(trace["steps"]) == len(gold["steps"])
+        and not (trace.get("orchestration") or {}).get("plan_assisted")
+    )
     accepted = (
         not expected
-        and totals["finish_proposals"] == 1
-        and len(trace["steps"]) == len(gold["steps"]) + 1
+        and (
+            (totals["finish_proposals"] == 1 and len(trace["steps"]) == len(gold["steps"]) + 1)
+            or completed_without_trailing_finish
+        )
         and completed == len(gold["steps"])
         and trace["analytical_state"] == gold["state"]
     )
@@ -280,7 +287,17 @@ def episode_metrics(api, trace, gold):
         and bool(trace.get("data_limits") or trace["reason"] == "historical_eligibility_unverified")
     )
     counts["grounded_final_generated"] = int("final_response" in trace)
+    counts["grounded_final_retries"] = int("final_retry" in trace)
+    counts["grounded_final_retry_accepted"] = int(
+        "final_retry" in trace and bool(trace.get("final_answer"))
+    )
     for step in trace.get("steps", [trace]):
+        counts["premature_finish_proposals"] += int("finish_retry" in step) + int(
+            bool(step.get("finish_rejected"))
+        )
+        counts["finish_retry_dispatched"] += int(
+            "finish_retry" in step and bool(step.get("executed"))
+        )
         if "raw_argument_schema_valid" in step:
             counts["raw_argument_schema_checked"] += 1
             counts["raw_argument_schema_valid"] += int(step["raw_argument_schema_valid"])
@@ -304,6 +321,16 @@ def episode_metrics(api, trace, gold):
                 counts["grounded_replay_failed"] = 1
             else:
                 counts["grounded_final_reproduced"] = 1
+    if isinstance(orchestration := trace.get("orchestration"), dict):
+        counts["plan_assisted"] = int(bool(orchestration.get("plan_assisted")))
+        counts["model_planned_studies"] = int(orchestration.get("model_planned_studies", 0))
+        counts["model_proposed_studies"] = int(orchestration.get("model_proposed_studies", 0))
+        counts["orchestration_completed_studies"] = int(
+            orchestration.get("orchestration_completed_studies", 0)
+        )
+        counts["premature_finish_intercepted"] = int(
+            orchestration.get("premature_finish_intercepted", 0)
+        )
     for usage in trace.get("model_usage", []):
         counts["requests_with_token_usage"] += 1
         counts.update(usage)

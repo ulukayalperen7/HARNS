@@ -35,6 +35,13 @@ news and speech carry source-specific units and time constraints. Access to a do
 establishes neither historical availability nor permission to redistribute it.
 [Disclosures](disclosure-evidence.md) · [Issuer measures](issuer-metrics.md) · [Macro](macro-context.md) · [Context ingestion](context-ingestion.md)
 
+Local validation of retained Yahoo-format equity CSVs checks the original columns,
+session grid and numeric consistency. The distinct Adj Close column is never
+substituted for Close. Archive provenance, identity, rights and basis review are
+operator inputs. Missing action and availability metadata remain unknown. The
+desktop market-window operation supports the separately sourced 2022 XIST
+schedule for wholly contained windows. It retains the exact calendar for replay.
+
 ## 6. Canonical Instrument Identity
 
 Use the [Instrument definition](../../architecture/domain-model.md#3-instrument): one venue-specific listing or pair has a stable internal `instrument_id`. Provider symbols are dated aliases, never primary keys.

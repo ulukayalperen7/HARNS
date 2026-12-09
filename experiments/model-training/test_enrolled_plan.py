@@ -11,7 +11,7 @@ import pytest
 from harns.application.model_routing import question_grants
 
 with patch.object(sys, "path", [str(Path(__file__).parent), *sys.path]):
-    from enrolled_plan import CrossSplitWording, load_plan, normalize_question
+    from enrolled_plan import CrossSplitWording, load_plan, normalize_question, verify_semantics
 
 
 def test_close_variants_fail_across_splits_but_not_within_one_split():
@@ -117,6 +117,18 @@ def test_reviewed_parameter_intent_has_to_match_bound_grant(tmp_path):
         load_plan(plan)
 
 
+def test_executed_calls_must_follow_the_reviewed_intent_order():
+    calls = [
+        {"name": "start_technical", "request": {"horizons": [1, 3]}},
+        {"name": "start_weekday", "request": {"split": "2026-03-01"}},
+    ]
+    question = "Check reversal first, then compare the weekday folds."
+    verify_semantics(question, calls, calls, ordered=True)
+    with pytest.raises(ValueError, match="order differs"):
+        verify_semantics(question, calls[::-1], calls, ordered=True)
+    verify_semantics(question, calls[::-1], calls)
+
+
 def test_exact_wording_cannot_cross_splits_through_spacing_or_case(tmp_path):
     plan = tmp_path / "plan.jsonl"
     write(
@@ -125,6 +137,44 @@ def test_exact_wording_cannot_cross_splits_through_spacing_or_case(tmp_path):
         case("valid", "check syn", "second", {"grant": None}),
     )
     with pytest.raises(ValueError, match="overlapping"):
+        load_plan(plan)
+
+
+def test_followup_must_bind_an_earlier_case_with_identical_scope_and_family(tmp_path):
+    plan = tmp_path / "plan.jsonl"
+    parent = case("train", "Review the original scope.", "shared", {"grant": 0}) | {"id": "first"}
+    follow = parent | {
+        "id": "second",
+        "followup_of": "first",
+        "question": "Review the same evidence again.",
+    }
+    holdout = case("valid", "Other wording.", "unrelated", {"grant": None})
+    write(plan, parent, follow, holdout)
+    rows, _ = load_plan(plan)
+    assert rows["train"][1][-1]["followup_of"] == "first"
+    write(plan, follow, parent, holdout)
+    with pytest.raises(ValueError, match="earlier answer"):
+        load_plan(plan)
+    write(plan, parent, follow | {"family": "other"}, holdout)
+    with pytest.raises(ValueError, match="same scope"):
+        load_plan(plan)
+
+
+def test_strategy_plan_pins_intent_and_strict_withholding(tmp_path):
+    plan = tmp_path / "plan.jsonl"
+    request = {"target": "example-bound-snapshot"}
+    strategy = case("train", "Run the approved backtest.", "strategy", {"strategy": True}) | {
+        "scope": {"purpose": "strategy", "as_of": "2026-01-16", "strategy": request},
+        "intent": [{"name": "run_backtest", "request": request}],
+    }
+    withholding = case("valid", "Use strict evidence only.", "withhold", {"withhold": 0})
+    withholding["scope"]["descriptive"] = False
+    write(plan, strategy, withholding)
+    rows, _ = load_plan(plan)
+    assert rows["train"][0][3] == "human_review_pending"
+    assert rows["valid"][0][3] == "study_quality_or_lifecycle_blocked"
+    write(plan, strategy | {"intent": []}, withholding)
+    with pytest.raises(ValueError, match="strategy scope differs"):
         load_plan(plan)
 
 

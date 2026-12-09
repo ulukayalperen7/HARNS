@@ -162,7 +162,7 @@ def routing_row(question, symbols, tool="start_weekday"):
 
 
 class ReportTests(unittest.TestCase):
-    def check_corpus(self, train, valid=(), kind="routing"):
+    def check_corpus(self, train, valid=(), kind="routing", **options):
         with TemporaryDirectory() as tmp:
             directory = Path(tmp)
             for split, rows in (("train", train), ("valid", valid)):
@@ -177,7 +177,7 @@ class ReportTests(unittest.TestCase):
                     category=ResourceWarning,
                     module=r"^routing_report$",
                 )
-                return report(directory)
+                return report(directory, **options)
 
     def test_flags_evaluation_instrument_in_training_prompt(self):
         row = routing_row("Compare weekday returns.", ["ASELS"])
@@ -195,6 +195,10 @@ class ReportTests(unittest.TestCase):
         disclosure = routing_row("Compare filing reactions.", shared, "start_disclosure_reaction")
         _, problems = self.check_corpus([disclosure])
         self.assertEqual(problems, [])
+        _, problems = self.check_corpus([disclosure], allow_shared_disclosure=False)
+        self.assertEqual(
+            problems, ["routing-train case 1: evaluation instruments ['PETKM', 'TUPRS', 'XU100']"]
+        )
         outside_shared = routing_row(
             "Compare filing reactions.", ["ASELS"], "start_disclosure_reaction"
         )

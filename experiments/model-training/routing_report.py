@@ -59,7 +59,7 @@ def label(row):
 def symbols(row):
     context = json.loads(row["messages"][1]["content"])
     if row["kind"] == "routing":
-        return {s["symbol"].removesuffix(".IS") for s in context["sources"]}
+        return {s["symbol"].removesuffix(".IS") for s in context.get("sources", [])}
     text = row["messages"][1]["content"]
     return {s for s in EVALUATION if s + ".IS" in text or f" {s} " in f" {row['question']} "}
 
@@ -86,7 +86,7 @@ def planned_positions(context, answer):
     ]
 
 
-def report(directory):
+def report(directory, *, allow_shared_disclosure=True, legacy_issuer_screen=True):
     rows = {}
     for path in sorted(directory.glob("*.jsonl")):
         with path.open(encoding="utf-8") as stream:
@@ -116,12 +116,12 @@ def report(directory):
             sizes.append(size)
             if row["kind"] == "routing" and size > MAX_PROMPT_BYTES:
                 problems.append(f"{name} case {row['case']}: prompt {size} bytes")
-            leaked = symbols(row) & EVALUATION
+            leaked = symbols(row) & EVALUATION if legacy_issuer_screen else set()
             disclosure = (
                 "start_disclosure_reaction" in row["messages"][1]["content"]
                 or "majority_above_benchmark" in row["messages"][-1]["content"]
             )
-            used_shared = leaked <= SHARED and disclosure
+            used_shared = allow_shared_disclosure and leaked <= SHARED and disclosure
             if leaked and not used_shared:
                 problems.append(
                     f"{name} case {row['case']}: evaluation instruments {sorted(leaked)}"
@@ -130,6 +130,13 @@ def report(directory):
                 answer = json.loads(row["messages"][-1]["content"])
                 if "name" in answer:
                     context = json.loads(row["messages"][1]["content"])
+                    if context.get("tool", {}).get("name") == "run_backtest":
+                        if answer != {
+                            "name": "run_backtest",
+                            "arguments": {"study_id": context["study_id"]},
+                        }:
+                            problems.append(f"{name} case {row['case']}: invalid enrolled backtest")
+                        continue
                     menu = context["available_inputs"]
                     if context.get("parameter_options_by_input") or context.get(
                         "may_narrow_window"

@@ -100,6 +100,14 @@ explicit saved-operation reconciliation are available in History through
 [durable study operations](study-operations.md). A reopened conversation resolves its
 saved operation IDs through the same service.
 
+For operator-scoped research, the composer ties the parent receipt to the saved
+turn's prompt and requires a verified `INVESTIGATE` / `human_review_pending` outcome
+with the same scope digest, `as_of` cutoff, authorized grants, executed study run IDs
+and snapshot bindings. It replays the entire verified answer from committed evidence
+before sending it as follow-up context. The routing size limit applies to the whole
+request, including parent evidence and caveats. An oversized request withholds routing.
+Parent context conveys no additional tool authority.
+
 ## Configured conversational analysis
 
 Analysis is off by default. Select one accepted snapshot, enable one study for the next

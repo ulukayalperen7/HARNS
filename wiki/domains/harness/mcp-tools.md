@@ -47,7 +47,8 @@ measurement and caveat counts and clarify which subset determines the conclusion
 The response schema and evidence checks are unchanged. Version 1 requests still replay.
 
 The permitted subset comprises `start_weekday`, `start_technical`, `start_catchup`,
-`start_disclosure_reaction` and `start_fx_stock`. The course preview's named evidence
+`start_disclosure_reaction`, `start_fx_stock`, `start_lead_lag_event` and
+`start_pair_correlation_regime`. The course preview's named evidence
 reads remain tied to its frozen strategy study. The default scope permits one study.
 An event-study scope with `required_grants` allows up to three distinct enrolled grants,
 one call per turn, and zero retries. Each lifecycle includes historical
@@ -170,7 +171,7 @@ HARNS retains blocked comparison evidence and withholds conclusions whenever a
 required arm is unavailable or breaches the risk limit.
 
 The general research tools include `get_workspace`, `get_disclosure_catalog`, `get_research_context_catalog`, `capture_prices`, `quarantine_prices`,
-`start_weekday`, `start_technical`, `start_catchup`, `start_disclosure_reaction`, `start_fx_stock`, `review_scenario`, `inspect_run`,
+`start_weekday`, `start_technical`, `start_catchup`, `start_disclosure_reaction`, `start_fx_stock`, `start_lead_lag_event`, `start_pair_correlation_regime`, `review_scenario`, `inspect_run`,
 `get_measurement_catalog` and `get_measurement_summaries`. JSON schemas prohibit
 extra request fields, and all calls pass through
 the registered application handlers. Course comparison tools use the state checks below. Matching `attempt_id` and unchanged requests retain the
@@ -195,6 +196,21 @@ actions.
 bundles and source selections. `start_fx_stock` accepts an `attempt_id` and the exact
 [FX-stock request](../market-data/macro-context.md#controlled-fx-stock-studies). Optional attachments
 have their own approval and cutoff gates. Text excerpts are untrusted external claims.
+
+`start_lead_lag_event` accepts an `attempt_id` and two distinct ordered `snapshot_ids`
+(trigger and target), `descriptive`, and `parameters` (`start`, `as_of`,
+`trigger_lookback`, decimal-string `trigger_threshold`, `trigger_direction`, and
+`forward_horizon`) to measure conditional target forward returns over `t+1..t+h`,
+overlapping and non-overlapping distributions, unconditional baselines, Welch `t`,
+sign test and Newey-West HAC statistics, plus committed `E1..En` evidence and risk gates.
+
+`start_pair_correlation_regime` accepts an `attempt_id` and two distinct `snapshot_ids`,
+`descriptive`, and `parameters` (`start`, `split`, `as_of`, and `frequency` of `weekly`
+or `daily`) to compare pre- and post-split Pearson/Spearman return correlations, Fisher
+`z` significance, period cumulative returns and post-split drawdowns for both instruments.
+When a routing scope sets `"narrative_explanation": true` alongside `answer_language`,
+the configured study model generates a prose explanation citing `[E1]..[En]` that HARNS
+verifies deterministically against committed evidence numbers, citations and advice rules.
 
 Stdout carries protocol messages only. Provider diagnostics go to stderr. The official
 SDK owns transport framing and protocol negotiation; HARNS does not implement a custom

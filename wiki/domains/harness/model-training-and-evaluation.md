@@ -833,6 +833,7 @@ python experiments/model-training/routing_notebook.py ROUTE_CORPUS PRIVATE_NOTEB
 The standalone planned validator requires verified reference and final turns in
 both splits. All turns from a grounded episode must share the reviewed intent,
 source family, split, question and language of its verified routing rows.
+Executed calls must match the reviewed intent in sequence as well as in parameters.
 With `--require-reviewed-intent`, validation requires every retained routing,
 reference and final turn for the enrolled episode. It rejects cross-split
 questions with at least six word trigrams and 90% or greater trigram Jaccard
@@ -843,6 +844,22 @@ evaluation cases. Hash the UTF-8 result of `enrolled_plan.normalize_question`.
 Include all known evaluation families. The lexical check does not establish
 semantic independence. Reject mis-typed supervision and record a fresh reviewed
 canonical episode. Live-call normalization leaves training targets alone.
+Use `harns.corpus-exclusions/2` for new reviewed inputs. It separates normalized
+question hashes and reviewed families, windows (including retained warm-up),
+exact source artifact hashes and explicitly unseen issuers. Use issuer-wide
+isolation for unseen-company evaluations. Keep the legacy list format for
+replaying older experiments. A frozen manifest describes the protected scope;
+automated wording checks cannot certify semantic or author independence.
+
+Enrolled cases may declare `evidence_kind` as `real`, `synthetic`,
+`counterfactual` or `no_evidence`. Review source use and numeric truth separately
+by kind. A follow-up references an earlier `id` using `followup_of` within the
+same evidence family, split, and authority scope. The recorder replays the
+parent before adding its answer to the live production conversation context.
+`{"strategy":true}` enrolls the existing backtest model decision with the
+full reviewed strategy request. Its final result is rendered by the controller.
+`{"withhold":index}` records a strict call that genuinely reaches the evidence
+gate and produces no grounded answer when its inputs are ineligible.
 The optional paired corpus still has its historical full-answer
 and counterfactual checks. Use a fresh BF16 configuration with base
 Qwen/Qwen3.5-9B, revision c202236235762e1c871ad0ccb60c8ee5ba337b9a and precision

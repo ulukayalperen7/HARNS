@@ -14,6 +14,18 @@ from harns.application import (
 )
 from harns.application import evidence_verification as fx_evidence
 from harns.application.catchup_analysis import POLICY as CATCHUP_STUDY_POLICY
+from harns.application.cross_instrument_study import (
+    LEAD_LAG_EVIDENCE_POLICY_ID,
+    LEAD_LAG_EVIDENCE_POLICY_VERSION,
+    LEAD_LAG_POLICY,
+    PAIR_CORR_EVIDENCE_POLICY_ID,
+    PAIR_CORR_EVIDENCE_POLICY_VERSION,
+    PAIR_CORR_POLICY,
+    build_lead_lag_evidence,
+    build_pair_correlation_evidence,
+    verify_lead_lag_claims,
+    verify_pair_correlation_claims,
+)
 from harns.application.disclosure_analysis import POLICY as DISCLOSURE_STUDY_POLICY
 from harns.application.fx_stock_analysis import POLICY as FX_STUDY_POLICY
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
@@ -63,6 +75,18 @@ EVIDENCE_POLICIES = {
         catchup_evidence.POLICY_VERSION,
         catchup_evidence.build_catchup_evidence,
         catchup_evidence.verify_catchup_claims,
+    ),
+    LEAD_LAG_POLICY.name: EvidencePolicy(
+        LEAD_LAG_EVIDENCE_POLICY_ID,
+        LEAD_LAG_EVIDENCE_POLICY_VERSION,
+        build_lead_lag_evidence,
+        verify_lead_lag_claims,
+    ),
+    PAIR_CORR_POLICY.name: EvidencePolicy(
+        PAIR_CORR_EVIDENCE_POLICY_ID,
+        PAIR_CORR_EVIDENCE_POLICY_VERSION,
+        build_pair_correlation_evidence,
+        verify_pair_correlation_claims,
     ),
 }
 
