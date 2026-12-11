@@ -8,8 +8,8 @@ the owning contract, then inspect relevant code, tests, ADRs or retained evidenc
 | Question | Owner |
 | --- | --- |
 | What can the product do? | [Implementation status](../project/implementation-status.md) |
-| What product work is pending? | [Product checklist](../project/product-checklist.md) |
-| What does the course still require? | [Course acceptance](../project/course/overview.md) |
+| What product work is pending? | [Product checklist](../project/roadmap.md) |
+| What is planned? | [Roadmap](../project/roadmap.md) |
 | What decision needs input? | [Open decisions](../project/open-questions.md) |
 | What evidence supports a claim? | The linked domain contract, experiment or retained report |
 

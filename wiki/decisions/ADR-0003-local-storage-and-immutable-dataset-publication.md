@@ -10,7 +10,7 @@
 
 HARNS is developed by two contributors who need to access the same dataset snapshots, research runs, evidence references and review history. Local SQLite files on separate machines would require manual synchronization and risk divergent records.
 
-Financial research also requires reproducible inputs. A research run must never consume incomplete uploads, silently revised source data or a moving `latest` dataset. The storage choice is a HARNS architectural decision, not a mandated course technology.
+Financial research also requires reproducible inputs. A research run must never consume incomplete uploads, silently revised source data or a moving `latest` dataset.
 
 ## Decision
 

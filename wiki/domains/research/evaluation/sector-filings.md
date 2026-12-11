@@ -2,10 +2,10 @@
 
 ## Which laggards caught up?
 
-The experiment uses every exact sector label shared by at least two of the 30 course
+The experiment uses every exact sector label shared by at least two of the 30 frozen
 stocks. Six sectors supply two stocks each. Eighteen stocks have a unique sector label
 and therefore no eligible peer. The peer return is the other stock's close-to-close
-return. The retrospective course labels do not establish historical index membership.
+return. The retrospective frozen classification labels do not establish historical index membership.
 
 For each 5-, 10- and 20-session lookback, rank stocks by their return less their peer's
 return. Detect a lag when the peer rose and the stock trailed by at least five percentage
@@ -89,6 +89,6 @@ python experiments/strategy-evaluation/sector_filings.py \
   "$workspace" "$selection" > "$output/sector-filings.json"
 ```
 
-The retained course selection produced SHA-256
+The retained frozen selection produced SHA-256
 `137c76a73cdc66bf498fa538ce4f70aa6caa08ee9a2ac11df0c08a0af79766fd`
 for the output including its terminal newline.

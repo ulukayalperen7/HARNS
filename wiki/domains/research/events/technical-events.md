@@ -70,5 +70,5 @@ IDs reuse the published run; changed outputs/configurations conflict. `replay` d
 the original stored artifact without provider/model calls. Reports are bounded16MiB.
 
 The [controlled technical study](technical-analysis.md) binds the catalogue to a
-lifecycle run. The [course statistics](../evaluation/statistics.md) document
+lifecycle run. The [evaluation statistics](../evaluation/statistics.md) document
 regime comparisons and sample limitations.

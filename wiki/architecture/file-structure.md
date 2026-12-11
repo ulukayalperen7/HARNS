@@ -18,7 +18,7 @@ Find runtime code, tests, current documentation and local-only material in one c
 | [`ui/desktop/`](../../ui/desktop/) | Native launcher, local asset server, MCP transport and packaging |
 | [`tests/`](../../tests/), [`ui/tests/`](../../ui/tests/), [`ui/desktop/`](../../ui/desktop/) | Core pytest, frontend unit tests and native host tests |
 | [`experiments/`](../../experiments/) | Strategy evaluation, dataset and baseline preparation, model training, MCP clients and end-to-end acceptance |
-| [`wiki/`](../README.md) | Technical contracts, course status and accepted ADRs |
+| [`wiki/`](../README.md) | Technical contracts, product status and accepted ADRs |
 
 ## Wiki locations
 
@@ -32,7 +32,6 @@ an `overview.md` that routes readers to its contracts.
 | `decisions/` | ADR index and decision records |
 | `domains/` | Market data, research, harness and desktop contracts |
 | `project/` | Product scope, current work and open decisions |
-| `project/course/` | CSE-481 question contracts, acceptance and evidence |
 | `_templates/` | Wiki page and ADR templates |
 
 ## Local-only paths
@@ -40,7 +39,7 @@ an `overview.md` that routes readers to its contracts.
 | Location | Contents |
 | --- | --- |
 | `~/Library/Application Support/HARNS/` | Daily macOS workspace. Treat the SQLite database and referenced artifacts as one backup unit |
-| `local_reference/` | Private read-only course material when available |
+| `local_reference/` | Private read-only reference material when available |
 | `tmp/` | Local research proof workspaces and recovery material. Open only the evidence directly relevant to the task |
 | System temporary directory | Reproducible builds, checks and disposable workspaces |
 | `.venv/`, `ui/node_modules/`, `ui/desktop/.venv/`, `ui/dist/`, `ui/desktop/dist/` | Reproducible environments or generated builds |
@@ -50,7 +49,7 @@ an `overview.md` that routes readers to its contracts.
 - Route market data, research, harness and desktop behavior to their pages under
   `domains/`. Start at the context's `overview.md`.
 - Keep system-wide contracts under `architecture/`, shared practices under
-  `cross-cutting/`, ADRs under `decisions/` and course delivery under `project/`.
+  `cross-cutting/`, ADRs under `decisions/` and product scope and direction under `project/`.
 - Use lowercase kebab-case for topic pages and `ADR-NNNN-topic.md` for decisions.
 - Use Git history for superseded plans and dated test transcripts. Keep current
   reproducible evidence with the contract or acceptance case it supports.

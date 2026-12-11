@@ -1,20 +1,20 @@
 # Deterministic acceptance boundary
 
-This record documents deterministic rehearsal and evaluation evidence. The
-[implementation inventory](../implementation-status.md) tracks current harness coverage;
-[course acceptance](overview.md) tracks the live evaluation and hand-in.
+This record documents observed deterministic results on a frozen dataset. The
+[implementation inventory](../../../project/implementation-status.md) tracks current harness coverage;
+[desktop verification](../../desktop/release-verification.md) records the corresponding native and model checks.
 
-The [question contracts](question-contracts.md) define measurement meanings;
-[cohort readiness](data-readiness.md), [index conditions](../../domains/research/evaluation/market-regimes.md)
-and [sleeve portfolios](../../domains/research/backtesting/portfolio-risk.md) describe their bounded checks.
+The [question contracts](study-profiles.md) define measurement meanings;
+[cohort readiness](../../market-data/validation-evidence.md), [index conditions](market-regimes.md)
+and [sleeve portfolios](../backtesting/portfolio-risk.md) describe their bounded checks.
 
-## Five-question rehearsal
+## Recorded study checks
 
 Ten retained reports, strict and descriptive for each supplied question, reproduced
 exactly using retained artifacts and a read-only repository wrapper. Snapshot/run counts
 were unchanged. The contracts used are catch-up 5, weekday 2, technical 2, disclosure 4
 and FX/stock 1. No model, cloud inference or runtime tool-routing test was involved.
-The catch-up rehearsal uses the unsplit inclusive-group contract 5. The four separate
+The catch-up evaluation uses the unsplit inclusive-group contract 5. The four separate
 contract 6 chronology proofs are additional diagnostics; their independent IS/OOS event
 counts are not pooled or substituted for the unsplit result.
 
@@ -34,13 +34,13 @@ and source vintage remains unverified.
 
 ## Related checks
 
-[Market regimes](../../domains/research/evaluation/market-regimes.md),
-[strategy stability](../../domains/research/evaluation/strategy-stability.md) and
-[portfolio risk](../../domains/research/backtesting/portfolio-risk.md) own the
+[Market regimes](market-regimes.md),
+[strategy stability](strategy-stability.md) and
+[portfolio risk](../backtesting/portfolio-risk.md) own the
 corresponding ledger checks. Reproduction uses the pinned source version, dates,
 comparison basis and exclusions. The inspected chronological partition cannot support
 a fresh holdout claim.
 
-The [data-readiness record](data-readiness.md#strict-acceptance-status) owns the
-missing-source decisions. [Course acceptance](overview.md) owns the separate native,
-model-routing and presentation requirements.
+The [data-readiness record](../../market-data/validation-evidence.md#strict-acceptance-status) owns the
+missing-source decisions. [Desktop verification](../../desktop/release-verification.md)
+records the separate native and model-routing checks.

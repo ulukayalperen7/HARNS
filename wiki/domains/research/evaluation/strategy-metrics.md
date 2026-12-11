@@ -61,6 +61,6 @@ metric calculation. Retry and stored-view replay use the existing immutable run 
 The [fixed-capital sleeve aggregation](../backtesting/portfolio-risk.md) measures summed
 verified wealth separately, without shared sizing, cash transfers or rebalancing.
 These metrics do not complete shared portfolio risk simulation, dependence-aware/regime robustness,
-source coverage or the full course comparison. They do not integrate the deferred harness
+source coverage or broader historical coverage. They do not integrate the deferred harness
 or train a model. Price-only wealth still excludes dividend cash credits and inherits
 the recorded corporate-action/tradability/source-vintage limitations.

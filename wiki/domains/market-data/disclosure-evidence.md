@@ -119,7 +119,7 @@ Individual filings supply the context for [derived margins](#derived-margins-and
 The [price-reaction workflow](../research/commands.md#disclosure-reaction-workflow)
 accepts pinned filing evidence and explicit session-close assumptions for descriptive
 research. Strict eligibility requires independent publication and revision evidence.
-[Course source decisions](../../project/course/data-readiness.md#strict-acceptance-status)
+[Historical source decisions](validation-evidence.md#strict-acceptance-status)
 
 ## TUPRS publication and document versions
 

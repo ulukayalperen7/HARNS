@@ -6,7 +6,7 @@
 
 ## Context
 
-Data revisions, changed models and later human disagreement must not silently change what a historical run measured or reported. The course requires evidence, review and decision-log/replay capabilities. HARNS adopts explicit immutability and replay boundaries to make those records interpretable over time.
+Data revisions, changed models and later human disagreement must not silently change what a historical run measured or reported. HARNS adopts explicit immutability and replay boundaries to make those records interpretable over time.
 
 ## Decision
 

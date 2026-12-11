@@ -44,7 +44,7 @@ sample is descriptive and does not establish independence or causality.
 The retained TUPRS run has 11 completed windows at each of 1, 5 and 20
 sessions. The reduced sample retains all 11 at each horizon.
 
-## Course scenario sensitivity
+## Scenario sensitivity
 
 Run the offline experiment on a pinned financial run:
 

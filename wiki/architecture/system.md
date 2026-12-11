@@ -25,10 +25,10 @@ Offline training and evaluation consume explicitly selected data and model profi
 [Dependency decision](../decisions/ADR-0001-python-modular-monolith-with-inward-dependencies.md) · [Research methodology](../domains/research/methodology.md)
 
 `SnapshotRepository`, `ArtifactStore` and `LifecycleRepository` define persistence
-contracts at their point of use. The frozen course strategy comparison also depends
+contracts at their point of use. The frozen strategy comparison also depends
 directly on SQLite and local artifact storage. Its TUPRS selection belongs to the
-course case. General research operations take explicit selections.
-[Snapshot contracts](../../src/harns/application/snapshots.py) · [Lifecycle contract](../../src/harns/application/lifecycle.py) · [Course comparison](../../src/harns/application/course_strategy_comparison.py)
+evaluation profile. General research operations take explicit selections.
+[Snapshot contracts](../../src/harns/application/snapshots.py) · [Lifecycle contract](../../src/harns/application/lifecycle.py) · [Frozen comparison](../../src/harns/application/course_strategy_comparison.py)
 
 ## Publication and review
 

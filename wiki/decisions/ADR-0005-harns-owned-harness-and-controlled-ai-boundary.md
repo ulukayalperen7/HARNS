@@ -6,7 +6,7 @@
 
 ## Context
 
-Reasoning roles and external AI clients must not grant their own permissions, bypass quality gates or replace measured facts with narrative. The course requires stateful control, deterministic services, evidence and MCP exposure. HARNS chooses to own these controls independently of model vendors and agent frameworks.
+Reasoning roles and external AI clients must not grant their own permissions, bypass quality gates or replace measured facts with narrative. HARNS owns stateful control, deterministic services, evidence and MCP exposure independently of model vendors and agent frameworks.
 
 ## Decision
 
@@ -18,7 +18,7 @@ Specialized reasoning roles do not require independent autonomous agent processe
 
 MCP is an external adapter over approved HARNS application capabilities, not an internal communication architecture. MCP calls must pass the same harness permissions, state checks and gates as local calls.
 
-Course experiments with weaker controls are isolated evaluation modes with labeled outputs, not normal production behavior or permission bypasses.
+Experiments with weaker controls use isolated evaluation modes and labeled outputs.
 
 ## Alternatives Considered
 
@@ -43,5 +43,5 @@ Keeping control in HARNS makes the same research rules apply across interfaces a
 - [Harness, evidence verification, MCP and experiment policy](../domains/harness/ai-policy.md)
 - [Module ownership and external adapters](../architecture/system.md)
 - [Canonical roles and entities](../architecture/domain-model.md)
-- [Course alignment](../project/scope.md)
+- [Product scope](../project/scope.md)
 - [Remaining decisions](../project/open-questions.md)

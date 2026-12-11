@@ -48,7 +48,7 @@ The response schema and evidence checks are unchanged. Version 1 requests still 
 
 The permitted subset comprises `start_weekday`, `start_technical`, `start_catchup`,
 `start_disclosure_reaction`, `start_fx_stock`, `start_lead_lag_event` and
-`start_pair_correlation_regime`. The course preview's named evidence
+`start_pair_correlation_regime`. The fixed comparison's named evidence
 reads remain tied to its frozen strategy study. The default scope permits one study.
 An event-study scope with `required_grants` allows up to three distinct enrolled grants,
 one call per turn, and zero retries. Each lifecycle includes historical
@@ -64,7 +64,7 @@ checked in each interpretation turn. The 16 KiB routing request cap still applie
 An oversized request is withheld. The controller still requires every operator-bound
 required grant and rejects repeats and unauthorized grants before dispatch.
 
-| Instructor category | Evidence this route can produce | Remaining acceptance gap |
+| Study | Evidence this route can produce | Limitations |
 | --- | --- | --- |
 | Sector catch-up | Relative ranking and 5/10/20-session gap-closure outcomes for enrolled peers | Cross-source fundamental and macro adjudication, candidate state and executable backtest |
 | Weekday pattern | Scheduled-session, split-sample weekday outcomes and cost sensitivity | Separate multiple-testing analysis where requested, and fresh strict-data evaluation |
@@ -79,7 +79,7 @@ verifies the authorized inputs and registered output claims. An operator binds t
 question and permitted grant indices before inference. The controller rejects a valid
 candidate tool or issuer outside that binding before it dispatches the tool. The operator
 reviews the free-text question, source identities, issuer/peer roles and parameters when
-preparing the binding. See the [sample question contracts](../../project/course/question-contracts.md).
+preparing the binding. See the [sample question contracts](../research/evaluation/study-profiles.md).
 
 **Prepare the private scope.** On a restored workspace, freeze the permitted source
 identities, parameters and purpose before evaluating wording. Include at least two
@@ -139,10 +139,10 @@ python ui/desktop/route_study.py --workspace PRIVATE_RESTORE --scope PRIVATE_SCO
 ```
 
 On Windows supply `--study-runtime LOCAL_CPU_RUNTIME` for the pinned CPU installation.
-On Apple Silicon use the converted course adapter with the pinned MLX installation.
+On Apple Silicon use the converted reference adapter with the pinned MLX installation.
 For remote routing, set the [model environment](runtime.md#study-model-selection)
 and omit `--study-adapter` and `--study-runtime`. Disconnect external networking
-for a local-only rehearsal. Use only financial questions and permitted inputs.
+for offline evaluation. Use only financial questions and permitted inputs.
 The workspace retains the question, model input and raw model output.
 
 **Replay and authority.** Each completed routing attempt returns a SQLite research receipt.
@@ -162,7 +162,7 @@ no publication policy here. See the [evaluation method](model-training-and-evalu
 
 For a parameterized price backtest through the model router, supply a scope
 with `purpose: "strategy"`, `as_of`, `maximum_drawdown`, `required_arms`
-and the [strategy request](../research/evaluation/course-strategy-comparison.md#parameterized-price-arms)
+and the [strategy request](../research/evaluation/strategy-comparison.md#parameterized-price-arms)
 under `strategy`. Omit event-study grants. The model can propose the enrolled
 `run_backtest` call or refuse. HARNS owns the preceding preview, receipt
 verification, risk gate and review preparation. For an A/B question declare
@@ -174,7 +174,7 @@ The general research tools include `get_workspace`, `get_disclosure_catalog`, `g
 `start_weekday`, `start_technical`, `start_catchup`, `start_disclosure_reaction`, `start_fx_stock`, `start_lead_lag_event`, `start_pair_correlation_regime`, `review_scenario`, `inspect_run`,
 `get_measurement_catalog` and `get_measurement_summaries`. JSON schemas prohibit
 extra request fields, and all calls pass through
-the registered application handlers. Course comparison tools use the state checks below. Matching `attempt_id` and unchanged requests retain the
+the registered application handlers. Fixed comparison tools use the state checks below. Matching `attempt_id` and unchanged requests retain the
 same registered-handler retry semantics as desktop actions. The server exposes no shell, SQL, arbitrary
 file access, model process control, client-asserted role or human approval action.
 
@@ -223,8 +223,7 @@ Pinned Claude Code, Codex CLI, OpenCode and pi profiles each exercised discovery
 source inspection, invalid-call rejection and recovery of a committed weekday call
 after losing its acknowledgement. The pi retained-data exercise also checked selected
 numeric fidelity. See [client evidence and reproduction](mcp-client-validation.md).
-External coding agents may use cloud models; that is distinct from the course's local,
-offline model profile. Do not treat an external agent's narrative as a verified HARNS
+External coding agents may use cloud models; that is distinct from the local, offline model profile. Do not treat an external agent's narrative as a verified HARNS
 report merely because it invoked an MCP tool.
 
 References: [official MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk),
@@ -249,14 +248,14 @@ counts. A quality block has its own status and reasons. An invalid combination o
 changed digest returns an error. Opening measurements does not grant approval or
 create a calculation. Native chat's pinned actions and durable receipts remain local.
 
-## Course MCP and state-machine coverage
+## Fixed strategy workflow and state transitions
 
 Settings and MCP discovery use the same 32-tool registry in the desktop launcher.
-The fixed course comparison uses the TUPRS target, its two declared sector peers
+The fixed comparison uses the TUPRS target, its two declared sector peers
 and its October 2024 execution window. Its identifiers and snapshot references survive
 reconnection. The registered operations implement the responsibilities in §22.
 
-| Course request | MCP tool and accessible evidence |
+| Research request | MCP tool and accessible evidence |
 |---|---|
 | Price inputs | `get_stock_history` and `get_index_history` read a bounded pre-window range with OHLCV, units, digest and missing sessions. The target and peers come from the preview. The index comparator accepts only the strategy’s pinned XU100 snapshot. |
 | Technicals | `calculate_indicators`, `detect_reversal_events` and `find_support_resistance` return pre-window measurements, timestamped detections and the latest confirmed levels. |
@@ -269,7 +268,7 @@ reconnection. The registered operations implement the responsibilities in §22.
 The strategy consumes dated exchange bulletins. The supplementary weekday and reversal
 checks read the longer historical equity snapshot only through the session preceding
 the first open. Their observations retain the descriptive price-vintage caveat.
-The presentation of historical pattern counts does not influence trade decisions.
+Historical pattern counts do not authorize trades.
 
 ### One study from preview to closure
 
@@ -301,19 +300,19 @@ ui/desktop/.venv/bin/python experiments/acceptance/course_workflow.py WORKSPACE 
 ```
 
 The runner requires the calibration snapshots, the retained context imports and
-the [staged course strategy inputs](../../../experiments/strategy-evaluation/compare_arms.py).
+the [staged frozen strategy inputs](../../../experiments/strategy-evaluation/compare_arms.py).
 It uses three distinct stdio sessions and records each request and response in a
-private directory. A fully automated rehearsal stops at `HUMAN_REVIEW`.
+private directory. A fully automated test stops at `HUMAN_REVIEW`.
 The authenticated closure path has a separate regression test with an injected
 test reviewer.
 
-### Executed course comparison
+### Executed comparison
 
-The course runner checks stage order, risk-limit binding, pre-window reads and replay
+The fixed-workflow runner checks stage order, risk-limit binding, pre-window reads and replay
 after reconnect. The retained TUPRS episode has a delegated technical review. The
 presenter did not record a device-authenticated disposition for that episode.
 [Workflow runner](../../../experiments/acceptance/course_workflow.py) ·
-[Course result and review](../../project/course/delivery-report.md#integrated-strategy-workflow)
+[Results and review](../research/evaluation/bist-study-results.md#integrated-strategy-workflow)
 
 For the CLI command, source runs, expected partial fill and closing risk assessment,
 see the [retained shared-cash portfolio check](../research/backtesting/portfolio-risk.md#retained-portfolio-execution-check).
@@ -377,7 +376,7 @@ execute once per episode, up to three grants. An overlapping match is rejected.
 A finish requires at least one completed study and every operator-required grant.
 
 Options cover weekday costs, technical indicator periods, pivots, volume thresholds
-and course-policy-compatible horizons, catch-up threshold and reference type,
+and study-policy-compatible horizons, catch-up threshold and reference type,
 disclosure period comparison, and FX currency and sample size. Existing strategy
 comparison execution remains separately scoped. Planning uses the normal full
 request envelope even when a model supports the older compact menu protocol.

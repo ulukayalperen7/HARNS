@@ -1,4 +1,4 @@
-# HARNS course delivery report
+# Historical BIST study results
 
 HARNS answers bounded BIST research questions from retained prices, disclosures
 and macro observations. Its Python calculators produce the financial values.
@@ -6,9 +6,7 @@ SQLite retains study identities, workflow transitions and review records. The
 local model interprets selected evidence. A deterministic verifier checks the
 answer before publication. The declared research cohort has 30 stocks. Each
 report identifies the smaller set of instruments and dates it actually used.
-[Question definitions](question-contracts.md) · [Data dictionary](../../domains/market-data/data-dictionary.md)
-
-The [independent review against the assignment brief](brief-review.md) maps all 13 final deliverables to the available evidence and remaining gaps.
+[Study profiles](study-profiles.md) · [Data dictionary](../../market-data/data-dictionary.md)
 
 ## Four scenario reports
 
@@ -16,7 +14,7 @@ The private `t16/course-delivery/final-reports/descriptive/README.md` and `t16/c
 index the readable reports and exact source JSON. Each directory contains 21 files,
 including the four A–D strategy performance views. Source reproduction preceded
 export. Repeating the export from a separate SQLite backup and artifact copy gave
-identical files. [Package contents and manifest hashes](../../domains/research/report-packages.md#t16-course-exports)
+identical files. [Package contents and manifest hashes](../report-packages.md#retained-t16-exports)
 
 | Report | Descriptive observation through 10 September 2026 |
 |---|---|
@@ -28,7 +26,7 @@ identical files. [Package contents and manifest hashes](../../domains/research/r
 All four strict reports withheld financial measurements. A fifth question used
 660 paired EREGL/USD returns and had a descriptive Pearson correlation of −0.1471.
 These selected and sometimes overlapping observations limit inference.
-[Five-question rehearsal](deterministic-acceptance.md) · [Quarter sensitivity](../../domains/research/evaluation/statistics.md#course-scenario-sensitivity)
+[Retained study checks](retained-study-checks.md) · [Quarter sensitivity](statistics.md#scenario-sensitivity)
 
 ### Robustness of the four scenarios
 
@@ -38,16 +36,16 @@ continued to lag and five lacked a complete outcome. For TUPRS, eight of eleven
 filings supported a same-quarter year-over-year net-margin comparison. The only
 filing combining a rising margin with a falling prior stock price underperformed
 XU100 by 5.00 percentage points over five sessions. One release cannot establish a
-general relationship. [Event definitions and complete tables](../../domains/research/evaluation/sector-filings.md)
+general relationship. [Event definitions and complete tables](sector-filings.md)
 
 For ASELS lower-band events, two of three fifth-session closes rose in each of
 the two holdout volatility groups. THYAO recorded no complete weekday pattern
 in three holdout weeks. Neither weekday study had a selected high-volatility
-week. [Regime comparisons and sample sizes](../../domains/research/evaluation/statistics.md)
+week. [Regime comparisons and sample sizes](statistics.md)
 
 ### Quarterly statements, publication times and expectations
 
-The [quarterly release study](../../domains/research/evaluation/quarterly-releases.md)
+The [quarterly release study](quarterly-releases.md)
 anchors eleven TUPRS notifications on KAP's published clock. Eight releases support
 standalone-quarter year-over-year comparisons and three support quarter-on-quarter
 comparisons on a common price basis. Dated Fintables analyses and contemporary
@@ -81,11 +79,11 @@ with the strategy's fees was not simulated. [Benchmark method and windows](cohor
 The 18 September 2024 FOMC statement supports descriptive context. Its
 press-conference captions lack verified first availability. For the EREGL study these inputs exclude historical E trades and strict claims
 about original vintages.
-The [macro and contextual report](macro-context-report.md) verifies an excerpt of
+The [macro and contextual report](../../market-data/macro-context-evaluation.md) verifies an excerpt of
 the official audio against the Fed rate table and records why it cannot support a
 historical trade.
 9 April 2024 remains a scheduled half-day with 21 missing observations.
-Each affected window preserves its exclusion. This EREGL comparison excludes E from its ranking. [Source decision](data-readiness.md#project-decision-for-the-course-delivery) · [Strategy evidence](../../domains/research/evaluation/market-regimes.md#equity-activity-and-price-direction)
+Each affected window preserves its exclusion. This EREGL comparison excludes E from its ranking. [Source decision](../../market-data/validation-evidence.md#evaluated-contextual-sources) · [Strategy evidence](market-regimes.md#equity-activity-and-price-direction)
 
 ### Same-window A–E backtest
 
@@ -107,11 +105,11 @@ observable return difference. The passive target returned −6.64%, the equal-ca
 and the gross XU100 index −2.96%. An XU100 unit
 proxy under the same cost model returned −2.85%. The window and rule design are
 retrospective. The results do not demonstrate predictive performance.
-[Source dates, individual ledgers, sensitivity and reproduction](../../domains/research/evaluation/course-strategy-comparison.md)
+[Source dates, individual ledgers, sensitivity and reproduction](strategy-comparison.md)
 
 ### Integrated strategy workflow
 
-The course MCP server accepts a dated preview before running any backtest. The
+The strategy workflow accepts a dated preview before running any backtest. The
 executed study bound its input evidence to a 5% maximum drawdown limit. A reached
 6.06% peak-to-trough loss and breached it. B through E each reached 4.64% and
 stayed within it. The server generated the explanation from the verified ledger
@@ -119,7 +117,7 @@ and reproduced it after reconnect. The stage journal binds each ordered action t
 
 Codex completed the delegated technical review of study
 `90edd04b-e2b8-409e-9994-43a146b984cf` and accepted its numerical explanation
-for descriptive classroom use. Starting from the saved decisions and original
+for descriptive research. Starting from the saved decisions and original
 exchange bulletins, the review independently recomputed 27 fills, including
 commission and slippage, and 95 daily valuations. All five reported returns,
 drawdowns and risk decisions matched. Each of the 19 bulletins included TUPRS,
@@ -128,7 +126,7 @@ incremental benefit from C–E. The packet includes the executable check and a
 machine-readable decision bound to the explanation digest. The presenter delegated
 this review and did not issue a device-authenticated personal disposition.
 
-[Public tools, review contract and replay](../../domains/harness/mcp-tools.md#course-mcp-and-state-machine-coverage)
+[Public tools, review contract and replay](../../harness/mcp-tools.md#fixed-strategy-workflow-and-state-transitions)
 
 ## Harness comparison
 
@@ -146,66 +144,45 @@ The runner chose the tool operations in advance.
 B and C identified the correlation direction. D also matched all caveats. E
 replayed the same answer as D, with the human disposition `REQUEST_MORE_ANALYSIS`.
 The verifier rejected an altered pair count in D and E.
-[Harness protocol and results](../../domains/harness/harness-comparison.md#measured-outcomes)
+[Harness protocol and results](../../harness/harness-comparison.md#measured-outcomes)
 
 ## Model adaptation
 
-The course QLoRA adapter and its Qwen3.5-4B base answered the same synthetic
+The reference QLoRA adapter and its Qwen3.5-4B base answered the same synthetic
 held-out CUDA cases. The 85 cases include correlated variants from ten studies.
 
-| Held-out measure | Base | Course adapter |
+| Held-out measure | Base | Reference adapter |
 |---|---:|---:|
 | Exact end-to-end answers | 16/85 | 56/85 |
 | Required evidence calls accepted | 25/50 | 50/50 |
 | Future-data refusals with the correct reason | 2/10 | 0/10 |
 
 The two refusal regressions were FX cutoff cases. The evaluator withheld evidence
-on unauthorized reads. [Training evaluation](../../domains/harness/model-training-and-evaluation.md#measured-pilot)
+on unauthorized reads. [Training evaluation](../../harness/model-training-and-evaluation.md#measured-pilot)
 
 On five retained MLX interpretation requests, base and adapter each passed 2/5.
 Both passed FX. The base also passed weekday and the adapter also passed technical.
 In the native app, each passed 3/5 on five new runs. Both passed catch-up in
 addition to the cases above. Both failed disclosure in both exercises. These
 comparisons measure interpretation with evidence supplied.
-[Same-prompt replay](desktop-acceptance.md#same-prompt-offline-comparison) ·
-[Native paired results](desktop-acceptance.md#native-base-and-course-adapter) ·
-[Tool routing on unfamiliar questions](../../domains/harness/model-training-and-evaluation.md#production-routing-evaluation)
+[Same-prompt replay](../../desktop/release-verification.md#same-prompt-offline-comparison) ·
+[Native paired results](../../desktop/release-verification.md#native-base-and-reference-adapter) ·
+[Tool routing on unfamiliar questions](../../harness/model-training-and-evaluation.md#production-routing-evaluation)
 
-## Classroom demonstration
-
-1. Open **History** in the restored calibration workspace and inspect the THYAO
-   weekday report. Show the five complete research patterns, then the zero in
-   three holdout weeks. Explain how a week qualifies before discussing frequency.
-2. Open the ASELS technical report. Contrast 30 price rises at any point during
-   the five-session window with 24 rises at its endpoint across the same 34 windows.
-3. Show the retail and filing reports beside the event tables above. Inspect a
-   censored sector outcome and explain why three TUPRS filings lack a comparable
-   standalone quarter.
-4. Open the strict report package alongside its descriptive counterpart. Show the
-   source-eligibility decision, then the missing issuer inputs in the strategy
-   table. A blocked ledger has no measured return.
-5. Open the private harness summary and closing receipt. Show the changed-count
-   rejection and the recorded human request for more analysis. The course model
-   results above cover a separate five-question and held-out evaluation.
-
-The [native rehearsal instructions](../../../experiments/acceptance/forms.md)
-launch all five forms against an isolated restored database and check every visible
-report against its reopened copy. Classroom delivery and formal submission require
-a record from the presenters.
 
 ## Reproduce and inspect
 
 1. Install the locked environment and select a private workspace with the pinned
-   SQLite database, referenced artifacts and exported selection indices. [Local setup](../../cross-cutting/development/local-development.md)
+   SQLite database, referenced artifacts and exported selection indices. [Local setup](../../../cross-cutting/development/local-development.md)
 2. Run `python experiments/acceptance/reports.py CALIBRATION_WORKSPACE REPORTS_DIRECTORY OUTPUT_DIRECTORY`.
    Read both package manifests, including each source run, digest, cutoff,
    assessment and excluded observations.
 3. Reproduce quarter and regime checks using `experiments/strategy-evaluation/evaluate.py` with
    the private `t12/evaluation/selection.json` run IDs and cutoffs. Reproduce the
    fixed-base trial using `experiments/acceptance/harness.py` and its closed FX episode.
-4. Use the [frozen model evaluation](../../domains/harness/model-training-and-evaluation.md#reproduce-the-t13-pilot),
-   [real external-client sessions](../../domains/harness/mcp-client-validation.md)
-   and [desktop acceptance record](desktop-acceptance.md) for inference, client
+4. Use the [frozen model evaluation](../../harness/model-training-and-evaluation.md#reproduce-the-t13-pilot),
+   [real external-client sessions](../../harness/mcp-client-validation.md)
+   and [desktop acceptance record](../../desktop/release-verification.md) for inference, client
    recovery, packaging, restoration and platform-specific execution evidence.
 
 The project used AI-assisted software development and technical writing.

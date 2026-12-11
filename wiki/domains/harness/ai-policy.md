@@ -37,9 +37,9 @@ CREATED
 
 Each recipe declares its required stages. The journal records omitted stages with
 their skip reasons. Source-quality blocks prevent dependent work. Retrying an
-unchanged operation reuses its retained identity. The course strategy workflow
+unchanged operation reuses its retained identity. The fixed strategy workflow
 has its own ordered stage receipts. [Workflow control](workflow-control.md) ·
-[Course workflow](mcp-tools.md#course-mcp-and-state-machine-coverage)
+[Fixed strategy workflow](mcp-tools.md#fixed-strategy-workflow-and-state-transitions)
 
 ## 11. Agent Output Contracts
 
@@ -216,7 +216,7 @@ The local CLI and desktop bridge accept an explicitly committed descriptive FX-s
 weekday, lower-band technical, disclosure reaction or catch-up bundle. Desktop History
 offers the action for each of them. The selected study runtime receives the approved measurements and required caveat
 indexes. Each attempt pins its model profile and output schema.
-[macOS setup](../../project/course/desktop-acceptance.md#owner-setup-for-live-routing) ·
+[macOS setup](../desktop/release-verification.md#routing-preflight) ·
 [Windows study runtime](../desktop/windows-acceptance.md) ·
 [Remote study runtime](runtime.md#study-model-selection)
 
@@ -236,7 +236,7 @@ absent correlation yields an explicit unavailable result. For weekday studies
 (`weekday-study-holdout/1`) `holdout_pattern` is `unavailable` without a completed
 holdout week, `observed` when a holdout week matched the full pattern and
 `not_observed` otherwise. For technical studies (`technical-study-endpoint-vs-window/1`),
-`endpoint_vs_window` uses the all-events cohort across the four course horizons.
+`endpoint_vs_window` uses the all-events cohort across the four reference horizons.
 It is `unavailable` when none has a completed window, `within_window_more` when
 any completed horizon has a higher within-window positive count than endpoint
 positive count, and `equal` when every horizon with completed windows has equal
@@ -342,19 +342,19 @@ Saving a disposition and closing the review are separate operations.
 
 ## 20. Outcome Evaluation
 
-**AI Research Outcome Evaluation** is distinct from course-critical [Strategy Backtesting](../research/methodology.md#16-backtest-purpose). It may be a small optional prototype or post-course capability; it is not a second required simulation engine.
+**AI Research Outcome Evaluation** is distinct from [Strategy Backtesting](../research/methodology.md#16-backtest-purpose). It may be a small optional prototype or later capability; it is not a second required simulation engine.
 
 Preserve the original assessment, evidence/snapshot references, model/prompt versions and assessment time. If an explicit outcome hypothesis is made, freeze its target, horizon in trading sessions, observation/benchmark basis, success criterion and any stated probability **before** observing the outcome. Record the absence of a prediction explicitly; a narrative, WATCH/HOLD label or reversal-candidate assessment must not be retroactively converted into a directional forecast.
 
 Later evaluations append records referencing the original assessment/hypothesis, outcome snapshots and scoring version; corrections do not overwrite earlier assessments or evaluations. Unmatured or unavailable outcomes remain pending or unscorable with reasons. Without an explicit prediction, evaluate evidence fidelity and research usefulness rather than price-direction accuracy. Correctness, calibration where probabilities exist, observed returns and strategy profitability are separate measures.
 
-The conceptual record is owned by [DOMAIN_MODEL](../../architecture/domain-model.md#38-outcome-evaluation); future horizons, scoring and scheduling remain in [P14](../../project/open-questions.md#post-mvp). These safeguards do not imply that outcome evaluation is implemented.
+The conceptual record is owned by [DOMAIN_MODEL](../../architecture/domain-model.md#38-outcome-evaluation); future horizons, scoring and scheduling remain in [P14](../../project/open-questions.md). These safeguards do not imply that outcome evaluation is implemented.
 
 ---
 
-## 22. Course LLM Development and Future Machine Learning
+## 22. Model Integration and Future Machine Learning
 
-The course model interprets admitted evidence under the same financial gates as
+The model interprets admitted evidence under the same financial gates as
 the base model. Training inputs, checkpoint identity, measured results and live
 routing requirements belong to [model training and evaluation](model-training-and-evaluation.md).
 
@@ -365,7 +365,7 @@ response. An unavailable runtime or rejected output leaves the study's
 financial result intact. Local chat uses a separate conversational interface.
 [Study runtime](runtime.md#study-model-selection) · [Chat](local-chat.md)
 
-## 28. Course Harness Experiments
+## 28. Controlled Harness Experiments
 
 The [harness comparison](harness-comparison.md) holds the model and question fixed
 while varying the available tools, state, evidence and review. The weaker controls

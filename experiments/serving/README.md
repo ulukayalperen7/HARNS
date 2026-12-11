@@ -42,7 +42,7 @@ command with a TLS tunnel to the listener. On a container host, use
 `--host 0.0.0.0` if its private ingress requires it, and publish the API through
 authenticated TLS ingress. Keep the backend port private. The HARNS client uses
 the same token as `VLLM_API_KEY`. Check that a chat completion served with the
-adapter alias reports that alias in its response before running the course cases.
+adapter alias reports that alias in its response before running the frozen test cases.
 
 ## NF4 on a T4 (training numerics)
 
@@ -68,7 +68,7 @@ Stop the app with `modal app stop harns-serve` after the run.
 
 ## Explicit BF16 candidate profiles
 
-The default launch arguments retain the course base and revision. A separately
+The default launch arguments retain the reference base and revision. A separately
 validated candidate can pass its exact `--base` and `--base-revision`, its
 own alias, and `--adapter-dir` for a locally staged PEFT checkpoint.
 The launcher verifies both adapter files and checks the declared base in its

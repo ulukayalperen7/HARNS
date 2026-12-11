@@ -1,9 +1,9 @@
-# Course selection and index comparison
+# Frozen cohort and index comparison
 
-## Declared course cohort
+## Frozen BIST selection
 
-`domain.course_cohort.course_cohort(start, as_of, frozen_at)` freezes the exact30 course
-ticker/sector pairs transcribed in [data provenance](../../domains/market-data/provenance.md#8-universe).
+`domain.course_cohort.course_cohort(start, as_of, frozen_at)` freezes the 30 retained
+ticker/sector pairs transcribed in [data provenance](../../market-data/provenance.md#8-universe).
 This is a declared study selection, not verified historical BIST100 membership, a BIST30
 index, alias history or an official classification service. Historical/PIT flags remain
 false. The explicit aware freeze instant is normalized to UTC and can follow the study
@@ -50,7 +50,7 @@ uv run --locked harns index-comparison --source-run SMA_RUN_UUID \
   --artifacts /private/references/research-artifacts
 ```
 
-For the course comparison choose an explicit XU100 snapshot. The application labels the
+For the retained comparison choose an explicit XU100 snapshot. The application labels the
 actual selected index symbol. It first reproduces the supported SMA baseline from its
 pinned source/config/calendar through read-only artifact/repository adapters. It rejects
 forged source reports, mismatched modes/calendars, unsupported workflows and corrupt inputs;
@@ -83,4 +83,9 @@ The retained Strategy A run `0dc33b45-2718-4d31-afd8-ecd3fb07c0a9` and XU100 sna
 | Research partition | +1.42% | +49.31% | −47.89 pp | Unavailable |
 | Chronological 2026 partition | +22.34% | +27.42% | −5.07 pp | 13.01% |
 
-Both endpoint prices exist. The XU100 source lacks 25 December 2024 and 25 December 2025. Full-window and research drawdowns require the missing path observations. The index is a gross price comparator, and the EREGL buy-and-hold comparator in the [delivery report](delivery-report.md#strategy-comparison) uses the strategy's execution and cost conventions. Sector studies use named peer medians. No investable sector index has been established for this comparison.
+Both endpoint prices exist. The XU100 source lacks 25 December 2024 and 25 December 2025. Full-window and research drawdowns require the missing path observations. The index is a gross price comparator, and the EREGL buy-and-hold comparator in the [delivery report](bist-study-results.md#strategy-comparison) uses the strategy's execution and cost conventions. Sector studies use named peer medians. No investable sector index has been established for this comparison.
+
+The `course-cohort` command, `course_*` workflow tools, and original source
+labels are part of the frozen profile's interface and provenance. Keep them
+stable so existing workspace records, automation, and evaluation receipts can
+still be reproduced. New studies declare their own instruments and inputs.

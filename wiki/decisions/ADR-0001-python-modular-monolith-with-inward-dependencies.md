@@ -6,7 +6,7 @@
 
 ## Context
 
-HARNS starts as a local course research system with a longer-term personal research scope. Data acquisition, financial calculations, research and AI need clear responsibilities without independent service deployment. The modular monolith is a HARNS design decision, not an instructor-mandated deployment architecture.
+HARNS started as a local research system. Data acquisition, financial calculations, research and AI need clear responsibilities without independent service deployment.
 
 ## Decision
 

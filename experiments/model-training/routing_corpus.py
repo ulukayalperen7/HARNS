@@ -30,7 +30,7 @@ from harns.application.snapshots import canonical_json  # noqa: E402
 from harns.application.study_interpretation import INTERPRETATION_POLICIES  # noqa: E402
 from harns.interfaces.desktop_api import DesktopAPI  # noqa: E402
 
-# Every instrument named by the public, variant or course evaluation questions stays out.
+# Every instrument named by the public, variant or reference evaluation questions stays out.
 TRAIN = [
     "AKSEN",
     "ARCLK",

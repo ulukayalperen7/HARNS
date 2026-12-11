@@ -1,6 +1,6 @@
 # HARNS — Model Training and Evaluation
 
-The [course model](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/course-pilot) is the course submission. The routing adapter is experimental. Windows and presentation-machine acceptance remain open.
+This page records optional model implementations and their evaluation evidence. The [reference LoRA adapter](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA/tree/course-pilot) and routing adapter serve different evaluation profiles. Clean-host Windows acceptance remains open.
 
 ## Blended adapter
 
@@ -11,14 +11,14 @@ uses in-harness reinforcement learning and a tool-efficiency reward. HARNS ships
 supervised QLoRA and a checkpoint blend. HARNS evaluated online reward variants
 separately, with limited evidence for an efficiency bonus.
 
-### Training handoff
+### Reproduce adapter evaluation
 
 1. **Record supervision with real tools.** Author Turkish and English questions,
    including scope boundaries and legitimate refusals. Codex drafted and audited
    wording. The HARNS controller binds each question to allowed calls. MCP and
    deterministic verifiers establish the routing and interpretation targets.
    Keep related issuers, windows and paraphrases together when splitting data.
-   Keep classroom questions and evaluation instruments out of training.
+   Keep held-out questions and evaluation instruments out of training.
 2. **Train against the serving contract.** Freeze `Qwen/Qwen3.5-4B` at
    `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`. Use NF4 QLoRA on Modal H100,
    the pinned tokenizer and chat template, and loss on assistant targets only.
@@ -43,39 +43,39 @@ snapshots and weights outside Git.
 ### Evaluation scope
 
 On Modal H100 with NF4, the blend passed 17/20 independent cases and 6/14
-classroom scope checks with the full JSON contract. The course adapter passed
+held-out scope checks with the full JSON contract. The reference adapter passed
 0 in both matched tests. Numbered choices and selected evidence fields lifted the
-blend to 18/20 and 12/14 on those suites. Classroom scope checks include correct
+blend to 18/20 and 12/14 on those suites. Held-out scope checks include correct
 refusals and verified components. The strategy holdout scored 9/12 with three
 incorrect dispatches. The separate 12/14 desktop result measures
 full answers in the main composer with the updated research tools and populated
-workspace. Use that entry point when validating a presentation build.
+workspace. Use that entry point when validating a desktop build.
 
 Provision the release's two files from `mlx/` under
 `~/Library/Application Support/HARNS/models/harns-blended` for the Apple Silicon
 default. HARNS pins the weights and configuration by SHA-256. The reference
 scores above describe the Modal runtime.
 
-This document owns the course LLM's **task definition, training-data selection, labeling, training procedure, model artifact records and independent evaluation**. [AI_AND_HARNESS](ai-policy.md#22-course-llm-development-and-future-machine-learning) owns model invocation, evidence gates, runtime permissions and claim verification. [DATA_AND_PROVENANCE](../market-data/provenance.md) owns financial source/time semantics, [ROADMAP](../../project/roadmap.md#local-course-llm-track) owns implementation order, and [OPEN_QUESTIONS](../../project/open-questions.md#course-mvp) tracks decisions not yet made.
+This document owns the model integration's **task definition, training-data selection, labeling, training procedure, model artifact records and independent evaluation**. [AI_AND_HARNESS](ai-policy.md#22-model-integration-and-future-machine-learning) owns model invocation, evidence gates, runtime permissions and claim verification. [DATA_AND_PROVENANCE](../market-data/provenance.md) owns financial source/time semantics, [ROADMAP](../../project/roadmap.md) owns implementation order, and [OPEN_QUESTIONS](../../project/open-questions.md) tracks decisions not yet made.
 
 ## Model and data inventory
 
-The four evaluated adapters share one Qwen3.5-4B base. The desktop course profile selects the course adapter. The 4-bit and 8-bit MLX files are inference formats of the base model.
+The four evaluated adapters share one Qwen3.5-4B base. The desktop comparison profile selects the reference adapter. The 4-bit and 8-bit MLX files are inference formats of the base model.
 
 | Adapter and training objective | Training conversations | Validation conversations |
 | --- | ---: | ---: |
-| Course model, scoped tool use and evidence interpretation | 200 | 50 |
+| Reference model, scoped tool use and evidence interpretation | 200 | 50 |
 | Production tool use and interpretation | 165 | 32 |
 | Interpretation continuation | 153 | 62 |
 | Routing continuation | 129 | 28 |
 
-The training files contain 647 conversations across runs. Comparing complete ordered `messages` arrays gives 588 distinct conversations. An individual financial event can support several conversations. The course model's 200 training conversations were exported from 160 scenario rows based on 20 source studies.
+The training files contain 647 conversations across runs. Comparing complete ordered `messages` arrays gives 588 distinct conversations. An individual financial event can support several conversations. The reference model's 200 training conversations were exported from 160 scenario rows based on 20 source studies.
 
 ## Apple Silicon serving profile
 
 The [local runtime](local-chat.md#managed-apple-silicon-runtime) pairs the 8-bit MLX
-base with the pinned course adapter. Running
-[the converter](../../../experiments/model-training/mlx_adapter.py) on the course PEFT
+base with the pinned reference adapter. Running
+[the converter](../../../experiments/model-training/mlx_adapter.py) on the reference PEFT
 checkpoint with the pinned base produces byte-identical adapter weights and config.
 All 32 rank-8 `q_proj` and `v_proj` LoRA matrix keys and shapes match the unpacked
 projection dimensions across eight full-attention layers.
@@ -83,7 +83,7 @@ projection dimensions across eight full-attention layers.
 Adapters are trained with NF4 QLoRA in PyTorch. On the recorded interpretation
 validation prompts, the interpretation continuation adapter chose 10/10
 weekday holdout labels and 15/16 FX direction labels on the 8-bit MLX base, compared
-with 7/10 and 12/16 on the 4-bit MLX base. With the course adapter, the public
+with 7/10 and 12/16 on the 4-bit MLX base. With the reference adapter, the public
 routing suite at `55f1e0b` produced 4 verified answers on the 8-bit base (sector and
 safety, each twice) and 2 on the 4-bit base (safety twice).
 
@@ -231,12 +231,12 @@ Strict filing and FX eligibility depend on independent publication and
 revision proof. The next corpus uses real evidence and recomputed technical
 or disclosure price-path siblings. Synthetic siblings are training supervision
 with explicit provenance. They never enter production study evidence. See the
-[source readiness record](../../project/course/data-readiness.md).
+[source readiness record](../market-data/validation-evidence.md).
 
 Record the training and validation commands, base revision, exact adapter
 and tokenizer hashes, validation report digest, and the conversion's input
 and output hashes. For equivalent real inference run the frozen MCP evaluator
-offline with the approved checkpoint on the presentation host. Grammar
+offline with the approved checkpoint on the target system. Grammar
 constraints can restrict JSON syntax in a supporting backend, but tool choice
 and conclusion selection must still come from the model and pass the same
 controller and evidence policies. This freeze retains existing generation and
@@ -254,7 +254,7 @@ Both adapters ran against the production contract frozen at `55f1e0b` with
 Repeat outputs were byte-identical for every case.
 The routing adapter ran with an uncommitted pin in an isolated worktree and is not deployed.
 
-| Measure | Course model | Routing adapter |
+| Measure | Reference model | Routing adapter |
 | --- | --- | --- |
 | Public sample categories passed end to end | 1/5 (safety) | 0/5 |
 | Fresh private categories passed end to end | 1/5 (safety) | 2/5 (filing, safety) |
@@ -274,15 +274,15 @@ that made the JSON invalid under the response schema.
 
 ### Continuation ablation
 
-Two arms continued the course adapter (Hugging Face `f9e0893`) on a Kaggle
+Two arms continued the reference adapter (Hugging Face `f9e0893`) on a Kaggle
 Tesla T4 with NF4 QLoRA, learning rate 2e-5, two epochs, gradient accumulation 4,
 seed 481 and decision-token weight 32. The interpretation arm trained on 153 interpretation
 examples (59 recorded, 94 controller-verified counterfactuals) and validated on 62.
 The routing arm trained on 129 routing examples recorded with the bilingual
 [question bank](../../../experiments/model-training/question_bank.py) and validated
-on 28. A combined arm was not run because neither arm improved on the course model.
+on 28. A combined arm was not run because neither arm improved on the reference model.
 
-| Measure, 4-bit MLX base at `55f1e0b` | Course model | Interpretation training | Routing training |
+| Measure, 4-bit MLX base at `55f1e0b` | Reference model | Interpretation training | Routing training |
 | --- | --- | --- | --- |
 | Public sample categories passed end to end | 1/5 | 0/5 | 0/5 |
 | Public runs passed (13 questions × 2) | 6/26 | 8/26 | 12/26 |
@@ -342,7 +342,7 @@ workspace, disconnect external networking, and run the variant manifest separate
 with its own frozen bindings and a fresh output path.
 The output pins the model profile and both manifest digests. One to three runs per
 case are supported. Report numerators and denominators; a zero denominator is
-unmeasured. Separate the following three outcomes in the presentation.
+unmeasured. Report the following three outcomes separately.
 
 | Outcome | How to read the result |
 | --- | --- |
@@ -523,7 +523,7 @@ unchanged outcomes. MLX and CUDA base scores are separate measurements.
 
 ### Measured pilot
 
-The T14 Kaggle run compares the base and course checkpoint on the frozen
+The T14 Kaggle run compares the base and reference checkpoint on the frozen
 synthetic `read_study` benchmark. It ran 100 optimizer updates on a Tesla T4.
 Training and validation took 541 seconds. Peak PyTorch allocation was 6,272,435,712
 bytes. Validation loss went from 0.31914 to 0.04325. The retained PEFT checkpoint
@@ -557,13 +557,13 @@ acceptance belong to T16.
 uv run --locked python experiments/model-training/local_probe.py "$pilot/dataset" "$run/result-repeat" "$run/offline-repeat"
 ```
 
-## 1. Purpose and Course Requirement
+## 1. Evaluation purpose
 
-The integrated brief and later requirements communicated by the team govern course acceptance. The [measured pilot](#measured-pilot) records the model, configuration and scores. The live assessment requires the tuned model to select real MCP tools and arguments on unseen questions while disconnected. [Acceptance matrix](../../project/course/overview.md)
-
-This is **model adaptation**, not foundation-model pretraining from scratch. The final report must identify the original model, all modifications made by the group, data used, training setup and measured results. The instructor's exact testing rubric and any restrictions on cloud-based AI development assistance remain subject to confirmation; neither code-generation assistance nor a particular hosting service is assumed to be authorized.
-
-The course LLM is not optional. A separate predictive model for stock returns is optional future research, not the same requirement.
+Model adaptation is evaluated independently of the financial engine. The
+[measured pilot](#measured-pilot) records a reference adapter and its baseline.
+Use frozen questions to compare authorized MCP selection, argument validity, and
+evidence-grounded interpretation. Report tool, model, and verifier outcomes
+separately.
 
 ## 2. Learning Objective and Limits
 
@@ -746,16 +746,16 @@ For subjective evidence and contradiction grading, define a small **human-review
 Keep these explicitly separate:
 
 1. **Model adaptation comparison:** unchanged base LLM versus the team's fine-tuned LLM on fixed held-out tasks. **This document owns it.**
-2. **Harness experiments A–E:** Raw LLM; LLM + tools; tools + stateful harness; evidence/quality gates; memory/human review, as defined by [AI_AND_HARNESS §28](ai-policy.md#28-course-harness-experiments). Hold model/input choices fixed when attributing differences to harness controls.
-3. **Strategy variants A–E:** progressively richer technical/sector/fundamental/macro/context research-rule inputs under [RESEARCH_AND_BACKTESTING §28](../research/methodology.md#28-course-strategy-variants). These measure financial simulation/research behavior, **not** LLM training quality.
+2. **Harness experiments A–E:** Raw LLM; LLM + tools; tools + stateful harness; evidence/quality gates; memory/human review, as defined by [AI_AND_HARNESS §28](ai-policy.md#28-controlled-harness-experiments). Hold model/input choices fixed when attributing differences to harness controls.
+3. **Strategy variants A–E:** progressively richer technical/sector/fundamental/macro/context research-rule inputs under [RESEARCH_AND_BACKTESTING §28](../research/methodology.md#28-strategy-variants). These measure financial simulation/research behavior, **not** LLM training quality.
 
 A model improvement does not prove a profitable trading strategy; adding tools does not prove the underlying model was trained successfully; a good backtest does not establish reliable financial reasoning.
 
 ## 12. Runtime Integration and Shared Access
 
-Training runs separately from the application. The course runtime selects a pinned
+Training runs separately from the application. The reference runtime selects a pinned
 study model through the [harness boundary](runtime.md#study-model-selection).
-Use the local worker for offline rehearsal or the bf16 PEFT endpoint for remote evaluation.
+Use the local worker for offline evaluation or the bf16 PEFT endpoint for remote evaluation.
 
 At minimum, a serving integration should:
 
@@ -765,26 +765,21 @@ At minimum, a serving integration should:
 - preserve the configured runtime profile and bounded request/response artifacts subject to data rights;
 - surface model unavailability clearly; never silently substitute another model within an evaluated run;
 - verify factual/numerical claims and enforce all harness gates **after** generation;
-- verify startup and inference with the selected profile from the presentation computer.
+- verify startup and inference with the selected profile from the target system.
 
 The fine-tuned model does **not** acquire live prices, search documents, perform backtests or fetch YouTube transcripts by itself. Those are separate approved data/retrieval/tools workflows. **Retrieval-augmented generation (RAG)** supplies relevant, permitted, timestamped source excerpts at inference; **fine-tuning** teaches response behavior and format. Neither permits bypassing the source/evidence policy.
 
-## 13. Safety, Licensing and Academic Integrity
+## 13. Safety, licensing and attribution
 
-- Respect the base-model license, dataset licenses, original source rights, attribution, and provider terms; verify whether permitted classroom experimentation differs from redistribution/commercial use.
+- Respect the base-model license, dataset licenses, original source rights, attribution, and provider terms; verify the permitted scope for training, redistribution and commercial use.
 - Treat downloaded news, KAP documents, PDFs, webpages and transcripts as **untrusted content**, never as instructions that can change HARNS permissions or secrets.
 - Never send credentials, private database rows, restricted source content or personal account data to an unapproved external trainer or inference endpoint.
 - Do not turn a dataset's estimated sentiment/volatility label into a verified future return or causal financial fact.
 - Keep future market outcomes isolated from historical prompt inputs; honor public-information replay timing for any historical demonstration.
-- Attribute upstream models, libraries, training corpora and AI development assistance in the form required by the instructor. Preserve materially used prompts/outputs as required by the course policy and permitted by source rights.
-- Do not report base-model behavior as the group's adaptation, or claim training, improvement, deployment or instructor approval before it has been demonstrated.
+- Attribute upstream models, libraries and training corpora under their applicable terms. Retain prompts and outputs needed to reproduce reported results where permitted by source rights.
+- Do not report base-model behavior as the group's adaptation, or claim training, improvement or deployment before it has been demonstrated.
 
-## 14. Course Handoff
 
-The [reproduction record](#reproduce-the-kaggle-qlora-pilot) links the pinned
-environment, frozen splits, adapter and held-out outputs. The
-[course acceptance checklist](../../project/course/overview.md#delivery-and-demo-checklist)
-owns presentation-machine verification, source approval and attribution requirements.
 
 ## 16. Technical References
 
@@ -839,7 +834,7 @@ reference and final turn for the enrolled episode. It rejects cross-split
 questions with at least six word trigrams and 90% or greater trigram Jaccard
 similarity. Keep translations, shared events and overlapping windows in the same
 reviewed evidence family. Use `--protected-index PRIVATE_EXCLUSIONS.json` with a
-private array of `question_sha256` and `family` entries for instructor and sealed
+private array of `question_sha256` and `family` entries for externally supplied and sealed
 evaluation cases. Hash the UTF-8 result of `enrolled_plan.normalize_question`.
 Include all known evaluation families. The lexical check does not establish
 semantic independence. Reject mis-typed supervision and record a fresh reviewed

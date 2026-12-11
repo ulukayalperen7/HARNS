@@ -25,7 +25,7 @@ Before the first scenario evaluation, record a versioned research specification 
 
 For sector catch-up, measure the target's forward return minus its declared peer-median return over the same horizon; XU100 comparison is separate. A peer median is a descriptive comparator, not automatically an investable portfolio. If a simulated benchmark portfolio is used, specify weights, rebalancing and costs separately.
 
-The [course sample-question contract](../../project/course/question-contracts.md) explicitly requests
+The [frozen study profile](evaluation/study-profiles.md) explicitly requests
 the median of the entire selected retail group, including the target. Catch-up research
 records this `selected_group` reference separately from the default `other_peers` rule;
 both selection and outcome windows use the same declared reference. Strategy B retains
@@ -37,12 +37,12 @@ Before a position-based backtest, specify initial capital, sizing, long/short pe
 
 All decisions obey [point-in-time visibility](../market-data/provenance.md#15-time-semantics). Outcome columns remain confined to evaluation and cannot enter event filters, feature construction or agent selection at T.
 
-## 5. Mandatory Course Scenarios
+## 5. Evaluated Study Profiles
 
-The course [question contracts](../../project/course/question-contracts.md) specify
+The [frozen study profiles](evaluation/study-profiles.md) specify
 the sector catch-up, weekday, technical reversal and quarterly disclosure questions.
 Their source coverage and observed results belong to the
-[deterministic rehearsal](../../project/course/deterministic-acceptance.md).
+[retained study checks](evaluation/retained-study-checks.md).
 
 ### Implemented weekday calculation core
 
@@ -70,7 +70,7 @@ are used. `application/weekday_research.py` adds pinned-snapshot quality gates, 
 report/run publication and existing replay through the `weekday` CLI; see
 [stored weekday operations](commands.md#stored-weekday-research).
 The [weekday study](events/weekday-analysis.md) exposes the controlled workflow.
-[Statistical evaluation](evaluation/statistics.md) documents the course comparison and its limits.
+[Statistical evaluation](evaluation/statistics.md) documents the frozen comparison and its limits.
 
 ### Implemented lower-band technical pilot
 
@@ -129,7 +129,7 @@ see [stored technical operations](commands.md#stored-technical-reversal-research
 The [causal technical event catalogue](events/technical-events.md) additionally implements the
 required Bollinger, RSI, KAMA, Supertrend, cloud and support/resistance families with
 all/high-volume cohorts, explicit IS/OOS censoring, endpoint/within-window measurements
-and nominal uncertainty/nonoverlap sensitivity. For exercised windows and sample limitations see the [course statistics](evaluation/statistics.md).
+and nominal uncertainty/nonoverlap sensitivity. For exercised windows and sample limitations see the [evaluation statistics](evaluation/statistics.md).
 
 ### Implemented source-reported margins
 
@@ -244,9 +244,9 @@ and return basis. See the [metric definitions](evaluation/strategy-metrics.md),
 [stability diagnostics](evaluation/strategy-stability.md) and
 [regime comparison](evaluation/market-regimes.md).
 
-## 28. Course Strategy Variants
+## 28. Strategy Variants
 
-The full course comparison uses progressively richer evidence sets (project specification §29):
+The frozen A–E comparison uses progressively richer evidence sets:
 
 ```text
 A — Technical Only
@@ -258,31 +258,31 @@ E — Full Contextual + Verified News/Speech
 
 Evaluate these variants using consistent backtest and quality rules; freeze each rule/configuration and preserve unsuccessful results.
 
-These **strategy variants A–E** are not the **harness experiments A–E** defined in [AI and Harness](../harness/ai-policy.md#28-course-harness-experiments). The strategy study changes the included information/rules; the harness study changes the control/evidence workflow. Report them separately to avoid confusing the effect of a fine-tuned model, a strategy feature and a harness gate.
+These **strategy variants A–E** are not the **harness experiments A–E** defined in [AI and Harness](../harness/ai-policy.md#28-controlled-harness-experiments). The strategy study changes the included information/rules; the harness study changes the control/evidence workflow. Report them separately to avoid confusing the effect of a fine-tuned model, a strategy feature and a harness gate.
 
 ---
 
 For the frozen A–E case and the parameterized strategy limits, see the
-[course strategy comparison](evaluation/course-strategy-comparison.md).
+[frozen strategy comparison](evaluation/strategy-comparison.md).
 
 ## 34. Research Result
 
 Measured research assessment uses the values owned by [DOMAIN_MODEL §37](../../architecture/domain-model.md#37-final-research-status), independent of lifecycle and human review.
 
-For the retained course studies, blocked data can yield `ANALYSIS_UNSAFE`.
+For the retained retained studies, blocked data can yield `ANALYSIS_UNSAFE`.
 A descriptive result can yield `INVESTIGATE` with stated limitations. A
 stronger candidate label requires the evidence specified for that question.
-[Question contracts](../../project/course/question-contracts.md) · [Rehearsal](../../project/course/deterministic-acceptance.md)
+[Question contracts](evaluation/study-profiles.md) · [Recorded checks](evaluation/retained-study-checks.md)
 
 The report records its source snapshots, calculation version, parameters, exclusions
 and assessment. A stored view reads the retained report. Recalculation requires the
 exact input artifacts. [Research commands](commands.md) · [Report packages](report-packages.md)
 
-## 37. Course Examples and Their Limits
+## 37. Illustrative Examples and Their Limits
 
 The private teaching examples illustrate calendar and event statistics. A centered
 pivot is detectable only when its confirmation bar is available. Selecting weekday
 events on the Thursday and Friday outcomes introduces look-ahead bias. Overlapping
 full and recent windows cannot serve as independent holdouts. Verify each convention
 against the named calculator before using an example in research.
-[Course sources](../../project/scope.md#course-reference-alignment)
+[Frozen study profiles](evaluation/study-profiles.md)

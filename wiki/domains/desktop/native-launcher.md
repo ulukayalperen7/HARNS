@@ -65,7 +65,7 @@ ui/desktop/dist/HARNS.app/Contents/MacOS/HARNS --check --workspace /tmp/harns-bu
 
 On supported Apple Silicon systems the launcher uses the
 [installed blended adapter](../harness/runtime.md#study-model-selection) by
-default when provisioned. To select the course adapter for new study interpretations,
+default when provisioned. To select the pinned reference adapter for new study interpretations,
 launch:
 
 ```sh

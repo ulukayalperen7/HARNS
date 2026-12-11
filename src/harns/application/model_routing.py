@@ -124,7 +124,7 @@ def parameter_variants(grant: dict[str, Any]) -> list[dict[str, Any]]:
         if canonical_json(node[key]) not in serialized:
             raise RoutingRejected("default_not_in_parameter_options")
         for value in values:
-            # The existing technical evidence policy requires these four course horizons.
+            # The existing technical evidence policy requires these four reference horizons.
             if path == "horizons" and (
                 not isinstance(value, list)
                 or not {1, 3, 5, 10} <= {n for n in value if type(n) is int}
@@ -196,7 +196,7 @@ def routing_prompt(
     planning = planning_enabled(scope)
     if len({d["name"] for d in definitions}) < 2 and not planning:
         raise RoutingRejected("multiple_tools_required")
-    # Rotate the presentation position independently of the question's wording.
+    # Rotate the choice position independently of the question's wording.
     ordered = sorted(definitions, key=lambda definition: definition["name"])
     offset = attempt.int % len(ordered)
     ordered = ordered[offset:] + ordered[:offset]

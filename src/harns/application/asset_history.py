@@ -24,7 +24,7 @@ class AssetHistoryError(ValueError):
 
 def course_provider_alias(symbol: str) -> str:
     if symbol not in {member.symbol for member in declared_course_members()}:
-        raise AssetHistoryError("Select a ticker from the declared course cohort.")
+        raise AssetHistoryError("Select a ticker from the configured instrument list.")
     return f"{symbol}.IS"
 
 

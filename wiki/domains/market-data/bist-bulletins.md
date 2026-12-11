@@ -13,7 +13,7 @@ uv run --locked harns import-bist-bulletin \
 
 The timestamp is an explicit capture declaration; use the actual retrieval instant.
 Omit it to record the current import time. The default selection is the declared
-course cohort. Repeat `--symbol ASELS --symbol THYAO` for an explicit subset.
+frozen research cohort. Repeat `--symbol ASELS --symbol THYAO` for an explicit subset.
 No network request, ticker alias substitution or corporate-action adjustment occurs.
 
 The parser accepts one matching `thbYYYYMMDD1.csv` ZIP member, bounded to 4 MiB
@@ -40,7 +40,7 @@ links [its file-path inventory](https://www.borsaistanbul.com/files/DataFilePath
 which identifies `/data/thb/YYYY/AA/` and `thbYYYYAAGGS.zip` for bulletin files.
 The official [April 9, 2024 ZIP](https://www.borsaistanbul.com/data/thb/2024/04/thb202404091.zip)
 returned HTTP 200 without an account during the November 20, 2026 read-only review.
-It contains `thb202404091.csv`: two header rows, 5,938 instrument rows and 29 exact course symbols
+It contains `thb202404091.csv`: two header rows, 5,938 instrument rows and 29 exact cohort symbols
 with complete OHLC and traded quantity. `TRALT.E` is absent; `KOZAL.E` is present.
 Any mapping between them requires separate official identity evidence.
 

@@ -14,7 +14,7 @@ Keep factual claims and verification evidence at their [document owner](wiki/arc
 
 - Keep the Python core, React UI and native launcher in one repository. Preserve their established module boundaries.
 - Python owns deterministic financial calculations and evidence admission. Use validated provider adapters with explicit provenance and controlled fallback.
-- Keep instrument selections and course/model profiles explicit. General calculations accept versioned selections and research parameters.
+- Keep instrument selections and research and model profiles explicit. General calculations accept versioned selections and research parameters.
 - Keep current market state separate from immutable research snapshots, results, decisions and evidence.
 - Use inference for requested interpretation or reasoning. Keep model training independent of core development.
 - Keep SQLite workspaces, private references under `local_reference/`, credentials,

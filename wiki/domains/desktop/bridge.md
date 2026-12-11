@@ -58,7 +58,7 @@ change uses the immediately preceding scheduled session and both closes from the
 snapshot. A missing row, missing volume or missing previous close leaves the relevant
 values unknown. This is a descriptive read of the local workspace with no acquisition.
 
-Markets uses the declared course cohort. When the chart's calendar differs from the
+Markets uses the configured BIST instrument selection. When the chart's calendar differs from the
 installed one, the chart keeps its retained schedule and the study shortcut is disabled.
 The study form asks for its sample split and mode.
 
@@ -127,5 +127,5 @@ See [weekday requests](../research/events/weekday-analysis.md), [technical reque
 ## Build and delivery
 
 Use the [native launcher instructions](native-launcher.md) for build, packaging and
-startup checks. [Desktop acceptance](../../project/course/desktop-acceptance.md)
+startup checks. [Desktop verification](release-verification.md)
 records native research coverage and release limits.
