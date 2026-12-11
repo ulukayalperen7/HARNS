@@ -6,7 +6,7 @@
 
 ## Context
 
-A financial research question can yield useful descriptive evidence without specifying trades. Conflating an observed pattern with an executable strategy hides simulation assumptions and can overstate profitability. The course includes both research scenarios and later rule-based strategy variants; HARNS must preserve both responsibilities.
+A financial research question can yield useful descriptive evidence without specifying trades. Conflating an observed pattern with an executable strategy hides simulation assumptions and can overstate profitability. HARNS supports descriptive research scenarios and rule-based strategy variants with distinct evaluation contracts.
 
 ## Decision
 
@@ -19,17 +19,17 @@ Keep these concepts distinct, using the authoritative domain terminology:
 
 Not every scenario produces a trade. A scenario may inform multiple strategy variants. Event-study statistics must not be presented as executable strategy profitability. Full trading backtests additionally require explicit costs, fills, sizing, exits, risk and other applicable simulation assumptions.
 
-Both evaluation methods follow the documented temporal, benchmark, sample, OOS and uncertainty rules. An event-study first milestone does not replace the full course requirement for reusable rule-based strategy variants and their historical evaluation.
+Both evaluation methods follow the documented temporal, benchmark, sample, OOS and uncertainty rules. Reusable rule-based strategies require their own historical evaluation.
 
 ## Alternatives Considered
 
 - One generic strategy concept for all research: obscures whether an output is descriptive or simulated trading performance.
 - Mandatory trading simulation for every scenario: forces rules before the research question requires them.
-- Event statistics alone for course completion: omits required rule-based strategy evaluation.
+- Event statistics alone omit rule-based execution and evaluation.
 
 ## Rationale
 
-The distinction supports incremental research without weakening the meaning of a backtest or reducing course scope. HARNS's terminology clarifies responsibilities; it does not add mandatory strategies beyond the documented course requirements.
+The distinction supports incremental research and preserves the meaning of a backtest.
 
 ## Consequences
 
@@ -42,5 +42,5 @@ The distinction supports incremental research without weakening the meaning of a
 
 - [Canonical terminology and research entities](../architecture/domain-model.md)
 - [Research protocol and strategy/evaluation responsibilities](../domains/research/methodology.md)
-- [First slice and full course sequencing](../project/roadmap.md)
-- [Course scope and reference alignment](../project/scope.md)
+- [Product roadmap](../project/roadmap.md)
+- [Product scope](../project/scope.md)

@@ -9,7 +9,7 @@ The Windows application uses pywebview and WebView2. Study interpretations can r
 the CPU with the upstream Qwen model and the original Kaggle PEFT adapter. Chat model
 management and device-owner review authentication have separate platform contracts.
 The package and study runtime have separate Windows x64 dependency locks. The
-[release checklist](../../project/product-checklist.md#desktop-release-verification) tracks clean-host offline acceptance.
+[release gates](release-verification.md#release-gates) tracks clean-host offline acceptance.
 
 ## Build on Windows
 

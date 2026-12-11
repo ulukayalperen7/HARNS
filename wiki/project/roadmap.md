@@ -1,33 +1,23 @@
-# HARNS — Roadmap
+# Roadmap
 
-This page owns product sequencing. The [scope](scope.md) defines requirements,
-the [product checklist](product-checklist.md) tracks open product work and the
-[course acceptance page](course/overview.md) tracks live evaluation and hand-in.
-Use the [accepted ADRs](../decisions/INDEX.md) for architecture decisions.
+The [implementation status](implementation-status.md) describes current
+capabilities. The [decision register](open-questions.md) tracks unresolved
+requirements and trade-offs.
 
-## Local Course LLM Track
+1. **Strengthen current research workflows.** Expand and validate source
+   availability, historical membership, issuer revision evidence and
+   point-in-time macro coverage. Add reusable source-backed screens.
+2. **Verify desktop distribution.** Validate signing and notarization on macOS
+   and independently exercise packaging, installation, offline runtime and
+   restoration on a clean Windows x64 system.
+3. **Extend model and data integrations.** Evaluate compatible GPT, Claude,
+   Gemini, open-weight, and custom fine-tuned profiles against the same
+   tool, evidence, and replay contracts. Add equities, indices, FX,
+   cryptocurrencies, and precious metals only with verified data access,
+   calendar semantics, instrument identity, and licensing.
+4. **Evaluate optional workflow expansion.** Consider scheduled research,
+   user-selected document ingestion, skill presets, and shared workspaces
+   when their permission, provenance, and recovery requirements are defined.
 
-The [training record](../domains/harness/model-training-and-evaluation.md) contains the
-frozen dataset, base evaluation, QLoRA adapter and offline Mac probes. Use the pinned
-runtime and fresh questions to measure genuine MCP selection, correct arguments and
-checked explanations. Keep model tuning independent of deterministic research.
-
-## Course MVP Expansion
-
-1. Establish historical eligibility for the retained prices, benchmarks, issuer
-   releases, macro observations and approved claims needed by the target study.
-2. Reproduce scenario outcomes and parameterized strategy ledgers with explicit
-   costs, exclusions, risk and benchmark assumptions.
-3. Exercise the trained adapter, real MCP service, evidence checks and human review
-   together on the disconnected presentation computer.
-
-See the [course acceptance checklist](course/overview.md) for evidence and prerequisites.
-
-## Post-course sequencing
-
-Market expansion depends on provider access, dated mappings and market-specific
-policies. Scheduled research depends on durable operations, explicit triggers,
-source freshness and notification policy. Hosted collaboration and account
-synchronization require separate product decisions. The [product checklist](product-checklist.md)
-owns individual backlog items and the [decision register](open-questions.md#post-mvp)
-owns the unresolved choices.
+These directions describe future work. Training and serving experiments
+follow their [own evaluation contract](../domains/harness/model-training-and-evaluation.md).

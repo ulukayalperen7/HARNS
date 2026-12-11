@@ -13,7 +13,7 @@ from pathlib import Path
 
 from harns.application.model_routing import grant_indices
 
-# Instruments named by the public, variant and course evaluation suites.
+# Instruments named by the public, variant and reference evaluation suites.
 EVALUATION = {
     "THYAO",
     "ASELS",

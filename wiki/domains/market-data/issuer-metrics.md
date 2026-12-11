@@ -145,7 +145,7 @@ document's restated comparative series.
 
 [KAP announcement 1643171](https://kap.org.tr/tr/Bildirim/1643171), displayed on 4 August
 2026, says the related investor presentation was available on the company website.
-This supports availability before the course cutoff, without certifying that a PDF
+This supports availability before the study cutoff, without certifying that a PDF
 retrieved today has the identical historical bytes or proving a timezone/upload instant.
 
 The statutory [H1 2026 report](https://tupras.com.tr/assets/uploads/finansal-rapor/tupras-konsolide-spk-30062026.pdf)
@@ -195,7 +195,7 @@ Separate stored strict/descriptive disclosure runs cover11 events and33 complete
 scheduled-session price windows. Each conditional return and XU100/declared PETKM-SASA
 reference difference matches an independent calculation from stored closes. No endpoint
 passes the2026-09-10 cutoff. Two four-scenario stored-view packages preserve these11-event
-sources with the existing research views; course completion remains false.
+sources with the existing research views; original-vintage coverage remains incomplete.
 
 Strict mode withholds measurements. Descriptive windows use explicit Istanbul publication
 and close-clock assumptions and inherit price/identity/adjustment/vintage limitations.
@@ -443,6 +443,6 @@ reaction results or certify the methodology for other periods.
   the remaining net-debt and EBITDA inclusion policies. Require consolidated TRY figures
   at a documented common IAS 29 price level and a reconciled definition for every period
   to be compared. A later comparative column supplies evidence only for its own vintage.
-- Confirm authorized retention and reuse and instructor acceptance separately. The
+- Confirm authorized retention and reuse separately from source eligibility. The
   matrix, clock observations and arithmetic are documentation evidence. Strict
   point-in-time admission remains open.

@@ -2,7 +2,7 @@
 
 `ContextSource` records intended public HTTPS origin, kind news/speech, title, optional
 aware declared publication, speaker/channel and declared media duration. It never grants
-instructor approval, known_at, source authenticity or historical eligibility. The [course source selection](#course-source-selection) names the two project-selected items. Claims are literal untrusted source content,
+source approval, known_at, authenticity or historical eligibility. The [evaluated source selection](#evaluated-source-selection) names the two project-selected items. Claims are literal untrusted source content,
 not deterministic financial facts or instructions to execute.
 
 `parse_news` accepts bounded UTF-8 plain text and rejects markup/script documents.
@@ -119,7 +119,7 @@ codes, never claim text, titles, URLs or declared speakers. It writes no report 
 artifact. A corrupted source or forged selection returns a sanitized failure (exit 2).
 A valid diagnostic returns exit 1 because strict admission remains blocked, including when
 an observed source is selectable. `observed_selectable_source_count` describes selection
-under explicit assumptions, not instructor approval or historical eligibility.
+under explicit assumptions, without establishing source approval or historical eligibility.
 
 This inspection is separate from `audit-context`, which publishes a controlled two-step
 admission transcript. Neither command grants approval, fills unknown clocks, commits claims
@@ -130,9 +130,9 @@ strict selection has zero excerpts, observed selection has one statement, and bo
 readiness views identify one unknown-availability source. The caption count remains
 1,149 and strict readiness remains `ANALYSIS_UNSAFE`; no source reports are republished.
 
-## Course source selection
+## Evaluated source selection
 
-The [project decision](../../project/course/data-readiness.md#project-decision-for-the-course-delivery)
+The [project decision](validation-evidence.md#evaluated-contextual-sources)
 selects the Board's written statement and press conference from 18 September 2024.
 The readiness diagnostic assigns each exact manifest digest its project use. Each digest
 binds the capture, import clock and official URL. The acceptance runner reproduces both

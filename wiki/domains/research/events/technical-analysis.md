@@ -23,7 +23,7 @@ candidate references are not committed evidence or authenticated human approval.
 
 The [registered technical evidence policy](../../harness/ai-policy.md#registered-technical-measurement-evidence)
 can commit and interpret the full-period lower Bollinger touch summaries for a
-verified descriptive run with the four course horizons. The desktop bridge supports
+verified descriptive run with the four reference horizons. The desktop bridge supports
 review and closure after verified interpretation and can replay the retained evidence.
 
 `inspect_technical_analysis` reproduces the original financial result and matches every

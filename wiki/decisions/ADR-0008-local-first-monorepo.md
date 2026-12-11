@@ -37,4 +37,4 @@ continues to define research history and replay guarantees.
 SQLite serializes writers. Financial work stays outside short metadata write transactions.
 Each workspace is local to one host. Two devices can exchange explicit exports and backups.
 The monorepo lets the Mac build the UI and exercise the desktop bridge from the same
-checkout as the core. See [local verification](../cross-cutting/development/local-development.md#verification-on-macos).
+checkout as the core. See [local verification](../cross-cutting/development/local-development.md#core-verification).

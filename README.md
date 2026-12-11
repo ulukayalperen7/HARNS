@@ -3,61 +3,93 @@
 </p>
 
 <h1 align="center">HARNS</h1>
-
 <p align="center">Harnessed Analysis, Research &amp; Navigation System</p>
 
-<p align="center">
-  <a href="https://github.com/ulukayalperen7/HARNS/releases/latest">Download for Mac</a> ·
-  <a href="sunum/sunum.pdf">Classroom slides</a> ·
-  <a href="wiki/project/course/delivery-report.md">Research results</a> ·
-  <a href="wiki/README.md">Project wiki</a>
-</p>
+HARNS is a local-first, model-agnostic financial research and analytics
+platform built around verifiable evidence. It helps researchers test historical claims against dated market data,
+inspect what the sources support, and reproduce the same calculation from
+retained inputs. Models can propose studies and interpret results. HARNS owns
+execution and verification.
 
-HARNS tests historical claims about Borsa İstanbul stocks. Python calculates the results from dated sources. The model requests tools and interprets the evidence. A verifier checks its answer, and a human reviews the conclusion.
+## What you can do today
 
-## Classroom demonstration
+- **Acquire and inspect data.** Capture daily prices, inspect charts and
+  saved screens, and retain source metadata and content hashes. Current source
+  coverage focuses on Borsa İstanbul equities and benchmarks, with selected
+  exchange-rate and macroeconomic series and issuer disclosures.
+- **Run quantitative studies.** Calculate technical indicators, event outcomes,
+  weekday patterns, peer-relative performance, disclosure reactions, and
+  stock–FX associations. Registered MCP studies include cross-instrument
+  lead–lag events and correlation regimes over eligible retained snapshots.
+- **Research strategies.** Run deterministic historical simulations with
+  explicit assumptions for execution, costs, position sizing, benchmarks,
+  and risk. Historical eligibility depends on the data, calendar, and cutoff
+  used by each study.
+- **Inspect and replay.** Use SQLite workspaces to retain study inputs, results,
+  evidence, and review records. Replay supported reports without fetching data or
+  invoking a model. Desktop workflows expose the underlying source references.
 
-The Engineering Economics project studies 30 stocks and asks four questions. Do sector laggards catch up? Do weekday patterns repeat? What happens after a technical reversal signal? How do prices react when quarterly results become public?
+## How research runs
 
-Start with the ASELS report in **History**. Show the event, the two counts below and the source behind them. The [presentation notes](wiki/project/course/classroom-notes.md) cover the other three questions, the backtest and the review decision.
+The Python core validates inputs and calculates results. In supported
+model-assisted flows, HARNS validates a proposed research plan, authorizes
+registered MCP tools for the selected inputs, and commits the returned
+measurements as evidence. A verifier checks structured claims against that
+evidence. The workflow can withhold results when source, evidence, or risk gates
+fail and supports human review in designated flows.
 
-**After ASELS touched its lower Bollinger band, how often did it close above the event-day price within five trading sessions?**
+The harness and financial engine have model-independent contracts. The
+currently configured interpretation profiles use pinned Qwen implementations,
+including local Apple Silicon MLX, a Windows CPU study worker, and configured
+remote inference. Trained adapters are optional and profile-specific.
+[Models and runtime](wiki/domains/harness/runtime.md) · [MCP contract](wiki/domains/harness/mcp-tools.md)
 
-In the course study, **30 of 34** complete windows had at least one higher close. **24 of 34** finished higher on the fifth session itself. The distinction matters if you want to reproduce the result. The report keeps the event definition, observation window and source snapshots together. These are descriptive counts through 10 September 2026. [Study results and limitations](wiki/project/course/delivery-report.md#four-scenario-reports)
+## Get started
 
-## Run your first study
-
-1. **Install the desktop app.** Apple Silicon users can download the DMG and drag HARNS into Applications. The linked Mac build is unsigned by Developer ID and has no Apple notarization. Windows x64 users install and build from the source checkout. [Mac release and checksums](https://github.com/ulukayalperen7/HARNS/releases/tag/v0.1.0) · [Windows source installation](wiki/domains/desktop/windows-acceptance.md)
-2. **Save your inputs.** In **Markets**, select an instrument and use **Capture prices** to save a dated price snapshot. The app opens with a local workspace. Course research data and model weights are provisioned separately.
-3. **Open New study.** Select a study type, its required sources and the last date it may use. Run it, then open the report in **History** to inspect the measurements, missing observations and source records.
-
-| Study | Question it investigates |
-| --- | --- |
-| Sector catch-up | After a stock lags its peers, how often does it close the gap? |
-| Weekday pattern | Does a pattern found in earlier weeks recur in later weeks? |
-| Technical event | What happens to closing prices after a lower-band touch? |
-| Disclosure reaction | How does a stock move relative to its benchmark after a quarterly filing? |
-| Stock and exchange rate | How closely do stock returns and exchange-rate changes move together? |
-
-## How the evidence works
-
-Python calculates the financial values. The Qwen model interprets selected evidence, and a verifier checks the response against the retained results. When the sources cannot establish what was available by the cutoff, strict reports withhold the affected measurements. SQLite stores the study record alongside references to its source artifacts. [Provenance](wiki/domains/market-data/provenance.md) · [Model and tool policy](wiki/domains/harness/ai-policy.md) · [Trained LoRA adapter](https://huggingface.co/efekurucay/HARNS-Qwen3.5-4B-LoRA)
-
-## Develop locally
-
-From the repository root, use CPython 3.13.18 and uv 0.13.8 to check the core installation.
+From a checkout, with Python available on your PATH, run:
 
 ```sh
+python -m pip install uv==0.13.8
 uv sync --locked
 uv run --locked harns smoke
+uv run --locked harns reference-demo
 ```
 
-The [native launcher guide](wiki/domains/desktop/native-launcher.md) covers the desktop dependencies, UI build and launch command. The default macOS workspace lives at `~/Library/Application Support/HARNS`. Use a separate workspace for experiments.
+The checkout pins CPython 3.13.18 in [`.python-version`](.python-version).
+The smoke check validates startup. The reference command uses synthetic records
+and runs without model weights or live data. Initial setup may download Python
+and dependencies.
 
-| Directory | Contents |
-| --- | --- |
-| [src/harns](src/harns/) | Financial calculations, source adapters, persistence, CLI and desktop bridge |
-| [ui](ui/) | React interface, native launcher and MCP server |
-| [experiments](experiments/) | Strategy comparisons, model training and acceptance runs |
-| [tests](tests/) | Core and application test suites |
-| [wiki](wiki/) | Architecture, research methods and course evidence |
+For the desktop workspace, follow the [Apple Silicon build and launch guide](wiki/domains/desktop/native-launcher.md)
+or the [Windows x64 source setup](wiki/domains/desktop/windows-acceptance.md).
+Developer ID signing and notarization are open macOS release checks. Clean-machine Windows packaging and offline model acceptance
+remain open. Optional model weights and study runtimes are provisioned separately.
+
+Open **Markets** to capture prices, then **New study** to choose a supported
+study, retained inputs, and a cutoff. Open **History** to inspect its results
+and source records. For command-line workflows, see the
+[research commands](wiki/domains/research/commands.md).
+
+## Coverage and roadmap
+
+Strict research withholds measurements when historical availability, revisions,
+or other eligibility requirements cannot be established. Some sources support
+descriptive research only. Model-assisted routing and interpretation are bounded
+by registered studies and verified runtime profiles. HARNS is a research tool
+for historical analysis and does not place live trades.
+
+Broader equities and index coverage, cryptocurrencies, precious metals, additional
+foreign-exchange coverage, and support for compatible GPT, Claude, Gemini, and
+other local or remote runtimes are planned. The
+[implementation status](wiki/project/implementation-status.md) records current
+capabilities and verification limits.
+
+## Documentation and contributions
+
+Start at the [documentation index](wiki/README.md). The
+[development guide](wiki/cross-cutting/development/local-development.md)
+covers local checks and pull requests. For architecture, see the
+[system map](wiki/architecture/system.md) and [accepted decisions](wiki/decisions/INDEX.md).
+
+The repository does not currently declare a project-wide license. Check the
+terms for each third-party dataset, model, or dependency before redistribution.

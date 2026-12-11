@@ -30,7 +30,7 @@ uv run --locked harns --database artifacts/research/harns.sqlite replay <RUN_ID>
 ```
 
 End dates are exclusive. `--as-of` is inclusive. The snapshot choices constitute an
-**explicit research peer group**, not an automatic revision of the course sector map.
+**explicit research peer group**, not an automatic revision of the frozen sector map.
 Current CLI selections are disposable unverified instrument bindings; authoritative
 historical identity needs separate reference integration. Do not combine multiple
 snapshots of the same listing as if they were independent peers.
@@ -96,8 +96,8 @@ retain unavailable bounds. No universal sample threshold, p-value, independence,
 effect or candidate certification follows. Common dates/peers and selected events can be
 dependent. The inspected2026 partition is chronological OOS, not an untouched holdout.
 
-The [five-question rehearsal](../../project/course/deterministic-acceptance.md)
-records the course selection separately from this command's supported parameters.
+The [retained study checks](evaluation/retained-study-checks.md)
+records the frozen inputs used in testing this command.
 
 ## Strict and descriptive modes
 
@@ -161,7 +161,7 @@ partial windows are explicit exclusions/incomplete outcomes. The full weekday gr
 comes from the independent calendar even where source rows are absent. The calculator's
 [selection/outcome and cost rules](methodology.md#implemented-weekday-calculation-core)
 apply unchanged. Successful descriptive output remains INCONCLUSIVE / INVESTIGATE.
-See [course statistics](evaluation/statistics.md) for regime comparisons and sample limitations.
+See [evaluation statistics](evaluation/statistics.md) for regime comparisons and sample limitations.
 
 ## Stored technical reversal research
 
@@ -226,10 +226,10 @@ The threshold is a **fraction**: 0.05 means five percentage points.
 
 For each target, calculate its lookback price return and the median return of the
 other selected peers by default, then rank their difference. `--reference selected_group`
-uses every selected stock, including the target, for the course sample question's sector
+uses every selected stock, including the target, for the frozen retail study's sector
 median. Historical events require a gap at least as negative as the threshold and positive
 configured reference strength. The same reference applies to ranking, event selection,
-forward returns and cumulative gap closure; see [question contracts](../../project/course/question-contracts.md).
+forward returns and cumulative gap closure; see [question contracts](evaluation/study-profiles.md).
 For each horizon, report target forward return minus the declared reference median return.
 Positive values count as outperformance; nonpositive values count as false positives
 for that definition. Full closure of the initial gap is measured separately by comparing
@@ -244,7 +244,7 @@ event selection. No instrument-specific formula or LLM is involved.
 This is a descriptive **event study**, not an executable trading backtest. A peer
 median is not an investable portfolio. Benchmark portfolios, fills, sizing, transaction
 costs, uncertainty estimates, OOS partitions, fundamental/macro corroboration and
-strong-label criteria remain required before the full course scenario is complete.
+strong-label criteria require separately admitted evidence.
 
 Each run pins snapshot IDs, parameters, calculation/workflow versions, quality reasons,
 calendar identity/hash, its exact artifact bytes and per-snapshot session coverage,
@@ -264,7 +264,7 @@ artifacts. Neither operation silently replaces a snapshot from Yahoo.
 ## Source readiness
 
 The [SQLite contract](../market-data/sqlite-workspace.md) owns publication and backup.
-The [course data record](../../project/course/data-readiness.md) identifies the scheduled
+The [historical data validation record](../market-data/validation-evidence.md) identifies the scheduled
 gaps, source bases and availability evidence for the frozen selection.
 
 ## Scheduled calendar sources
@@ -301,7 +301,7 @@ strictly blocked study retains null measurements and summaries. Report-package v
 display the stored summary without recalculating it. Source data and generated outputs
 remain private outside Git.
 
-The [quarterly release study](evaluation/quarterly-releases.md) owns the course
+The [quarterly release study](evaluation/quarterly-releases.md) documents the evaluated
 filing windows and their coverage.
 
 `disclosure-reaction` joins saved `import-kap` manifests to pinned stock/index/peer

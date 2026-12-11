@@ -10,6 +10,7 @@ financial inputs. Scenario-specific calculations belong to [research](../researc
 | Page | When to read |
 | --- | --- |
 | [Provenance](provenance.md) and [data dictionary](data-dictionary.md) | Interpret units, source and effective times, calendars, identity and artifact references |
+| [Validation evidence](validation-evidence.md) and [macro evaluation](macro-context-evaluation.md) | Check observed source coverage, eligibility limits and evaluated context selection |
 | [SQLite workspace](sqlite-workspace.md) | Locate persisted records, initialize an isolated workspace or create a consistent backup |
 | [BIST bulletin audit](bist-bulletins.md) | Compare official daily exchange observations with a pinned provider snapshot |
 | [Disclosure evidence](disclosure-evidence.md) and [issuer metrics](issuer-metrics.md) | Interpret retained KAP filings, accounting definitions, TUPRS source coverage and revisions |
@@ -20,7 +21,7 @@ financial inputs. Scenario-specific calculations belong to [research](../researc
 Keep captures and their manifest references together. Report missing or unverified source
 properties explicitly. Verify eligibility independently of the fact that a file was
 retrieved, hashed or compared. Review the
-[course data-readiness checks](../../project/course/data-readiness.md) for exercised inputs.
+[historical data validation](validation-evidence.md) for exercised inputs.
 
 ## Source anchors
 

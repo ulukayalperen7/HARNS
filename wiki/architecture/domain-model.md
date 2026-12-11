@@ -39,8 +39,8 @@ Effective dates and knowledge cutoffs determine which alias a caller can use.
 A universe defines a named group of instruments. Its dated membership revision
 determines the selected set. A frozen selection pins the revision and instrument
 records for a study. Classification supplies the sector or industry under a
-particular map. A course cohort and an official historical index constituent list
-require different sources. [Universe operations](../domains/market-data/provenance.md#implemented-universe-operations) · [Course selection](../project/course/cohort-and-index.md)
+particular map. A versioned research cohort and an official historical index constituent list
+require different sources. [Universe operations](../domains/market-data/provenance.md#implemented-universe-operations) · [Frozen selection](../domains/research/evaluation/cohort-and-index.md)
 
 ## 12. Capability and Coverage
 
@@ -121,7 +121,7 @@ operational progress. A human disposition describes the reviewer's decision.
 A proposed later evaluation would compare a preserved hypothesis with outcomes
 observable after its original cutoff. It requires the original target, horizon,
 success criterion and evidence. A reviewer's disposition supplies no directional
-forecast. [Outcome evaluation decision](../project/open-questions.md#post-mvp)
+forecast. [Outcome evaluation decision](../project/open-questions.md)
 
 ## 40. Portfolio
 
@@ -132,5 +132,4 @@ positions belong to the backtest ledger. [Holdings](../domains/market-data/sqlit
 ## 42. Model Signal
 
 A proposed predictive signal would be a versioned analytical input with a specified
-target and evaluation. The course language model interprets evidence under harness
-control. [Course model scope](../domains/harness/ai-policy.md#22-course-llm-development-and-future-machine-learning)
+target and evaluation. Selected models interpret evidence under harness control. [Model scope](../domains/harness/ai-policy.md#22-model-integration-and-future-machine-learning)

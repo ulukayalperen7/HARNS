@@ -1,17 +1,17 @@
-# Native course rehearsal
+# Native study verification
 
 Run with the desktop Python environment on a Mac with a graphical session, the
 built frontend and the private T13 calibration workspace. Both commands take a
 consistent database backup, verify artifact digests in a separate restored copy
 and start the production pywebview launcher against that copy. Use a new
-private output path for each rehearsal.
+private output path for each run.
 
 ```sh
 npm --prefix ui run build
 desktop=ui/desktop/.venv/bin/python
-course="$HOME/Library/Application Support/HARNS"
-"$desktop" experiments/acceptance/forms.py "$course/t13/calibration-workspace" "$course/t16/forms"
-"$desktop" experiments/acceptance/forms.py "$course/t13/calibration-workspace" "$course/t16/forms-variant" --variant
+workspace_root="$HOME/Library/Application Support/HARNS"
+"$desktop" experiments/acceptance/forms.py "$workspace_root/t13/calibration-workspace" "$workspace_root/t16/forms"
+"$desktop" experiments/acceptance/forms.py "$workspace_root/t13/calibration-workspace" "$workspace_root/t16/forms-variant" --variant
 ```
 
 The driver selects the five retained T13 question configurations, fills their
@@ -23,7 +23,7 @@ and its source snapshot IDs must match the financial receipt. `forms.json`
 records operation and financial identities, report digests and assessments
 outside Git.
 
-The Mac rehearsal submitted technical, catch-up, weekday, disclosure and FX
+The macOS verification submitted technical, catch-up, weekday, disclosure and FX
 forms, then submitted all five in reverse order in a separate workspace. The
 changed-input run exchanged the technical and weekday stocks, used the
 TUPRS/PETKM/SASA group for catch-up, exchanged the order of disclosure peers,
@@ -46,9 +46,9 @@ reason, evidence and artifact digests. The paired check matches each run, its ev
 and the non-model request digest across arms, and writes `comparison.json`.
 
 ```sh
-"$desktop" experiments/acceptance/forms_models.py "$course/t16/forms" "$course/t16/forms-base"
-"$desktop" experiments/acceptance/forms_models.py "$course/t16/forms" "$course/t16/forms-adapted" \
-  --study-adapter "$course/t14/kaggle-mlx/adapter" --base-results "$course/t16/forms-base"
+"$desktop" experiments/acceptance/forms_models.py "$workspace_root/t16/forms" "$workspace_root/t16/forms-base"
+"$desktop" experiments/acceptance/forms_models.py "$workspace_root/t16/forms" "$workspace_root/t16/forms-adapted" \
+  --study-adapter "$workspace_root/t14/kaggle-mlx/adapter" --base-results "$workspace_root/t16/forms-base"
 ```
 
 On the five fresh native reports, the base and adapter each verified three
@@ -59,24 +59,3 @@ attempt ID, request digest and verification outcome matched the reopened
 record. For each pair, both arms used the same lifecycle ID, evidence digest
 and request content after removal of the model profile. These five cases use
 the current desktop prompts and newly submitted studies.
-
-## Offline classroom presentation
-
-The Mac capture driver opens the five operations listed in a successful
-`forms.json` through the History screen. It checks each iframe against the
-recorded SHA-256 and snapshots the application's WKWebView. Use the restored
-workspace from a completed rehearsal and new private output directories.
-
-```sh
-ui/desktop/.venv/bin/python experiments/acceptance/classroom.py "$REHEARSAL" "$NATIVE_CAPTURE"
-uv run --no-project --script experiments/acceptance/submission.py \
-  "$NATIVE_CAPTURE" "$SCENARIO_PACKAGES" "$OUTPUT/HARNS-CSE481"
-```
-
-The second command uses Chrome, Poppler, FFmpeg and the installed Samantha
-macOS voice. It creates PDF slides, a narrated MP4, the technical report, the
-full five native HTML reports, strict and descriptive scenario packages, a
-source archive from the current Git commit and checksums. Use `--supplement`
-to append course Markdown chapters and `--evidence` to include named execution
-receipts. Keep generated packages outside Git. From the extracted folder, open
-`index.html` offline or run `shasum -a 256 -c SHA256SUMS` to verify file integrity.

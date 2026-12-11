@@ -24,7 +24,7 @@ stable attempt identities and coherent history reads. WAL mode requires a runtim
 the upstream WAL-reset correction. Preserve existing financial rules and report bytes.
 Read operations must not initialize an absent database.
 
-Keep the existing React interface for the desktop presentation. A Python webview shell
+Keep the existing React interface for the desktop interface. A Python webview shell
 and bounded application bridge are the desktop integration direction; QML is not required
 to preserve the existing interface. The bridge must not expose shell, arbitrary SQL,
 policy mutation or client-supplied authority. The packaged runtime and data/model handling

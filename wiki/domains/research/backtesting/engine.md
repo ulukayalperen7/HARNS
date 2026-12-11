@@ -48,7 +48,7 @@ Authored fixtures independently check next-open sizing, two-sided fees, adverse 
 gap/intrabar stops, terminal holdings/orders, missing sessions, drawdown and rounding
 boundaries. They are synthetic arithmetic checks, not measured investment performance.
 
-This engine does not complete Strategy A–E, OOS research design or course backtesting by
+This engine does not complete Strategy A–E, OOS research design or research validation by
 itself. A stored strategy application must pin signal/configuration/source versions and
 retain source limits before any actual-source result can be interpreted.
 
@@ -79,7 +79,7 @@ uv run --locked harns backtest-sma --snapshot SNAPSHOT_UUID \
 ```
 
 These are explicit experimental settings, not broker fee quotes, an optimized selection
-or an instructor-mandated strategy. Capital, costs, periods and split are required; absence
+or suitability for another research profile. Capital, costs, periods and split are required; absence
 of the optional stop is recorded as None. Capital currency follows the compatible price
 snapshot and is exposed in the report/CLI. Index-point snapshots are excluded from share
 sizing; XU100 comparison requires a separate aligned price-return calculation.
@@ -91,10 +91,10 @@ metrics and run refs. Retained retry/replay performs no provider/model calls. Us
 blocked/incomplete partition gives ANALYSIS_UNSAFE. Complete descriptive evaluations remain
 INVESTIGATE and preserve source/time/corporate-action/tradability limitations.
 
-An aligned XU100 comparison is available separately; see [course/index evidence](../../../project/course/cohort-and-index.md).
+An aligned XU100 comparison is available separately; see [cohort and index evidence](../evaluation/cohort-and-index.md).
 Contextual filter E, multi-instrument portfolio policies, full risk/statistical
 validation and controlled tool/harness exposure remain required work. These pilots do not
-certify course backtest completion.
+certify broader strategy effectiveness.
 
 ## Stored sector Strategy B pilot
 
@@ -104,7 +104,7 @@ the target trailing simple return minus the median of all selected peer returns 
 be at most the negative configured minimum lag, and the peer median must be positive.
 This is an explicit experimental rule, not a universal catch-up criterion.
 
-The course configuration fixes the exact peer group. Every peer has an explicit snapshot
+The frozen configuration fixes the exact peer group. Every peer has an explicit snapshot
 binding; no automatic broader-sector substitution or shrinking of the selected group is
 allowed. Code aliases are lexical checks and do not certify historical identity. A
 singleton blocks evaluation. One peer is permitted with a retained limitation. Target and
@@ -180,7 +180,7 @@ uv run --locked harns backtest-fundamental --source-run SECTOR_RUN_UUID \
   --descriptive --artifacts /private/references/research-artifacts
 ```
 
-Settings above describe an unoptimized experiment, not instructor-mandated thresholds or
+Settings above describe an unoptimized experiment, and do not imply universal thresholds or
 verified publication/close times. Repeat --issuer-release for each distinct pinned import;
 use literal unknown when availability is unknown. No release is downloaded by this command.
 
@@ -219,4 +219,4 @@ The1MiB-bounded index contains schema_version="1" and bundles; each item has ses
 and bundle_ref (key/digest/size). It references retained per-decision reports rather than
 fetching data or inventing publication times. Example limits are not an optimized setting.
 Actual missing C/issuer/CPI evidence leaves D blocked; no real D investment performance is
-certified. Contextual E, portfolios and full course statistical/risk validation remain work.
+certified. Contextual E, portfolios and broader statistical and risk validation remain work.

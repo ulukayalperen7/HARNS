@@ -34,7 +34,7 @@ Configure explicitly through the environment or `uv run --env-file ...`. HARNS
 does not load `.env` itself. Invalid configuration produces a safe error and a
 nonzero exit. Keep credentials and local configuration out of Git.
 
-## Verification on macOS
+## Core verification
 
 Run the checks relevant to the edited layer. Run the integrated set before
 handing off changes that cross the bridge or affect a release:
@@ -59,14 +59,15 @@ checks run explicitly with their own prerequisites and recorded results.
 
 `uv build` builds a source distribution and wheel under ignored `dist/`. Verify an
 installed wheel outside the checkout if changing packaging. Pytest includes the
-source root for tests that exercise the course acceptance report script. The
-source distribution includes that script with the tests. Follow the native guide
+source root for tests of the retained-report export script. The source distribution
+includes that script with the tests. Follow the native guide
 for DMG creation and a mounted app check in a distinct workspace. The native launcher
 does not bundle model weights or user data.
 
-See [deterministic acceptance](../../project/course/deterministic-acceptance.md) for the course rehearsal.
+See [retained study checks](../../domains/research/evaluation/retained-study-checks.md)
+for reproducible checks that require a provisioned research workspace.
 
-## Daily market-data demonstration
+## Daily market-data acquisition
 
 The explicit provider command needs a network connection. End dates are exclusive.
 
@@ -80,11 +81,13 @@ an observation. Historical eligibility requires its own evidence.
 
 ## Git and collaboration
 
-- Work directly on an up-to-date `main`. Verify each cohesive change locally, commit it and push to `main`. Distinguish host-specific acceptance from core checks.
+- Start from an up-to-date `main`, use a focused branch, and open a pull request
+  that records the scope, verification and limitations. Use an isolated worktree
+  when another checkout contains unrelated work.
 - Keep immutable source/report artifacts beside the SQLite workspace. Share permitted
   results through an explicit export or a consistent database-and-artifact backup.
 - Keep `local_reference/`, generated artifacts, personal data, credentials and model
-  weights outside Git. Treat instructor originals as read-only.
+  weights outside Git. Treat original reference material as read-only.
 - State the verification scope, real limitations and remaining work at handoff.
   Preserve pinned sources, dates, model revisions and acceptance evidence.
 - When intentionally changing dependencies, review the manifest and matching lockfile

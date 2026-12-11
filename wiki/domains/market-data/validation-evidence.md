@@ -2,7 +2,7 @@
 
 ## Strict acceptance status
 
-The retained strict course reports withhold measurements on the restored final
+The retained strict reports withhold measurements on the restored evaluation
 selections. The following evidence is required to admit each study.
 
 | Scenario | Strict disposition | Required evidence |
@@ -50,7 +50,7 @@ from the retained lifecycle evidence.
   matching the target in the reproduced KAP evidence. Stored replay uses the
   original report contract.
 - **Replay inputs.** Restore the original SQLite workspace,
-  immutable artifacts and report selections to rerun the four retained course
+  immutable artifacts and report selections to rerun the four retained
   outputs offline. The frozen TUPRS Strategy A–E needs its independently pinned
   market, filing, macro and speech archive as well.
 - **External evidence.** The official April 9 bulletin is useful
@@ -81,7 +81,7 @@ uv run --locked python experiments/acceptance/reports.py PRIVATE_WORKSPACE PRIVA
 
 ### Descriptive cohort results
 
-Executed against the declared 30-stock course selection over 2024-01-01–2026-09-10,
+Executed against the declared 30-stock frozen selection over 2024-01-01–2026-09-10,
 with chronological split 2026-01-01. Captures/normalized inputs, calculation reports
 and generated proof indexes remain private local artifacts, outside Git.
 
@@ -95,7 +95,7 @@ and generated proof indexes remain private local artifacts, outside Git.
 | Weekday measurements | 30/30 |
 | Strategy A full-period complete price paths | 9/30 |
 | Strategy A 2026 OOS complete price paths | 30/30 |
-| Fixed-course sector peer groups | Six pairs; 12 stocks have a peer, 18 are singletons |
+| Fixed-cohort sector peer groups | Six pairs; 12 stocks have a peer, 18 are singletons |
 
 Missing-OHLC captures are archived and explicitly quarantined into derived inputs.
 Missing dates remain gaps; original source captures and exclusion lineage remain.
@@ -104,10 +104,10 @@ The trading engine withholds incomplete-period equity metrics; an independently 
 OOS period can remain inspectable. A missing period is not a zero-return strategy.
 
 These are descriptive latest-vintage provider results, not certification of historical
-identity, tradability, adjustments, original-time availability or complete course evidence.
+identity, tradability, adjustments, original-time availability or complete evidence coverage.
 All corresponding eligibility flags remain false. Singletons cannot acquire an invented
 peer; the sample-question BIMAS/MGROS/MAVI comparison is an explicit research group,
-not an automatic change to the instructor's sector taxonomy.
+it does not change the frozen sector map.
 
 ## Bounded missing-session requery
 
@@ -135,7 +135,7 @@ reproducibility, not fresh predictive validation.
 
 The A pilot uses 20/50 SMA, independent flat 100000 TRY initial capital per partition,
 commission 10 bps and slippage 5 bps per side, an 8% stop and next-scheduled-open execution.
-The B pilot adds the fixed-course peer 20-session/5% lag filter. These are declared
+The B pilot adds the fixed-cohort peer 20-session/5% lag filter. These are declared
 experiments, not optimized rules or verified broker fees. Weekday cost sensitivity
 uses 10 bps per side; it is not a trading simulation. Risk metrics use an explicit 252
 session annualization convention and no inferred risk-free reference.
@@ -147,7 +147,7 @@ price/adjustment basis before full-period trading paths can be complete. Do not 
 or splice incomparable prices. Comparable quarterly issuer definitions/periods, complete
 disclosure coverage and original publication/vintage evidence remain unresolved.
 
-The [official April 9 exchange bulletin](../../domains/market-data/bist-bulletins.md#confirmed-public-source-and-coverage)
+The [official April 9 exchange bulletin](bist-bulletins.md#confirmed-public-source-and-coverage)
 contains complete session bars for 20 affected symbols as named and a KOZAL equity row for
 the instrument whose symbol changed to TRALT in November 2025. The offline importer
 retains the source ZIP, CSV and calendar date. Exchange session prices and provider
@@ -157,7 +157,7 @@ source consistency alone does not supply it. C/D strategy gates and E admission 
 therefore remain blocked. Regime/dependence-aware inference is not established by
 descriptive event proportions or nominal intervals.
 
-[Reproduced strategy stability](../../domains/research/evaluation/strategy-stability.md) measures daily means with an explicit
+[Reproduced strategy stability](../research/evaluation/strategy-stability.md) measures daily means with an explicit
 Bartlett covariance lag and past-only same-stock benchmark conditions. This is a separate
 bounded diagnostic, not verification of stationarity or general market-regime inference.
 
@@ -177,43 +177,43 @@ compatible units, adjustment basis, dated instrument identity and authorized acc
 | Commentary | Project-selected Fed statement and genuine press-conference captions | Written statement for descriptive context. Captions for source/timing inspection. Historical Strategy E trades require verified item vintage, timing and corroboration. |
 
 Existing source feasibility, retained captures and source restrictions are documented in
-[macro context](../../domains/market-data/macro-context.md#official-source-feasibility) and
-[context ingestion](../../domains/market-data/context-ingestion.md#genuine-retained-source-proof).
+[macro context](macro-context.md#official-source-feasibility) and
+[context ingestion](context-ingestion.md#genuine-retained-source-proof).
 The read-only `context-readiness` command makes per-source observed-selection gaps
 inspectable while retaining every strict admission block. No calendar, price snapshot,
 actual application database or retained research run is modified by this review.
 
-## Project decision for the course delivery
+## Evaluated contextual sources
 
-The course context demonstration uses the following two items. This is an
+The retained context evaluation uses the following two items. This is an
 item-level project selection. Publisher identity alone does not grant approval
 to other releases, channels, captions or third-party uploads.
 
-| Item | Permitted use at acceptance |
+| Item | Use in the retained evaluation |
 |---|---|
 | [18 September 2024 FOMC statement](https://www.federalreserve.gov/newsevents/pressreleases/monetary20240918a.htm) | Descriptive source context. The Board declares 14:00 EDT (18:00 UTC). The private extraction reproduces one source item. |
 | [18 September 2024 FOMC press conference](https://www.federalreserve.gov/monetarypolicy/fomcpresconf20240918.htm) | Inspect the provenance and cue timing of the 1,149 retained captions. Caption release time and first vintage are unknown. Exclude caption text from historical decisions. |
 
-The delivery includes descriptive calculations and strict blocked outcomes.
-Certification of the original filing/price vintages, historical availability clocks
-and independent leverage inputs is outside this delivery. Keep the 9 April 2024
-half-day scheduled. Preserve all 21 missing OHLC observations and each affected
-window's exclusion. The exchange bulletin is comparison evidence. Substituting its
-nominal prices into the adjusted series is outside this delivery.
+The evaluation recorded descriptive calculations and strict blocked outcomes.
+Original filing and price vintages, historical availability clocks, and independent
+leverage inputs remain unverified. Keep the 9 April 2024 half-day scheduled, and
+preserve all 21 missing OHLC observations and each affected window's exclusion.
+Use the exchange bulletin for comparison and keep its nominal prices separate
+from the adjusted series.
 
-Strategy E delivers a context admission result for this source pair. A historical
+Strategy E records a context admission result for this source pair. A historical
 P&L comparison using this statement/caption pair is unavailable because the captures lack
 the required first-vintage and corroboration evidence. The EREGL ledger therefore has no E return. The separate TUPRS strategy
 window uses its own dated evidence and assumptions. A blocked strict run counts as a
 successful exclusion check only. Reopening historical admission requires new source evidence.
 
-Run the item-level acceptance check with the two retained manifests and source index
-as described in [the context contract](../../domains/market-data/context-ingestion.md#course-source-selection).
+Run the item-level admission check with the two retained manifests and source index
+as described in [the context contract](context-ingestion.md#evaluated-source-selection).
 
 
 ## Acquisition sequence for a broader universe
 
-1. Publish the existing 30-stock course cohort separately. Build a second
+1. Publish the existing 30-stock frozen research cohort separately. Build a second
    versioned, dated listing universe from authorized BIST identity and sector
    records. Keep stable instrument IDs, dated symbols, active periods, corporate
    actions, and peer/index definitions. Start with a few overlapping controls
@@ -250,7 +250,7 @@ harns import-cbrt-cpi --input OFFICIAL_CPI_CAPTURE --artifacts PRIVATE_ARTIFACTS
 ```
 
 
-For a bounded, descriptive Yahoo batch, use the frozen course membership or an
+For a bounded, descriptive Yahoo batch, use the frozen membership or an
 independent reviewed list. A broader manifest has 100 to 200 unique rows with
 symbol (provider alias including .IS), identity_ref and permission_ref. The
 references point to privately reviewed records. The dry run prints the exact

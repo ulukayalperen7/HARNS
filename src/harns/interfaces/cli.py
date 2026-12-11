@@ -107,7 +107,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     backtest.add_argument("--attempt-id", type=UUID)
     _workspace_artifacts(backtest)
     cohort = commands.add_parser(
-        "course-cohort", help="Freeze the exact declared course study selection"
+        "course-cohort", help="Freeze the declared reference study selection"
     )
     cohort.add_argument("--start", type=date.fromisoformat, required=True)
     cohort.add_argument("--as-of", type=date.fromisoformat, required=True)

@@ -14,7 +14,7 @@ Use stable internal HARNS identities. An Instrument identifies a venue-specific 
 
 Normalize acquired external data into canonical contracts before analytical use. Provenance, versions and time semantics are mandatory. Market calendars, sessions, classifications and BIST-specific behavior belong in market policies/adapters, outside generic analytical formulas. Distinguish an instrument/market's conceptual capability from usable coverage supplied by the configured provider.
 
-Historical signal inputs must obey the documented visibility policy, including `known_at <= T`. Public-information replay is the course default; HARNS possession replay additionally concerns what HARNS had ingested. Later outcome data must remain isolated from signal generation. Unknown publication timing and revisions follow the authoritative data policy rather than invented timestamps.
+Historical signal inputs must obey the documented visibility policy, including `known_at <= T`. Public-information replay is the default historical interpretation; HARNS possession replay additionally concerns what HARNS had ingested. Later outcome data must remain isolated from signal generation. Unknown publication timing and revisions follow the authoritative data policy rather than invented timestamps.
 
 ## Alternatives Considered
 
@@ -24,7 +24,7 @@ Historical signal inputs must obey the documented visibility policy, including `
 
 ## Rationale
 
-Stable identities and explicit canonical semantics let research consume comparable inputs without inheriting vendor behavior. The course's historical-validity requirements motivate visibility controls; the identity and adapter design is HARNS's architectural choice.
+Stable identities and explicit canonical semantics let research consume comparable inputs without inheriting vendor behavior. Historical validity requires visibility controls at the canonical data boundary.
 
 ## Consequences
 

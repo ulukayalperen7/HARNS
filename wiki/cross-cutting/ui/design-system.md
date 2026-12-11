@@ -8,7 +8,7 @@ Compact desktop controls, small functional titles and dense lists support daily 
 
 ## Structure
 
-- Markets: course-cohort directory, retained charts and comparisons, watchlist, saved filters and dated price screener.
+- Markets: configured instrument directory, retained charts and comparisons, watchlist, saved filters and dated price screener.
 - Portfolio: dated manual holdings and descriptive valuation against an explicit retained close.
 - Chat: local conversation, selected research context and explicitly configured study actions.
 - Sources: actual captures, rejection diagnostics and explicit missing-OHLC derivatives.

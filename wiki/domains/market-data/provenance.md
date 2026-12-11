@@ -2,7 +2,7 @@
 
 This contract owns source identity, time semantics, provider fallback and immutable
 publication. The [data dictionary](data-dictionary.md) defines field units and the
-[course data record](../../project/course/data-readiness.md) documents historical eligibility.
+[historical data validation record](validation-evidence.md) documents historical eligibility.
 
 ## 3. Data Flow
 
@@ -65,8 +65,8 @@ Ticker assignments are scoped by venue; provider aliases by provider. Effective 
 Freeze a dated membership revision and sector mapping before evaluating the study.
 Retain the effective period, source, inclusion rules and exclusions. A later index
 membership check cannot establish an earlier constituent set.
-The [course configuration](../../../src/harns/domain/course_cohort.py) binds the following
-transcribed pairs. See [course cohort selection](../../project/course/cohort-and-index.md)
+The [frozen configuration](../../../src/harns/domain/course_cohort.py) binds the following
+transcribed pairs. See [frozen research cohort selection](../research/evaluation/cohort-and-index.md)
 for freezing a selection and recording peer exclusions.
 
 | Ticker | Simplified sector |
@@ -119,14 +119,14 @@ Updates require `expected_head` (the value of `catalog.head(id)`, initially `Non
 `freeze` requires an explicit knowledge cutoff and captures the universe label/metadata, selected membership revision, effective date, visibility cutoffs and exact immutable instrument records. `get_snapshot` retrieves that same selection despite later corrections, alias changes, renaming or archiving. These are **in-memory research selections**, not durable `DatasetSnapshot` publications or implemented `ResearchRun` records.
 
 The in-memory catalog owns these revision and lookup semantics. The
-[course cohort publisher](../../../src/harns/application/course_cohort.py) persists
-the named course selection as a separate artifact.
+[frozen cohort publisher](../../../src/harns/application/course_cohort.py) persists
+the named frozen selection as a separate artifact.
 
 ## 9. Classification
 
 Use versioned sector/taxonomy mappings outside generic formulas. Each mapping identifies the instrument, taxonomy/version, sector/industry, effective interval and source; historical knowledge follows [time policy](#15-time-semantics).
 
-The initial labels are the simplified course labels in [Universe](#8-universe), not an inferred international taxonomy. Several labels have only one instrument. Do not merge sectors or import extra banking peers from illustrative course examples silently. An approved peer extension needs a new documented research configuration. Insufficient peers produce a warning or an inconclusive result under the scenario policy.
+The initial labels are the simplified frozen classification labels in [Universe](#8-universe), not an inferred international taxonomy. Several labels have only one instrument. Do not merge sectors or import extra banking peers from illustrative illustrative examples silently. An approved peer extension needs a new documented research configuration. Insufficient peers produce a warning or an inconclusive result under the scenario policy.
 
 ---
 
@@ -182,7 +182,7 @@ what a source said. Its financial claims require independent support.
 | `as_of` | Historical research/decision cutoff |
 | `revision_id/version` | Identity of the particular fact or artifact version |
 
-**Public-information replay is the primary course semantic:** reconstruct information publicly available at the historical decision time using evidenced publication/availability. Later ingestion is allowed when the original historical version and its availability can be established.
+**Public-information replay reconstructs historical visibility:** reconstruct information publicly available at the historical decision time using evidenced publication/availability. Later ingestion is allowed when the original historical version and its availability can be established.
 
 **HARNS possession replay** additionally requires that HARNS had ingested the particular version by the decision time. It cannot claim HARNS possessed data before the system acquired it.
 
@@ -203,7 +203,7 @@ Retain earlier versions; do not overwrite them. For a fact at T, select the late
 
 A newly downloaded revised value with only the original release date is not an original vintage. Exclude it from strict historical use unless a defensible version/availability record exists; disclose the coverage gap. No full vintage-data platform is required initially.
 
-Apply these rules where relevant to fundamentals, macro, context, corporate actions, instrument mappings, universe membership and classifications. Distinguish the fixed course-cohort selection assumption from evidence of historical index membership.
+Apply these rules where relevant to fundamentals, macro, context, corporate actions, instrument mappings, universe membership and classifications. Distinguish the fixed fixed-cohort selection assumption from evidence of historical index membership.
 
 ---
 

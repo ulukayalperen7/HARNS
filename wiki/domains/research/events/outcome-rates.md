@@ -26,7 +26,7 @@ Cost-sensitivity returns remain separate; these endpoint rates concern gross pri
 
 Current stored contracts are catch-up workflow 5/calculation 3 and weekday
 workflow 2/calculation 2. Catch-up explicitly selects other peers or the entire selected group;
-see [question definitions](../../../project/course/question-contracts.md). The report package also reads retained catch-up 3/4 and weekday 1 artifacts
+see [question definitions](../evaluation/study-profiles.md). The report package also reads retained catch-up 3/4 and weekday 1 artifacts
 with their original column recipes. No compatibility aliases remain on current summary
 dataclasses, and stored source reports are not rewritten.
 

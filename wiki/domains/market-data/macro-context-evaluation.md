@@ -1,10 +1,10 @@
 # Macro and contextual evidence integration
 
-The fifth course question asks how EREGL returns moved with USD/TRY and what contemporary macro and commentary evidence can accompany that measurement. HARNS calculates the return pairs first. A separate admission step decides which observations and excerpts may accompany them. The scope covers 1 January 2024 to 10 September 2026.
+This retained study measures how EREGL returns moved with USD/TRY and which contemporary macro and commentary evidence can accompany the result. HARNS calculates the return pairs first. A separate admission step decides which observations and excerpts may accompany them. The scope covers 1 January 2024 to 10 September 2026.
 
 ## Stock and currency
 
-The descriptive study matched 660 adjacent-session EREGL and USD return pairs and excluded 13 dates. Pearson's correlation was −0.1471. This describes weak negative linear co-movement in the selected history. It supplies neither a causal exchange-rate sensitivity nor a forecast. Missing sessions stay excluded. The strict study withholds the measurement because availability and original data vintages remain unverified. [Calculation and replay](../../domains/market-data/macro-context.md) · [Five-question results](deterministic-acceptance.md)
+The descriptive study matched 660 adjacent-session EREGL and USD return pairs and excluded 13 dates. Pearson's correlation was −0.1471. This describes weak negative linear co-movement in the selected history. It supplies neither a causal exchange-rate sensitivity nor a forecast. Missing sessions stay excluded. The strict study withholds the measurement because availability and original data vintages remain unverified. [Calculation and replay](macro-context.md) · [Five-question results](../research/evaluation/retained-study-checks.md)
 
 ## Five required macro components
 
@@ -18,11 +18,11 @@ A separate end-of-day diagnostic uses 10 September 2026 at 23:59:59 in Istanbul 
 | Federal funds target | 3.50–3.75% | Latest effective range in the retained source was 11 December 2025. |
 | Turkish CPI | Unavailable | The imported table distinguishes monthly and year-on-year percentage changes. The selected import lacks bound release evidence for the required observation. |
 
-Four components passed the descriptive selection and zero passed strict selection. Both bundles returned `ANALYSIS_UNSAFE` because eligibility requires all five. A final-date value cannot be carried back to an earlier trade. Strategy D first requires an eligible C ledger and dated macro inputs for each candidate entry. The demonstrated EREGL C ledger was withheld. [Macro bundle and data sources](../../domains/market-data/macro-context.md#combined-current-macro-evidence) · [Strategy comparison](delivery-report.md#strategy-comparison)
+Four components passed the descriptive selection and zero passed strict selection. Both bundles returned `ANALYSIS_UNSAFE` because eligibility requires all five. A final-date value cannot be carried back to an earlier trade. Strategy D first requires an eligible C ledger and dated macro inputs for each candidate entry. The demonstrated EREGL C ledger was withheld. [Macro bundle and data sources](macro-context.md#combined-current-macro-evidence) · [Strategy comparison](../research/evaluation/bist-study-results.md#strategy-comparison)
 
 ## Written and spoken evidence
 
-The project selected the Federal Reserve's 18 September 2024 written statement and Chair Powell's press conference. The written release states 14:00 EDT (18:00 UTC). At the course's 18:10 Istanbul cutoff on 10 September 2026 the observed selector admitted one statement excerpt under its explicit availability assumption. Strict selection admitted zero. The original caption import contains 1,149 cues, including 17 ending after the publisher's declared video length. Caption availability remains unknown. The admission workflow committed zero claims and withheld Strategy E. [Official statement](https://www.federalreserve.gov/newsevents/pressreleases/monetary20240918a.htm) · [Official press conference](https://www.federalreserve.gov/monetarypolicy/fomcpresconf20240918.htm) · [Item-level selection decision](data-readiness.md#project-decision-for-the-course-delivery)
+The project selected the Federal Reserve's 18 September 2024 written statement and Chair Powell's press conference. The written release states 14:00 EDT (18:00 UTC). At the study's 18:10 Istanbul cutoff on 10 September 2026 the observed selector admitted one statement excerpt under its explicit availability assumption. Strict selection admitted zero. The original caption import contains 1,149 cues, including 17 ending after the publisher's declared video length. Caption availability remains unknown. The admission workflow committed zero claims and withheld Strategy E. [Official statement](https://www.federalreserve.gov/newsevents/pressreleases/monetary20240918a.htm) · [Official press conference](https://www.federalreserve.gov/monetarypolicy/fomcpresconf20240918.htm) · [Item-level selection decision](validation-evidence.md#evaluated-contextual-sources)
 
 A separate audio exercise used the MP4 linked by the official player. We decoded media seconds 47.166–67.556 to mono 16 kHz PCM and transcribed this 20.390-second clip offline with Whisper.cpp 1.9.1 and the large-v3-turbo weights. It produced four cues. The final cue ends at clip second 20.400, 0.010 seconds beyond the audio. The publisher's corresponding numerical phrase is in cue 18, at publisher seconds 88.956–92.376. These two timebases disagree. Each locator stays attached to its own source. One segment provides no basis for correcting the rest of the recording.
 
@@ -32,9 +32,9 @@ A separate audio exercise used the MP4 linked by the official player. We decoded
 | Speaker and stance | Chair Jerome Powell describes reduced policy restraint. |
 | Verifiable claim | A half-percentage-point cut. The structured Fed table gives 5.25–5.50% before the decision and 4.75–5.00% effective 19 September. Each bound fell 50 basis points. HARNS reparsed the retained original table to check both differences. |
 | Uncertainty | The speaker expresses confidence conditional on recalibrating policy. This qualitative outlook has no verified probability or measured labor-market effect in this exercise. |
-| Use | Retrospective consistency across two publications from the same institution. The annotation has no instructor approval, verified historical availability or automatic admission to a trading strategy. |
+| Use | Retrospective consistency across two publications from the same institution. The annotation establishes neither source approval nor historical availability and does not authorize admission to a trading strategy. |
 
-The public item and the structured table have different clocks. The decision was announced on 18 September and took effect on 19 September. Word matches and aligned magnitudes alone establish neither the exact historical cue time nor the economic truth of a forecast. [Federal Reserve rate table](https://www.federalreserve.gov/monetarypolicy/openmarket.htm) · [Context admission](../../domains/market-data/context-ingestion.md)
+The public item and the structured table have different clocks. The decision was announced on 18 September and took effect on 19 September. Word matches and aligned magnitudes alone establish neither the exact historical cue time nor the economic truth of a forecast. [Federal Reserve rate table](https://www.federalreserve.gov/monetarypolicy/openmarket.htm) · [Context admission](context-ingestion.md)
 
 ## Reproduction
 
@@ -61,4 +61,4 @@ python "$HARNS_ROOT/experiments/acceptance/speech.py" "$ARTIFACTS" clip.wav clip
 | Local ASR WebVTT | `162a17c8333e6392100be86691b14ff95dcf63463fca5fcc128770e17643081d` |
 | Whisper model | `1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69` |
 
-The private source archive and model are required for exact offline reproduction. Public publication of the media, captions, and financial data is outside the delivery. [Source provenance and reuse](../../domains/market-data/context-ingestion.md#genuine-retained-source-proof)
+The private source archive and model are required for exact offline reproduction. Public publication of the media, captions, and financial data is subject to source-specific reuse restrictions. [Source provenance and reuse](context-ingestion.md#genuine-retained-source-proof)

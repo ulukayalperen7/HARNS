@@ -20,7 +20,7 @@ process. The default on supported Apple Silicon systems is the isolated MLX work
 When `~/Library/Application Support/HARNS/models/harns-blended` is provisioned,
 the desktop and local routing CLI select its pinned blended adapter. The managed
 MLX chat server also loads it on startup. The desktop and routing CLI accept
-the pinned course adapter explicitly through `--study-adapter`.
+the pinned reference adapter explicitly through `--study-adapter`.
 [Adapter release and results](model-training-and-evaluation.md#blended-adapter)
 
 The blended study protocol presents numbered registered calls and a compact
@@ -29,7 +29,7 @@ original call, then runs the existing authorization and evidence checks.
 Scopes with flexible windows use the full proposal because the model can
 explicitly narrow a date range. Study strategy proposals also use the full schema.
 
-Windows x64 uses its pinned local CPU worker. A course operator can instead configure
+Windows x64 uses its pinned local CPU worker. An operator can instead configure
 the pinned PEFT adapter on a Qwen3.5-4B GPU endpoint, served in bf16 with vLLM or
 in NF4 with Transformers exactly as in training.
 [Serving recipes](../../../experiments/serving/README.md)
@@ -101,6 +101,6 @@ records at the requested possession cutoff.
 [Workflow control](workflow-control.md) · [Retained scenario reviews](scenario-recipes.md) · [Review and replay](ai-policy.md#19-human-review)
 
 The controller can withhold a HARNS result. An external client's own conversation
-has a separate lifetime and may contain unverified text. The course model's ability
+has a separate lifetime and may contain unverified text. The evaluated model's ability
 to choose the right tool on a fresh question requires an inference evaluation.
 [Routing evaluation](model-training-and-evaluation.md#production-routing-evaluation)

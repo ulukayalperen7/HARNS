@@ -66,8 +66,8 @@ without publishing artifacts, financial records or lifecycle events. Incomplete 
 operationally terminated views certify lifecycle integrity only and have no completed
 analytical conclusion.
 
-[Deterministic rehearsal](../../../project/course/deterministic-acceptance.md#five-question-rehearsal)
-records the observed weekday outcomes for the frozen course inputs.
+[Retained study checks](../evaluation/retained-study-checks.md#recorded-study-checks)
+records the observed weekday outcomes for the frozen inputs.
 
 ## Registered descriptive evidence
 

@@ -5,7 +5,7 @@ their exact original JSON artifacts. It is **stored-view replay**, not determini
 financial recomputation, verified source approval or an AI explanation. Artifact hashes
 prove byte consistency. They do not prove that financial inputs or claims are true.
 
-The bounded index declares a frozen course-cohort artifact, zero to4 unique scenario
+The bounded index declares a frozen-cohort artifact, zero to4 unique scenario
 roles and up to4 performance runs:
 
 ```json
@@ -26,11 +26,11 @@ versions, duplicate runs or mismatched snapshot/run references fail explicitly.
 ```shell
 uv run --locked harns report-package --index /private/research/report-index.json \
   --artifacts /private/research/package-artifacts \
-  --output-dir /private/research/course-report
+  --output-dir /private/research/study-report
 ```
 
 Uses the local SQLite workspace. Exit0 means the package was produced, including incomplete
-packages with explicit diagnostics; it never means a scenario/course/financial claim
+packages with explicit diagnostics; it never means a scenario or financial claim
 was approved. Exit2 reports sanitized invalid input/storage failures.
 
 ## Contents and limits
@@ -93,9 +93,9 @@ before writing; conflicting files and symlinks fail. An identical export preserv
 existing files. Source datasets, changed calculation environments and later model
 interpretations require their own provenance/recomputation procedures.
 
-## T16 course exports
+## Retained T16 exports
 
-The course delivery has separate `strict/` and `descriptive/` directories under
+The retained evaluation has separate `strict/` and `descriptive/` directories under
 `t16/course-delivery/final-reports/` in the private workspace. Each contains four scenario views, four
 A–D performance views, the pinned source JSON for each view, cohort, dictionary,
 index, README and manifest (21 files). The four scenario roles are retail catch-up,
@@ -121,6 +121,6 @@ Each package pins its dictionary for export. Reusing an attempt within the same 
 | `t16/course-delivery/final-reports` (164 dictionary entries) | `5bd6ac41331bdd147307e18136db63ac61383aa9a1dd094a5f4714b12b70eb1e` | `48d5dfa395c8bd84f1f099bd46db09a2c6abe8c635270b759e4a7bc556fc5fb3` |
 | `t16/reports` (24 dictionary entries) | `ef8925d8516b11b6914d39d810e878e41db093361f49a81ba16ecb314510be2e` | `02b786a4b2a674ea1bc4855e739ce325af8f39e17b180607677b6bcb441639ec` |
 
-Each of the four exports reproduced its manifest and all 21 files byte for byte using an isolated database and artifact copy. The [macro and contextual evidence report](../../project/course/macro-context-report.md) is the accompanying fifth research report.
+Each of the four exports reproduced its manifest and all 21 files byte for byte using an isolated database and artifact copy. The [macro and contextual evidence report](../market-data/macro-context-evaluation.md) is the accompanying fifth research report.
 All four strict scenario files withheld measurements. Each descriptive scenario file
 contained its reproduced measurements. C and D retain the recorded data-quality blocks.
