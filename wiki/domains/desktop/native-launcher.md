@@ -83,6 +83,25 @@ network access denied. This option controls study interpretation in History.
 For a remote GPU study model, set the [model environment](../harness/runtime.md#study-model-selection)
 before launching and omit local model path arguments.
 
+## Remote inference and native UI boundary
+
+The desktop reads public remote-study settings from the selected workspace's
+remote-study.json. Add allow_outbound set to true and keep the existing model
+identity and HTTPS endpoint fields there. Supply HARNS_MODEL_API_KEY through the
+process environment from your operating system's credential store or an approved
+secret manager. Set HARNS_MODEL_BASE_URL in the same process to the exact endpoint
+authorized to receive the token. Move any token in an older JSON file into the
+secret store before using the new desktop version. Each workspace must opt in.
+For an environment-only desktop launch, set the same model settings in the process
+environment and set `HARNS_REMOTE_STUDY_WORKSPACE` to the exact absolute path of
+the workspace whose data can be sent. Operator-invoked CLI research still supports
+its explicit environment configuration.
+
+The desktop bridge exposes the bundled frontend's declared methods and checks the
+current entry URL before dispatch. The loopback assets server validates the Host
+header, blocks files outside the bundle, and sends a content security policy.
+Model links open through the external browser and retained reports remain sandboxed.
+
 ## macOS distribution
 
 The macOS arm64 package is `ui/desktop/dist/HARNS-macos-arm64.dmg`. Open the image

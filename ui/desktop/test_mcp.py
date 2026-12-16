@@ -147,32 +147,64 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(replay.structured_content["data"], data)
 
     @asynccontextmanager
-    async def connection(self):
+    async def connection(self, capabilities=frozenset({"write", "acquire", "network", "review"})):
         launcher = (
             "from pathlib import Path; from harns.interfaces.desktop_api import DesktopAPI; "
             "from mcp_server import run_server; import sys; "
-            "run_server(DesktopAPI(Path(sys.argv[1])))"
+            "run_server(DesktopAPI(Path(sys.argv[1])), frozenset(sys.argv[2:]))"
         )
         parameters = StdioServerParameters(
             command=sys.executable,
-            args=["-c", launcher, self.temporary.name],
+            args=["-c", launcher, self.temporary.name, *sorted(capabilities)],
             cwd=Path(__file__).resolve().parent,
             env=dict(os.environ),
         )
         async with Client(parameters) as client:
             yield client
 
+    async def test_default_mcp_policy_denies_unadvertised_writes(self):
+        request = weekday_request(Path(self.temporary.name))
+        arguments = {"attempt_id": str(uuid4()), "request": request.to_dict()}
+        async with self.connection(frozenset()) as client:
+            listed = await client.list_tools()
+            advertised = {tool.name for tool in listed.tools}
+            self.assertIn("get_workspace", advertised)
+            for name in ("start_weekday", "capture_prices", "review_scenario"):
+                self.assertNotIn(name, advertised)
+            before = await client.call_tool("get_workspace", {})
+            denied = await client.call_tool("start_weekday", arguments)
+            self.assertTrue(denied.is_error)
+            self.assertIn("capability", denied.content[0].text)
+            injected = await client.call_tool(
+                "start_weekday", arguments | {"capabilities": ["write"]}
+            )
+            self.assertTrue(injected.is_error)
+            self.assertEqual(before, await client.call_tool("get_workspace", {}))
+
+    async def test_write_does_not_implicitly_grant_acquisition_or_review(self):
+        async with self.connection(frozenset({"write"})) as client:
+            listed = await client.list_tools()
+            tools = {tool.name for tool in listed.tools}
+            self.assertIn("start_weekday", tools)
+            for name in ("capture_prices", "review_scenario"):
+                self.assertNotIn(name, tools)
+                refused = await client.call_tool(name, {})
+                self.assertTrue(refused.is_error)
+                self.assertIn("capability", refused.content[0].text)
+
     async def test_discovery_exposes_only_bounded_financial_operations(self):
         async with self.connection() as client:
             result = await client.list_tools()
             advertised = {tool.name for tool in result.tools}
             self.assertEqual(advertised, TOOLS)
-            from mcp_server import tool_names
+            from mcp_server import MCP_CAPABILITIES, tool_names
 
             from harns.interfaces.desktop_api import DesktopAPI
 
             api = DesktopAPI(
-                Path(self.temporary.name), mcp_command=("HARNS",), mcp_tools=tool_names()
+                Path(self.temporary.name),
+                mcp_command=("HARNS",),
+                mcp_tools=tool_names(frozenset(MCP_CAPABILITIES)),
             )
             self.assertEqual(set(api.get_client_config()["data"]["tools"]), advertised)
             for tool in result.tools:

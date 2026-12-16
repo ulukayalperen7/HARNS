@@ -23,7 +23,7 @@ class ComposerTests(unittest.TestCase):
         self.settings.write_text(
             json.dumps(
                 {
-                    "HARNS_MODEL_API_KEY": "fixture-token",
+                    "allow_outbound": True,
                     "HARNS_MODEL_NAME": "fixture",
                     "HARNS_MODEL_BASE_URL": "https://example.test/v1",
                     "HARNS_MODEL_RUNTIME": RUNTIME,
@@ -44,10 +44,16 @@ class ComposerTests(unittest.TestCase):
             json.dumps([{"label": "Restricted", "scope": self.scope, "grants": []}])
         )
         manifest.chmod(0o600)
-        location = patch("remote_study_chat.default_workspace", return_value=self.workspace)
-        location.start()
-        self.addCleanup(location.stop)
-        self.api = DesktopAPI(self.workspace)
+        credentials = patch.dict(
+            os.environ,
+            {
+                "HARNS_MODEL_API_KEY": "fixture-token",
+                "HARNS_MODEL_BASE_URL": "https://example.test/v1",
+            },
+        )
+        credentials.start()
+        self.addCleanup(credentials.stop)
+        self.api = DesktopAPI(self.workspace, allow_environment_remote=False)
         self.chat = RemoteStudyChat(self.api, ("harns",))
         self.conversation, self.turn, self.receipt = (uuid4() for _ in range(3))
         self.api._chat_conversations.create(self.conversation)
@@ -99,8 +105,12 @@ class ComposerTests(unittest.TestCase):
     def test_controlled_composer_can_use_operator_environment_without_private_file(self):
         config = json.loads(self.settings.read_text(encoding="utf-8"))
         self.settings.unlink()
+        config.pop("allow_outbound")
+        config["HARNS_MODEL_API_KEY"] = "fixture-token"
         with patch.dict(os.environ, config, clear=True):
-            reply = self.chat.get_remote_study_options({})
+            self.assertFalse(self.chat.get_remote_study_options({})["data"]["configured"])
+            with patch.dict(os.environ, {"HARNS_REMOTE_STUDY_WORKSPACE": str(self.workspace)}):
+                reply = self.chat.get_remote_study_options({})
         self.assertTrue(reply["ok"])
         self.assertEqual(reply["data"]["model"], "fixture")
         self.assertNotIn("fixture-token", json.dumps(reply))
@@ -166,6 +176,19 @@ class ComposerTests(unittest.TestCase):
         reply = self.api._chat_conversations.open(self.conversation, None)["turns"][0]["answer"]
         self.assertNotIn("980", reply)
         self.assertIn("scope", reply)
+
+    def test_workspace_requires_consent_and_rejects_file_credentials_and_endpoint_changes(self):
+        initial = json.loads(self.settings.read_text())
+        for change in (
+            {"allow_outbound": False},
+            {"HARNS_MODEL_API_KEY": "fixture-file-token"},
+            {"HARNS_MODEL_BASE_URL": "https://other.example.test/v1"},
+        ):
+            with self.subTest(change=change):
+                self.settings.write_text(json.dumps(initial | change))
+                reply = self.chat.get_remote_study_options({})
+                self.assertEqual(reply["error"]["code"], "study_configuration")
+                self.assertNotIn("fixture", json.dumps(reply))
 
     @unittest.skipUnless(os.name == "posix", "POSIX private file permissions")
     def test_insecure_settings_have_no_public_details(self):

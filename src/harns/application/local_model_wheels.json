@@ -24,10 +24,10 @@
     "sha256": "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37"
   },
   {
-    "filename": "filelock-4.2.12-py3-none-any.whl",
-    "url": "https://files.pythonhosted.org/packages/8a/c9/eb6b6528c7edb958d4c24ac47a8b94113d9de36e4cfc6eecd599b1a4f349/filelock-4.2.12-py3-none-any.whl",
-    "size": 222442,
-    "sha256": "21decfec02f116ed4c954433cdb31f28c3b346b784543177b6d7059da2702ee9"
+    "filename": "filelock-4.6.1-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/27/2d/cbdad25dc8ade52160e1fae87031eec54e819efe1e8d2ea59e7c48428c22/filelock-4.6.1-py3-none-any.whl",
+    "size": 250431,
+    "sha256": "0f1ee9110f1af1516e3261b747b6b0e37329f441130399837c305e1d1344a091"
   },
   {
     "filename": "fsspec-2026.9.0-py3-none-any.whl",

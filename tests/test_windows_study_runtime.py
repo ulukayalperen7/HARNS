@@ -25,10 +25,15 @@ def test_windows_profile_pins_upstream_weights_and_original_adapter() -> None:
         "adapter_sha256": windows.ADAPTER_FILES[1].digest,
         "adapter_config_sha256": windows.ADAPTER_FILES[0].digest,
     }
-    assert json.loads(base["packages"])["torch"] == "2.11.0+cpu"
+    assert json.loads(base["packages"])["torch"] == "2.13.0+cpu"
     legacy = windows.legacy_interpretation_model_profile(adapted=True)
     assert legacy["worker_digest"] != tuned["worker_digest"]
-    assert legacy | {"worker_digest": tuned["worker_digest"]} == tuned
+    previous = windows.previous_interpretation_model_profile(adapted=True)
+    assert legacy | {"worker_digest": tuned["worker_digest"]} == previous
+    assert previous["runtime_version"] == "5.5.4"
+    assert json.loads(previous["packages"])["torch"] == "2.11.0+cpu"
+    assert tuned["runtime_version"] == "5.10.1"
+    assert json.loads(tuned["packages"])["filelock"] == "4.6.1"
     assert (
         sum(a.size for a in windows.BASE_FILES if a.filename.endswith(".safetensors")) == 9319828096
     )

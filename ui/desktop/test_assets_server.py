@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 from assets_server import serve_assets
 
@@ -27,6 +27,12 @@ class AssetsTests(unittest.TestCase):
                         self.assertEqual(response.status, 200)
                         self.assertEqual(response.read(), b"<html>HARNS</html>")
                         self.assertEqual(response.headers["Cache-Control"], "no-store")
+                        self.assertIn(
+                            "frame-ancestors 'none'", response.headers["Content-Security-Policy"]
+                        )
+                    with self.assertRaises(HTTPError) as error:
+                        urlopen(Request(url, headers={"Host": "example.test"}), timeout=2)
+                    self.assertEqual(error.exception.code, 403)
                     for path in ("missing.js", "empty/"):
                         with self.assertRaises(HTTPError) as error:
                             urlopen(url.replace("index.html", path), timeout=2)

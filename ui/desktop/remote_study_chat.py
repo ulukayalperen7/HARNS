@@ -26,14 +26,12 @@ from harns.application.remote_model_runtime import (
 from harns.application.snapshots import canonical_json
 from harns.application.study_interpretation import StudyInterpretation
 from harns.application.verification import read_json, require_fields
-from harns.config import default_workspace
 from harns.interfaces.chat_study_result import weekday_chat_result
 from harns.interfaces.desktop_api import DesktopAPI
 from harns.interfaces.study_evidence import build_study_interpretation
 
 _CONFIG_FIELDS = {
     "HARNS_MODEL_BASE_URL",
-    "HARNS_MODEL_API_KEY",
     "HARNS_MODEL_NAME",
     "HARNS_MODEL_ADAPTER_SHA256",
     "HARNS_MODEL_ADAPTER_CONFIG_SHA256",
@@ -57,19 +55,33 @@ def read_private(path: Path, limit: int) -> Any:
     return read_json(data)
 
 
-def remote_worker() -> RemoteStudyModel | None:
+def remote_worker(workspace: Path) -> RemoteStudyModel | None:
     try:
-        raw = read_private(default_workspace() / "remote-study.json", 8192)
-        candidate = CANDIDATE_PROFILE_FIELDS & raw.keys() if isinstance(raw, dict) else set()
-        required = _CONFIG_FIELDS
-        if isinstance(raw, dict) and raw.get("HARNS_MODEL_VARIANT") == "base":
-            required = required - REMOTE_ADAPTER_FIELDS
-        config = require_fields(raw, required | candidate)
+        raw = read_private(workspace / "remote-study.json", 8192)
     except FileNotFoundError:
-        return RemoteStudyModel() if remote_model_enabled() else None
+        consent = os.environ.get("HARNS_REMOTE_STUDY_WORKSPACE")
+        if (
+            consent
+            and Path(consent).is_absolute()
+            and Path(consent).resolve() == workspace.resolve()
+        ):
+            return RemoteStudyModel() if remote_model_enabled() else None
+        return None
+    candidate = CANDIDATE_PROFILE_FIELDS & raw.keys() if isinstance(raw, dict) else set()
+    required = _CONFIG_FIELDS | {"allow_outbound"}
+    if isinstance(raw, dict) and raw.get("HARNS_MODEL_VARIANT") == "base":
+        required = required - REMOTE_ADAPTER_FIELDS
+    config = require_fields(raw, required | candidate)
+    if config.pop("allow_outbound") is not True:
+        raise ValueError("Outbound inference requires workspace consent.")
     if any(type(value) is not str for value in config.values()):
         raise ValueError("Expected string settings.")
-    return RemoteStudyModel(config)
+    # Bind the operator's process credential to the operator's endpoint.
+    if os.environ.get("HARNS_MODEL_BASE_URL") != config["HARNS_MODEL_BASE_URL"]:
+        raise ValueError("Remote endpoint differs from the authorized process endpoint.")
+    return RemoteStudyModel(
+        config | {"HARNS_MODEL_API_KEY": os.environ.get("HARNS_MODEL_API_KEY", "")}
+    )
 
 
 def choices(workspace: Path) -> dict[str, Any]:
@@ -149,7 +161,7 @@ class RemoteStudyChat:
         self.command = command
 
     def _worker(self) -> RemoteStudyModel | StudyInterpretation | None:
-        configured = remote_worker()
+        configured = remote_worker(self.api._workspace)
         if configured is not None:
             return configured
         local = self.api._study_interpretation

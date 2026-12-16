@@ -23,6 +23,13 @@ and argument array into the stdio-server section of your selected MCP client. Th
 copied `mcpServers` JSON is a common configuration envelope, not proof that every
 coding-agent client has been exercised.
 
+The external stdio launcher defaults to discovery and retained reads. Add
+`--mcp-capability write` to the client command only when that client should publish
+measurements, start studies or modify the workspace. Price capture requires write,
+acquire and network. A client that needs the scenario-review operation also requires
+review and must still pass the application review rules. Capability flags are trusted
+launcher arguments. Tool messages and model proposals cannot set them.
+
 ## Local model-directed event studies
 
 The [routing entry point](../../../ui/desktop/route_study.py) uses the configured

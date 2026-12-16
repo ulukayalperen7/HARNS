@@ -11,6 +11,10 @@ management and device-owner review authentication have separate platform contrac
 The package and study runtime have separate Windows x64 dependency locks. The
 [release gates](release-verification.md#release-gates) tracks clean-host offline acceptance.
 
+Provision a fresh study environment when the lock changes. The worker records the
+new PyTorch and Transformers versions and accepts the previous saved profiles for
+replay. Existing adapters and model files can be reused after digest verification.
+
 ## Build on Windows
 
 Use a Windows x64 build machine with Node/npm, uv 0.13.8 and CPython 3.13.18.

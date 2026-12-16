@@ -64,6 +64,7 @@ from harns.application.market_window import (
 )
 from harns.application.price_demo import acquire_selected_price
 from harns.application.quarantine import quarantine_snapshot
+from harns.application.remote_model_runtime import RemoteStudyModel
 from harns.application.research import CompletedRun
 from harns.application.research_context_catalog import (
     ContextSelectionSource,
@@ -246,6 +247,8 @@ class DesktopAPI:
         mcp_tools: tuple[str, ...] | None = None,
         study_adapter: Path | None = None,
         study_runtime: Path | None = None,
+        remote_study_model: RemoteStudyModel | None = None,
+        allow_environment_remote: bool = True,
         authenticate_review: Callable[[str], str | None] | None = None,
     ) -> None:
         self._workspace = workspace.resolve()
@@ -282,6 +285,8 @@ class DesktopAPI:
             runtime=study_runtime,
             adapter=study_adapter,
             mlx_generate=run_interpretation_model,
+            remote=remote_study_model,
+            allow_environment_remote=allow_environment_remote,
         )
         self._interpretation_lock = Lock()
         self._study_review = StudyReview(

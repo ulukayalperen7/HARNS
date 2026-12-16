@@ -159,6 +159,8 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             args=[
                 str(Path(__file__).with_name("app.py").resolve()),
                 "--mcp",
+                "--mcp-capability",
+                "write",
                 "--workspace",
                 str(workspace),
             ],
@@ -669,7 +671,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         from experiments.acceptance.export_trace import export
 
         test = self
-        key = "fixture-secret-314159"
+        key = "fixture-token"
         name = "harns-course-pilot"
         calls = []
         overrides = {}

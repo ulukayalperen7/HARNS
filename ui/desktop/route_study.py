@@ -1181,6 +1181,8 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         args=[
             str(Path(__file__).with_name("app.py").resolve()),
             "--mcp",
+            "--mcp-capability",
+            "write",
             "--workspace",
             str(workspace),
         ],

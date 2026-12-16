@@ -20,7 +20,7 @@ from harns.application.local_runtime import MAX_INTERPRETATION_RESPONSE_BYTES
 MODEL = "Qwen/Qwen3.5-4B"
 REVISION = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
 PYTHON = "3.13.18"
-PACKAGES = {
+_ORIGINAL_PACKAGES = {
     "torch": "2.11.0+cpu",
     "transformers": "5.5.4",
     "peft": "0.19.1",
@@ -28,6 +28,12 @@ PACKAGES = {
     "safetensors": "0.7.0",
     "tokenizers": "0.22.2",
     "huggingface-hub": "1.5.0",
+}
+PACKAGES = _ORIGINAL_PACKAGES | {
+    "torch": "2.13.0+cpu",
+    "transformers": "5.10.1",
+    "filelock": "4.6.1",
+    "setuptools": "84.2.1",
 }
 BASE_FILES = tuple(
     Asset(name, f"https://huggingface.co/{MODEL}/resolve/{REVISION}/{name}", size, digest)
@@ -151,8 +157,15 @@ def interpretation_model_profile(*, adapted: bool = False) -> dict[str, str]:
     return profile
 
 
-def legacy_interpretation_model_profile(*, adapted: bool = False) -> dict[str, str]:
+def previous_interpretation_model_profile(*, adapted: bool = False) -> dict[str, str]:
     return interpretation_model_profile(adapted=adapted) | {
+        "runtime_version": _ORIGINAL_PACKAGES["transformers"],
+        "packages": json.dumps(_ORIGINAL_PACKAGES, sort_keys=True, separators=(",", ":")),
+    }
+
+
+def legacy_interpretation_model_profile(*, adapted: bool = False) -> dict[str, str]:
+    return previous_interpretation_model_profile(adapted=adapted) | {
         "worker_digest": _PRE_TURN_END_WORKER_DIGEST
     }
 
