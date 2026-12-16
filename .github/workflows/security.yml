@@ -21,12 +21,12 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Scan checked-out files for secrets
-        run: go run github.com/zricethezav/gitleaks/v8@v8.28.0 dir --redact=100 --no-banner .
+        run: go run github.com/zricethezav/gitleaks/v8@v8.28.0 dir --config .gitleaks.toml --redact=100 --no-banner .
       - name: Scan pull request commits for secrets
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: go run github.com/zricethezav/gitleaks/v8@v8.28.0 git --redact=100 --no-banner --log-opts="${BASE_SHA}..HEAD" .
+        run: go run github.com/zricethezav/gitleaks/v8@v8.28.0 git --config .gitleaks.toml --redact=100 --no-banner --log-opts="${BASE_SHA}..HEAD" .
 
   dependencies:
     runs-on: ubuntu-latest

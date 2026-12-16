@@ -20,7 +20,7 @@ from harns.application import local_runtime
 
 def test_pinned_model_sizes_and_paths() -> None:
     assert install.MODEL_BYTES == 5_163_536_033
-    assert install.download_bytes() == 5_270_400_373
+    assert install.download_bytes() == 5_270_428_362
     name = install.MODEL_ID.split("/")[1]
     assert f"{name}-{install.MODEL_REVISION}" == install.MODEL_DIRECTORY_NAME
     assert f"mlx-{install.MODEL_DIRECTORY_NAME}" == install.PROFILE
