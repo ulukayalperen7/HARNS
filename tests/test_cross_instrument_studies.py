@@ -2,17 +2,24 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, localcontext
+from fractions import Fraction
+from math import comb
 from pathlib import Path
 from uuid import UUID, uuid4
+
+import pytest
 
 from harns.analytics.cross_instrument import (
     LeadLagEventConfig,
     PairCorrelationRegimeConfig,
     analyze_lead_lag_event,
     analyze_pair_correlation_regime,
+    exact_binomial_two_sided_p,
 )
+from harns.application import cross_instrument_study
 from harns.application.cross_instrument_study import (
     LeadLagEventRequest,
     PairCorrelationRegimeRequest,
@@ -25,7 +32,7 @@ from harns.application.cross_instrument_study import (
     verify_lead_lag_claims,
     verify_pair_correlation_claims,
 )
-from harns.application.grounded_answer import verify_model_explanation
+from harns.application.grounded_answer import read_model_commentary, render_answer
 from harns.application.snapshots import SnapshotManifest, canonical_json
 from harns.data.bist_calendar import bist_calendar
 from harns.domain.prices import BASIS, PriceBar
@@ -100,9 +107,25 @@ def test_lead_lag_event_overlapping_non_overlapping_and_significance() -> None:
     assert res.overlapping_summary.overlapping_pairs >= 1
     assert res.non_overlapping_summary.overlapping_pairs == 0
     assert res.unconditional_count == len(sessions) - 5
-    assert res.significance.welch_p_two_sided is not None
-    assert res.significance.overlapping_hac_p_two_sided is not None
-    assert res.significance.overlapping_hac_lag == 4
+    assert res.significance.significant_at_5pct is None
+    assert res.significance.welch_p_two_sided is None
+    assert res.significance.overlapping_hac_p_two_sided is None
+    assert res.significance.non_overlapping_sign_test_p is None
+    with localcontext():
+        returns = [
+            targ_bars[end].close / targ_bars[start].close - 1
+            for start, end in zip(sessions[:-5], sessions[5:], strict=True)
+        ]
+        baseline = sum(returns, Decimal(0)) / len(returns)
+        assert res.unconditional_mean == baseline.quantize(Decimal("0.00000001"))
+
+    legacy = analyze_lead_lag_event(
+        "AAA.IS", "BBB.IS", trig_bars, targ_bars, sessions, cfg, legacy_inference=True
+    )
+    assert legacy.significance.welch_p_two_sided is not None
+    assert legacy.significance.overlapping_hac_p_two_sided is not None
+    assert legacy.significance.overlapping_hac_lag == 4
+    assert legacy.events == res.events
     assert res.non_overlapping_summary.mean_pct_1dp is not None
 
 
@@ -139,57 +162,71 @@ def test_pair_correlation_regime_weekly_split_and_divergence() -> None:
     assert res.post_split_return_divergence > Decimal(0)
 
 
-def test_verify_model_explanation_grounding_and_rejection() -> None:
-    bundle = {
-        "as_of": "2026-09-10",
-        "measurement_assumptions": {"start": "2024-01-01", "split": "2025-09-30"},
-        "evidence": [
-            {
-                "ref_id": "E1",
-                "claim_id": "regime_split",
-                "value": "split=2025-09-30, n_before=88, n_after=50",
-            },
-            {"ref_id": "E2", "claim_id": "pearson_before", "value": "0.7100"},
-            {"ref_id": "E3", "claim_id": "pearson_after", "value": "0.7513"},
-            {
-                "ref_id": "E4",
-                "claim_id": "fisher_z",
-                "value": "fisher_z=0.4886, p_two_sided=0.6251",
-            },
-        ],
-    }
-    question = "AAA ile BBB korelasyonu zayıfladı mı?"
-    good_raw = canonical_json(
+@pytest.mark.parametrize(
+    ("language", "text"),
+    [
+        ("en", "The return rose 8% [E1] and the count was 31% [E2], proving the strategy works."),
+        ("tr", "Getiri %8 artt? [E1], g?zlem say?s? %31 [E2]; strateji ba?ar?s? kesinle?ti."),
+    ],
+)
+def test_prose_cannot_enter_verified_answer(language: str, text: str) -> None:
+    catalog = [
         {
-            "text": (
-                "2025-09-30 kırılımı öncesinde 88 haftalık örneklemde Pearson "
-                "korelasyonu 0,71 [E1][E2], sonrasında 50 haftalık örneklemde "
-                "0,75 olarak ölçülmüştür [E3]. Fisher z testi p=0,6251 ile "
-                "istatistiksel olarak anlamlı bir zayıflama olmadığını gösterir [E4]."
-            ),
-            "finish_reason": "stop",
+            "instruments": ["AAA", "BBB"],
+            "as_of": "2026-09-10",
+            "conclusion": "Inconclusive",
+            "details": [{"field": "return (%)", "value": "-8"}, {"field": "count", "value": 31}],
+            "point_in_time_eligible": False,
+            "assessment": "INCONCLUSIVE",
+            "caveats": [],
+            "run_id": "retained-run",
+            "evidence_sha256": "retained-digest",
         }
+    ]
+    raw = canonical_json({"text": text, "finish_reason": "stop"})
+    assert read_model_commentary(raw) == text
+    with pytest.raises(ValueError):
+        render_answer(raw, language, catalog)
+    selection = {"sections": [{"study": 1, "details": [1, 2]}]}
+    rendered = render_answer(
+        canonical_json({"text": canonical_json(selection).decode(), "finish_reason": "stop"}),
+        language,
+        catalog,
     )
-    ok, reason, text, report = verify_model_explanation(good_raw, question, [bundle])
-    assert ok is True and reason is None and text is not None
-    assert report["cited_evidence"] == ["E1", "E2", "E3", "E4"]
+    assert "return (%)` - -8" in rendered and "count` - 31" in rendered
+    assert text not in rendered
+    selection["sections"][0]["details"] = [3]
+    with pytest.raises(ValueError, match="grounded measurement"):
+        render_answer(
+            canonical_json({"text": canonical_json(selection).decode(), "finish_reason": "stop"}),
+            language,
+            catalog,
+        )
 
-    hallucinated_raw = canonical_json(
-        {
-            "text": (
-                "2025-09-30 öncesinde korelasyon 0,71 iken [E1][E2] sonrasında "
-                "0,42 seviyesine geriledi [E3] ve p=0,012 ile anlamlı zayıfladı [E4]."
-            ),
-            "finish_reason": "stop",
-        }
+
+@pytest.mark.parametrize(
+    ("positive", "total", "ties"),
+    [(0, 0, 0), (0, 8, 8), (3, 10, 7), (0, 1075, 0), (512, 1024, 0), (800, 2500, 30)],
+)
+def test_exact_sign_probability(positive: int, total: int, ties: int) -> None:
+    n = total - ties
+    reference = sum(Fraction(comb(n, i), 2**n) for i in range(min(positive, n - positive) + 1))
+    assert exact_binomial_two_sided_p(positive, total, ties=ties) == float(min(1, 2 * reference))
+    assert exact_binomial_two_sided_p(n - positive, total, ties=ties) == float(
+        min(1, 2 * reference)
     )
-    ok2, reason2, _, report2 = verify_model_explanation(hallucinated_raw, question, [bundle])
-    assert ok2 is False
-    assert reason2 is not None and reason2.startswith("ungrounded_numbers:")
-    assert "0.42" in report2["ungrounded_numbers"]
 
 
-def test_real_workspace_lifecycle_and_evidence_roundtrip(tmp_path: Path) -> None:
+@pytest.mark.parametrize(("positive", "total", "ties"), [(-1, 5, 0), (5, 5, 1), (0, 1, 2)])
+def test_reject_invalid_sign_counts(positive: int, total: int, ties: int) -> None:
+    with pytest.raises(ValueError, match="invalid sign counts"):
+        exact_binomial_two_sided_p(positive, total, ties=ties)
+
+
+@pytest.mark.parametrize("version", ["1", "2"])
+def test_real_workspace_lifecycle_and_evidence_roundtrip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str
+) -> None:
     """Smoke-test full 11-stage lifecycle, evidence commit and deterministic replay."""
     research = SQLiteResearchStore(tmp_path / "harns.sqlite")
     research.migrate()
@@ -246,15 +283,38 @@ def test_real_workspace_lifecycle_and_evidence_roundtrip(tmp_path: Path) -> None
         LeadLagEventConfig(sessions[0], sessions[-1], 5, Decimal("0.08"), "above", 5),
         descriptive=True,
     )
-    ll_run = start_lead_lag_event_analysis(
-        uuid4(), ll_req, artifacts, research, lifecycle, calendar=cal
-    )
+    attempt = uuid4()
+    with monkeypatch.context() as patch:
+        if version == "1":
+            patch.setattr(
+                cross_instrument_study,
+                "LEAD_LAG_POLICY",
+                cross_instrument_study._LEGACY_LEAD_LAG_POLICY,
+            )
+        ll_run = start_lead_lag_event_analysis(
+            attempt, ll_req, artifacts, research, lifecycle, calendar=cal
+        )
     ll_view = inspect_lead_lag_event_analysis(
         ll_run.run_id, artifacts, research, lifecycle, calendar=cal
     )
     assert ll_view["analytical_state"] == "INVESTIGATE"
     assert ll_view["risk_gate"]["status"] == "PASS_WITH_WARNINGS"
+    assert ll_view["result"]["calculation_version"] == version
+    reopened = start_lead_lag_event_analysis(
+        attempt, ll_req, artifacts, research, lifecycle, calendar=cal
+    )
+    assert reopened == ll_run
     ll_bundle = build_lead_lag_evidence(ll_view)
+    by_claim = {row["claim_id"]: row for row in ll_bundle["evidence"]}
+    if version == "1":
+        assert "significance_non_overlapping_welch" in by_claim
+    else:
+        assert by_claim["lead_lag_inference_status"]["value"] == "WITHHELD"
+        assert "significance_non_overlapping_welch" not in by_claim
+    forged = deepcopy(ll_bundle)
+    forged["proposal"]["measurements"]["non_overlapping_mean_pct_1dp"] = "999"
+    with pytest.raises(ValueError, match="exact committed measurements"):
+        verify_lead_lag_claims(forged, forged["proposal"])
     assert ll_bundle["evidence"][0]["ref_id"] == "E1"
     assert verify_lead_lag_claims(ll_bundle, ll_bundle["proposal"])["verified"] is True
 

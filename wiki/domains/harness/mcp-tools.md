@@ -201,16 +201,21 @@ have their own approval and cutoff gates. Text excerpts are untrusted external c
 (trigger and target), `descriptive`, and `parameters` (`start`, `as_of`,
 `trigger_lookback`, decimal-string `trigger_threshold`, `trigger_direction`, and
 `forward_horizon`) to measure conditional target forward returns over `t+1..t+h`,
-overlapping and non-overlapping distributions, unconditional baselines, Welch `t`,
-sign test and Newey-West HAC statistics, plus committed `E1..En` evidence and risk gates.
+overlapping and non-overlapping distributions, unconditional baselines and committed
+measurement evidence. Calculation version 2 withholds significance. The event windows and
+unconditional baseline share observations, and disjoint forward windows alone do not establish
+independence. Version 1 keeps its original diagnostics for exact replay of retained reports.
+See the [Federal Reserve review of overlapping-return inference](https://www.federalreserve.gov/pubs/ifdp/2006/853/revision/ifdp853r.htm)
+and the [NIST sign-test reference](https://itl.nist.gov/div898/software/dataplot/refman1/auxillar/signtest.htm).
 
 `start_pair_correlation_regime` accepts an `attempt_id` and two distinct `snapshot_ids`,
 `descriptive`, and `parameters` (`start`, `split`, `as_of`, and `frequency` of `weekly`
 or `daily`) to compare pre- and post-split Pearson/Spearman return correlations, Fisher
 `z` significance, period cumulative returns and post-split drawdowns for both instruments.
 When a routing scope sets `"narrative_explanation": true` alongside `answer_language`,
-the configured study model generates a prose explanation citing `[E1]..[En]` that HARNS
-verifies deterministically against committed evidence numbers, citations and advice rules.
+HARNS retains optional model commentary separately with an explicit unverified status.
+The verified answer still uses the deterministic renderer and committed evidence selection.
+A failed commentary response does not invalidate the verified result.
 
 Stdout carries protocol messages only. Provider diagnostics go to stderr. The official
 SDK owns transport framing and protocol negotiation; HARNS does not implement a custom

@@ -50,7 +50,8 @@ from harns.application.verification import (
 from harns.domain.calendar import MarketCalendar
 from harns.domain.reference import identifier
 
-LEAD_LAG_POLICY = HarnessPolicy("lead_lag_event_analysis", "1", True, False)
+_LEGACY_LEAD_LAG_POLICY = HarnessPolicy("lead_lag_event_analysis", "1", True, False)
+LEAD_LAG_POLICY = HarnessPolicy("lead_lag_event_analysis", "2", True, False)
 LEAD_LAG_NAMESPACE = "lead-lag-event-analysis:1"
 LEAD_LAG_EVIDENCE_POLICY_ID = "lead_lag_descriptive_measurement"
 LEAD_LAG_EVIDENCE_POLICY_VERSION = "1"
@@ -266,7 +267,10 @@ def _prepare_pair(
 
 
 def _lead_lag_report_document(
-    request: LeadLagEventRequest, prepared: _PairPrepared, calendar: MarketCalendar
+    request: LeadLagEventRequest,
+    prepared: _PairPrepared,
+    calendar: MarketCalendar,
+    policy: HarnessPolicy,
 ) -> dict[str, Any]:
     if prepared.blocked:
         measurements: dict[str, Any] | None = None
@@ -287,6 +291,7 @@ def _lead_lag_report_document(
             bars_b,
             prepared.first.sessions,
             request.config,
+            legacy_inference=policy == _LEGACY_LEAD_LAG_POLICY,
         )
         measurements = asdict(res)
         risk_warnings: list[str] = [
@@ -308,13 +313,16 @@ def _lead_lag_report_document(
             "significant_at_5pct": res.significance.significant_at_5pct,
             "warnings": risk_warnings,
         }
+        if policy != _LEGACY_LEAD_LAG_POLICY:
+            risk_warnings.append("significance_withheld_dependent_event_and_baseline_returns")
+            risk_gate["significance_status"] = "WITHHELD"
         assessment = "INCONCLUSIVE"
         analytical_state = "INVESTIGATE"
 
     return {
         "workflow": "cross_instrument_lead_lag_event_study",
-        "workflow_version": "1",
-        "calculation_version": "1",
+        "workflow_version": policy.version,
+        "calculation_version": policy.version,
         "decimal_precision": 28,
         "mode": "descriptive_latest_vintage" if request.descriptive else "strict_point_in_time",
         "snapshot_ids": [str(item) for item in request.snapshot_ids],
@@ -482,6 +490,10 @@ def start_lead_lag_event_analysis(
     calendar: MarketCalendar,
 ) -> HarnessRun:
     identifier(attempt_id)
+    previous = lifecycle.find_creation(attempt_id)
+    policy = previous.policy if previous is not None else LEAD_LAG_POLICY
+    if policy not in (LEAD_LAG_POLICY, _LEGACY_LEAD_LAG_POLICY):
+        raise ValueError("unsupported lead-lag lifecycle policy")
     prepared = _prepare_pair(
         request.snapshot_ids,
         request.config.start,
@@ -491,17 +503,15 @@ def start_lead_lag_event_analysis(
         research,
         calendar,
     )
-    configuration = retain_verified(
-        _config_bytes(LEAD_LAG_POLICY, request, prepared, calendar), artifacts
-    )
-    run = create_pinned_study(attempt_id, configuration, LEAD_LAG_POLICY, artifacts, lifecycle)
+    configuration = retain_verified(_config_bytes(policy, request, prepared, calendar), artifacts)
+    run = create_pinned_study(attempt_id, configuration, policy, artifacts, lifecycle)
     if run.state in TERMINAL or run.state == "HUMAN_REVIEW_PENDING":
         inspect_lead_lag_event_analysis(
             run.run_id, artifacts, research, lifecycle, calendar=calendar
         )
         return run
 
-    report_doc = _lead_lag_report_document(request, prepared, calendar)
+    report_doc = _lead_lag_report_document(request, prepared, calendar, policy)
     report_bytes = canonical_json(report_doc)
 
     def publish(attempt: UUID, repository: ResearchRepository) -> CompletedRun:
@@ -530,7 +540,7 @@ def start_lead_lag_event_analysis(
         snapshots=prepared.snapshots,
         blocked=bool(prepared.blocked),
         proof=lambda stage, source: _stage_proof(
-            LEAD_LAG_POLICY,
+            policy,
             "registered_lead_lag_event_template",
             "cross_instrument_conditional_event_study",
             run,
@@ -554,7 +564,8 @@ def inspect_lead_lag_event_analysis(
     calendar: MarketCalendar,
 ) -> dict[str, Any]:
     run, events = LifecycleService(artifacts, lifecycle).inspect(run_id)
-    if run.policy != LEAD_LAG_POLICY:
+    policy = run.policy
+    if policy not in (LEAD_LAG_POLICY, _LEGACY_LEAD_LAG_POLICY):
         raise ValueError("unsupported lead-lag lifecycle policy")
     retained = RetainedArtifacts(artifacts)
     config = require_fields(
@@ -574,13 +585,13 @@ def inspect_lead_lag_event_analysis(
         research,
         calendar,
     )
-    if canonical_json(config) != _config_bytes(LEAD_LAG_POLICY, request, prepared, calendar):
+    if canonical_json(config) != _config_bytes(policy, request, prepared, calendar):
         raise ValueError("lead-lag configuration differs from pinned inputs")
     if run.state in {"FAILED", "CANCELLED"} or (
         run.state == "CLOSED" and events and events[-1].command.actor_id == REVIEW_CLOSURE_ACTOR
     ):
         events = events[:-1]
-    report_doc = _lead_lag_report_document(request, prepared, calendar)
+    report_doc = _lead_lag_report_document(request, prepared, calendar, policy)
     report_bytes = canonical_json(report_doc)
     source, result = None, None
     if len(events) >= STAGES.index("ANALYSIS_EXECUTED"):
@@ -599,7 +610,7 @@ def inspect_lead_lag_event_analysis(
         result = parsed
     for event, stage in zip(events, STAGES[1 : len(events) + 1], strict=True):
         proof = _stage_proof(
-            LEAD_LAG_POLICY,
+            policy,
             "registered_lead_lag_event_template",
             "cross_instrument_conditional_event_study",
             run,
@@ -805,7 +816,7 @@ def build_lead_lag_evidence(view: dict[str, Any]) -> dict[str, Any]:
     request = LeadLagEventRequest.from_dict(view.get("request"))
     report = view.get("result")
     if (
-        run.policy != LEAD_LAG_POLICY
+        run.policy not in (LEAD_LAG_POLICY, _LEGACY_LEAD_LAG_POLICY)
         or run.state not in {"HUMAN_REVIEW_PENDING", "CLOSED"}
         or run.assessment != "INCONCLUSIVE"
         or not request.descriptive
@@ -984,6 +995,26 @@ def build_lead_lag_evidence(view: dict[str, Any]) -> dict[str, Any]:
             "artifact_locator": "/risk_gate",
         },
     ]
+    if run.policy != _LEGACY_LEAD_LAG_POLICY:
+        specs = [row for row in specs if not row["claim_id"].startswith("significance_")]
+        specs.extend(
+            [
+                {
+                    "claim_id": "lead_lag_inference_status",
+                    "value": report["risk_gate"]["significance_status"],
+                    "unit": "status",
+                    "role": "context",
+                    "artifact_locator": "/risk_gate/significance_status",
+                },
+                {
+                    "claim_id": "non_overlapping_excess_pct_1dp",
+                    "value": sig["non_overlapping_excess_pct_1dp"],
+                    "unit": "percent_1dp",
+                    "role": "context",
+                    "artifact_locator": "/measurements/significance/non_overlapping_excess_pct_1dp",
+                },
+            ]
+        )
     evidence = _make_evidence_rows(identity, sources, specs)
     bundle = {
         **identity,
@@ -1010,6 +1041,14 @@ def build_lead_lag_evidence(view: dict[str, Any]) -> dict[str, Any]:
     return bundle
 
 
+def _committed_proposal(bundle: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "bundle_id": bundle["bundle_id"],
+        "measurements": {row["claim_id"]: row["value"] for row in bundle["evidence"]},
+        "required_context": bundle["required_context"],
+    }
+
+
 def verify_lead_lag_claims(bundle: dict[str, Any], proposal: object) -> dict[str, Any]:
     core = {k: v for k, v in bundle.items() if k not in {"bundle_id", "proposal"}}
     if (
@@ -1018,7 +1057,7 @@ def verify_lead_lag_claims(bundle: dict[str, Any], proposal: object) -> dict[str
         or bundle.get("bundle_id") != _digest(core)
     ):
         raise ValueError("lead-lag evidence policy or digest differs")
-    if canonical_json(proposal) != canonical_json(bundle["proposal"]):
+    if canonical_json(proposal) != canonical_json(_committed_proposal(bundle)):
         raise ValueError("lead-lag claims require exact committed measurements and context")
     return {"bundle_id": bundle["bundle_id"], "run_id": bundle["run_id"], "verified": True}
 
@@ -1204,6 +1243,6 @@ def verify_pair_correlation_claims(bundle: dict[str, Any], proposal: object) -> 
         or bundle.get("bundle_id") != _digest(core)
     ):
         raise ValueError("pair-correlation evidence policy or digest differs")
-    if canonical_json(proposal) != canonical_json(bundle["proposal"]):
+    if canonical_json(proposal) != canonical_json(_committed_proposal(bundle)):
         raise ValueError("pair-correlation claims require exact committed measurements and context")
     return {"bundle_id": bundle["bundle_id"], "run_id": bundle["run_id"], "verified": True}
