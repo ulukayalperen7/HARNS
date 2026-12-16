@@ -396,11 +396,36 @@ _DESCRIPTIONS = {
 }
 
 
-def tool_names() -> tuple[str, ...]:
-    return tuple(_SCHEMAS)
+MCP_CAPABILITIES = ("write", "acquire", "network", "review")
+
+_NO_PAYLOAD = {"get_workspace", "get_disclosure_catalog"}
+_READ_TOOLS = {
+    *_NO_PAYLOAD,
+    "get_research_context_catalog",
+    "inspect_run",
+    "replay_market_window",
+    *MEASUREMENT_SCHEMAS,
+    *COURSE_READS,
+}
 
 
-def create_server(api: DesktopAPI) -> Server:
+def _required_capabilities(name: str) -> frozenset[str]:
+    if name in _READ_TOOLS:
+        return frozenset()
+    if name == "capture_prices":
+        return frozenset({"write", "acquire", "network"})
+    if name == "review_scenario":
+        return frozenset({"write", "review"})
+    return frozenset({"write"})
+
+
+def tool_names(capabilities: frozenset[str] = frozenset()) -> tuple[str, ...]:
+    if not capabilities.issubset(MCP_CAPABILITIES):
+        raise ValueError("unknown MCP capability")
+    return tuple(name for name in _SCHEMAS if _required_capabilities(name) <= capabilities)
+
+
+def create_server(api: DesktopAPI, capabilities: frozenset[str] = frozenset()) -> Server:
     """Expose bounded financial actions with the core as the authority."""
     actions = {
         "get_workspace": api.get_workspace,
@@ -423,28 +448,21 @@ def create_server(api: DesktopAPI) -> Server:
         "get_measurement_summaries": api.get_measurement_summaries,
     }
     course = CourseWorkflow(api._workspace)
-    no_payload = {"get_workspace", "get_disclosure_catalog"}
-    reads = {
-        *no_payload,
-        "get_research_context_catalog",
-        "inspect_run",
-        "replay_market_window",
-        *MEASUREMENT_SCHEMAS,
-        *COURSE_READS,
-    }
+    allowed = frozenset(tool_names(capabilities))
     tools = [
         Tool(
             name=name,
             description=_DESCRIPTIONS[name],
             inputSchema=schema,
             annotations=ToolAnnotations(
-                readOnlyHint=name in reads,
+                readOnlyHint=name in _READ_TOOLS,
                 destructiveHint=False,
                 idempotentHint=name != MARKET_WINDOW_TOOL,
                 openWorldHint=name == "capture_prices",
             ),
         )
         for name, schema in _SCHEMAS.items()
+        if name in allowed
     ]
 
     async def list_tools(ctx: Any, params: Any) -> ListToolsResult:
@@ -455,6 +473,11 @@ def create_server(api: DesktopAPI) -> Server:
         if params.name not in actions and params.name not in COURSE_SCHEMAS:
             return CallToolResult(
                 content=[TextContent(type="text", text="Unknown HARNS tool.")], isError=True
+            )
+        if params.name not in allowed:
+            return CallToolResult(
+                content=[TextContent(type="text", text="HARNS tool capability required.")],
+                isError=True,
             )
         try:
             validate(arguments, _SCHEMAS[params.name])
@@ -467,7 +490,7 @@ def create_server(api: DesktopAPI) -> Server:
         with contextlib.redirect_stdout(sys.stderr):
             if params.name in COURSE_SCHEMAS:
                 result = call_course(course, params.name, arguments)
-            elif params.name in no_payload:
+            elif params.name in _NO_PAYLOAD:
                 result = actions[params.name]()
             elif params.name == "get_research_context_catalog":
                 result = actions[params.name](arguments or None)
@@ -492,13 +515,13 @@ def create_server(api: DesktopAPI) -> Server:
         "HARNS",
         on_list_tools=list_tools,
         on_call_tool=call_tool,
-        get_tool_input_schema=lambda name: _SCHEMAS.get(name),
+        get_tool_input_schema=lambda name: _SCHEMAS.get(name) if name in allowed else None,
     )
 
 
-def run_server(api: DesktopAPI) -> None:
+def run_server(api: DesktopAPI, capabilities: frozenset[str] = frozenset()) -> None:
     """Run the official SDK transport; stdout carries MCP protocol only."""
-    server = create_server(api)
+    server = create_server(api, capabilities)
 
     async def serve() -> None:
         async with stdio_server() as (read_stream, write_stream):

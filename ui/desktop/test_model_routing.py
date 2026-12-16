@@ -159,6 +159,8 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             args=[
                 str(Path(__file__).with_name("app.py").resolve()),
                 "--mcp",
+                "--mcp-capability",
+                "write",
                 "--workspace",
                 str(workspace),
             ],

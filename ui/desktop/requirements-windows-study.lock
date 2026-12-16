@@ -4,7 +4,7 @@ annotated-types==0.8.0
 anyio==4.16.0
 certifi==2026.11.20
 colorama==0.4.6
-filelock==4.2.12
+filelock==4.6.1
 fsspec==2026.9.0
 h11==0.16.0
 hf-xet==1.8.0
@@ -29,13 +29,13 @@ pyyaml==6.0.4
 regex==2026.11.19
 rich==15.0.0
 safetensors==0.7.0
-setuptools==81.0.0
+setuptools==84.2.1
 shellingham==1.5.4
 sympy==1.14.0
 tokenizers==0.22.2
-torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.11.0%2Bcpu-cp313-cp313-win_amd64.whl#sha256=ed70d4a4fc9f8b826c02fa1a9800a83820fb2fa6ae607680b53390f9ef394d85
+torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.13.0%2Bcpu-cp313-cp313-win_amd64.whl#sha256=a17ff48608634db245e17e8bb00a9558554a49aeb1e4f5fe6cd039af2a10515b
 tqdm==4.70.1
-transformers==5.5.4
+transformers==5.10.1
 typer==0.29.2
 typing-extensions==4.16.0
 typing-inspection==0.4.5

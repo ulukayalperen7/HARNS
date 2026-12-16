@@ -23,9 +23,20 @@ class _Assets(SimpleHTTPRequestHandler):
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; font-src 'self'; frame-src 'self' about:; "
+            "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        )
         super().end_headers()
 
     def send_head(self):
+        if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
+            self.send_error(403)
+            return None
         target = Path(self.translate_path(self.path)).resolve()
         if not target.is_relative_to(Path(self.directory).resolve()):
             self.send_error(404)

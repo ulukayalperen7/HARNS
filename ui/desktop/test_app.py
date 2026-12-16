@@ -61,6 +61,7 @@ class StartupTests(unittest.TestCase):
             webview.start = lambda **kwargs: starts.append(kwargs)
             with (
                 patch.object(app, "asset_path", return_value=assets),
+                patch.object(app, "expose_bridge"),
                 patch.object(
                     app,
                     "serve_assets",
@@ -74,6 +75,32 @@ class StartupTests(unittest.TestCase):
             self.assertEqual(starts, [{"http_server": False, "private_mode": True}])
             self.assertEqual(windows[0]["url"], "http://127.0.0.1:12345/index.html")
             self.assertEqual(closed, [True])
+
+    def test_bridge_methods_require_the_bundled_entry_page(self):
+        from unittest.mock import Mock
+
+        url = "http://127.0.0.1:12345/index.html"
+        window = SimpleNamespace(expose=Mock(), get_current_url=Mock(return_value=url))
+        called = Mock(return_value={"ok": True})
+
+        def action():
+            return called()
+
+        api = SimpleNamespace(**dict.fromkeys(app._BRIDGE_METHODS, action))
+        studies = SimpleNamespace(**dict.fromkeys(app._REMOTE_METHODS, action))
+        app.expose_bridge(window, url, api, studies)
+        handler = window.expose.call_args.args[0]
+        self.assertTrue(handler()["ok"])
+        for foreign in (
+            None,
+            "https://example.test/index.html",
+            "http://127.0.0.1:12346/index.html",
+            "http://127.0.0.1:12345/other.html",
+        ):
+            with self.subTest(foreign=foreign):
+                window.get_current_url.return_value = foreign
+                self.assertEqual(handler()["error"]["code"], "bridge_origin")
+        called.assert_called_once()
 
     def test_check_returns_actual_api_status_without_gui_import(self):
         with tempfile.TemporaryDirectory() as temporary:

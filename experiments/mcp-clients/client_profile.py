@@ -156,6 +156,8 @@ def run() -> None:
         str(options.server_python.absolute()),
         str(ROOT / "ui/desktop/app.py"),
         "--mcp",
+        "--mcp-capability",
+        "write",
         "--workspace",
         str(workspace),
     ]

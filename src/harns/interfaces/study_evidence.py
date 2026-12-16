@@ -42,10 +42,11 @@ def build_study_interpretation(
     adapter: Path | None = None,
     mlx_generate: Callable[..., bytes] = run_interpretation_model,
     remote: RemoteStudyModel | None = None,
+    allow_environment_remote: bool = True,
 ) -> StudyInterpretation:
     adapted = adapter is not None
     generate: Callable[[bytes], bytes]
-    if remote is not None or remote_model_enabled():
+    if remote is not None or (allow_environment_remote and remote_model_enabled()):
         if runtime is not None or adapter is not None:
             raise LocalModelError(
                 "Omit local study runtime and adapter paths for remote inference."
@@ -68,6 +69,7 @@ def build_study_interpretation(
         for make_profile in (
             interpretation_model_profile,
             windows.interpretation_model_profile,
+            windows.previous_interpretation_model_profile,
             windows.legacy_interpretation_model_profile,
         )
         for use_adapter in (False, True)
