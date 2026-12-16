@@ -107,13 +107,20 @@ def normal_two_sided_p(z_stat: float) -> float:
     return max(0.0, min(1.0, math.erfc(abs(z_stat) / math.sqrt(2.0))))
 
 
-def exact_binomial_two_sided_p(positives: int, total: int) -> float:
-    """Exact two-sided binomial sign-test p-value under H0: p = 0.5."""
-    if total <= 0:
+def exact_binomial_two_sided_p(positives: int, total: int, *, ties: int = 0) -> float:
+    """Two-sided fair-binomial tail conditional on the number of nonzero signs."""
+    if not 0 <= ties <= total or not 0 <= positives <= total - ties:
+        raise ValueError("invalid sign counts")
+    n = total - ties
+    k = min(positives, n - positives)
+    if k == n // 2:
         return 1.0
-    k = min(positives, total - positives)
-    tail = sum(math.comb(total, i) for i in range(0, k + 1)) / (2.0**total)
-    return min(1.0, 2.0 * tail)
+    # Keep the numerator and denominator exact until the final floating-point division.
+    term = tail = 1
+    for i in range(1, k + 1):
+        term = term * (n - i + 1) // i
+        tail += term
+    return (2 * tail) / (1 << n)
 
 
 def _newey_west_hac_test(
@@ -298,11 +305,11 @@ class LeadLagSignificance:
     welch_df: Decimal | None
     welch_p_two_sided: Decimal | None
     non_overlapping_sign_test_p: Decimal | None
-    overlapping_hac_lag: int
+    overlapping_hac_lag: int | None
     overlapping_hac_t: Decimal | None
     overlapping_hac_df: int | None
     overlapping_hac_p_two_sided: Decimal | None
-    significant_at_5pct: bool
+    significant_at_5pct: bool | None
     small_sample_flag: bool
 
 
@@ -415,6 +422,8 @@ def analyze_lead_lag_event(
     target_bars: Mapping[date, PriceBar],
     sessions: tuple[date, ...],
     config: LeadLagEventConfig,
+    *,
+    legacy_inference: bool = False,
 ) -> LeadLagEventResult:
     """Measure target forward returns (t+1..t+h) after causal trigger return events."""
     with financial_arithmetic():
@@ -497,32 +506,47 @@ def analyze_lead_lag_event(
         else:
             u_n, u_mean, u_med, u_std, u_pos = 0, None, None, None, None
 
-        no_floats = [float(e.target_forward_return) for e in non_overlap_events]
-        ov_floats = [float(e.target_forward_return) for e in raw_events]
-        u_floats = [float(r) for r in unconditional_returns]
-        u_mean_f = float(u_mean) if u_mean is not None else 0.0
-
-        one_t, one_p = _one_sample_t(no_floats, u_mean_f) if u_mean is not None else (None, None)
-        welch_t, welch_df, welch_p = _welch_two_sample_t(no_floats, u_floats)
-        sign_p = (
-            exact_binomial_two_sided_p(no_summary.positive_count, no_summary.event_count)
-            if no_summary.event_count > 0
-            else None
-        )
-        hac_lag = max(0, horizon - 1)
-        hac_t, hac_p = (
-            _newey_west_hac_test(ov_floats, u_mean_f, hac_lag)
-            if u_mean is not None
-            else (None, None)
-        )
         excess_mean = (
             no_summary.mean_return - u_mean
             if no_summary.mean_return is not None and u_mean is not None
             else None
         )
-        sig_5pct = bool(
-            (welch_p is not None and welch_p < 0.05) and (hac_p is not None and hac_p < 0.05)
-        )
+        # Version 1 is recomputed only to verify the original retained report.
+        # Non-overlapping events still share a baseline and can be serially dependent.
+        one_t: float | None = None
+        one_p: float | None = None
+        welch_t: float | None = None
+        welch_df: float | None = None
+        welch_p: float | None = None
+        sign_p: float | None = None
+        hac_t: float | None = None
+        hac_p: float | None = None
+        hac_lag: int | None = None
+        sig_5pct: bool | None = None
+        if legacy_inference:
+            no_floats = [float(e.target_forward_return) for e in non_overlap_events]
+            ov_floats = [float(e.target_forward_return) for e in raw_events]
+            u_floats = [float(r) for r in unconditional_returns]
+            u_mean_f = float(u_mean) if u_mean is not None else 0.0
+
+            one_t, one_p = (
+                _one_sample_t(no_floats, u_mean_f) if u_mean is not None else (None, None)
+            )
+            welch_t, welch_df, welch_p = _welch_two_sample_t(no_floats, u_floats)
+            sign_p = (
+                exact_binomial_two_sided_p(no_summary.positive_count, no_summary.event_count)
+                if no_summary.event_count > 0
+                else None
+            )
+            hac_lag = max(0, horizon - 1)
+            hac_t, hac_p = (
+                _newey_west_hac_test(ov_floats, u_mean_f, hac_lag)
+                if u_mean is not None
+                else (None, None)
+            )
+            sig_5pct = bool(
+                (welch_p is not None and welch_p < 0.05) and (hac_p is not None and hac_p < 0.05)
+            )
 
         def _dec(val: float | None, places: int = 6) -> Decimal | None:
             return _round_decimal(Decimal(str(val)), places) if val is not None else None
@@ -536,7 +560,7 @@ def analyze_lead_lag_event(
             non_overlapping_excess_pct_1dp=_pct_1dp(excess_mean),
             non_overlapping_one_sample_t=_dec(one_t, 4),
             non_overlapping_one_sample_df=(no_summary.event_count - 1)
-            if no_summary.event_count >= 2
+            if legacy_inference and no_summary.event_count >= 2
             else None,
             non_overlapping_one_sample_p=_dec(one_p, 4),
             welch_t_vs_unconditional=_dec(welch_t, 4),
@@ -546,7 +570,7 @@ def analyze_lead_lag_event(
             overlapping_hac_lag=hac_lag,
             overlapping_hac_t=_dec(hac_t, 4),
             overlapping_hac_df=(ov_summary.event_count - 1)
-            if ov_summary.event_count >= 2
+            if legacy_inference and ov_summary.event_count >= 2
             else None,
             overlapping_hac_p_two_sided=_dec(hac_p, 4),
             significant_at_5pct=sig_5pct,

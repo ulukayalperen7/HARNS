@@ -29,8 +29,8 @@ from harns.application.grounded_answer import (
     answer_prompt,
     explanation_prompt,
     grounded_caveats,
+    read_model_commentary,
     render_answer,
-    verify_model_explanation,
 )
 from harns.application.local_model_install import LocalModelError
 from harns.application.local_runtime import default_local_adapter
@@ -1037,51 +1037,23 @@ async def route_event_studies(
                             "role": row.get("role"),
                         }
                     )
-            dedup_caveats = list(dict.fromkeys(caveats))
-            rejection_reason: str | None = None
-            explanation_retries: list[dict[str, Any]] = []
-            for attempt_idx in range(3):
-                exp_prompt = explanation_prompt(
+            try:
+                prompt = explanation_prompt(
                     question,
                     language,
                     evidence_items,
                     " ".join(conclusions),
-                    dedup_caveats,
+                    list(dict.fromkeys(caveats)),
                     model.profile,
-                    rejection_reason=rejection_reason,
                 )
-                trace["explanation_prompt"] = asdict(retain_verified(exp_prompt, store))
-                with timed(trace, "explanation_generation"):
-                    exp_raw = model.generate(exp_prompt)
-                if len(exp_raw) > 32768:
-                    raise RoutingRejected("unverified_model_explanation")
-                trace["explanation_response"] = asdict(retain_verified(exp_raw, store))
-                ok, reason, verified_text, report = verify_model_explanation(
-                    exp_raw, question, bundles
-                )
-                if ok and verified_text is not None:
-                    trace["model_explanation"] = verified_text
-                    trace["explanation_verification"] = report
-                    if explanation_retries:
-                        trace["explanation_retries"] = explanation_retries
-                    break
-                rejection_reason = reason
-                if attempt_idx == 2:
-                    trace["explanation_verification"] = {
-                        "verified": False,
-                        "reason": reason,
-                        **report,
-                    }
-                    raise RoutingRejected("unverified_model_explanation")
-                explanation_retries.append(
-                    {
-                        "reason": reason,
-                        "report": report,
-                        "explanation_prompt": trace.pop("explanation_prompt"),
-                        "explanation_response": trace.pop("explanation_response"),
-                        "explanation_generation": trace.pop("explanation_generation"),
-                    }
-                )
+                trace["commentary_prompt"] = asdict(retain_verified(prompt, store))
+                with timed(trace, "commentary_generation"):
+                    response = model.generate(prompt)
+                text = read_model_commentary(response)
+                trace["commentary_response"] = asdict(retain_verified(response, store))
+                trace["model_commentary"] = {"text": text, "verified": False}
+            except (ValueError, LocalModelError):
+                trace["commentary_status"] = "unavailable"
     trace.update(
         answer=answers if multi else answers[0]["interpretation"],
         analytical_state="INVESTIGATE",
