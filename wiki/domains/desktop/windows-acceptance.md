@@ -1,19 +1,8 @@
 # Windows x64 desktop acceptance
 
-The controlled study worker accepts the tokenizer's Qwen assistant-end token
-and the model's configured EOS. Only a terminal stop token yields a complete
-generation. HARNS still parses and verifies the response. Earlier Windows
-worker identities remain registered for replay of retained interpretations.
-
-The Windows application uses pywebview and WebView2. Study interpretations can run on
-the CPU with the upstream Qwen model and the original Kaggle PEFT adapter. Chat model
-management and device-owner review authentication have separate platform contracts.
-The package and study runtime have separate Windows x64 dependency locks. The
-[release gates](release-verification.md#release-gates) tracks clean-host offline acceptance.
-
-Provision a fresh study environment when the lock changes. The worker records the
-new PyTorch and Transformers versions and accepts the previous saved profiles for
-replay. Existing adapters and model files can be reused after digest verification.
+HARNS uses pywebview and WebView2. The Windows package includes the native
+host, React assets and Python core. No model runtime or model files are needed
+to open a workspace, execute deterministic research or replay saved evidence.
 
 ## Build on Windows
 
@@ -51,59 +40,15 @@ and the Windows build that produced it. [PyInstaller Windows console options](ht
 To launch from source, set `$workspace` to the local workspace path and run
 `& $desktop ui/desktop/app.py --workspace $workspace`.
 
-## Prepare the local study runtime
+## Offline acceptance
 
-Install the interpreter and virtual environment **on the target machine**, at
-its final location. Use connected provisioning or an operator-staged offline
-wheelhouse. Example connected preparation:
+Use a clean Windows x64 machine with WebView2 available. Run the extracted
+app with a fresh workspace, open a restored copy of an existing workspace,
+and verify that a deterministic study, retained evidence and conversation
+history work with external networking disabled. Try a new interpretation
+to check the unavailable state. Keep the original SQLite and artifact
+directory intact. Record the package revision, WebView2 version, startup result
+and the receipts used for replay.
 
-```powershell
-$runtime = Join-Path $env:LOCALAPPDATA "HARNS-study-runtime"
-uv venv --python 3.13.18 "$runtime\venv"
-$python = "$runtime\venv\Scripts\python.exe"
-uv pip install --python $python -r ui/desktop/requirements-windows-study.lock
-& $python -c "from huggingface_hub import snapshot_download; import sys; snapshot_download('Qwen/Qwen3.5-4B', revision='851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a', local_dir=sys.argv[1], allow_patterns=['LICENSE','chat_template.jinja','config.json','merges.txt','*.safetensors','model.safetensors.index.json','tokenizer.json','tokenizer_config.json','vocab.json'])" "$runtime\model"
-```
-
-Copy the two files from the privately retained `kaggle-result/adapter` into a local
-adapter directory: `adapter_model.safetensors` and `adapter_config.json`.
-At each interpretation HARNS copies the pinned model files into a private temporary
-directory while verifying their contents. Their total size is 9,342,815,919 bytes.
-Allow temporary disk space for each concurrent invocation and sufficient RAM for
-FP32 weights, operating system, prompt and generation buffers.
-
-[Qwen base revision](https://huggingface.co/Qwen/Qwen3.5-4B/tree/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a)
-and [training artifact identity](../harness/model-training-and-evaluation.md#measured-pilot).
-
-The application bundle contains the desktop launcher, UI assets and Python application.
-Provision the study environment and weights separately. For an offline wheelhouse,
-create the same target venv and install its pinned lock with
-`uv pip install --python $python --no-index --find-links $wheelhouse -r ui/desktop/requirements-windows-study.lock`.
-The worker validates both adapter files (1,015 bytes for the configuration and
-3,674,248 bytes for the weights) and the nine base files in its pinned manifest.
-Verify available memory and disk on the target computer before offline acceptance.
-
-[Pinned files and hashes](../../../src/harns/application/windows_study_runtime.py)
-
-## Offline run
-
-Use separate restored copies of the same acceptance workspace for forms, base and
-adapter. Disconnect external networking after provisioning and retain loopback for
-the native assets server. Run the five registered study questions with each
-selection. Start each invocation after closing the preceding application.
-
-```powershell
-& $exe --workspace $formsWorkspace
-& $exe --workspace $baseWorkspace --study-runtime $runtime
-& $exe --workspace $adapterWorkspace --study-runtime $runtime --study-adapter $adapterDirectory
-```
-
-A selected study profile uses an isolated child interpreter, verified local
-safetensors, offline Transformers settings, and a fixed greedy CPU generator.
-The harness verifies model measurements, labels and required caveats. A rejected
-interpretation is a measured outcome. Record all question IDs, selected evidence,
-cutoffs, missing horizons, assessments and screen results alongside OS build, CPU,
-RAM, elapsed times, executable hash, selected model and adapter identities. A
-successful `--check` covers package startup only. Clean-machine GUI rendering,
-all five offline questions, retained-result replay and backup restoration each
-require their own observed result.
+Use the [release checklist](release-verification.md#release-gates) to distinguish
+the headless packaged smoke test, interactive WebView2 and a clean-machine run.

@@ -15,52 +15,17 @@ validates the arguments and retains the resulting evidence and operation identit
 
 ## Study model selection
 
-Routing proposals and study interpretations share one configured model per HARNS
-process. The default on supported Apple Silicon systems is the isolated MLX worker.
-When `~/Library/Application Support/HARNS/models/harns-blended` is provisioned,
-the desktop and local routing CLI select its pinned blended adapter. The managed
-MLX chat server also loads it on startup. The desktop and routing CLI accept
-the pinned reference adapter explicitly through `--study-adapter`.
-[Adapter release and results](model-training-and-evaluation.md#blended-adapter)
+The ordinary desktop and CLI start with no study model provider. Financial
+calculations, MCP, evidence checks and saved research work independently.
+A new model interpretation or controlled chat request without a provider returns
+an unavailable state. Saved attempts are checked against the retained evidence
+and their historical model identities without inference.
 
-The blended study protocol presents numbered registered calls and a compact
-evidence decision. HARNS retains the model output, resolves a selection to the
-original call, then runs the existing authorization and evidence checks.
-Scopes with flexible windows use the full proposal because the model can
-explicitly narrow a date range. Study strategy proposals also use the full schema.
-
-Windows x64 uses its pinned local CPU worker. An operator can instead configure
-the pinned PEFT adapter on a Qwen3.5-4B GPU endpoint, served in bf16 with vLLM or
-in NF4 with Transformers exactly as in training.
-[Serving recipes](../../../experiments/serving/README.md)
-
-| Environment variable | Value |
-| --- | --- |
-| `HARNS_MODEL_BASE_URL` | OpenAI API root ending in `/v1`. Use HTTPS for remote hosts. HTTP is supported on loopback for tunnels or local tests. |
-| `HARNS_MODEL_API_KEY` | Bearer token from a secret store |
-| `HARNS_MODEL_NAME` | Served LoRA alias, for example `harns-course-pilot` |
-| `HARNS_MODEL_ADAPTER_SHA256` | Lowercase SHA-256 of `adapter_model.safetensors` |
-| `HARNS_MODEL_ADAPTER_CONFIG_SHA256` | Lowercase SHA-256 of `adapter_config.json` |
-| `HARNS_MODEL_RUNTIME` | Serving numerics label: `remote_openai_vllm_bf16` (default) or `remote_openai_transformers_nf4`. It must match the endpoint, because an adapter trained on the NF4 base can decide differently on other weights |
-
-Set the first five values, and the runtime label when it differs from the default, in the process that runs the desktop, evidence CLI or router,
-and omit local study runtime and adapter path arguments. Unset the URL, token and
-alias to select the local worker. Invalid configuration stops startup. Remote
-requests use the same messages, per-turn token budget and 32 KiB worker response
-cap as the local worker. The client sends temperature zero and
-`chat_template_kwargs.enable_thinking=false`. It uses 10-second connect and
-120-second socket I/O timeouts. Requests go directly to the configured endpoint
-without redirects or failover. Endpoint failures withhold the result.
-
-The endpoint receives the question, bounded routing context and approved evidence
-projection for its respective turns. Tool execution, evidence admission and claim
-verification stay in HARNS. Remote receipts record the configured runtime label, the
-pinned base revision, the adapter repository and both PEFT hashes. The
-`server_model` field holds the alias expected from the endpoint and checked on
-every completion. The alias cannot establish which weights the endpoint loaded.
-Use an endpoint operated by a trusted party. Credentials are transport headers and
-stay out of retained model artifacts. Replay of a retained remote interpretation
-requires the same configured profile and makes no inference request.
+The interpretation service combines a public, versioned model identity and a
+bounded text-generation callback with the existing verifier. A provider adapter
+will translate the request and response protocol while HARNS keeps its own tool
+permissions and review rules. The separately configured, loopback-only
+[Ollama conversation adapter](local-chat.md) remains available for local chat.
 
 The router executes event studies through a typed, controller-owned `ResearchPlan`
 (`src/harns/application/research_plan.py`). A model may return a single authorized tool call or an
@@ -103,4 +68,4 @@ records at the requested possession cutoff.
 The controller can withhold a HARNS result. An external client's own conversation
 has a separate lifetime and may contain unverified text. The evaluated model's ability
 to choose the right tool on a fresh question requires an inference evaluation.
-[Routing evaluation](model-training-and-evaluation.md#production-routing-evaluation)
+[Historical model research](model-training-and-evaluation.md)

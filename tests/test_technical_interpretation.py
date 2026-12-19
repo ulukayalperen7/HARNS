@@ -7,7 +7,6 @@ from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -17,9 +16,8 @@ from harns.analytics.technical_events import TechnicalEventConfig
 from harns.application.snapshots import canonical_json
 from harns.application.study_evidence import MAX_EVIDENCE_BYTES
 from harns.application.technical_requests import TechnicalRequest
-from harns.interfaces import desktop_api
-from harns.interfaces import study_evidence as composition
 from harns.interfaces.desktop_api import DesktopAPI
+from tests.reference_fixtures import HISTORICAL_LOCAL_PROFILE
 from tests.test_desktop_api import weekday_payload
 from tests.test_technical_requests import config as technical_config
 
@@ -44,8 +42,6 @@ def _technical_run(
     base_config: TechnicalEventConfig | None = None,
 ) -> tuple[DesktopAPI, dict[str, str], dict[str, Any]]:
     # These cases exercise the MLX interpretation contract on every test host.
-    monkeypatch.setattr(composition, "sys", SimpleNamespace(platform="darwin"))
-    monkeypatch.setattr(desktop_api, "run_interpretation_model", generate)
     weekday = weekday_payload(tmp_path)
     base = base_config or technical_config()
     config = replace(
@@ -54,7 +50,12 @@ def _technical_run(
         horizons=horizons,
     )
     request = TechnicalRequest(UUID(weekday["request"]["snapshot_id"]), config, descriptive)
-    api = DesktopAPI(tmp_path, authenticate_review=lambda _reason: "reviewer (macOS UID 501)")
+    api = DesktopAPI(
+        tmp_path,
+        study_model_profile=HISTORICAL_LOCAL_PROFILE,
+        generate_study=generate,
+        authenticate_review=lambda _reason: "reviewer (macOS UID 501)",
+    )
     started = api.start_technical({"attempt_id": str(uuid4()), "request": request.to_dict()})
     assert started["ok"], started
     view = started["data"]["view"]

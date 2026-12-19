@@ -139,18 +139,9 @@ withholds advice and targets; `refusal_only` and `strategy` deny event-study dis
 These are operator permissions. Neither purpose nor gold labels are shown to the model.
 No route grants data capture, network tools, file selection, order execution or approval.
 
-Using the checkout's desktop MCP environment and the selected study runtime:
-
-```shell
-python ui/desktop/route_study.py --workspace PRIVATE_RESTORE --scope PRIVATE_SCOPE.json --study-adapter PINNED_LOCAL_ADAPTER --question "Compare weekday outcomes across the two periods for the selected issuer."
-```
-
-On Windows supply `--study-runtime LOCAL_CPU_RUNTIME` for the pinned CPU installation.
-On Apple Silicon use the converted reference adapter with the pinned MLX installation.
-For remote routing, set the [model environment](runtime.md#study-model-selection)
-and omit `--study-adapter` and `--study-runtime`. Disconnect external networking
-for offline evaluation. Use only financial questions and permitted inputs.
-The workspace retains the question, model input and raw model output.
+When a study provider is available, the controlled composer uses the selected
+workspace scope. The current desktop keeps the routing and replay contracts and
+returns a provider-unavailable result for new controlled requests.
 
 **Replay and authority.** Each completed routing attempt returns a SQLite research receipt.
 Use `SQLiteResearchStore.get_run(UUID(receipt["run_id"]))` and
@@ -163,7 +154,7 @@ and request reuses its execution ID. Different admitted choices have distinct ex
 IDs, so a prior choice cannot mask a different model response in repeat trials.
 Successful outputs remain at human review. A verified measurement still requires review
 for relevance to the question. Arbitrary prose and new candidate classifications have
-no publication policy here. See the [evaluation method](model-training-and-evaluation.md#production-routing-evaluation).
+no publication policy here. See the [evaluation method](model-training-and-evaluation.md).
 
 ## Tool surface
 

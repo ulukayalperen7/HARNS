@@ -3,17 +3,15 @@
 import json
 from collections.abc import Callable
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
 
 import pytest
 
 from harns.application.snapshots import canonical_json
-from harns.interfaces import desktop_api
-from harns.interfaces import study_evidence as composition
 from harns.interfaces.desktop_api import DesktopAPI
 from harns.storage.sqlite_research import SQLiteResearchStore
+from tests.reference_fixtures import HISTORICAL_LOCAL_PROFILE
 from tests.test_disclosure_research import inputs as disclosure_inputs
 
 ACCOUNT = "reviewer (macOS UID 501)"
@@ -48,8 +46,6 @@ def _disclosure_run(
     descriptive: bool = True,
 ) -> tuple[DesktopAPI, dict[str, str]]:
     # These cases exercise the MLX interpretation contract on every test host.
-    monkeypatch.setattr(composition, "sys", SimpleNamespace(platform="darwin"))
-    monkeypatch.setattr(desktop_api, "run_interpretation_model", reply)
     _, memory, ids, refs, config, assumptions = disclosure_inputs(tmp_path / "artifacts")
     repository = SQLiteResearchStore(tmp_path / "harns.sqlite")
     repository.migrate()
@@ -68,7 +64,12 @@ def _disclosure_run(
         },
         "descriptive": descriptive,
     }
-    api = DesktopAPI(tmp_path, authenticate_review=lambda _reason: ACCOUNT)
+    api = DesktopAPI(
+        tmp_path,
+        study_model_profile=HISTORICAL_LOCAL_PROFILE,
+        generate_study=reply,
+        authenticate_review=lambda _reason: ACCOUNT,
+    )
     started = api.start_disclosure_reaction({"attempt_id": str(uuid4()), "request": request})
     assert started["ok"], started
     return api, {"run_id": started["data"]["view"]["run"]["run_id"]}

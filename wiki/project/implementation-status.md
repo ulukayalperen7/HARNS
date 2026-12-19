@@ -19,11 +19,11 @@
   cannot be established. [Data validation evidence](../domains/market-data/validation-evidence.md)
 - **Strategy evidence.** Variant E on new windows requires eligible contextual
   claims. The frozen comparison exercises one selected period. [Strategy evaluation](../domains/research/evaluation/strategy-comparison.md)
-- **Model support.** Pinned Qwen profiles run through Apple Silicon MLX, a Windows
-  CPU study worker, and configured remote inference. Retained results cover specific
-  builds, inputs and tasks. They leave fresh-question accuracy and broader runtime
-  compatibility open. [Model evaluation](../domains/harness/model-training-and-evaluation.md)
-- **Distribution.** Clean-host Windows GUI and offline model acceptance and
+- **Model support.** Optional chat can connect to a locally managed Ollama server.
+  New evidence interpretation and controlled study routing require a provider
+  integration. Supported historical model outputs replay without inference.
+  [Model boundary](../domains/harness/runtime.md#study-model-selection)
+- **Distribution.** Clean-host Windows GUI and offline research acceptance and
   macOS Developer ID signing and notarization still need separate evidence.
   [Release gates](../domains/desktop/release-verification.md#release-gates)
 

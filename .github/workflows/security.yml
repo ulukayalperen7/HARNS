@@ -37,7 +37,7 @@ jobs:
           persist-credentials: false
       - name: Audit frontend dependency lock
         run: npm --prefix ui audit --audit-level=low
-      - name: Audit Python and optional model runtime locks
+      - name: Audit Python dependency locks
         run: python3 .github/scripts/audit_python_locks.py
 
   desktop-security:
@@ -58,4 +58,4 @@ jobs:
           python=ui/desktop/.venv/Scripts/python.exe
           uv export --locked --only-dev --no-hashes --output-file "$RUNNER_TEMP/desktop-dev.txt"
           uv pip install --python "$python" -r ui/desktop/requirements-windows.lock -e . -c "$RUNNER_TEMP/desktop-dev.txt" pytest
-          "$python" -m pytest -q -o 'pythonpath=. ui/desktop' ui/desktop tests/test_windows_study_runtime.py
+          "$python" -m pytest -q -o 'pythonpath=. ui/desktop' ui/desktop
