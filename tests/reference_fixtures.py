@@ -38,3 +38,15 @@ def populated_registry() -> InstrumentRegistry:
         spec(SECOND_ISIN), key="synthetic:beta", provenance=stamp(), aliases=(alias("BETA"),)
     )
     return registry
+
+
+# Public interpretation identity emitted by the last bundled Apple Silicon runtime.
+HISTORICAL_LOCAL_PROFILE = {
+    "model_id": "mlx-community/Qwen3.5-4B-8bit",
+    "revision": "1704583a86670ba531b7f2c92530a2f725cfd45b",
+    "assets_digest": "8be72cab22dd212274664e2aac711ca39a44eb2b71adac3e569a1f9c875cf2f0",
+    "runtime": "isolated_mlx",
+    "runtime_version": "0.32.2",
+    "python": "3.13.18",
+    "worker_digest": "6ca85143384bc506ee45f3570ef8bd9fb49e111913b3fe42b21013edafc70ad2",
+}

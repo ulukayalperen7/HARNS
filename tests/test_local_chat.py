@@ -45,7 +45,6 @@ def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[list[object], list
             pass
 
     httpd = HTTPServer(("127.0.0.1", 0), Handler)
-    monkeypatch.setitem(local_chat._PORTS, "mlx", httpd.server_port)
     monkeypatch.setitem(local_chat._PORTS, "ollama", httpd.server_port)
     worker = threading.Thread(target=httpd.serve_forever, daemon=True)
     worker.start()
@@ -59,7 +58,7 @@ def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[list[object], list
 
 def request(**overrides: object) -> dict[str, object]:
     return {
-        "runtime": "mlx",
+        "runtime": "ollama",
         "model": "local/test-4bit",
         "messages": [{"role": "user", "content": "Explain the workspace."}],
         **overrides,
@@ -84,8 +83,8 @@ def test_real_local_http_status_and_chat(server: tuple[list[object], list[object
     replies, requests = server
     replies.extend([{"data": [{"id": "local/test-4bit"}]}, response()])
     client = LocalChat()
-    assert client.runtime_status({"runtime": "mlx"}) == {
-        "runtime": "mlx",
+    assert client.runtime_status({"runtime": "ollama"}) == {
+        "runtime": "ollama",
         "connected": True,
         "models": ["local/test-4bit"],
     }
@@ -100,7 +99,7 @@ def test_real_local_http_status_and_chat(server: tuple[list[object], list[object
     assert requests[0] == "/v1/models"
     body: Any = requests[2]
     assert body["max_tokens"] == 512
-    assert body["chat_template_kwargs"] == {"enable_thinking": False}
+    assert "chat_template_kwargs" not in body
     assert body["messages"][0]["role"] == "system"
     assert "tools" not in body
 
@@ -137,7 +136,7 @@ def test_bounded_status_errors(
     reply: object,
 ) -> None:
     server[0].append(reply)
-    result = LocalChat().runtime_status({"runtime": "mlx"})
+    result = LocalChat().runtime_status({"runtime": "ollama"})
     assert result["connected"] is False
     assert result["models"] == []
 
@@ -232,15 +231,6 @@ def test_accepts_advertised_absolute_mlx_model_path(
     model = "/Users/example/Library/Application Support/HARNS/model"
     server[0].extend([{"data": [{"id": model}]}, response()])
     assert LocalChat().chat(request(model=model))["model"] == model
-
-
-def test_ollama_omits_mlx_chat_template_setting(
-    server: tuple[list[object], list[object]],
-) -> None:
-    server[0].append(response())
-    LocalChat().chat(request(runtime="ollama"))
-    body: Any = server[1][1]
-    assert "chat_template_kwargs" not in body
 
 
 class StudyScope:

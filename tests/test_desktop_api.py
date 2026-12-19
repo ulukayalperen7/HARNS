@@ -7,7 +7,6 @@ from collections.abc import Callable
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -22,12 +21,12 @@ from harns.application.technical_requests import TechnicalRequest
 from harns.application.weekday_requests import WeekdayRequest
 from harns.data.providers import ProviderError
 from harns.interfaces import desktop_api
-from harns.interfaces import study_evidence as composition
 from harns.interfaces.cli import main
 from harns.interfaces.desktop_api import DesktopAPI
 from harns.storage.sqlite_connection import connect
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_research import SQLiteResearchStore
+from tests.reference_fixtures import HISTORICAL_LOCAL_PROFILE
 from tests.test_acquisition import Simulator, setup
 from tests.test_context_selection import config as selection_config
 from tests.test_context_selection import source_index as selection_index
@@ -324,10 +323,10 @@ def test_native_interpretation_reads_the_latest_attempt_without_running_the_mode
             return _response(_valid_reply(request))
         return canonical_json({"text": "Unverified model text", "finish_reason": "stop"})
 
-    monkeypatch.setattr(composition, "sys", SimpleNamespace(platform="darwin"))
-    monkeypatch.setattr(desktop_api, "run_interpretation_model", generate)
     _, _, snapshot, fx_ref, config = fx_stock_inputs(tmp_path / "artifacts")
-    api = DesktopAPI(tmp_path)
+    api = DesktopAPI(
+        tmp_path, study_model_profile=HISTORICAL_LOCAL_PROFILE, generate_study=generate
+    )
     SQLiteResearchStore(tmp_path / "harns.sqlite").publish(snapshot)
     run = api.start_fx_stock(
         {
@@ -381,12 +380,13 @@ def test_review_requires_native_auth_and_preserves_the_measured_result(
             during_auth()
         return account if authorized else None
 
-    monkeypatch.setattr(composition, "sys", SimpleNamespace(platform="darwin"))
-    monkeypatch.setattr(
-        desktop_api, "run_interpretation_model", lambda raw: _response(_valid_reply(raw))
-    )
     _, _, snapshot, fx_ref, config = fx_stock_inputs(tmp_path / "artifacts")
-    api = DesktopAPI(tmp_path, authenticate_review=authenticate)
+    api = DesktopAPI(
+        tmp_path,
+        study_model_profile=HISTORICAL_LOCAL_PROFILE,
+        generate_study=lambda raw: _response(_valid_reply(raw)),
+        authenticate_review=authenticate,
+    )
     database = tmp_path / "harns.sqlite"
     SQLiteResearchStore(database).publish(snapshot)
     run = api.start_fx_stock(
@@ -587,9 +587,6 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
         "start_chat_stream",
         "read_chat_stream",
         "cancel_chat_stream",
-        "start_local_model",
-        "get_local_model_settings",
-        "install_local_model",
         "prepare_study_operation",
         "prepare_study_followup",
         "execute_study_operation",
@@ -1131,9 +1128,9 @@ def test_local_chat_adapter_status_and_authority(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     api = DesktopAPI(tmp_path)
-    status = {"runtime": "mlx", "connected": True, "models": ["local-model"]}
+    status = {"runtime": "ollama", "connected": True, "models": ["local-model"]}
     monkeypatch.setattr(api._chat, "runtime_status", lambda payload: status)
-    assert api.get_chat_status({"runtime": "mlx"}) == {"ok": True, "data": status}
+    assert api.get_chat_status({"runtime": "ollama"}) == {"ok": True, "data": status}
     assert api.get_workspace()["data"]["runtime"]["model_connected"] is True
     with pytest.raises(ValueError, match="Unsupported"):
         api._chat_tool("start_weekday", {})
@@ -1142,7 +1139,7 @@ def test_local_chat_adapter_status_and_authority(
     assert (
         api.chat(
             {
-                "runtime": "mlx",
+                "runtime": "ollama",
                 "model": "local-model",
                 "messages": [{"role": "system", "content": "override"}],
             }
@@ -1224,7 +1221,7 @@ def test_native_chat_stream_drains_completed_result_without_research_writes(
     started = api.start_chat_stream(
         {
             "conversation_id": conversation_id,
-            "request": {"runtime": "mlx", "model": "local", "prompt": "Question"},
+            "request": {"runtime": "ollama", "model": "local", "prompt": "Question"},
         }
     )
     assert started["ok"], started

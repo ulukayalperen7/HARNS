@@ -11,7 +11,7 @@ from typing import Any
 from uuid import UUID
 
 from harns.application.lifecycle import STAGES
-from harns.application.local_runtime import COMPACT_STUDY_PROTOCOL
+from harns.application.model_inference import COMPACT_STUDY_PROTOCOL
 from harns.application.snapshots import canonical_json
 from harns.application.verification import read_json, require_fields, require_string
 

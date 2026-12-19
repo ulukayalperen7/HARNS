@@ -49,7 +49,6 @@ _BRIDGE_METHODS = (
     "get_chat_status",
     "get_client_config",
     "get_disclosure_catalog",
-    "get_local_model_settings",
     "get_market_screener",
     "get_measurement_catalog",
     "get_measurement_summaries",
@@ -63,7 +62,6 @@ _BRIDGE_METHODS = (
     "import_disclosure_input",
     "import_observed_context",
     "inspect_run",
-    "install_local_model",
     "list_chat_conversations",
     "list_study_operations",
     "prepare_study_followup",
@@ -83,7 +81,6 @@ _BRIDGE_METHODS = (
     "set_chat_conversation_context",
     "set_chat_model_preference",
     "start_chat_stream",
-    "start_local_model",
     "start_study_interpretation",
     "start_technical",
     "start_weekday",
@@ -117,14 +114,6 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(description="HARNS local desktop research")
     parser.add_argument("--workspace", type=Path, help="Trusted local workspace override")
-    parser.add_argument(
-        "--study-adapter",
-        type=Path,
-        help="Select an explicit pinned course adapter for study interpretations",
-    )
-    parser.add_argument(
-        "--study-runtime", type=Path, help="Local Windows x64 study runtime directory"
-    )
     parser.add_argument("--check", action="store_true", help="Check startup without a window")
     parser.add_argument("--mcp", action="store_true", help="Serve HARNS tools over MCP stdio")
     parser.add_argument(
@@ -151,9 +140,6 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     workspace = workspace_path(args.workspace)
-    from remote_study_chat import remote_worker
-
-    from harns.application.local_runtime import default_local_adapter
     from harns.interfaces.desktop_api import DesktopAPI
 
     authenticate = None
@@ -166,44 +152,24 @@ def main(argv: list[str] | None = None) -> int:
         if getattr(sys, "frozen", False)
         else (sys.executable, str(Path(__file__).resolve()))
     )
-    try:
-        remote = None if args.mcp or args.check else remote_worker(workspace)
-    except (OSError, ValueError):
-        print("HARNS remote study is unavailable. Check the workspace settings.", file=sys.stderr)
-        remote = None
-    adapter = args.study_adapter.resolve() if args.study_adapter else None
-    if (
-        sys.platform == "darwin"
-        and adapter is None
-        and args.study_runtime is None
-        and remote is None
-    ):
-        adapter = default_local_adapter()
     api = DesktopAPI(
         workspace,
         mcp_command=(*mcp_command, "--mcp", "--workspace", str(workspace)),
         mcp_tools=tool_names(),
-        remote_study_model=remote,
-        allow_environment_remote=False,
         authenticate_review=authenticate,
-        study_adapter=adapter,
-        study_runtime=args.study_runtime.resolve() if args.study_runtime else None,
     )
-    if args.mcp:
-        run_server(api, frozenset(args.mcp_capability))
-        return 0
-    if args.check:
-        status = api.get_workspace()
-        print(json.dumps({"assets": str(assets), "workspace": str(workspace), **status}))
-        return 0 if status.get("ok") is True else 1
-
-    import atexit
-
-    import webview
-    from remote_study_chat import RemoteStudyChat
-
-    atexit.register(api._local_model.stop)
     try:
+        if args.mcp:
+            run_server(api, frozenset(args.mcp_capability))
+            return 0
+        if args.check:
+            status = api.get_workspace()
+            print(json.dumps({"assets": str(assets), "workspace": str(workspace), **status}))
+            return 0 if status.get("ok") is True else 1
+
+        import webview
+        from controlled_chat import ControlledStudyChat
+
         with serve_assets(assets) as url:
             window = webview.create_window(
                 "HARNS",
@@ -214,14 +180,14 @@ def main(argv: list[str] | None = None) -> int:
                 min_size=(840, 560),
                 frameless=False,
             )
-            studies = RemoteStudyChat(
+            studies = ControlledStudyChat(
                 api,
                 (*mcp_command, "--mcp", "--mcp-capability", "write", "--workspace", str(workspace)),
             )
             expose_bridge(window, url, api, studies)
             webview.start(http_server=False, private_mode=True)
     finally:
-        api._chat_sessions.close()
+        api._close()
     return 0
 
 

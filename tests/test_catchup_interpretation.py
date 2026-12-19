@@ -5,16 +5,14 @@ from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
 
 import pytest
 
 from harns.application.snapshots import canonical_json
-from harns.interfaces import desktop_api
-from harns.interfaces import study_evidence as composition
 from harns.interfaces.desktop_api import DesktopAPI
+from tests.reference_fixtures import HISTORICAL_LOCAL_PROFILE
 from tests.test_catchup_analysis import inputs
 
 ACCOUNT = "reviewer (macOS UID 501)"
@@ -40,9 +38,12 @@ def _catchup_run(
     partitioned: bool = False,
 ) -> tuple[DesktopAPI, dict[str, str], dict[str, Any]]:
     # These cases exercise the MLX interpretation contract on every test host.
-    monkeypatch.setattr(composition, "sys", SimpleNamespace(platform="darwin"))
-    monkeypatch.setattr(desktop_api, "run_interpretation_model", generate)
-    api = DesktopAPI(tmp_path, authenticate_review=lambda _reason: ACCOUNT)
+    api = DesktopAPI(
+        tmp_path,
+        study_model_profile=HISTORICAL_LOCAL_PROFILE,
+        generate_study=generate,
+        authenticate_review=lambda _reason: ACCOUNT,
+    )
     _, research, request, sessions = inputs(tmp_path / "artifacts")
     for snapshot_id in request.snapshot_ids:
         api._research.publish(research.get_snapshot(snapshot_id))
@@ -251,49 +252,57 @@ def test_strict_catchup_run_has_no_evidence_or_interpretation(
     assert started["error"]["code"] == "invalid_request"
 
 
-def test_desktop_reopens_both_model_profiles_with_their_own_provenance(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    "profile",
+    [
+        HISTORICAL_LOCAL_PROFILE,
+        {
+            "model_id": "Qwen/Qwen3.5-4B",
+            "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+            "assets_digest": "fa57d958147c1dbcae44fc7d94eeef5cdcf2785817a5035fb4607f9671a5410c",
+            "runtime": "windows_transformers_cpu_fp32",
+            "runtime_version": "5.10.1",
+            "python": "3.13.18",
+            "packages": (
+                '{"accelerate":"1.15.0","filelock":"4.6.1","huggingface-hub":"1.5.0",'
+                '"peft":"0.19.1","safetensors":"0.7.0","setuptools":"84.2.1",'
+                '"tokenizers":"0.22.2","torch":"2.13.0+cpu","transformers":"5.10.1"}'
+            ),
+            "worker_digest": "abf6138d5a2e2d5ac1c00ce4829c9efc484b4a76124dde5677446dbe9e91da78",
+        },
+        {
+            "variant": "base",
+            "runtime": "remote_openai_vllm_bf16",
+            "model_id": "Qwen/Qwen3.5-9B",
+            "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+            "tokenizer_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+            "precision": "bfloat16",
+            "server_model": "Qwen/Qwen3.5-9B",
+            "max_model_len": "24576",
+        },
+    ],
+    ids=["historical-mlx", "historical-windows", "historical-remote"],
+)
+def test_saved_study_replays_without_any_model_provider(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, profile: dict[str, str]
 ) -> None:
     api, scope, _ = _catchup_run(tmp_path, monkeypatch, lambda raw: _response(_valid_reply(raw)))
     assert api.commit_study_evidence(scope)["ok"]
-    base_attempt = scope | {"attempt_id": str(uuid4())}
-    base = api.start_study_interpretation(base_attempt)["data"]
-    adapter = tmp_path / "selected"
+    api = DesktopAPI(
+        tmp_path,
+        study_model_profile=profile,
+        generate_study=lambda raw: _response(_valid_reply(raw)),
+    )
+    attempt = scope | {"attempt_id": str(uuid4())}
+    verified = api.start_study_interpretation(attempt)
+    assert verified["ok"] and verified["data"]["state"] == "verified"
 
-    def adapted(raw: bytes, *, adapter: Path) -> bytes:
-        assert adapter == tmp_path / "selected"
-        assert json.loads(raw)["model"]["adapter_sha256"]
-        return _response(_valid_reply(raw))
+    reopened = DesktopAPI(tmp_path)
+    assert reopened.get_study_interpretation(scope)["data"] == verified["data"]
+    assert reopened.start_study_interpretation(attempt) == verified
 
-    monkeypatch.setattr(desktop_api, "run_interpretation_model", adapted)
-    tuned_api = DesktopAPI(tmp_path, study_adapter=adapter)
-    assert tuned_api.get_study_interpretation(scope)["data"] == base
-    tuned = tuned_api.start_study_interpretation(scope | {"attempt_id": str(uuid4())})["data"]
-    assert tuned["state"] == "verified"
-    assert tuned["model"]["worker_digest"] != base["model"]["worker_digest"]
-    assert api.get_study_interpretation(scope)["data"] == tuned
-    assert tuned_api.start_study_interpretation(base_attempt)["data"] == base
-
-
-def test_windows_desktop_selects_offline_cpu_worker_and_replays_on_mac(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import harns.application.windows_study_runtime as windows_runtime
-
-    api, scope, _ = _catchup_run(tmp_path, monkeypatch, lambda raw: _response(_valid_reply(raw)))
-    assert api.commit_study_evidence(scope)["ok"]
-    runtime = tmp_path / "cpu"
-    adapter = tmp_path / "peft"
-
-    def generate(raw: bytes, **paths: Path) -> bytes:
-        assert paths == {"runtime": runtime, "adapter": adapter}
-        assert json.loads(raw)["model"]["runtime"] == "windows_transformers_cpu_fp32"
-        return _response(_valid_reply(raw))
-
-    with monkeypatch.context() as patch:
-        patch.setattr(composition, "sys", SimpleNamespace(platform="win32"))
-        patch.setattr(windows_runtime, "run_interpretation_model", generate)
-        windows_api = DesktopAPI(tmp_path, study_runtime=runtime, study_adapter=adapter)
-        result = windows_api.start_study_interpretation(scope | {"attempt_id": str(uuid4())})
-        assert result["ok"] and result["data"]["state"] == "verified"
-    assert api.get_study_interpretation(scope)["data"] == result["data"]
+    new_attempt = scope | {"attempt_id": str(uuid4())}
+    unavailable = reopened.start_study_interpretation(new_attempt)
+    assert unavailable["error"]["code"] == "model_unavailable"
+    assert "deterministic study" in unavailable["error"]["message"]
+    assert reopened.get_study_interpretation(scope)["data"] == verified["data"]

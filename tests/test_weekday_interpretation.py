@@ -3,7 +3,6 @@
 import json
 from collections.abc import Callable
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
 
@@ -11,9 +10,8 @@ import pytest
 
 from harns.application import study_interpretation
 from harns.application.snapshots import canonical_json
-from harns.interfaces import desktop_api
-from harns.interfaces import study_evidence as composition
 from harns.interfaces.desktop_api import DesktopAPI
+from tests.reference_fixtures import HISTORICAL_LOCAL_PROFILE
 from tests.test_desktop_api import weekday_payload
 
 ACCOUNT = "reviewer (macOS UID 501)"
@@ -44,11 +42,14 @@ def _weekday_run(
     descriptive: bool = True,
 ) -> tuple[DesktopAPI, dict[str, str]]:
     # These cases exercise the MLX interpretation contract on every test host.
-    monkeypatch.setattr(composition, "sys", SimpleNamespace(platform="darwin"))
-    monkeypatch.setattr(desktop_api, "run_interpretation_model", reply)
     payload = weekday_payload(tmp_path)
     payload["request"]["descriptive"] = descriptive
-    api = DesktopAPI(tmp_path, authenticate_review=lambda _reason: ACCOUNT)
+    api = DesktopAPI(
+        tmp_path,
+        study_model_profile=HISTORICAL_LOCAL_PROFILE,
+        generate_study=reply,
+        authenticate_review=lambda _reason: ACCOUNT,
+    )
     started = api.start_weekday(payload)
     assert started["ok"], started
     return api, {"run_id": started["data"]["view"]["run"]["run_id"]}

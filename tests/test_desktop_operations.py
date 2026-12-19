@@ -144,7 +144,7 @@ def test_stopping_text_does_not_cancel_a_dispatched_financial_operation(
             started = api.start_chat_stream(
                 {
                     "conversation_id": conversation_id,
-                    "request": {"runtime": "mlx", "model": "local", "prompt": "Question"},
+                    "request": {"runtime": "ollama", "model": "local", "prompt": "Question"},
                 }
             )
             assert started["ok"], started

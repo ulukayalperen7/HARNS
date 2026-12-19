@@ -37,10 +37,6 @@ def packages() -> dict[tuple[str, str], set[str]]:
                 if name.replace("-", "_") != distribution or not wheel.endswith(".whl"):
                     raise ValueError(f"Unexpected locked dependency in {lock.name}")
                 record(name, version, lock)
-    lock = ROOT / "src/harns/application/local_model_wheels.json"
-    for wheel in json.loads(lock.read_text(encoding="utf-8")):
-        name, version, _ = wheel["filename"].split("-", 2)
-        record(name, version, lock)
     return results
 
 

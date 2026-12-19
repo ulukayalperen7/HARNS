@@ -48,10 +48,10 @@ export const pageGuides: Record<Page, Guide> = {
     ],
   },
   chat: {
-    intro: "Yerel model veya Modal ile sohbet edebilirsin. Kayıtlı bir araştırmayla ilgili takip sorularını aynı konuşmada sor.",
+    intro: "Sohbet için yerelde çalışan bir Ollama modeli kullanabilirsin. Kayıtlı konuşmaları model bağlantısı olmadan da açabilirsin.",
     topics: [
       ["Sessions · New chat", "Önceki konuşmaya dönmek için soldaki başlığını seç. Önceki soruların yanıtı etkilemesini istemiyorsan New chat ile ayrı bir konuşma aç."],
-      ["Modal · Run a verified study", "Modal ile normal sohbet için mesajını yazıp Send seç. Önceki yanıtı açıklamasını veya çevirmesini isteyebilirsin. Yeni bir ölçümü doğrulatmak için Run a verified study seç, çalışmayı ve tarihini belirtip sorunu gönder."],
+      ["Connect · Send", "Ollama çalışıyorsa Connect ile bağlan, listeden bir model seç ve sorunu Send ile gönder. Model bağlantısı olmadan hesaplama yapmak için çalışma formunu kullan."],
       ["Kaynak ve model seçimi", "Sorunu göndermeden önce seçili kaynakları ve modeli kontrol et. Bir sohbet yanıtını kullanırken hangi kayıtla desteklendiğine bak. Doğrulanmış araştırma sonucunu History üzerinden inceleyebilirsin."],
       ["Analysis · Allow one study in the next message", "Tek bir kabul edilmiş fiyat kaydı seç. Analysis bölümünü açıp çalışma türünü ve tarihleri belirlediğinde bir sonraki mesaj için bir hafta içi veya teknik hesaplamasına izin verebilirsin."],
       ["Tools used · Tool receipts", "Tools used kullanılan araçların adlarını listeler. Tool receipts satırını açınca Arguments altında araca gönderilen parametreleri, Result altında dönen cevabı görürsün. Örneğin sonuçtaki hisse ve tarih, hangi kaydın okunduğunu kontrol etmene yardım eder."],
@@ -83,9 +83,8 @@ export const pageGuides: Record<Page, Guide> = {
     ],
   },
   workspace: {
-    intro: "Uygulamanın yerel veriye ve modele erişip erişemediğini buradan kontrol et.",
+    intro: "Yerel çalışma alanının bağlantısını ve depolama durumunu buradan kontrol et.",
     topics: [
-      ["Local model", "Model durumunu kontrol ettiğinde kurulu model ve çalıştırma ortamı hakkında bilgi görürsün. Dosyaların çevrimdışı başlatmaya hazır olmasıyla model servisinin çalışıyor olması ayrı durumlardır."],
       ["Local workspace · Refresh", "Connection, arayüz ile yerel uygulama arasındaki bağlantıdır. SQLite, çalışmaların kayıtlarını tutar. Refresh mevcut durumu yeniden okur."],
       ["External clients · Copy server configuration", "Claude Code gibi bir istemciyi HARNS araçlarına bağlamak için gereken MCP ayarını panoya kopyalar. İstemciye eklediğinde o istemci, izin verilen araçları keşfedip çağırabilir."],
     ],

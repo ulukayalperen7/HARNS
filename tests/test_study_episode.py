@@ -9,16 +9,13 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from harns.application import windows_study_runtime
 from harns.application.fx_stock_analysis import inspect_fx_stock_analysis, start_fx_stock_analysis
 from harns.application.fx_stock_requests import FxStockRequest
-from harns.application.local_runtime import interpretation_model_profile
 from harns.application.study_episode import list_study_episodes, replay_study_episode
 from harns.application.study_evidence import StudyEvidence
 from harns.application.study_interpretation import StudyInterpretation
 from harns.application.study_review import ReviewRequest, StudyReview
 from harns.application.weekday_analysis import POLICY as WEEKDAY_POLICY
-from harns.interfaces import desktop_api
 from harns.interfaces.cli import main
 from harns.interfaces.desktop_api import DesktopAPI
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
@@ -26,6 +23,7 @@ from harns.storage.sqlite_research import SQLiteResearchStore
 from harns.storage.sqlite_study_evidence import SQLiteStudyEvidence
 from harns.storage.sqlite_study_interpretations import SQLiteStudyInterpretations
 from harns.storage.sqlite_study_reviews import SQLiteStudyReviews
+from tests.reference_fixtures import HISTORICAL_LOCAL_PROFILE
 from tests.test_desktop_api import weekday_payload
 from tests.test_evidence_verification import retained_fx
 from tests.test_study_interpretation import _response, _valid_reply
@@ -62,7 +60,7 @@ def _closed(tmp_path: Path, database: Path | None = None) -> tuple[Any, ...]:
         evidence,
         artifacts,
         SQLiteStudyInterpretations(path),
-        interpretation_model_profile(),
+        HISTORICAL_LOCAL_PROFILE,
         lambda request: _response(_valid_reply(request)),
     )
     attempt_id = uuid4()
@@ -237,9 +235,12 @@ def _closed_weekday(
     def generate(raw: bytes, **_: object) -> bytes:
         return _weekday_response(_weekday_reply(raw))
 
-    monkeypatch.setattr(desktop_api, "run_interpretation_model", generate)
-    monkeypatch.setattr(windows_study_runtime, "run_interpretation_model", generate)
-    api = DesktopAPI(workspace, authenticate_review=lambda _reason: "reviewer (macOS UID 501)")
+    api = DesktopAPI(
+        workspace,
+        study_model_profile=HISTORICAL_LOCAL_PROFILE,
+        generate_study=generate,
+        authenticate_review=lambda _reason: "reviewer (macOS UID 501)",
+    )
     started = api.start_weekday(weekday_payload(workspace))
     assert started["ok"], started
     scope = {"run_id": started["data"]["view"]["run"]["run_id"]}

@@ -10,7 +10,7 @@ report identifies the smaller set of instruments and dates it actually used.
 
 ## Four scenario reports
 
-The private `t16/course-delivery/final-reports/descriptive/README.md` and `t16/course-delivery/final-reports/strict/README.md`
+The descriptive and strict report packages
 index the readable reports and exact source JSON. Each directory contains 21 files,
 including the four A–D strategy performance views. Source reproduction preceded
 export. Repeating the export from a separate SQLite backup and artifact copy gave
@@ -128,48 +128,6 @@ this review and did not issue a device-authenticated personal disposition.
 
 [Public tools, review contract and replay](../../harness/mcp-tools.md#fixed-strategy-workflow-and-state-transitions)
 
-## Harness comparison
-
-One EREGL/USD episode used the same base model and seven required numeric fields.
-The runner chose the tool operations in advance.
-
-| Arm | Input | Exact numeric fields |
-|---|---|---:|
-| A | Question parameters and raw stock and FX levels | 0/7 |
-| B | Controlled MCP result | 1/7 |
-| C | MCP result and lifecycle state | 1/7 |
-| D | Selected evidence and claim verification | 7/7 |
-| E | Archived interpretation and authenticated closing review | 7/7 |
-
-B and C identified the correlation direction. D also matched all caveats. E
-replayed the same answer as D, with the human disposition `REQUEST_MORE_ANALYSIS`.
-The verifier rejected an altered pair count in D and E.
-[Harness protocol and results](../../harness/harness-comparison.md#measured-outcomes)
-
-## Model adaptation
-
-The reference QLoRA adapter and its Qwen3.5-4B base answered the same synthetic
-held-out CUDA cases. The 85 cases include correlated variants from ten studies.
-
-| Held-out measure | Base | Reference adapter |
-|---|---:|---:|
-| Exact end-to-end answers | 16/85 | 56/85 |
-| Required evidence calls accepted | 25/50 | 50/50 |
-| Future-data refusals with the correct reason | 2/10 | 0/10 |
-
-The two refusal regressions were FX cutoff cases. The evaluator withheld evidence
-on unauthorized reads. [Training evaluation](../../harness/model-training-and-evaluation.md#measured-pilot)
-
-On five retained MLX interpretation requests, base and adapter each passed 2/5.
-Both passed FX. The base also passed weekday and the adapter also passed technical.
-In the native app, each passed 3/5 on five new runs. Both passed catch-up in
-addition to the cases above. Both failed disclosure in both exercises. These
-comparisons measure interpretation with evidence supplied.
-[Same-prompt replay](../../desktop/release-verification.md#same-prompt-offline-comparison) ·
-[Native paired results](../../desktop/release-verification.md#native-base-and-reference-adapter) ·
-[Tool routing on unfamiliar questions](../../harness/model-training-and-evaluation.md#production-routing-evaluation)
-
-
 ## Reproduce and inspect
 
 1. Install the locked environment and select a private workspace with the pinned
@@ -178,17 +136,14 @@ comparisons measure interpretation with evidence supplied.
    Read both package manifests, including each source run, digest, cutoff,
    assessment and excluded observations.
 3. Reproduce quarter and regime checks using `experiments/strategy-evaluation/evaluate.py` with
-   the private `t12/evaluation/selection.json` run IDs and cutoffs. Reproduce the
-   fixed-base trial using `experiments/acceptance/harness.py` and its closed FX episode.
-4. Use the [frozen model evaluation](../../harness/model-training-and-evaluation.md#reproduce-the-t13-pilot),
-   [real external-client sessions](../../harness/mcp-client-validation.md)
-   and [desktop acceptance record](../../desktop/release-verification.md) for inference, client
-   recovery, packaging, restoration and platform-specific execution evidence.
+   the retained selection of run identities and cutoffs.
+4. Use the [external-client sessions](../../harness/mcp-client-validation.md)
+   and [desktop verification](../../desktop/release-verification.md) to inspect
+   client recovery, packaging and restore. [Historical model research](../../harness/model-training-and-evaluation.md)
+   preserves the original model comparisons.
 
 The project used AI-assisted software development and technical writing.
-Upstream data come from the providers named in each source manifest. Qwen supplied
-the base weights, and the project produced the adapter. The native model provided
-candidate interpretations. The human disposition in this report comes from its
+Upstream data come from the providers named in each source manifest. The human disposition in this report comes from its
 recorded review. Private source materials and model weights remain outside Git.
 Additional platform or release claims require the corresponding executed
 acceptance record.

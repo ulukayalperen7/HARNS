@@ -20,7 +20,7 @@ def start(api: DesktopAPI, identity: str, prompt: str, **fields: Any) -> dict[st
     result = api.start_chat_stream(
         {
             "conversation_id": identity,
-            "request": {"runtime": "mlx", "model": "local-model", "prompt": prompt, **fields},
+            "request": {"runtime": "ollama", "model": "local-model", "prompt": prompt, **fields},
         }
     )
     assert result["ok"], result
@@ -112,7 +112,7 @@ def test_live_owner_prevents_false_interruption_and_stop_is_durable(
         assert not another.start_chat_stream(
             {
                 "conversation_id": identity,
-                "request": {"runtime": "mlx", "model": "local-model", "prompt": "Another"},
+                "request": {"runtime": "ollama", "model": "local-model", "prompt": "Another"},
             }
         )["ok"]
         assert api.cancel_chat_stream({"stream_id": running})["ok"]
@@ -134,9 +134,28 @@ def test_explicit_model_preference_reopens_offline_without_a_conversation(tmp_pa
     assert not api.set_chat_model_preference({**preference, "api_key": "unexpected"})["ok"]
     reopened = DesktopAPI(tmp_path)
     assert reopened.get_chat_model_preference() == {"ok": True, "data": preference}
-    default = {"runtime": "mlx", "model": None}
+    default = {"runtime": "ollama", "model": None}
     assert reopened.set_chat_model_preference(default) == {"ok": True, "data": default}
     assert DesktopAPI(tmp_path).get_chat_model_preference() == {"ok": True, "data": default}
+
+
+def test_retired_runtime_preference_preserves_saved_turns(tmp_path: Path) -> None:
+    api = DesktopAPI(tmp_path)
+    identity, turn = uuid4(), uuid4()
+    store = api._chat_conversations
+    store.create(identity)
+    store.set_model_preference("mlx", "historical")
+    store.begin(identity, turn, "Saved question", "mlx", "historical", None)
+    store.finish(turn, "completed", answer="Saved answer")
+
+    reopened = DesktopAPI(tmp_path)
+    assert reopened.get_chat_model_preference() == {"ok": True, "data": None}
+    assert reopened._chat_conversations.model_preference() == {
+        "runtime": "mlx",
+        "model": "historical",
+    }
+    saved = detail(reopened, str(identity))["turns"][0]
+    assert (saved["runtime"], saved["answer"]) == ("mlx", "Saved answer")
 
 
 def test_open_recovers_an_orphaned_active_row_and_late_stop_preserves_completed_reply(
@@ -147,7 +166,9 @@ def test_open_recovers_an_orphaned_active_row_and_late_stop_preserves_completed_
     orphan = uuid4()
     with api._chat_conversations.generation() as acquired:
         assert acquired
-        api._chat_conversations.begin(UUID(identity), orphan, "Interrupted", "mlx", "local", None)
+        api._chat_conversations.begin(
+            UUID(identity), orphan, "Interrupted", "ollama", "local", None
+        )
     reopened = DesktopAPI(tmp_path)
     saved = detail(reopened, identity)["turns"][0]
     assert saved["turn_id"] == str(orphan)
@@ -284,7 +305,7 @@ def test_stream_rejects_spoofed_history_origin_credentials_and_oversize_before_s
     result = api.start_chat_stream(
         {
             "conversation_id": identity,
-            "request": {"runtime": "mlx", "model": "local", "prompt": "Question", **fields},
+            "request": {"runtime": "ollama", "model": "local", "prompt": "Question", **fields},
         }
     )
     assert not result["ok"]

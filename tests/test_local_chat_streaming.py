@@ -13,7 +13,7 @@ from harns.application import local_chat
 from harns.application.local_chat import ChatCancellation, LocalChat
 
 REQUEST = {
-    "runtime": "mlx",
+    "runtime": "ollama",
     "model": "local-model",
     "messages": [
         {"role": "user", "content": "Explain retained research."},
@@ -71,7 +71,7 @@ def stream_server(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
             pass
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    monkeypatch.setitem(local_chat._PORTS, "mlx", server.server_port)
+    monkeypatch.setitem(local_chat._PORTS, "ollama", server.server_port)
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()
     try:

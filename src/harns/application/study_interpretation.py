@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from decimal import Decimal
+from hashlib import sha256
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -14,12 +15,18 @@ from harns.application import (
     weekday_evidence,
 )
 from harns.application import evidence_verification as fx_evidence
-from harns.application.local_model_install import LocalModelError
-from harns.application.local_runtime import (
+from harns.application.historical_model_profiles import (
+    LOCAL_PROFILE_DIGESTS,
+    REMOTE_FAILURE,
+    REMOTE_RUNTIMES,
+    is_historical_remote_profile,
+)
+from harns.application.model_inference import (
     COMPACT_STUDY_PROTOCOL,
     MAX_INTERPRETATION_RESPONSE_BYTES,
+    MODEL_UNAVAILABLE,
+    ModelUnavailable,
 )
-from harns.application.remote_model_runtime import FAILURE_REASON, RUNTIMES, RemoteModelError
 from harns.application.snapshots import ArtifactRef, ArtifactStore, canonical_json
 from harns.application.study_evidence import StudyEvidence
 from harns.application.verification import (
@@ -757,7 +764,7 @@ class StudyInterpretation:
         artifacts: ArtifactStore,
         repository: InterpretationRepository,
         profile: dict[str, str],
-        generate: Callable[[bytes], bytes],
+        generate: Callable[[bytes], bytes] | None,
         *,
         replay_profiles: tuple[dict[str, str], ...] = (),
         take_usage: Callable[[], tuple[dict[str, int], ...]] = tuple,
@@ -766,9 +773,18 @@ class StudyInterpretation:
         self.artifacts = artifacts
         self.repository = repository
         self.profile = profile
-        self.generate = generate
+        self._generate = generate
         self.take_usage = take_usage
         self.replay_profiles = (profile, *replay_profiles)
+
+    def generate(self, request: bytes) -> bytes:
+        if self._generate is None:
+            raise ModelUnavailable(MODEL_UNAVAILABLE)
+        return self._generate(request)
+
+    @property
+    def available(self) -> bool:
+        return bool(self.profile) and self._generate is not None
 
     def _evidence(self, run_id: UUID) -> dict[str, Any]:
         saved = self.evidence.get(run_id)
@@ -796,6 +812,8 @@ class StudyInterpretation:
             ):
                 raise ValueError("Interpretation attempt belongs to a different question.")
             return self._replay(retained, run_id)
+        if not self.available:
+            raise ModelUnavailable(MODEL_UNAVAILABLE)
         saved = self._evidence(run_id)
         request = _request(
             saved["bundle"],
@@ -814,12 +832,10 @@ class StudyInterpretation:
             result: dict[str, object]
             try:
                 raw = self.generate(request)
-            except LocalModelError as error:
+            except ModelUnavailable:
                 result = {
                     "state": "runtime_failed",
-                    "reason": FAILURE_REASON
-                    if isinstance(error, RemoteModelError)
-                    else "model_unavailable",
+                    "reason": "model_unavailable",
                     "response": None,
                 }
             else:
@@ -878,8 +894,20 @@ class StudyInterpretation:
         header = read_json(stored)
         if not isinstance(header, dict) or not isinstance(header.get("prompt_version"), str):
             raise ValueError("Retained interpretation prompt version is missing.")
-        profile = next((p for p in self.replay_profiles if header.get("model") == p), None)
-        if profile is None:
+        profile = header.get("model")
+        if (
+            not isinstance(profile, dict)
+            or not all(
+                isinstance(key, str) and isinstance(value, str) for key, value in profile.items()
+            )
+            or not profile
+        ):
+            raise ValueError("Retained interpretation model identity is invalid.")
+        if (
+            profile not in self.replay_profiles
+            and sha256(canonical_json(profile)).hexdigest() not in LOCAL_PROFILE_DIGESTS
+            and not is_historical_remote_profile(profile)
+        ):
             raise ValueError("Retained interpretation model differs from the registered profiles.")
         version = header["prompt_version"]
         request = _request(
@@ -909,10 +937,11 @@ class StudyInterpretation:
         )
         if result["response"] is None:
             failed_reason = (
-                FAILURE_REASON if profile.get("runtime") in RUNTIMES else "model_unavailable"
+                REMOTE_FAILURE if profile.get("runtime") in REMOTE_RUNTIMES else "model_unavailable"
             )
             if (result["state"], result["reason"]) not in (
                 ("runtime_failed", failed_reason),
+                ("runtime_failed", "model_unavailable"),
                 ("rejected", "invalid_response_size"),
             ):
                 raise ValueError("Retained interpretation outcome is inconsistent.")

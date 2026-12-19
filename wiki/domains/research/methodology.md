@@ -258,7 +258,6 @@ E — Full Contextual + Verified News/Speech
 
 Evaluate these variants using consistent backtest and quality rules; freeze each rule/configuration and preserve unsuccessful results.
 
-These **strategy variants A–E** are not the **harness experiments A–E** defined in [AI and Harness](../harness/ai-policy.md#28-controlled-harness-experiments). The strategy study changes the included information/rules; the harness study changes the control/evidence workflow. Report them separately to avoid confusing the effect of a fine-tuned model, a strategy feature and a harness gate.
 
 ---
 

@@ -12,7 +12,7 @@ type State = {
 const outcomeLabels = {
   verified: "Verified against the saved evidence.",
   rejected: "The model output failed verification. No interpretation was approved.",
-  runtime_failed: "The local model could not complete the attempt. Check the model in Settings.",
+  runtime_failed: "The model could not complete this attempt. You can still inspect the saved evidence.",
   unresolved: "This attempt has no saved outcome. Refresh to check whether it has finished.",
 }
 
@@ -67,7 +67,7 @@ export function RetainedStudyInterpretation({ runId, bundleId, closingReviewId, 
   const status = phase === "running" ? "Running the study model and checking its output…"
     : phase === "loading" ? "Checking saved interpretation…"
     : entry?.state === "runtime_failed" && entry.reason === "remote_model_request_failed"
-      ? "The remote model could not complete the attempt. Check endpoint access and the served adapter."
+      ? "The historical model could not complete this attempt."
     : entry ? outcomeLabels[entry.state] : phase === "ready" ? "No interpretation has been saved." : ""
   const generateLabel = pendingAttempt ? "Retry request"
     : entry ? "Start new attempt" : "Generate interpretation"
@@ -95,7 +95,6 @@ export function RetainedStudyInterpretation({ runId, bundleId, closingReviewId, 
         <div><dt>Attempt</dt><dd className="source-id">{entry.attempt_id}</dd></div>
         <div><dt>Started</dt><dd><time dateTime={entry.created_at}>{entry.created_at}</time></dd></div>
         <div><dt>Model</dt><dd className="source-id">{entry.model.model_id}</dd></div>
-        <div><dt>Study model</dt><dd>{entry.model.adapter_sha256 ? "Course adapter" : "Base"}</dd></div>
         {entry.model.adapter_sha256 && <div><dt>Adapter SHA-256</dt><dd className="source-id">{entry.model.adapter_sha256}</dd></div>}
         <div><dt>Revision</dt><dd className="source-id">{entry.model.revision}</dd></div>
         <div><dt>Request SHA-256</dt><dd className="source-id">{entry.request.digest}</dd></div>

@@ -46,19 +46,6 @@ python experiments/acceptance/context.py "$ARTIFACTS/9d9b78c7352e6f86af3dc2589f0
 
 Strict selection reproduces `71d4ff2d64687df8d9449b558c6b92acddf628945287baa8d09085558ff96033` and observed selection reproduces `f70e550c0e5a0fce3384c00112c90e2af34fa2d3702bf1fe42dd0903df069a3a`. The end-of-day macro bundle digests are `f37c380d678157d8011552304da50e342c362bc3314574328267b01838dbfb44` (descriptive) and `b2e79c3bace04cf29982eda73d00f0d1a30f268a4f79532635e9f186f5108976` (strict). Each can be replayed with `load_macro_bundle` and the matching retained artifact reference.
 
-For the speech exercise, set `WHISPER_MODEL` to the local model file and run these commands in a private output directory. The source player can change its media offerings. Use the retained clip for an exact offline replay.
-
-```sh
-media_url=$(yt-dlp --no-warnings -f http-995k-360p-1 -g 'https://players.brightcove.net/66043936001/default_default/index.html?videoId=6362125774112')
-ffmpeg -v error -ss 47.166 -i "$media_url" -t 20.390 -vn -ac 1 -ar 16000 -c:a pcm_s16le clip.wav
-whisper-cli -m "$WHISPER_MODEL" -f clip.wav -l en -t 2 -ng -ovtt -of clip
-python "$HARNS_ROOT/experiments/acceptance/speech.py" "$ARTIFACTS" clip.wav clip.vtt
-```
-
-| Retained object | SHA-256 |
-|---|---|
-| PCM WAV | `f02c78bd411a19b4f38ae4f71e003287ff65c93a1187eab9002fccb170dfb5d1` |
-| Local ASR WebVTT | `162a17c8333e6392100be86691b14ff95dcf63463fca5fcc128770e17643081d` |
-| Whisper model | `1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69` |
-
-The private source archive and model are required for exact offline reproduction. Public publication of the media, captions, and financial data is subject to source-specific reuse restrictions. [Source provenance and reuse](context-ingestion.md#genuine-retained-source-proof)
+The [historical speech reproduction](https://github.com/ulukayalperen7/HARNS/blob/archive/qwen-research-final/wiki/domains/market-data/macro-context-evaluation.md#reproduction)
+records the original audio, transcript and model digests. Reuse of the source
+media and financial data remains subject to the original providers' terms.
