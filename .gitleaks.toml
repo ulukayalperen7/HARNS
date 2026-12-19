@@ -12,8 +12,8 @@ regexTarget = "match"
 regexes = ['''^key":\s*"[a-f0-9]{64}"$''']
 
 [[rules.allowlists]]
-description = "Published Qwen tokenizer file checksums"
+description = "Public Qwen tokenizer revision in a historical replay fixture"
 condition = "AND"
-paths = ['''(?:^|[\\/])experiments[\\/]model-training[\\/]qwen35_9b_tokenizer\.json$''']
+paths = ['''(?:^|[\\/])tests[\\/]test_catchup_interpretation\.py$''']
 regexTarget = "match"
-regexes = ['''^tokenizer(?:_config)?\.json":\s*"[a-f0-9]{64}"$''']
+regexes = ['''^tokenizer_revision":\s*"c202236235762e1c871ad0ccb60c8ee5ba337b9a"$''']
