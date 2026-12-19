@@ -42,7 +42,9 @@ def test_authenticated_followup_reopens_without_changing_parent(
         return _response(_valid_reply(raw))
 
     monkeypatch.setattr(desktop_api, "run_interpretation_model", generate)
-    monkeypatch.setattr(windows_study_runtime, "run_interpretation_model", generate)
+    monkeypatch.setattr(
+        windows_study_runtime.WindowsStudyWorker, "generate", lambda _worker, raw: generate(raw)
+    )
     _, _, snapshot, macro, config = inputs(tmp_path / "artifacts")
     api = DesktopAPI(tmp_path, authenticate_review=lambda _: "reviewer (macOS UID 501)")
     SQLiteResearchStore(tmp_path / "harns.sqlite").publish(snapshot)

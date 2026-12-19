@@ -189,21 +189,18 @@ def main(argv: list[str] | None = None) -> int:
         study_adapter=adapter,
         study_runtime=args.study_runtime.resolve() if args.study_runtime else None,
     )
-    if args.mcp:
-        run_server(api, frozenset(args.mcp_capability))
-        return 0
-    if args.check:
-        status = api.get_workspace()
-        print(json.dumps({"assets": str(assets), "workspace": str(workspace), **status}))
-        return 0 if status.get("ok") is True else 1
-
-    import atexit
-
-    import webview
-    from remote_study_chat import RemoteStudyChat
-
-    atexit.register(api._local_model.stop)
     try:
+        if args.mcp:
+            run_server(api, frozenset(args.mcp_capability))
+            return 0
+        if args.check:
+            status = api.get_workspace()
+            print(json.dumps({"assets": str(assets), "workspace": str(workspace), **status}))
+            return 0 if status.get("ok") is True else 1
+
+        import webview
+        from remote_study_chat import RemoteStudyChat
+
         with serve_assets(assets) as url:
             window = webview.create_window(
                 "HARNS",
@@ -221,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
             expose_bridge(window, url, api, studies)
             webview.start(http_server=False, private_mode=True)
     finally:
-        api._chat_sessions.close()
+        api._close()
     return 0
 
 

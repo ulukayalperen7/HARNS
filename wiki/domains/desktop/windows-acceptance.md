@@ -67,10 +67,19 @@ uv pip install --python $python -r ui/desktop/requirements-windows-study.lock
 
 Copy the two files from the privately retained `kaggle-result/adapter` into a local
 adapter directory: `adapter_model.safetensors` and `adapter_config.json`.
-At each interpretation HARNS copies the pinned model files into a private temporary
-directory while verifying their contents. Their total size is 9,342,815,919 bytes.
-Allow temporary disk space for each concurrent invocation and sufficient RAM for
-FP32 weights, operating system, prompt and generation buffers.
+On the first generation, HARNS copies and verifies 9,342,815,919 bytes of pinned
+base model files in a private temporary directory. The worker loads only these
+verified copies and keeps the model and tokenizer in memory for subsequent
+generations. Each desktop instance runs at most one study generation at a time.
+Allow disk space for one verified copy per active instance and enough RAM for
+the FP32 model while the desktop is open.
+
+Changes to the selected files or runtime configuration retire the worker. A
+timeout, cancellation, or worker failure also retires it. The next generation
+verifies and stages the files again before loading. Closing the desktop stops the
+worker and removes its verified copy. Windows owns process-tree termination if
+the desktop exits abruptly. A forced desktop termination can leave its
+temporary directory on disk.
 
 [Qwen base revision](https://huggingface.co/Qwen/Qwen3.5-4B/tree/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a)
 and [training artifact identity](../harness/model-training-and-evaluation.md#measured-pilot).

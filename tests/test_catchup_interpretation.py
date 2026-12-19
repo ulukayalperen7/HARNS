@@ -285,14 +285,14 @@ def test_windows_desktop_selects_offline_cpu_worker_and_replays_on_mac(
     runtime = tmp_path / "cpu"
     adapter = tmp_path / "peft"
 
-    def generate(raw: bytes, **paths: Path) -> bytes:
-        assert paths == {"runtime": runtime, "adapter": adapter}
+    def generate(worker: windows_runtime.WindowsStudyWorker, raw: bytes) -> bytes:
+        assert worker._runtime == runtime and worker._adapter == adapter
         assert json.loads(raw)["model"]["runtime"] == "windows_transformers_cpu_fp32"
         return _response(_valid_reply(raw))
 
     with monkeypatch.context() as patch:
         patch.setattr(composition, "sys", SimpleNamespace(platform="win32"))
-        patch.setattr(windows_runtime, "run_interpretation_model", generate)
+        patch.setattr(windows_runtime.WindowsStudyWorker, "generate", generate)
         windows_api = DesktopAPI(tmp_path, study_runtime=runtime, study_adapter=adapter)
         result = windows_api.start_study_interpretation(scope | {"attempt_id": str(uuid4())})
         assert result["ok"] and result["data"]["state"] == "verified"

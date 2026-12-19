@@ -238,7 +238,9 @@ def _closed_weekday(
         return _weekday_response(_weekday_reply(raw))
 
     monkeypatch.setattr(desktop_api, "run_interpretation_model", generate)
-    monkeypatch.setattr(windows_study_runtime, "run_interpretation_model", generate)
+    monkeypatch.setattr(
+        windows_study_runtime.WindowsStudyWorker, "generate", lambda _worker, raw: generate(raw)
+    )
     api = DesktopAPI(workspace, authenticate_review=lambda _reason: "reviewer (macOS UID 501)")
     started = api.start_weekday(weekday_payload(workspace))
     assert started["ok"], started

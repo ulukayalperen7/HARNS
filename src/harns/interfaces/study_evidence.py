@@ -3,6 +3,7 @@
 import sys
 from argparse import Namespace
 from collections.abc import Callable
+from contextlib import ExitStack
 from functools import partial
 from json import dumps
 from pathlib import Path
@@ -43,6 +44,7 @@ def build_study_interpretation(
     mlx_generate: Callable[..., bytes] = run_interpretation_model,
     remote: RemoteStudyModel | None = None,
     allow_environment_remote: bool = True,
+    runtime_resources: ExitStack | None = None,
 ) -> StudyInterpretation:
     adapted = adapter is not None
     generate: Callable[[bytes], bytes]
@@ -56,7 +58,12 @@ def build_study_interpretation(
     elif sys.platform == "win32":
         profile = windows.interpretation_model_profile(adapted=adapted)
         root = runtime if runtime is not None else database.parent / "runtime" / "windows-study"
-        generate = partial(windows.run_interpretation_model, runtime=root, adapter=adapter)
+        if runtime_resources is None:
+            generate = partial(windows.run_interpretation_model, runtime=root, adapter=adapter)
+        else:
+            worker = windows.WindowsStudyWorker(root, adapter)
+            runtime_resources.callback(worker.close)
+            generate = worker.generate
     else:
         if runtime is not None:
             raise ValueError("An explicit study runtime directory requires Windows x64.")
@@ -69,6 +76,7 @@ def build_study_interpretation(
         for make_profile in (
             interpretation_model_profile,
             windows.interpretation_model_profile,
+            windows.one_shot_model_profile,
             windows.previous_interpretation_model_profile,
             windows.legacy_interpretation_model_profile,
         )
