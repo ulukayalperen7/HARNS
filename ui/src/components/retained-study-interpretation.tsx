@@ -12,7 +12,7 @@ type State = {
 const outcomeLabels = {
   verified: "Verified against the saved evidence.",
   rejected: "The model output failed verification. No interpretation was approved.",
-  runtime_failed: "The local model could not complete the attempt. Check the model in Settings.",
+  runtime_failed: "The local model could not complete the attempt. Check the model in Settings and start a new attempt.",
   unresolved: "This attempt has no saved outcome. Refresh to check whether it has finished.",
 }
 
@@ -68,6 +68,8 @@ export function RetainedStudyInterpretation({ runId, bundleId, closingReviewId, 
     : phase === "loading" ? "Checking saved interpretation…"
     : entry?.state === "runtime_failed" && entry.reason === "remote_model_request_failed"
       ? "The remote model could not complete the attempt. Check endpoint access and the served adapter."
+    : entry?.state === "runtime_failed" && entry.model.runtime === "windows_transformers_cpu_fp32"
+      ? "The Windows study worker could not complete the attempt. Check the local study runtime and model files, then start a new attempt."
     : entry ? outcomeLabels[entry.state] : phase === "ready" ? "No interpretation has been saved." : ""
   const generateLabel = pendingAttempt ? "Retry request"
     : entry ? "Start new attempt" : "Generate interpretation"

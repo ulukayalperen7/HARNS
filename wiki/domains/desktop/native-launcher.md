@@ -29,7 +29,9 @@ uses a nonpersistent session to load the bundled UI without a retained browser c
 Bundled assets are served on an ephemeral `127.0.0.1` port that is listening before
 the native window loads. Startup performs no reverse DNS lookup. The static
 server disables caching and directory listings, stays within the bundled asset
-directory, and stops when the window loop exits.
+directory, and stops when the window loop exits. The launcher then closes the
+desktop's chat and local inference resources, including after a window startup
+failure.
 
 Verify initialization without opening a window. The routing tests reuse core
 fixtures that import pytest, so install its locked development version before discovery.

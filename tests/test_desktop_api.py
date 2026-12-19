@@ -1,6 +1,7 @@
 """The native bridge exercises stored research without network or server databases."""
 
 import json
+import socket
 import sqlite3
 from base64 import b64encode
 from collections.abc import Callable
@@ -20,6 +21,7 @@ from harns.application.lifecycle import HarnessPolicy, HarnessRun
 from harns.application.snapshots import canonical_json
 from harns.application.technical_requests import TechnicalRequest
 from harns.application.weekday_requests import WeekdayRequest
+from harns.application.windows_study_runtime import one_shot_model_profile
 from harns.data.providers import ProviderError
 from harns.interfaces import desktop_api
 from harns.interfaces import study_evidence as composition
@@ -273,9 +275,17 @@ def test_fx_stock_desktop_filters_late_context_and_reopens_same_operation(tmp_pa
     assert opened.get_workspace()["data"]["runs"][0]["kind"] == "fx-stock"
 
 
-def test_committed_fx_evidence_is_reproducible_and_does_not_change_the_run(tmp_path: Path) -> None:
+def test_committed_fx_evidence_is_reproducible_and_does_not_change_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def offline(*args: Any, **kwargs: Any) -> None:
+        raise AssertionError("offline research tried to connect to a model or data service")
+
+    monkeypatch.setattr(socket, "getaddrinfo", offline)
+    monkeypatch.setattr(socket.socket, "connect", offline)
+    monkeypatch.setattr(composition, "sys", SimpleNamespace(platform="win32"))
     _, _, snapshot, fx_ref, config = fx_stock_inputs(tmp_path / "artifacts")
-    api = DesktopAPI(tmp_path)
+    api = DesktopAPI(tmp_path, allow_environment_remote=False)
     SQLiteResearchStore(tmp_path / "harns.sqlite").publish(snapshot)
     run = api.start_fx_stock(
         {
@@ -293,9 +303,14 @@ def test_committed_fx_evidence_is_reproducible_and_does_not_change_the_run(tmp_p
     assert api.commit_study_evidence(request | {"policy_id": "caller"})["ok"] is False
     committed = api.commit_study_evidence(request)
     assert committed["ok"], committed
+    unavailable = api.start_study_interpretation(request | {"attempt_id": str(uuid4())})
+    assert unavailable["ok"] and unavailable["data"]["state"] == "runtime_failed"
+    assert unavailable["data"]["reason"] == "model_unavailable"
+    api._close()
     proposal = committed["data"]["bundle"]["proposal"]
-    reopened = DesktopAPI(tmp_path)
+    reopened = DesktopAPI(tmp_path, allow_environment_remote=False)
     assert reopened.commit_study_evidence(request) == committed
+    assert reopened.get_study_interpretation(request) == unavailable
     retained = set((tmp_path / "artifacts").iterdir())
     assert reopened.get_study_evidence(request) == committed
     assert reopened.verify_study_claims(request | {"proposal": proposal})["ok"]
@@ -308,10 +323,12 @@ def test_committed_fx_evidence_is_reproducible_and_does_not_change_the_run(tmp_p
     (tmp_path / "artifacts" / committed["data"]["binding"]["evidence"]["key"]).unlink()
     assert reopened.get_study_evidence(request)["ok"] is False
     assert reopened.verify_study_claims(request | {"proposal": proposal})["ok"] is False
+    reopened._close()
 
 
+@pytest.mark.parametrize("profile", ["mlx", "windows_one_shot"])
 def test_native_interpretation_reads_the_latest_attempt_without_running_the_model(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, profile: str
 ) -> None:
     executed: list[bytes] = []
     second_attempt = {"attempt_id": str(uuid4())}
@@ -328,6 +345,8 @@ def test_native_interpretation_reads_the_latest_attempt_without_running_the_mode
     monkeypatch.setattr(desktop_api, "run_interpretation_model", generate)
     _, _, snapshot, fx_ref, config = fx_stock_inputs(tmp_path / "artifacts")
     api = DesktopAPI(tmp_path)
+    if profile == "windows_one_shot":
+        api._study_interpretation.profile = one_shot_model_profile()
     SQLiteResearchStore(tmp_path / "harns.sqlite").publish(snapshot)
     run = api.start_fx_stock(
         {

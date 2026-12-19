@@ -46,8 +46,7 @@ class StartupTests(unittest.TestCase):
             module = ModuleType("harns.interfaces.desktop_api")
             closed = []
             module.DesktopAPI = lambda *args, **kwargs: SimpleNamespace(
-                _local_model=SimpleNamespace(stop=lambda: None),
-                _chat_sessions=SimpleNamespace(close=lambda: closed.append(True)),
+                _close=lambda: closed.append(True),
             )
             webview = ModuleType("webview")
             starts = []
@@ -119,7 +118,7 @@ class StartupTests(unittest.TestCase):
             calls = []
             module.DesktopAPI = lambda path, **kwargs: (
                 calls.append(path),
-                SimpleNamespace(get_workspace=lambda: result),
+                SimpleNamespace(get_workspace=lambda: result, _close=lambda: None),
             )[1]
             output = io.StringIO()
             with (

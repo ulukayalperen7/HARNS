@@ -142,12 +142,16 @@ def inference_assets_digest(assets: tuple[Asset, ...] | None = None) -> str:
 
 
 def stage_inference_assets(
-    source: Path, target: Path, *, assets: tuple[Asset, ...] | None = None
+    source: Path,
+    target: Path,
+    *,
+    assets: tuple[Asset, ...] | None = None,
+    check: Callable[[], None] | None = None,
 ) -> None:
     """Copy and verify the same bytes that the isolated inference process will load."""
     target.mkdir()
     for asset in _MODEL[1:] if assets is None else assets:
-        _verify_asset(asset, source / asset.filename, target / asset.filename)
+        _verify_asset(asset, source / asset.filename, target / asset.filename, check=check)
 
 
 def owned_profile(profile: Path) -> bool:

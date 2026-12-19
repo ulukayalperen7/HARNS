@@ -194,7 +194,7 @@ export type StoredStudyInterpretation = {
   attempt_id: string
   run_id: string
   created_at: string
-  model: { model_id: string; revision: string; adapter_sha256?: string }
+  model: { model_id: string; revision: string; adapter_sha256?: string; runtime?: string }
   prompt_version: string
   schema_version: string
   request: ArtifactReference

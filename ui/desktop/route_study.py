@@ -1159,8 +1159,11 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             str(workspace),
         ],
     )
-    async with Client(params) as client:
-        return await route(api, client, args.question, scope)
+    try:
+        async with Client(params) as client:
+            return await route(api, client, args.question, scope)
+    finally:
+        api._close()
 
 
 _TURKISH_SUMMARIES = {

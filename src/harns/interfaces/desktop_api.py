@@ -278,6 +278,7 @@ class DesktopAPI:
             SQLiteStudyEvidence(database),
             lambda run_id: self._verified_view(run_id)[0],
         )
+        self._runtime_resources = ExitStack()
         self._study_interpretation = build_study_interpretation(
             self._study_evidence,
             self._artifacts,
@@ -286,6 +287,7 @@ class DesktopAPI:
             adapter=study_adapter,
             mlx_generate=run_interpretation_model,
             remote=remote_study_model,
+            runtime_resources=self._runtime_resources,
             allow_environment_remote=allow_environment_remote,
         )
         self._interpretation_lock = Lock()
@@ -314,6 +316,11 @@ class DesktopAPI:
         self._chat_sessions = ChatSessions(self._chat)
         self._chat_conversations = SQLiteConversationStore(database)
         self._local_model = ManagedLocalModel(lambda: self._chat.runtime_status({"runtime": "mlx"}))
+        self._runtime_resources.callback(self._local_model.stop)
+        self._runtime_resources.callback(self._chat_sessions.close)
+
+    def _close(self) -> None:
+        self._runtime_resources.close()
 
     def get_research_portfolio(self) -> dict[str, Any]:
         try:

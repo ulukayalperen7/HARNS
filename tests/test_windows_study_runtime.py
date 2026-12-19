@@ -1,12 +1,16 @@
 """Exercise offline profile identity and staged worker inputs without a Windows installation."""
 
 import json
+import os
 import subprocess
 import sys
+import venv
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import patch
+from threading import Event
+from time import monotonic, sleep
+from typing import Any
 
 import pytest
 
@@ -29,7 +33,12 @@ def test_windows_profile_pins_upstream_weights_and_original_adapter() -> None:
     legacy = windows.legacy_interpretation_model_profile(adapted=True)
     assert legacy["worker_digest"] != tuned["worker_digest"]
     previous = windows.previous_interpretation_model_profile(adapted=True)
-    assert legacy | {"worker_digest": tuned["worker_digest"]} == previous
+    one_shot = windows.one_shot_model_profile(adapted=True)
+    assert one_shot["worker_digest"] == (
+        "abf6138d5a2e2d5ac1c00ce4829c9efc484b4a76124dde5677446dbe9e91da78"
+    )
+    assert one_shot | {"worker_digest": tuned["worker_digest"]} == tuned
+    assert legacy | {"worker_digest": one_shot["worker_digest"]} == previous
     assert previous["runtime_version"] == "5.5.4"
     assert json.loads(previous["packages"])["torch"] == "2.11.0+cpu"
     assert tuned["runtime_version"] == "5.10.1"
@@ -39,24 +48,27 @@ def test_windows_profile_pins_upstream_weights_and_original_adapter() -> None:
     )
 
 
-@pytest.mark.parametrize("adapted", [False, True])
-def test_windows_stages_verified_files_with_an_isolated_child(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, adapted: bool
-) -> None:
+def _worker_fixture(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, adapted: bool = False
+) -> tuple[windows.WindowsStudyWorker, bytes, Path, list[subprocess.Popen[bytes]]]:
+    runtime = tmp_path / "çalışma alanı 研究"
     monkeypatch.setattr(windows, "_supported_host", lambda: True)
     monkeypatch.setenv("HF_TOKEN", "private")
-    python = tmp_path / "venv/Scripts/python.exe"
-    python.parent.mkdir(parents=True)
-    python.touch()
-    (tmp_path / "venv/pyvenv.cfg").touch()
-    model = tmp_path / "model"
+    python = runtime / "venv/Scripts/python.exe"
+    if sys.platform == "win32":
+        venv.EnvBuilder().create(runtime / "venv")
+    else:
+        python.parent.mkdir(parents=True)
+        python.touch()
+        (runtime / "venv/pyvenv.cfg").touch()
+    model = runtime / "model"
     model.mkdir()
     (model / "model.safetensors").write_bytes(b"base")
     (model / "pytorch_model.bin").touch()
     monkeypatch.setattr(
         windows, "BASE_FILES", (Asset("model.safetensors", "", 4, sha256(b"base").hexdigest()),)
     )
-    adapter = tmp_path / "peft" if adapted else None
+    adapter = runtime / "peft" if adapted else None
     if adapter:
         adapter.mkdir()
         names = ["adapter_config.json", "adapter_model.safetensors"]
@@ -67,27 +79,140 @@ def test_windows_stages_verified_files_with_an_isolated_child(
             "ADAPTER_FILES",
             tuple(Asset(name, "", 4, sha256(b"peft").hexdigest()) for name in names),
         )
+    script = windows._JOIN_JOB if sys.platform == "win32" else ""
+    script += """
+import json, os, sys, time
+from pathlib import Path
+assert Path("model/model.safetensors").read_bytes() == b"base"
+for line in sys.stdin.buffer:
+    request = json.loads(line)
+    assert request["model"] == json.loads(sys.argv[1])
+    if request.get("crash"):
+        os._exit(2)
+    if request.get("pause"):
+        Path(sys.argv[2]).parent.joinpath("generating").touch()
+        time.sleep(120)
+    if request.get("oversize"):
+        sys.stdout.buffer.write(b"x" * 40000 + b"\\n")
+    else:
+        sys.stdout.buffer.write(json.dumps({
+            "pid": os.getpid(), "cwd": str(Path.cwd()), "text": request["text"]
+        }, ensure_ascii=False).encode() + b"\\n")
+    sys.stdout.buffer.flush()
+"""
+    monkeypatch.setattr(windows, "_WORKER", script)
     profile = windows.interpretation_model_profile(adapted=adapted)
-    request = json.dumps({"model": profile}).encode()
-    with patch.object(subprocess, "run") as run:
+    request = json.dumps({"model": profile, "text": "İşlem 研究"}, indent=2).encode()
+    processes: list[subprocess.Popen[bytes]] = []
+    real_popen = subprocess.Popen
 
-        def inspect_files(
-            command: list[str], *, cwd: Path, env: dict[str, str], input: bytes, **kwargs: object
-        ) -> SimpleNamespace:
-            assert command[:3] == [str(python), "-IB", "-c"]
-            assert json.loads(command[4]) == profile
-            assert env["HF_HUB_OFFLINE"] == "1" and "HF_TOKEN" not in env
-            assert input == request
-            assert [p.name for p in (cwd / "model").iterdir()] == ["model.safetensors"]
-            assert (cwd / "adapter").exists() is adapted
-            return SimpleNamespace(stdout=b'{"text":"{}","finish_reason":"stop"}')
+    class TestJob:
+        name = "posix-fixture"
 
-        run.side_effect = inspect_files
-        assert windows.run_interpretation_model(request, runtime=tmp_path, adapter=adapter)
-        (model / "model.safetensors").write_bytes(b"fake")
+        def close(self) -> None:
+            if processes and processes[-1].poll() is None:
+                processes[-1].kill()
+
+    def start(
+        command: list[str], *, cwd: Path, env: dict[str, str], **kwargs: Any
+    ) -> subprocess.Popen[bytes]:
+        assert command[:3] == [str(python), "-IB", "-c"]
+        assert json.loads(command[4]) == profile
+        assert env["HF_HUB_OFFLINE"] == "1" and "HF_TOKEN" not in env
+        assert [p.name for p in (cwd / "model").iterdir()] == ["model.safetensors"]
+        assert (cwd / "adapter").exists() is adapted
+        if sys.platform != "win32":
+            command[0] = sys.executable
+        process = real_popen(command, cwd=cwd, env=env, **kwargs)
+        processes.append(process)
+        return process
+
+    if sys.platform != "win32":
+        monkeypatch.setattr(windows, "WindowsStudyJob", TestJob)
+    monkeypatch.setattr(subprocess, "Popen", start)
+    return windows.WindowsStudyWorker(runtime, adapter), request, model, processes
+
+
+@pytest.mark.parametrize("adapted", [False, True])
+def test_reuses_verified_copy_and_retires_it_when_sources_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, adapted: bool
+) -> None:
+    worker, request, model, processes = _worker_fixture(tmp_path, monkeypatch, adapted=adapted)
+    try:
+        first = json.loads(worker.generate(request))
+        assert first["text"] == "İşlem 研究"
+        assert json.loads(worker.generate(request)) == first
+        assert len(processes) == 1
+        replacement = model / "replacement"
+        replacement.write_bytes(b"base")
+        replacement.replace(model / "model.safetensors")
+        second = json.loads(worker.generate(request))
+        assert len(processes) == 2 and second["cwd"] != first["cwd"]
+        assert processes[0].poll() is not None and not Path(first["cwd"]).exists()
+        config = model.parent / "venv" / "pyvenv.cfg"
+        state = config.stat()
+        os.utime(config, ns=(state.st_atime_ns, state.st_mtime_ns + 1_000_000_000))
+        third = json.loads(worker.generate(request))
+        assert len(processes) == 3 and third["cwd"] != second["cwd"]
+        assert processes[1].poll() is not None and not Path(second["cwd"]).exists()
+        selected = model / "model.safetensors"
+        original = selected.stat()
+        selected.write_bytes(b"fake")
+        os.utime(selected, ns=(original.st_atime_ns, original.st_mtime_ns))
         with pytest.raises(LocalModelError, match="integrity"):
-            windows.run_interpretation_model(request, runtime=tmp_path, adapter=adapter)
-        run.assert_called_once()
+            worker.generate(request)
+        assert len(processes) == 3
+        assert processes[2].poll() is not None and not Path(third["cwd"]).exists()
+    finally:
+        worker.close()
+
+
+@pytest.mark.parametrize("failure", ["crash", "oversize", "timeout", "cancel", "shutdown"])
+def test_worker_failure_reaps_process_and_allows_fresh_generation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    worker, request, model, processes = _worker_fixture(tmp_path, monkeypatch)
+    initial = json.loads(worker.generate(request))
+    payload = json.loads(request)
+    message = {"crash": "exited", "oversize": "frame", "timeout": "timed out"}
+    try:
+        if failure in {"shutdown", "cancel"}:
+            payload["pause"] = True
+            cancel = Event()
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                running = pool.submit(worker.generate, json.dumps(payload).encode(), cancel=cancel)
+                try:
+                    deadline = monotonic() + 5
+                    while not (model.parent / "generating").exists() and monotonic() < deadline:
+                        sleep(0.01)
+                    assert (model.parent / "generating").exists()
+                    with pytest.raises(LocalModelError, match="busy"):
+                        worker.generate(request)
+                finally:
+                    if failure == "shutdown":
+                        worker.close()
+                    else:
+                        cancel.set()
+                with pytest.raises(LocalModelError, match="cancelled"):
+                    running.result(timeout=5)
+        else:
+            payload["pause" if failure == "timeout" else failure] = True
+            with monkeypatch.context() as timing:
+                if failure == "timeout":
+                    timing.setattr(windows, "_TIMEOUT", 0.3)
+                with pytest.raises(LocalModelError, match=message[failure]):
+                    worker.generate(json.dumps(payload).encode())
+        assert len(processes) == 1 and processes[0].poll() is not None
+        assert not Path(initial["cwd"]).exists()
+        if failure == "shutdown":
+            with pytest.raises(LocalModelError, match="cancelled"):
+                worker.generate(request)
+        else:
+            recovered = json.loads(worker.generate(request))
+            assert recovered["cwd"] != initial["cwd"] and len(processes) == 2
+    finally:
+        worker.close()
+    assert all(process.poll() is not None for process in processes)
 
 
 def test_rejects_non_windows_and_wrong_interpreter_before_model_import(
@@ -99,7 +224,7 @@ def test_rejects_non_windows_and_wrong_interpreter_before_model_import(
     profile = windows.interpretation_model_profile()
     profile["python"] = "invalid"
     result = subprocess.run(
-        [sys.executable, "-IB", "-c", windows._WORKER, json.dumps(profile), str(tmp_path)],
+        [sys.executable, "-IB", "-c", windows._GENERATE, json.dumps(profile), str(tmp_path)],
         input=b"{}",
         capture_output=True,
         check=False,
@@ -187,19 +312,23 @@ sys.modules["peft"] = types.SimpleNamespace(
             sys.executable,
             "-IB",
             "-c",
-            prelude + windows._WORKER,
+            prelude + windows._GENERATE,
             json.dumps(profile),
             sys.prefix,
             json.dumps([ending, text, reason]),
         ],
-        input=json.dumps(request).encode(),
+        input=(json.dumps(request).encode() + b"\n") * 2,
         cwd=tmp_path,
         capture_output=True,
         check=True,
     )
-    assert json.loads(result.stdout) == {"text": text, "finish_reason": reason}
+    lines = result.stdout.splitlines()
+    assert [json.loads(line) for line in lines] == [
+        {"text": text, "finish_reason": reason},
+        {"text": text, "finish_reason": reason},
+    ]
     if reason == "stop" and text == '{"refuse":true}':
-        assert proposal_json(result.stdout) == {"refuse": True}
+        assert proposal_json(lines[0]) == {"refuse": True}
     else:
         with pytest.raises(RoutingRejected):
-            proposal_json(result.stdout)
+            proposal_json(lines[0])
