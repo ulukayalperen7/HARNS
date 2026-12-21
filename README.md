@@ -39,10 +39,10 @@ evidence. The workflow can withhold results when source, evidence, or risk gates
 fail and supports human review in designated flows.
 
 The harness and financial engine have model-independent contracts. The
-currently configured interpretation profiles use pinned Qwen implementations,
-including local Apple Silicon MLX, a Windows CPU study worker, and configured
-remote inference. Trained adapters are optional and profile-specific.
-[Models and runtime](wiki/domains/harness/runtime.md) · [MCP contract](wiki/domains/harness/mcp-tools.md)
+desktop and CLI run deterministic research without a model. An independently
+running Ollama instance can provide optional local chat. New controlled study
+generation requires a provider integration. Historical interpretation receipts
+remain inspectable without model files.
 
 ## Get started
 

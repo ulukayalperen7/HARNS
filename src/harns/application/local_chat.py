@@ -33,7 +33,7 @@ from harns.application.retained_measurements import (
 )
 from harns.application.verification import read_json
 
-_PORTS = {"mlx": 18080, "ollama": 11434}
+_PORTS = {"ollama": 11434}
 _LIMIT = 2 * 1024 * 1024
 _SYSTEM = (
     "You are HARNS's local research assistant. All conversation is unverified. "
@@ -228,7 +228,7 @@ def _object(value: object, keys: set[str]) -> dict[str, Any]:
 
 def _runtime(value: object) -> str:
     if not isinstance(value, str) or value not in _PORTS:
-        raise ValueError("Choose the MLX or Ollama local runtime.")
+        raise ValueError("Choose the Ollama local runtime.")
     return value
 
 
@@ -263,13 +263,11 @@ class LocalChat:
         ]
         | None = None,
         *,
-        mlx_model: Callable[[str], str] | None = None,
         market_window: Callable[[object], dict[str, Any]] | None = None,
     ) -> None:
         self._tool_dispatch = tool_dispatch
         self._context_resolver = context_resolver
         self._study_factory = study_factory
-        self._mlx_model = mlx_model
         self._market_window = market_window
 
     def _request(
@@ -307,9 +305,7 @@ class LocalChat:
         except (OSError, http.client.HTTPException) as exc:
             if cancellation is not None:
                 cancellation._check()
-            raise ValueError(
-                "Cannot reach the local model server. Check that it is running."
-            ) from exc
+            raise ValueError("Start Ollama locally, then connect again.") from exc
         except (UnicodeError, json.JSONDecodeError) as exc:
             raise ValueError("The local model server returned invalid JSON.") from exc
         finally:
@@ -452,18 +448,15 @@ class LocalChat:
         advertised = status["models"]
         if not isinstance(advertised, list) or model not in advertised:
             raise ValueError("Choose a model advertised by the connected local runtime.")
-        request_model = self._mlx_model(model) if runtime == "mlx" and self._mlx_model else model
         activity: list[dict[str, object]] = []
         for turn in range(3):
             cancellation._check()
             body: dict[str, object] = {
-                "model": request_model,
+                "model": model,
                 "messages": messages,
                 "max_tokens": 512,
                 "stream": emit is not None,
             }
-            if runtime == "mlx":
-                body["chat_template_kwargs"] = {"enable_thinking": False}
             if tools and turn < 2 and len(activity) < 4:
                 body["tools"] = tools
             if emit is not None:

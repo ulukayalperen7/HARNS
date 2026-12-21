@@ -61,41 +61,11 @@ build replaces the generated HARNS output there. On macOS the native bundle is
 ui/desktop/dist/HARNS.app/Contents/MacOS/HARNS --check --workspace /tmp/harns-bundle-check
 ```
 
-## Study interpretation model
+## Model availability and the native UI boundary
 
-On supported Apple Silicon systems the launcher uses the
-[installed blended adapter](../harness/runtime.md#study-model-selection) by
-default when provisioned. To select the pinned reference adapter for new study interpretations,
-launch:
-
-```sh
-ui/desktop/.venv/bin/python ui/desktop/app.py --workspace PRIVATE_WORKSPACE \
-  --study-adapter PRIVATE_MLX_ADAPTER_DIRECTORY
-```
-
-Supply the converted directory produced by the [Kaggle adapter probe](../harness/model-training-and-evaluation.md#measured-pilot).
-HARNS verifies the configuration and safetensors digests before staging a private
-copy. Missing or substituted weights produce a runtime failure. Each attempt
-records its model, revision, worker digest and, when selected, adapter identity.
-Base and adapted receipts replay from either profile. The model worker runs with
-network access denied. This option controls study interpretation in History.
-
-For a remote GPU study model, set the [model environment](../harness/runtime.md#study-model-selection)
-before launching and omit local model path arguments.
-
-## Remote inference and native UI boundary
-
-The desktop reads public remote-study settings from the selected workspace's
-remote-study.json. Add allow_outbound set to true and keep the existing model
-identity and HTTPS endpoint fields there. Supply HARNS_MODEL_API_KEY through the
-process environment from your operating system's credential store or an approved
-secret manager. Set HARNS_MODEL_BASE_URL in the same process to the exact endpoint
-authorized to receive the token. Move any token in an older JSON file into the
-secret store before using the new desktop version. Each workspace must opt in.
-For an environment-only desktop launch, set the same model settings in the process
-environment and set `HARNS_REMOTE_STUDY_WORKSPACE` to the exact absolute path of
-the workspace whose data can be sent. Operator-invoked CLI research still supports
-its explicit environment configuration.
+The launcher starts the bundled UI with no installed model. Use the research
+forms, CLI or MCP for deterministic work. Chat can connect to an independently
+running Ollama server. Historical interpretations remain readable in History.
 
 The desktop bridge exposes the bundled frontend's declared methods and checks the
 current entry URL before dispatch. The loopback assets server validates the Host

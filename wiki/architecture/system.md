@@ -21,7 +21,10 @@ artifact directory. The repository map locates the modules and their tests.
 The domain and analytics run independently of provider SDKs, storage and model inference.
 Provider-specific market conventions enter through data adapters. The application binds
 the selected instruments, data snapshots, cutoff and parameters before calculation.
-Offline training and evaluation consume explicitly selected data and model profiles.
+Financial operations and replay work without a model. The interpretation service
+accepts a public model identity and generation callback at the application boundary.
+The harness verifies the returned structure and retains provenance independently of
+provider transport. [Model availability](../domains/harness/runtime.md#study-model-selection)
 [Dependency decision](../decisions/ADR-0001-python-modular-monolith-with-inward-dependencies.md) · [Research methodology](../domains/research/methodology.md)
 
 `SnapshotRepository`, `ArtifactStore` and `LifecycleRepository` define persistence

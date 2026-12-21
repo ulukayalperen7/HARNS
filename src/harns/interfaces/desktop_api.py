@@ -52,19 +52,14 @@ from harns.application.fx_stock_requests import FxStockRequest
 from harns.application.issuer_transcription import load_issuer_transcription
 from harns.application.lifecycle import LifecycleEvent, LifecycleService
 from harns.application.local_chat import LocalChat
-from harns.application.local_model_install import LocalModelError
-from harns.application.local_runtime import (
-    ManagedLocalModel,
-    run_interpretation_model,
-)
 from harns.application.market_screener import inspect_market_screener, read_screener_bounds
 from harns.application.market_window import (
     measure_market_window,
     replay_market_window,
 )
+from harns.application.model_inference import ModelUnavailable
 from harns.application.price_demo import acquire_selected_price
 from harns.application.quarantine import quarantine_snapshot
-from harns.application.remote_model_runtime import RemoteStudyModel
 from harns.application.research import CompletedRun
 from harns.application.research_context_catalog import (
     ContextSelectionSource,
@@ -245,10 +240,8 @@ class DesktopAPI:
         *,
         mcp_command: tuple[str, ...] | None = None,
         mcp_tools: tuple[str, ...] | None = None,
-        study_adapter: Path | None = None,
-        study_runtime: Path | None = None,
-        remote_study_model: RemoteStudyModel | None = None,
-        allow_environment_remote: bool = True,
+        study_model_profile: dict[str, str] | None = None,
+        generate_study: Callable[[bytes], bytes] | None = None,
         authenticate_review: Callable[[str], str | None] | None = None,
     ) -> None:
         self._workspace = workspace.resolve()
@@ -282,11 +275,8 @@ class DesktopAPI:
             self._study_evidence,
             self._artifacts,
             database,
-            runtime=study_runtime,
-            adapter=study_adapter,
-            mlx_generate=run_interpretation_model,
-            remote=remote_study_model,
-            allow_environment_remote=allow_environment_remote,
+            profile=study_model_profile,
+            generate=generate_study,
         )
         self._interpretation_lock = Lock()
         self._study_review = StudyReview(
@@ -309,11 +299,12 @@ class DesktopAPI:
                 lambda run_id: self._chat_tool("inspect_run", {"run_id": run_id}),
             ),
             market_window=self.measure_market_window,
-            mlx_model=lambda model: self._local_model.chat_model(model),
         )
         self._chat_sessions = ChatSessions(self._chat)
         self._chat_conversations = SQLiteConversationStore(database)
-        self._local_model = ManagedLocalModel(lambda: self._chat.runtime_status({"runtime": "mlx"}))
+
+    def _close(self) -> None:
+        self._chat_sessions.close()
 
     def get_research_portfolio(self) -> dict[str, Any]:
         try:
@@ -1157,6 +1148,8 @@ class DesktopAPI:
                 return {"ok": True, "data": self._study_interpretation.start(run_id, attempt_id)}
             finally:
                 self._interpretation_lock.release()
+        except ModelUnavailable as error:
+            return {"ok": False, "error": {"code": "model_unavailable", "message": str(error)}}
         except Exception as error:
             return _error(error)
 
@@ -1796,7 +1789,11 @@ class DesktopAPI:
 
     def get_chat_model_preference(self) -> dict[str, Any]:
         try:
-            return {"ok": True, "data": self._chat_conversations.model_preference()}
+            preference = self._chat_conversations.model_preference()
+            return {
+                "ok": True,
+                "data": preference if preference and preference["runtime"] == "ollama" else None,
+            }
         except Exception as error:
             return _error(error)
 
@@ -1868,42 +1865,6 @@ class DesktopAPI:
             _bounded_json(payload)
             document = require_fields(payload, {"stream_id"})
             return {"ok": True, "data": self._chat_sessions.cancel(_uuid(document["stream_id"]))}
-        except Exception as error:
-            return _error(error)
-
-    def start_local_model(self) -> dict[str, Any]:
-        try:
-            status = self._local_model.start()
-            self._model_connected = status["connected"] is True
-            return {"ok": True, "data": status}
-        except LocalModelError as error:
-            self._model_connected = False
-            return {
-                "ok": False,
-                "error": {"code": "local_model_start_failed", "message": str(error)},
-            }
-        except Exception as error:
-            return _error(error)
-
-    def get_local_model_settings(self) -> dict[str, Any]:
-        try:
-            data = self._local_model.settings()
-            data["managed_chat"] = "study_protocol" in self._study_interpretation.profile
-            return {"ok": True, "data": data}
-        except Exception as error:
-            return _error(error)
-
-    def install_local_model(self, payload: object) -> dict[str, Any]:
-        try:
-            _bounded_json(payload)
-            if require_fields(payload, {"consent"})["consent"] is not True:
-                raise ValueError("Model download consent required.")
-            return {"ok": True, "data": self._local_model.request_install()}
-        except LocalModelError as error:
-            return {
-                "ok": False,
-                "error": {"code": "local_model_install_failed", "message": str(error)},
-            }
         except Exception as error:
             return _error(error)
 

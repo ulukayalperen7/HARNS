@@ -25,7 +25,6 @@ export type ResearchChatProps = {
   onEnterChat: () => void
   active: boolean
   discussRequest: { evidence: SelectedEvidence; question?: string } | null
-  onOpenModelSettings: () => void
   onOpenRun: (runId: string) => void
   onDiscussResult: (result: StudyResult) => void
   onStartStudy: (handoff: StudyHandoff) => void

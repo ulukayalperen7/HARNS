@@ -30,4 +30,4 @@ Supported statuses are **Proposed**, **Accepted**, **Superseded**, and **Rejecte
 
 The accepted records capture the current architectural boundaries. Operational evidence belongs in the owning documents.
 
-Model selection and fine-tuning details, data/source access, GPU and inference hosting, evaluation configurations, specific packages, UI choices and other implementation-dependent questions are tracked in [OPEN_QUESTIONS](../project/open-questions.md) or their owning documents until decisions are justified. The model-agnostic harness boundary is already recorded in ADR 0005; there is no need to create another ADR solely to list candidate LLMs.
+Provider selection, data access, evaluation configurations, packages and interface choices are tracked in [OPEN_QUESTIONS](../project/open-questions.md) or their owning documents until decisions are justified. The model-agnostic harness boundary is already recorded in ADR 0005; there is no need to create another ADR solely to list candidate LLMs.

@@ -16,8 +16,7 @@ import pytest
 
 from harns.application.fx_stock_analysis import inspect_fx_stock_analysis, start_fx_stock_analysis
 from harns.application.fx_stock_requests import FxStockRequest
-from harns.application.local_model_install import LocalModelError
-from harns.application.local_runtime import interpretation_model_profile
+from harns.application.model_inference import ModelUnavailable
 from harns.application.snapshots import canonical_json
 from harns.application.study_evidence import StudyEvidence
 from harns.application.study_interpretation import StudyInterpretation
@@ -27,6 +26,7 @@ from harns.storage.sqlite_connection import connect, migrate
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_study_evidence import SQLiteStudyEvidence
 from harns.storage.sqlite_study_interpretations import SQLiteStudyInterpretations
+from tests.reference_fixtures import HISTORICAL_LOCAL_PROFILE
 from tests.test_evidence_verification import retained_fx
 
 
@@ -76,7 +76,7 @@ def _service(
             evidence,
             artifacts,
             SQLiteStudyInterpretations(path),
-            interpretation_model_profile(),
+            HISTORICAL_LOCAL_PROFILE,
             generate,
         ),
         run.run_id,
@@ -102,7 +102,7 @@ def test_verified_representation_and_retained_model_bytes(tmp_path: Path) -> Non
     assert service.artifacts.read(artifact_ref(first["request"])) == requests[0]
     assert service.artifacts.read(artifact_ref(first["response"])) == responses[0]
     assert first["interpretation"]["verification"]["bundle_id"] == selected["bundle"]["bundle_id"]
-    assert first["model"] == interpretation_model_profile()
+    assert first["model"] == HISTORICAL_LOCAL_PROFILE
     assert service.evidence.get(run_id) == selected
     assert service.start(run_id, attempt) == first
     assert service.get(run_id, attempt) == first
@@ -130,7 +130,7 @@ def test_compact_interpretation_keeps_and_replays_the_model_decision(tmp_path: P
         original.evidence,
         original.artifacts,
         original.repository,
-        interpretation_model_profile(blended=True),
+        HISTORICAL_LOCAL_PROFILE | {"study_protocol": "compact-study"},
         generate,
     )
     attempt_id = uuid4()
@@ -139,7 +139,7 @@ def test_compact_interpretation_keeps_and_replays_the_model_decision(tmp_path: P
     raw = json.loads(service.artifacts.read(artifact_ref(result["response"])))
     assert set(json.loads(raw["text"])) == {"direction"}
     assert service.get(run_id, attempt_id) == result
-    service.generate = lambda _: _response({"direction": "positive", "measurements": {}})
+    service._generate = lambda _: _response({"direction": "positive", "measurements": {}})
     assert service.start(run_id, uuid4())["state"] == "rejected"
 
 
@@ -214,7 +214,7 @@ def test_missing_evidence_precedes_runtime_and_failure_is_replayable(tmp_path: P
 
     def generate(request: bytes) -> bytes:
         requests.append(request)
-        raise LocalModelError("Private local runtime path")
+        raise ModelUnavailable("Private local runtime path")
 
     service, run_id = _service(tmp_path, generate, committed=False)
     attempt = uuid4()

@@ -1,6 +1,6 @@
 # HARNS development
 
-Develop on macOS or Windows. The core commands below apply to both. The native examples use a Mac shell. See the [Windows guide](../../domains/desktop/windows-acceptance.md) for PowerShell setup and outstanding offline acceptance. The checkout contains the Python core,
+Develop on macOS or Windows. The core commands below apply to both. The native examples use a Mac shell. See the [Windows guide](../../domains/desktop/windows-acceptance.md) for PowerShell setup and clean-host acceptance. The checkout contains the Python core,
 React UI and native launcher. Use [the workspace map](../../architecture/file-structure.md)
 to locate the entry points.
 
@@ -54,7 +54,7 @@ upgrade case and leave published migration bytes intact. For financial changes,
 verify cutoff boundaries, missingness, units and price bases, and independently
 recompute expected outcomes where feasible. For tool changes, verify invalid-call
 rejection, receipt identity, retry behavior and allowed authority. Exercise the real
-user journey when changing the UI or bridge. Provider, model inference and packaging
+user journey when changing the UI or bridge. External data provider and packaging
 checks run explicitly with their own prerequisites and recorded results.
 
 `uv build` builds a source distribution and wheel under ignored `dist/`. Verify an

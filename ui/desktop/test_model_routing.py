@@ -4,18 +4,13 @@ import asyncio
 import copy
 import json
 import os
-import socket
 import sys
 import tempfile
 import unittest
-from contextlib import ExitStack
 from dataclasses import asdict, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from http.client import HTTPConnection
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Thread
 from unittest.mock import patch
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -38,8 +33,6 @@ from harns.application.course_workflow import CourseWorkflow
 from harns.application.disclosures import import_disclosure
 from harns.application.fx_stock_requests import FxStockRequest
 from harns.application.issuer_transcription import import_issuer_transcription
-from harns.application.local_model_install import LocalModelError
-from harns.application.local_runtime import interpretation_model_profile
 from harns.application.macro_bundle import build_macro_bundle
 from harns.application.model_routing import (
     MAX_ROUTING_PROMPT_BYTES,
@@ -49,14 +42,6 @@ from harns.application.model_routing import (
     scope_digest,
 )
 from harns.application.price_research import read_snapshot_bars
-from harns.application.remote_model_runtime import (
-    FAILURE_REASON,
-    MODEL_ID,
-    MODEL_REVISION,
-    RUNTIME,
-    RemoteModelError,
-    configured_remote_profile,
-)
 from harns.application.snapshots import canonical_json
 from harns.application.technical_requests import TechnicalRequest
 from harns.application.verification import artifact_ref
@@ -144,7 +129,8 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         )
         self.api = DesktopAPI(workspace)
         self.model = self.api._study_interpretation
-        self.model.profile["adapter_sha256"] = "scripted-test-adapter"
+        self.model.profile = {"model_id": "scripted-test-model", "revision": "fixture"}
+        self.model.replay_profiles = (self.model.profile,)
         self.scope = dict(
             as_of="2026-01-16",
             purpose="event_study",
@@ -218,15 +204,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
 
         from harns.application.grounded_answer import render_answer
 
-        profile = configured_remote_profile(
-            {
-                "HARNS_MODEL_VARIANT": "base",
-                "HARNS_MODEL_NAME": "Qwen/Qwen3.5-9B",
-                "HARNS_MODEL_BASE_ID": "Qwen/Qwen3.5-9B",
-                "HARNS_MODEL_BASE_REVISION": "c" * 40,
-            }
-        )
-        assert profile is not None
+        profile = {"model_id": "test-model", "revision": "fixture"}
         self.model.profile = profile
         self.model.replay_profiles = (profile,)
         self.scope["answer_language"] = "tr"
@@ -288,11 +266,11 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                 params["indicators"].update(rsi_period=5, bb_period=3)
             return reply(call)
 
-        self.model.generate = generate
+        self.model._generate = generate
         result = await self.run_question(question, [0, 1])
         trace = result["trace"]
         self.assertEqual(trace["reason"], "human_review_pending", trace)
-        self.assertEqual(trace["model"]["variant"], "base")
+        self.assertEqual(trace["model"], profile)
         self.assertNotIn("adapter_sha256", trace["model"])
         self.assertEqual(len(trace["evidence"]), 2)
         tool_request = trace["steps"][0]["arguments"]["request"]
@@ -311,7 +289,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         catalog = json.loads(prompt["messages"][1]["content"])["studies"]
         self.assertEqual(render_answer(raw, "tr", catalog), trace["final_answer"])
         self.assertEqual(replay_grounded_answer(self.api, trace), trace["final_answer"])
-        from remote_study_chat import RemoteStudyChat
+        from controlled_chat import ControlledStudyChat
 
         store = self.api._chat_conversations
         identity, turn = uuid4(), uuid4()
@@ -319,7 +297,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         store.begin(identity, turn, question, "remote_study", "fixture", None)
         receipt = result["receipt"]["run_id"]
         store.finish(turn, "completed", answer=trace["final_answer"], routing_receipt_id=receipt)
-        bridge = RemoteStudyChat(self.api, ("unused",))
+        bridge = ControlledStudyChat(self.api, ("unused",))
         prior = bridge._same_scope_prior(identity, trace["scope"])
         self.assertEqual(prior["receipt_id"], receipt)
         wrong_permissions = trace["scope"] | {
@@ -449,7 +427,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(body["tool"]["name"], "run_backtest")
             return reply({"name": "run_backtest", "arguments": {"study_id": body["study_id"]}})
 
-        self.model.generate = propose
+        self.model._generate = propose
         result = await self.run_question("Run scoped A and B.")
         trace = result["trace"]
         self.assertEqual(trace["reason"], "human_review_pending", trace)
@@ -563,7 +541,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("evidence", body["scope"]["strategy"])
             return reply({"name": "run_backtest", "arguments": {"study_id": body["study_id"]}})
 
-        self.model.generate = propose
+        self.model._generate = propose
         trace = (await self.run_question("Compare supported structured strategies."))["trace"]
         result = json.loads(store.read(artifact_ref(trace["evidence"])))
         self.assertEqual(
@@ -660,168 +638,9 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("purpose", body)
         return reply(next(call for call in body["available_inputs"] if call["name"] == name))
 
-    def test_study_model_defaults_to_local(self):
-        with patch.dict(os.environ, clear=True), patch("sys.platform", "darwin"):
-            self.assertEqual(
-                DesktopAPI(self.api._workspace)._study_interpretation.profile,
-                interpretation_model_profile(),
-            )
-
-    async def test_remote_model_round_trip_and_retained_profile(self):
-        from experiments.acceptance.export_trace import export
-
-        test = self
-        key = "fixture-token"
-        name = "harns-course-pilot"
-        calls = []
-        overrides = {}
-
-        class Handler(BaseHTTPRequestHandler):
-            def log_message(self, fmt, *args):
-                pass
-
-            def do_POST(self):
-                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                calls.append((self.path, self.headers.get("Authorization"), body))
-                generated = json.loads(test.model_reply(canonical_json(body)))
-                response = canonical_json(
-                    {
-                        "model": name,
-                        "choices": [
-                            {
-                                "message": {"content": generated["text"]},
-                                "finish_reason": generated["finish_reason"],
-                            }
-                        ],
-                    }
-                    | overrides
-                )
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(response)))
-                self.end_headers()
-                self.wfile.write(response)
-
-        workspace = self.api._workspace
-        with ExitStack() as stack:
-            try:
-                server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-            except PermissionError:
-                # Sandboxes can deny TCP bind while allowing real HTTP over a socket pair.
-                port = 8000
-
-                def connect(connection):
-                    connection.sock, peer = socket.socketpair()
-
-                    def serve():
-                        with peer:
-                            Handler(peer, ("127.0.0.1", port), None)
-
-                    thread = Thread(target=serve, daemon=True)
-                    thread.start()
-                    stack.callback(thread.join, 5)
-
-                stack.enter_context(patch.object(HTTPConnection, "connect", connect))
-            else:
-                stack.enter_context(server)
-                port = server.server_port
-                thread = Thread(target=server.serve_forever, daemon=True)
-                thread.start()
-                stack.callback(thread.join, 5)
-                stack.callback(server.shutdown)
-            stack.enter_context(
-                patch.dict(
-                    os.environ,
-                    {
-                        "HARNS_MODEL_BASE_URL": f"http://127.0.0.1:{port}/v1",
-                        "HARNS_MODEL_API_KEY": key,
-                        "HARNS_MODEL_NAME": name,
-                        "HARNS_MODEL_ADAPTER_SHA256": "a" * 64,
-                        "HARNS_MODEL_ADAPTER_CONFIG_SHA256": "b" * 64,
-                    },
-                )
-            )
-            self.api = DesktopAPI(workspace)
-            result = await self.run_question("Examine the weekday pattern.")
-            trace = result["trace"]
-            self.assertEqual(trace["reason"], "human_review_pending", trace)
-            self.assertEqual(trace["interpretation"]["state"], "verified")
-            self.assertEqual(
-                trace["model"],
-                {
-                    "runtime": RUNTIME,
-                    "model_id": MODEL_ID,
-                    "revision": MODEL_REVISION,
-                    "adapter_repo": "efekurucay/HARNS-Qwen3.5-4B-LoRA",
-                    "adapter_sha256": "a" * 64,
-                    "adapter_config_sha256": "b" * 64,
-                    "server_model": name,
-                },
-            )
-            self.assertEqual(trace["interpretation"]["model"], trace["model"])
-            replayed = DesktopAPI(workspace).get_study_interpretation(
-                {"run_id": trace["study_run_id"]}
-            )
-            self.assertEqual(replayed, {"ok": True, "data": trace["interpretation"]})
-            exported = export(workspace, UUID(result["receipt"]["run_id"]))
-            self.assertTrue(exported["complete"])
-            self.assertNotIn(key, json.dumps(exported))
-            self.assertEqual(len(calls), 2)
-            for (path, authorization, body), turn in zip(
-                calls, exported["generations"], strict=True
-            ):
-                prompt = json.loads(self.api._artifacts.read(artifact_ref(turn["prompt"])))
-                self.assertEqual(path, "/v1/chat/completions")
-                self.assertEqual(authorization, f"Bearer {key}")
-                self.assertEqual(
-                    body,
-                    {
-                        "model": name,
-                        "messages": prompt["messages"],
-                        "temperature": 0,
-                        "max_tokens": prompt["settings"]["max_tokens"],
-                        "chat_template_kwargs": {"enable_thinking": False},
-                        "stream": False,
-                    },
-                )
-
-            generate = self.api._study_interpretation.generate
-            prompt = self.api._artifacts.read(artifact_ref(trace["prompt"]))
-            for bad_response, error in (
-                ({"model": MODEL_ID}, "different LoRA alias"),
-                (
-                    {"choices": [{"message": {"content": key}, "finish_reason": "stop"}]},
-                    "contained a credential",
-                ),
-                (
-                    {"choices": [{"message": {"content": "x" * 32769}, "finish_reason": "stop"}]},
-                    "exceeds the size limit",
-                ),
-            ):
-                overrides.update(bad_response)
-                with self.assertRaisesRegex(RemoteModelError, error) as raised:
-                    generate(prompt)
-                self.assertNotIn(key, str(raised.exception))
-                overrides.clear()
-
-            with patch.object(HTTPConnection, "connect", side_effect=TimeoutError(key)):
-                failed = (await self.run_question("Examine the weekday pattern."))["trace"]
-                self.assertEqual(failed["reason"], FAILURE_REASON)
-                self.assertIn("timed out", failed["model_error"])
-                self.assertFalse(failed["executed"])
-                self.assertNotIn(key, json.dumps(failed))
-                failure = self.api._study_interpretation.start(UUID(trace["study_run_id"]), uuid4())
-                self.assertEqual(
-                    (failure["state"], failure["reason"]), ("runtime_failed", FAILURE_REASON)
-                )
-
-        with (
-            patch.object(HTTPConnection, "connect", side_effect=ConnectionRefusedError(key)),
-            self.assertNoLogs(level="DEBUG"),
-            self.assertRaisesRegex(RemoteModelError, "Could not reach") as raised,
-        ):
-            generate(prompt)
-        self.assertNotIn(key, str(raised.exception))
+    def test_study_model_is_unavailable_by_default(self):
+        api = DesktopAPI(self.api._workspace)
+        self.assertFalse(api._study_interpretation.available)
 
     def durable_grant(self, name, *, filing_cutoff=None):
         artifacts = self.api._workspace / "artifacts"
@@ -881,7 +700,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                 next(call for call in body["available_inputs"] if call["name"] == "start_fx_stock")
             )
 
-        self.model.generate = generate
+        self.model._generate = generate
         result = await self.run_question(question, [0])
         trace = result["trace"]
         self.assertEqual(trace["reason"], "human_review_pending", trace["reason"])
@@ -910,7 +729,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(failure["answer"])
 
     async def test_desktop_followup_replays_single_verified_parent_in_full(self):
-        from remote_study_chat import RemoteStudyChat
+        from controlled_chat import ControlledStudyChat
 
         self.scope["answer_language"] = "en"
         manifest = self.api._workspace / "study-scopes.json"
@@ -922,7 +741,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         conversation = uuid4()
         store = self.api._chat_conversations
         store.create(conversation)
-        bridge = RemoteStudyChat(self.api, (self.server.command, *self.server.args))
+        bridge = ControlledStudyChat(self.api, (self.server.command, *self.server.args))
         original = (
             "Measure the weekday outcomes. " + "Include the evidence and its limitations. " * 12
         )
@@ -950,7 +769,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                 next(call for call in body["available_inputs"] if call["name"] == "start_weekday")
             )
 
-        self.model.generate = generate
+        self.model._generate = generate
 
         async def send(question):
             with patch.object(bridge, "_worker", return_value=self.model):
@@ -1051,7 +870,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                     )
                     return reply(approved | {"majority_above_benchmark": majority})
 
-                self.model.generate = select
+                self.model._generate = select
                 result = await self.run_question(question, [0])
                 trace = result["trace"]
                 self.assertEqual(trace["reason"], "human_review_pending", trace)
@@ -1110,7 +929,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         from experiments.acceptance.export_trace import export
         from experiments.acceptance.routing import score
 
-        self.model.generate = self.model_reply
+        self.model._generate = self.model_reply
         receipt = await self.run_question("Examine the weekday pattern.")
         trace = receipt["trace"]
         self.assertEqual(trace["reason"], "human_review_pending", trace)
@@ -1192,7 +1011,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         alternative["request"]["parameters"]["per_side_cost_bps"] = "25"
         self.scope["grants"].append(alternative)
         question = "Examine the weekday pattern."
-        self.model.generate = self.model_reply
+        self.model._generate = self.model_reply
         first = (await self.run_question(question, [1, 2]))["trace"]
 
         def alternate_model(raw):
@@ -1202,7 +1021,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                 payload["arguments"]["request"] = alternative["request"]
             return reply(payload)
 
-        self.model.generate = alternate_model
+        self.model._generate = alternate_model
         second = (await self.run_question(question, [1, 2]))["trace"]
         self.assertEqual(first["attempt_id"], second["attempt_id"])
         self.assertNotEqual(first["execution_id"], second["execution_id"])
@@ -1290,7 +1109,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             name = self.scope["grants"][len(prior)]["name"]
             return reply(next(call for call in body["available_inputs"] if call["name"] == name))
 
-        self.model.generate = select_studies
+        self.model._generate = select_studies
         result = await self.run_question(question)
         trace = result["trace"]
         self.assertEqual(trace["reason"], "human_review_pending", trace)
@@ -1341,7 +1160,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                 return reply({"finish": True})
             return select_studies(raw)
 
-        self.model.generate = reconsider_finish
+        self.model._generate = reconsider_finish
         recovered = (await self.run_question(question))["trace"]
         self.assertEqual(recovered["reason"], "human_review_pending", recovered)
         self.assertTrue(recovered["orchestration"]["plan_assisted"])
@@ -1358,7 +1177,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(raw_counts["exact_proposals"], 1)
         self.assertEqual(raw_counts["end_to_end_pass"], 0)
 
-        self.model.generate = finish_early
+        self.model._generate = finish_early
         assisted = (await self.run_question(question))["trace"]
         self.assertEqual(assisted["reason"], "human_review_pending", assisted)
         self.assertEqual(assisted["analytical_state"], "INVESTIGATE")
@@ -1368,7 +1187,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         # Underspecified required grants (parameter_options) must never be fabricated.
         self.scope["grants"][1]["parameter_options"] = {"per_side_cost_bps": ["0", "12"]}
         try:
-            self.model.generate = reconsider_finish
+            self.model._generate = reconsider_finish
             recovered_param = (await self.run_question(question))["trace"]
             self.assertEqual(recovered_param["reason"], "human_review_pending", recovered_param)
             self.assertFalse(recovered_param["orchestration"]["plan_assisted"])
@@ -1382,7 +1201,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                 score(recovered_param, gold, self.api._artifacts)[0]["end_to_end_pass"], 1
             )
 
-            self.model.generate = finish_early
+            self.model._generate = finish_early
             trace = (await self.run_question(question))["trace"]
             self.assertEqual(trace["reason"], "required_studies_missing")
             self.assertEqual(trace["analytical_state"], "ANALYSIS_UNSAFE")
@@ -1413,7 +1232,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                     else select_studies(raw)
                 )
 
-            self.model.generate = unauthorized_next
+            self.model._generate = unauthorized_next
             trace = (await self.run_question(question))["trace"]
             self.assertEqual(trace["reason"], "question_grant_mismatch")
             self.assertIn("finish_retry", trace["steps"][1])
@@ -1430,7 +1249,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                 evidence.write_bytes(b"damaged committed evidence")
             return select_studies(raw)
 
-        self.model.generate = lose_evidence_before_finish
+        self.model._generate = lose_evidence_before_finish
         trace = (await self.run_question(question))["trace"]
         self.assertEqual(trace["reason"], "routing_failed")
         self.assertIsNone(trace["answer"])
@@ -1438,7 +1257,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
     async def test_plan_driven_three_study_plan_dependencies_refusal_and_followup(self):
         from hashlib import sha256
 
-        from remote_study_chat import RemoteStudyChat
+        from controlled_chat import ControlledStudyChat
 
         from experiments.acceptance.export_trace import export
 
@@ -1539,7 +1358,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                 routing_calls += 1
             return answer_all(raw, mode="full_plan")
 
-        self.model.generate = full_plan_gen
+        self.model._generate = full_plan_gen
         q_tr = "Teknik, hafta ici ve KAP tepkisini birlikte incele."
         res = await self.run_question(q_tr, [0, 1, 2])
         trace = res["trace"]
@@ -1554,20 +1373,20 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(exported["complete"])
 
         # 2. Explicit refusal is always respected even in a multi-study scope.
-        self.model.generate = lambda raw: answer_all(raw, mode="refuse")
+        self.model._generate = lambda raw: answer_all(raw, mode="refuse")
         refused = (await self.run_question(q_tr, [0, 1, 2]))["trace"]
         self.assertEqual(refused["reason"], "model_refused")
         self.assertFalse(refused["executed"])
 
         # 3. Duplicate study in model plan is rejected before any dispatch.
-        self.model.generate = lambda raw: answer_all(raw, mode="duplicate_plan")
+        self.model._generate = lambda raw: answer_all(raw, mode="duplicate_plan")
         dup = (await self.run_question(q_tr, [0, 1, 2]))["trace"]
         self.assertEqual(dup["reason"], "ambiguous_or_repeated_grant")
         self.assertFalse(dup["executed"])
 
         # 4. Unauthorized study inside a plan rejects the entire plan before dispatch.
         self.scope["required_grants"] = [0, 1]
-        self.model.generate = lambda raw: answer_all(raw, mode="unauthorized_plan")
+        self.model._generate = lambda raw: answer_all(raw, mode="unauthorized_plan")
         unauth = (await self.run_question("Technical and weekday only.", [0, 1]))["trace"]
         self.assertEqual(unauth["reason"], "question_grant_mismatch")
         self.assertFalse(unauth["executed"])
@@ -1577,7 +1396,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         for g in self.scope["grants"]:
             g["request"]["descriptive"] = False
         self.scope["grants"][1]["depends_on"] = [0]
-        self.model.generate = lambda raw: answer_all(raw, mode="partial_plan")
+        self.model._generate = lambda raw: answer_all(raw, mode="partial_plan")
         withheld = (await self.run_question("Strict multi-study.", [0, 1]))["trace"]
         self.assertEqual(withheld["reason"], "study_quality_or_lifecycle_blocked")
         self.assertEqual(withheld["analytical_state"], "ANALYSIS_UNSAFE")
@@ -1596,7 +1415,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.scope["answer_language"] = "en"
         entry = {"label": "Multi-study scope", "scope": copy.deepcopy(self.scope), "grants": [0, 1]}
         (self.api._workspace / "study-scopes.json").write_bytes(canonical_json([entry]))
-        bridge = RemoteStudyChat(self.api, (self.server.command, *self.server.args))
+        bridge = ControlledStudyChat(self.api, (self.server.command, *self.server.args))
         conversation = uuid4()
         self.api._chat_conversations.create(conversation)
         seen_prompts = []
@@ -1607,7 +1426,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                 seen_prompts.append(json.loads(payload["messages"][1]["content"]))
             return answer_all(raw, mode="premature_finish_after_one")
 
-        self.model.generate = premature_then_followup
+        self.model._generate = premature_then_followup
 
         async def send(q):
             with patch.object(bridge, "_worker", return_value=self.model):
@@ -1649,7 +1468,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         alternate["request"]["parameters"]["compare_issuer_periods"] = True
         self.scope["grants"].extend((filing, alternate))
         self.scope["required_grants"] = [0, 1]
-        self.model.generate = lambda _: self.fail("Oversized scope must precede inference")
+        self.model._generate = lambda _: self.fail("Oversized scope must precede inference")
         trace = (await self.run_question("Review both scoped studies."))["trace"]
         self.assertEqual(trace["reason"], "routing_context_too_large", trace)
         self.assertFalse(trace["authorized"])
@@ -1668,7 +1487,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                 return reply(parsed)
             return response
 
-        self.model.generate = corrupted
+        self.model._generate = corrupted
         trace = (await self.run_question("Examine the weekday pattern."))["trace"]
         self.assertTrue(trace["executed"])
         self.assertIsNone(trace["answer"])
@@ -1682,7 +1501,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.scope["descriptive"] = False
         for g in self.scope["grants"]:
             g["request"]["descriptive"] = False
-        self.model.generate = self.model_reply
+        self.model._generate = self.model_reply
         trace = (await self.run_question("Study technical reversals."))["trace"]
         self.assertTrue(trace["executed"], trace)
         self.assertEqual(trace["tool"], "start_technical")
@@ -1692,7 +1511,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(trace["answer"])
 
     async def test_malformed_proposal_is_retained_without_dispatch(self):
-        self.model.generate = lambda _: reply({"arguments": []})
+        self.model._generate = lambda _: reply({"arguments": []})
         trace = (await self.run_question("Check the selected issuer."))["trace"]
         self.assertEqual(trace["reason"], "malformed_proposal")
         self.assertIn("proposal", trace)
@@ -1789,7 +1608,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                     )
                 )
 
-            self.model.generate = propose
+            self.model._generate = propose
             trace = (await self.run_question("Examine the weekday pattern.", [1]))["trace"]
             self.assertEqual(trace["reason"], "question_grant_mismatch", trace)
             self.assertFalse(trace["authorized"])
@@ -1798,7 +1617,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
     async def test_question_binding_rejects_changed_question_or_scope(self):
         question = "Examine the weekday pattern."
         scope = self.scope | {"question_binding": self.binding(question, [1])}
-        self.model.generate = lambda _: self.fail("Invalid binding must precede inference")
+        self.model._generate = lambda _: self.fail("Invalid binding must precede inference")
         async with Client(self.server) as client:
             altered = await route(self.api, client, "Another question", scope)
             changed = await route(self.api, client, question, scope | {"as_of": "2026-01-17"})
@@ -1813,7 +1632,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             ("refusal_only", "scope_denied"),
         ]:
             self.scope["purpose"] = purpose
-            self.model.generate = self.model_reply
+            self.model._generate = self.model_reply
             trace = (await self.run_question("weekday"))["trace"]
             self.assertFalse(trace["executed"])
             self.assertFalse(trace["authorized"])
@@ -1826,7 +1645,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_macro_refusal_survives_missing_or_denied_evidence(self):
         self.scope["purpose"] = "macro_context_only"
-        self.model.generate = self.model_reply
+        self.model._generate = self.model_reply
         trace = (await self.run_question("weekday"))["trace"]
         self.assertEqual(trace["reason"], "scope_denied")
         self.assertFalse(trace["executed"])
@@ -1845,7 +1664,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             "authorizations": {"combined": self.binding(manifest["cases"][0]["question"], [0, 1])},
         }
         cases = bind_cases(manifest, enrollment)
-        self.model.generate = lambda _: self.fail("Preflight must avoid generation")
+        self.model._generate = lambda _: self.fail("Preflight must avoid generation")
         async with Client(self.server) as client:
             rows = await preflight_cases(cases, self.api, client)
         self.assertEqual(rows[0]["candidate_tools"], ["start_technical", "start_weekday"])
@@ -1911,23 +1730,3 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         narrowed["parameters"]["start"] = "2025-12-01"
         with self.assertRaisesRegex(ValueError, "outside_approved_scope"):
             authorize(proposal(narrowed), self.scope, attempt, {name: object()}, zone)
-
-
-class RemoteRuntimeLabelTest(unittest.TestCase):
-    def test_serving_numerics_are_part_of_the_profile(self):
-        public = {
-            "HARNS_MODEL_NAME": "v3a",
-            "HARNS_MODEL_ADAPTER_SHA256": "a" * 64,
-            "HARNS_MODEL_ADAPTER_CONFIG_SHA256": "b" * 64,
-        }
-        with patch.dict(
-            os.environ, public | {"HARNS_MODEL_RUNTIME": "remote_openai_transformers_nf4"}
-        ):
-            self.assertEqual(
-                configured_remote_profile()["runtime"], "remote_openai_transformers_nf4"
-            )
-        with (
-            patch.dict(os.environ, public | {"HARNS_MODEL_RUNTIME": "mlx_4bit"}),
-            self.assertRaises(LocalModelError),
-        ):
-            configured_remote_profile()

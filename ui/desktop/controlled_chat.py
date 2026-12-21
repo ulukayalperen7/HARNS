@@ -15,28 +15,13 @@ from uuid import UUID
 from mcp import Client, StdioServerParameters
 from route_study import route
 
-from harns.application.local_runtime import COMPACT_STUDY_PROTOCOL
+from harns.application.model_inference import MODEL_UNAVAILABLE
 from harns.application.model_routing import question_grants, scope_digest
-from harns.application.remote_model_runtime import (
-    CANDIDATE_PROFILE_FIELDS,
-    REMOTE_ADAPTER_FIELDS,
-    RemoteStudyModel,
-    remote_model_enabled,
-)
 from harns.application.snapshots import canonical_json
 from harns.application.study_interpretation import StudyInterpretation
 from harns.application.verification import read_json, require_fields
 from harns.interfaces.chat_study_result import weekday_chat_result
 from harns.interfaces.desktop_api import DesktopAPI
-from harns.interfaces.study_evidence import build_study_interpretation
-
-_CONFIG_FIELDS = {
-    "HARNS_MODEL_BASE_URL",
-    "HARNS_MODEL_NAME",
-    "HARNS_MODEL_ADAPTER_SHA256",
-    "HARNS_MODEL_ADAPTER_CONFIG_SHA256",
-    "HARNS_MODEL_RUNTIME",
-}
 
 
 def read_private(path: Path, limit: int) -> Any:
@@ -53,35 +38,6 @@ def read_private(path: Path, limit: int) -> Any:
     if len(data) > limit:
         raise ValueError("Study configuration exceeds its size limit.")
     return read_json(data)
-
-
-def remote_worker(workspace: Path) -> RemoteStudyModel | None:
-    try:
-        raw = read_private(workspace / "remote-study.json", 8192)
-    except FileNotFoundError:
-        consent = os.environ.get("HARNS_REMOTE_STUDY_WORKSPACE")
-        if (
-            consent
-            and Path(consent).is_absolute()
-            and Path(consent).resolve() == workspace.resolve()
-        ):
-            return RemoteStudyModel() if remote_model_enabled() else None
-        return None
-    candidate = CANDIDATE_PROFILE_FIELDS & raw.keys() if isinstance(raw, dict) else set()
-    required = _CONFIG_FIELDS | {"allow_outbound"}
-    if isinstance(raw, dict) and raw.get("HARNS_MODEL_VARIANT") == "base":
-        required = required - REMOTE_ADAPTER_FIELDS
-    config = require_fields(raw, required | candidate)
-    if config.pop("allow_outbound") is not True:
-        raise ValueError("Outbound inference requires workspace consent.")
-    if any(type(value) is not str for value in config.values()):
-        raise ValueError("Expected string settings.")
-    # Bind the operator's process credential to the operator's endpoint.
-    if os.environ.get("HARNS_MODEL_BASE_URL") != config["HARNS_MODEL_BASE_URL"]:
-        raise ValueError("Remote endpoint differs from the authorized process endpoint.")
-    return RemoteStudyModel(
-        config | {"HARNS_MODEL_API_KEY": os.environ.get("HARNS_MODEL_API_KEY", "")}
-    )
 
 
 def choices(workspace: Path) -> dict[str, Any]:
@@ -155,19 +111,14 @@ def outcome(result: dict[str, Any], label: str) -> tuple[str, bool, tuple[str, .
     return "\n\n".join(rows), verified, run_ids
 
 
-class RemoteStudyChat:
+class ControlledStudyChat:
     def __init__(self, api: DesktopAPI, command: tuple[str, ...]):
         self.api = api
         self.command = command
 
-    def _worker(self) -> RemoteStudyModel | StudyInterpretation | None:
-        configured = remote_worker(self.api._workspace)
-        if configured is not None:
-            return configured
-        local = self.api._study_interpretation
-        if local.profile.get("study_protocol") == COMPACT_STUDY_PROTOCOL:
-            return local
-        return None
+    def _worker(self) -> StudyInterpretation | None:
+        model = self.api._study_interpretation
+        return model if model.available else None
 
     def get_remote_study_options(self, payload: object) -> dict[str, Any]:
         try:
@@ -178,8 +129,7 @@ class RemoteStudyChat:
                 "ok": True,
                 "data": {
                     "configured": worker is not None,
-                    "managed_local": isinstance(worker, StudyInterpretation),
-                    "model": worker.profile.get("server_model", "harns-blended")
+                    "model": (worker.profile.get("server_model") or worker.profile.get("model_id"))
                     if worker
                     else None,
                     "scopes": [
@@ -209,6 +159,12 @@ class RemoteStudyChat:
         return self._send(payload, study=False)
 
     def _send(self, payload: object, *, study: bool) -> dict[str, Any]:
+        worker = self._worker()
+        if worker is None:
+            return {
+                "ok": False,
+                "error": {"code": "model_unavailable", "message": MODEL_UNAVAILABLE},
+            }
         try:
             fields = {"conversation_id", "turn_id", "question"}
             values = require_fields(payload, fields | {"scope_id"} if study else fields)
@@ -231,15 +187,12 @@ class RemoteStudyChat:
                     }
                 }
                 question_grants(question, scope)
-            worker = self._worker()
-            if not worker:
-                raise ValueError("Study model unavailable.")
         except Exception:
             return {
                 "ok": False,
                 "error": {
                     "code": "study_scope",
-                    "message": "Check the question, scope and private model settings.",
+                    "message": "Check the question, and saved research scope.",
                 },
             }
         store = self.api._chat_conversations
@@ -259,7 +212,7 @@ class RemoteStudyChat:
                     turn,
                     question,
                     "remote_study",
-                    worker.profile.get("server_model", "harns-blended"),
+                    worker.profile.get("server_model") or worker.profile["model_id"],
                     None,
                 )
                 try:
@@ -308,9 +261,7 @@ class RemoteStudyChat:
             }
 
     @staticmethod
-    def _explain_weekday(
-        question: str, card: dict[str, Any], worker: RemoteStudyModel | StudyInterpretation
-    ) -> str:
+    def _explain_weekday(question: str, card: dict[str, Any], worker: StudyInterpretation) -> str:
         tr = card["language"] == "tr"
         discovery, holdout = card["periods"]
         counts = [p["rows"][0]["value"].split(" / ") for p in (discovery, holdout)]
@@ -395,7 +346,7 @@ class RemoteStudyChat:
         return "\n\n".join(parts)
 
     def _conversation_answer(
-        self, conversation: UUID, question: str, worker: RemoteStudyModel | StudyInterpretation
+        self, conversation: UUID, question: str, worker: StudyInterpretation
     ) -> str:
         turns = self.api._chat_conversations.open(conversation, None)["turns"]
         recent = [
@@ -556,18 +507,11 @@ class RemoteStudyChat:
         self,
         question: str,
         scope: dict[str, Any],
-        worker: RemoteStudyModel | StudyInterpretation,
+        worker: StudyInterpretation,
         *,
         followup: dict[str, str] | None = None,
     ):
         api = self.api
-        model = (
-            worker
-            if isinstance(worker, StudyInterpretation)
-            else build_study_interpretation(
-                api._study_evidence, api._artifacts, api._workspace / "harns.sqlite", remote=worker
-            )
-        )
         params = StdioServerParameters(command=self.command[0], args=list(self.command[1:]))
         async with Client(params) as client:
-            return await route(api, client, question, scope, study_model=model, followup=followup)
+            return await route(api, client, question, scope, study_model=worker, followup=followup)

@@ -5,16 +5,15 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from harns.application import windows_study_runtime
 from harns.application.fx_stock_requests import FxStockRequest
 from harns.application.study_operations import StudyOperations
 from harns.data.bist_calendar import bist_calendar
-from harns.interfaces import desktop_api
 from harns.interfaces.desktop_api import DesktopAPI
 from harns.storage.artifacts import LocalArtifacts
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
 from harns.storage.sqlite_operations import SQLiteOperationStore
 from harns.storage.sqlite_research import SQLiteResearchStore
+from tests.reference_fixtures import HISTORICAL_LOCAL_PROFILE
 from tests.test_fx_stock_research import inputs
 from tests.test_study_interpretation import _response, _valid_reply
 
@@ -41,10 +40,13 @@ def test_authenticated_followup_reopens_without_changing_parent(
     def generate(raw: bytes, **_: object) -> bytes:
         return _response(_valid_reply(raw))
 
-    monkeypatch.setattr(desktop_api, "run_interpretation_model", generate)
-    monkeypatch.setattr(windows_study_runtime, "run_interpretation_model", generate)
     _, _, snapshot, macro, config = inputs(tmp_path / "artifacts")
-    api = DesktopAPI(tmp_path, authenticate_review=lambda _: "reviewer (macOS UID 501)")
+    api = DesktopAPI(
+        tmp_path,
+        study_model_profile=HISTORICAL_LOCAL_PROFILE,
+        generate_study=generate,
+        authenticate_review=lambda _: "reviewer (macOS UID 501)",
+    )
     SQLiteResearchStore(tmp_path / "harns.sqlite").publish(snapshot)
     request = FxStockRequest(snapshot.snapshot_id, macro, None, None, config, True).to_dict()
     started = api.start_fx_stock({"attempt_id": str(uuid4()), "request": request})

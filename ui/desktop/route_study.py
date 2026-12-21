@@ -2,23 +2,20 @@
 
 from __future__ import annotations
 
-import argparse
 import asyncio
 import json
-import sys
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
-from pathlib import Path
 from time import monotonic
 from typing import Any
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 from zoneinfo import ZoneInfo
 
 from jsonschema import FormatChecker, ValidationError, validate  # type: ignore[import-untyped]
-from mcp import Client, StdioServerParameters
+from mcp import Client
 from mcp.shared.exceptions import MCPError
 from mcp.types import Tool
 
@@ -32,8 +29,7 @@ from harns.application.grounded_answer import (
     read_model_commentary,
     render_answer,
 )
-from harns.application.local_model_install import LocalModelError
-from harns.application.local_runtime import default_local_adapter
+from harns.application.model_inference import MODEL_UNAVAILABLE, ModelUnavailable
 from harns.application.model_routing import (
     MAX_STUDIES,
     SETTINGS,
@@ -50,12 +46,6 @@ from harns.application.model_routing import (
     question_grants,
     routing_prompt,
     scope_digest,
-)
-from harns.application.remote_model_runtime import (
-    FAILURE_REASON,
-    RemoteModelError,
-    pinned_base_profile,
-    remote_model_enabled,
 )
 from harns.application.research import CompletedRun
 from harns.application.research_plan import (
@@ -564,8 +554,8 @@ async def route(
     attempt = uuid5(NAMESPACE_URL, "harns:routing:1:" + canonical_json(binding).decode())
     started = monotonic()
     model = study_model or api._study_interpretation
-    if not model.profile.get("adapter_sha256") and not pinned_base_profile(model.profile):
-        raise ValueError("A pinned study model is required")
+    if not model.available:
+        raise ModelUnavailable(MODEL_UNAVAILABLE)
     model.take_usage()
     store = api._artifacts
     market_timezone = ZoneInfo(api._calendar.timezone)
@@ -599,9 +589,7 @@ async def route(
             )
     except TimeoutError:
         trace["reason"] = "mcp_timeout"
-    except RemoteModelError as error:
-        trace.update(reason=FAILURE_REASON, model_error=str(error))
-    except LocalModelError:
+    except ModelUnavailable:
         trace["reason"] = "model_unavailable"
     except MCPError:
         trace["reason"] = "mcp_failed"
@@ -982,8 +970,8 @@ async def route_event_studies(
                 reference=language is not None,
             )
         step["interpretation"] = record
-        if record["state"] == "runtime_failed" and record["reason"] == FAILURE_REASON:
-            raise RoutingRejected(FAILURE_REASON)
+        if record["state"] == "runtime_failed":
+            raise RoutingRejected(record["reason"])
         if record["model"] != model.profile or record["state"] != "verified":
             raise RoutingRejected("unverified_interpretation")
         answers.append(
@@ -1052,7 +1040,7 @@ async def route_event_studies(
                 text = read_model_commentary(response)
                 trace["commentary_response"] = asdict(retain_verified(response, store))
                 trace["model_commentary"] = {"text": text, "verified": False}
-            except (ValueError, LocalModelError):
+            except ValueError:
                 trace["commentary_status"] = "unavailable"
     trace.update(
         answer=answers if multi else answers[0]["interpretation"],
@@ -1140,29 +1128,6 @@ def replay_grounded_answer(api: DesktopAPI, trace: dict[str, Any]) -> str:
     return rendered
 
 
-async def run(args: argparse.Namespace) -> dict[str, Any]:
-    workspace = args.workspace.resolve(strict=True)
-    if not (workspace / "harns.sqlite").is_file():
-        raise ValueError("Use an existing restored private workspace")
-    scope = read_json(args.scope.read_bytes())
-    if not isinstance(scope, dict):
-        raise ValueError("A frozen routing scope object is required")
-    api = DesktopAPI(workspace, study_runtime=args.study_runtime, study_adapter=args.study_adapter)
-    params = StdioServerParameters(
-        command=sys.executable,
-        args=[
-            str(Path(__file__).with_name("app.py").resolve()),
-            "--mcp",
-            "--mcp-capability",
-            "write",
-            "--workspace",
-            str(workspace),
-        ],
-    )
-    async with Client(params) as client:
-        return await route(api, client, args.question, scope)
-
-
 _TURKISH_SUMMARIES = {
     "holdout_pattern": {
         "observed": "En az bir tamamlanmış test haftasında örüntü gözlendi.",
@@ -1245,49 +1210,3 @@ def turkish_answer(answer: Any) -> Any:
         )
         return answer | {"summary": summary}
     return answer
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--workspace", type=Path, required=True)
-    parser.add_argument("--scope", type=Path, required=True)
-    parser.add_argument("--question", required=True)
-    local_adapter = (
-        default_local_adapter() if sys.platform == "darwin" and not remote_model_enabled() else None
-    )
-    parser.add_argument(
-        "--study-adapter",
-        type=Path,
-        default=local_adapter,
-        required=not remote_model_enabled() and local_adapter is None,
-    )
-    parser.add_argument("--study-runtime", type=Path)
-    parser.add_argument("--language", choices=("en", "tr"), default="en")
-    args = parser.parse_args()
-    result = asyncio.run(run(args))
-    trace = result["trace"]
-    output = {
-        key: trace.get(key)
-        for key in (
-            "analytical_state",
-            "answer",
-            "final_answer",
-            "reason",
-            "refusal",
-            "data_limits",
-        )
-    } | {
-        "receipt": result["receipt"],
-        "cutoff": trace["scope"]["as_of"],
-        "descriptive": trace["scope"].get(
-            "descriptive", trace["scope"].get("strategy", {}).get("descriptive")
-        ),
-        "evidence": trace.get("evidence"),
-    }
-    if "model_error" in trace:
-        output["model_error"] = trace["model_error"]
-    if args.language == "tr":
-        output["answer"] = turkish_answer(output["answer"])
-        if output["refusal"]:
-            output["refusal"] = "Yatırım tavsiyesi ve hedef fiyat verilmez."
-    sys.stdout.buffer.write((json.dumps(output, ensure_ascii=False) + "\n").encode("utf-8"))

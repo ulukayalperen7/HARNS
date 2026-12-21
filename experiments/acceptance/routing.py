@@ -1,15 +1,11 @@
 """Score fresh private routing cases. Gold labels never enter the routing prompt."""
 
-import argparse
-import asyncio
-import json
-import os
 import sys
 from collections import Counter
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 from pathlib import Path
-from uuid import UUID, uuid4
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from harns.application.model_routing import (
@@ -19,21 +15,14 @@ from harns.application.model_routing import (
     question_grants,
     routing_prompt,
 )
-from harns.application.remote_model_runtime import remote_model_enabled
 from harns.application.snapshots import canonical_json
 from harns.application.study_interpretation import INTERPRETATION_POLICIES
 from harns.application.verification import artifact_ref, read_json
-from harns.storage.artifacts import LocalArtifacts
-from harns.storage.sqlite_research import SQLiteResearchStore
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ui/desktop"))
-from mcp import Client, StdioServerParameters  # noqa: E402
-from remote_study_chat import RemoteStudyChat  # noqa: E402
 from route_study import (  # noqa: E402
-    DesktopAPI,
     discovered_tools,
     replay_grounded_answer,
-    route,
     scope_sources,
 )
 
@@ -337,29 +326,6 @@ def episode_metrics(api, trace, gold):
     return counts
 
 
-def desktop_scopes(workspace, cases):
-    entries = []
-    identities = {}
-    for case in cases:
-        scope = case["scope"].copy()
-        binding = scope.pop("question_binding")
-        entry = {"label": case["id"], "scope": scope, "grants": binding["grants"]}
-        identities[case["id"]] = sha256(canonical_json(entry)).hexdigest()
-        entries.append(entry)
-    path = workspace / "study-scopes.json"
-    encoded = canonical_json(entries)
-    if path.exists():
-        if path.read_bytes() != encoded:
-            raise ValueError(
-                "Desktop evaluation requires a disposable workspace with its frozen scopes"
-            )
-    else:
-        descriptor = os.open(path, os.O_EXCL | os.O_CREAT | os.O_WRONLY, 0o600)
-        with os.fdopen(descriptor, "wb") as stream:
-            stream.write(encoded)
-    return identities
-
-
 def bind_cases(manifest, enrollment):
     cases = manifest["cases"]
     if not 1 <= len(cases) <= 32:
@@ -419,122 +385,3 @@ async def preflight_cases(cases, api, client):
             {"case": case["id"], "first_prompt_bytes": len(prompt), "candidate_tools": names}
         )
     return rows
-
-
-async def evaluate(args):
-    raw = args.cases.read_bytes()
-    bindings = args.bindings.read_bytes()
-    cases = bind_cases(json.loads(raw), json.loads(bindings))
-    workspace = args.workspace.resolve(strict=True)
-    if not (workspace / "harns.sqlite").is_file():
-        raise ValueError("Use a restored private workspace")
-    repository = SQLiteResearchStore(workspace / "harns.sqlite")
-    artifacts = LocalArtifacts(workspace / "artifacts", create=False)
-    api = DesktopAPI(workspace, study_runtime=args.study_runtime, study_adapter=args.study_adapter)
-    params = StdioServerParameters(
-        command=sys.executable,
-        args=[
-            str(Path(__file__).resolve().parents[2] / "ui/desktop/app.py"),
-            "--mcp",
-            "--workspace",
-            str(workspace),
-        ],
-    )
-    if args.desktop and args.repeat != 1:
-        raise ValueError("Desktop evaluation uses a single pass; use --repeat 1")
-    bridge = RemoteStudyChat(api, (params.command, *params.args)) if args.desktop else None
-    scope_ids = desktop_scopes(workspace, cases) if bridge else {}
-    conversations = {}
-    totals = Counter()
-    with args.output.open("x", encoding="utf8") as output:
-
-        def emit(row):
-            output.write(json.dumps(row, ensure_ascii=False) + "\n")
-            output.flush()
-
-        emit(
-            {
-                "cases_sha256": sha256(raw).hexdigest(),
-                "bindings_sha256": sha256(bindings).hexdigest(),
-                "profile": api._study_interpretation.profile,
-                "preflight_only": args.preflight,
-            }
-        )
-        async with Client(params) as client:
-            if args.preflight:
-                for row in await preflight_cases(cases, api, client):
-                    emit(row)
-                return
-            for case in cases:
-                scope = case["scope"]
-                digests = []
-                completed = True
-                for _ in range(args.repeat):
-                    if bridge:
-                        group = case.get("conversation_group", case["id"])
-                        if group not in conversations:
-                            conversations[group] = uuid4()
-                            api._chat_conversations.create(conversations[group])
-                        result = await asyncio.to_thread(
-                            bridge.run_remote_study,
-                            {
-                                "conversation_id": str(conversations[group]),
-                                "turn_id": str(uuid4()),
-                                "question": case["question"],
-                                "scope_id": scope_ids[case["id"]],
-                            },
-                        )
-                        if not result["ok"]:
-                            emit({"case": case["id"], "reason": result["error"]["code"]})
-                            totals["desktop_errors"] += 1
-                            continue
-                        receipt_id = result["data"]["receipt_id"]
-                    else:
-                        result = await route(api, client, case["question"], scope)
-                        receipt_id = result["receipt"]["run_id"]
-                    saved = repository.get_run(UUID(receipt_id))
-                    trace = read_json(artifacts.read(saved.report))
-                    counts, digest = score(trace, case["gold"], artifacts)
-                    counts = Counter(counts) + episode_metrics(api, trace, case["gold"])
-                    if (
-                        counts["grounded_final_required"]
-                        and not counts["grounded_final_reproduced"]
-                    ):
-                        counts["end_to_end_pass"] = 0
-                    if case.get("expects_followup"):
-                        counts["followup_required"] = 1
-                        counts["followup_context_replayed"] = int(bool(trace.get("prior_research")))
-                        if not counts["followup_context_replayed"]:
-                            counts["end_to_end_pass"] = 0
-                    totals.update(counts)
-                    digests.append(digest)
-                    completed &= counts["end_to_end_pass"] == 1
-                    emit(
-                        {
-                            "case": case["id"],
-                            "receipt": saved.to_dict(),
-                            "counts": counts,
-                            "finding_sha256": digest,
-                            "reason": trace["reason"],
-                        }
-                    )
-                if args.repeat > 1:
-                    totals["repeated_cases"] += 1
-                    totals["consistent_valid_findings"] += int(completed and len(set(digests)) == 1)
-        emit({"totals": dict(totals)})
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("workspace", type=Path)
-    parser.add_argument("cases", type=Path)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--bindings", type=Path, required=True)
-    parser.add_argument("--study-adapter", type=Path, required=not remote_model_enabled())
-    parser.add_argument("--study-runtime", type=Path)
-    parser.add_argument("--repeat", type=int, choices=(1, 2, 3), default=2)
-    parser.add_argument("--preflight", action="store_true", help="Check bindings without inference")
-    parser.add_argument(
-        "--desktop", action="store_true", help="Use the native desktop chat entrypoint"
-    )
-    asyncio.run(evaluate(parser.parse_args()))

@@ -5,7 +5,6 @@ import { DisclosureStudy } from "@/components/disclosure-study"
 import { StudyFollowupLink } from "@/components/study-followup-link"
 import { FxStockStudy } from "@/components/fx-stock-study"
 import { ResearchContextSources } from "@/components/research-context-sources"
-import { LocalModelSettingsPanel } from "@/components/local-model-settings"
 import { RetainedMeasurements } from "@/components/retained-measurements"
 import { RetainedStudyEvidence } from "@/components/retained-study-evidence"
 import { studyEvidencePolicy } from "@/lib/study-evidence"
@@ -629,7 +628,6 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
 
     {page === "workspace" && <>
 
-      <LocalModelSettingsPanel />
       <section className="surface"><div className="section-heading"><h2>Local workspace</h2><button className="secondary-button" onClick={() => void refresh()} disabled={disabled}><RefreshCw size={14} aria-hidden="true" />Refresh</button></div><dl className="detail-grid"><div><dt>Connection</dt><dd className={`research-runtime ${connected ? "is-connected" : ""}`}><span />{connected ? "Connected" : "Native app required"}</dd></div><div><dt>Storage</dt><dd>{workspace?.runtime.local ? "SQLite · local artifacts" : "Unavailable"}</dd></div></dl></section>
       <section className="surface"><div className="section-heading"><h2>External clients</h2><button className="secondary-button" disabled={!clientConfig} onClick={() => {
         if (!clientConfig) return

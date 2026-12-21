@@ -216,12 +216,10 @@ The local CLI and desktop bridge accept an explicitly committed descriptive FX-s
 weekday, lower-band technical, disclosure reaction or catch-up bundle. Desktop History
 offers the action for each of them. The selected study runtime receives the approved measurements and required caveat
 indexes. Each attempt pins its model profile and output schema.
-[macOS setup](../desktop/release-verification.md#routing-preflight) ·
-[Windows study runtime](../desktop/windows-acceptance.md) ·
-[Remote study runtime](runtime.md#study-model-selection)
+[Study provider availability](runtime.md#study-model-selection)
 
 In History, open the run and commit its study evidence. **Generate interpretation**
-starts a model attempt. The evidence panel shows the latest attempt and its saved
+starts a model attempt when a study provider is available. The evidence panel shows the latest attempt and its saved
 outcome across app restarts. **Refresh status** checks that record without inference.
 
 ```sh
@@ -244,7 +242,7 @@ counts. The comparison uses each horizon individually. Integers stay numbers
 and fractions stay exact strings where supplied.
 For disclosure reactions (`disclosure-reaction-benchmark-majority/1`) the model copies
 only the integer counts, at most 48 values; means and medians stay in the committed
-bundle because exact 28-digit strings are a copying risk for a 4B model. Of the horizons
+bundle to bound the interpretation contract. Of the horizons
 with completed windows, `majority_above_benchmark` is `all_horizons` when each has more
 positive than nonpositive benchmark differences, `no_horizon` when none has, and
 `some_horizons` otherwise; it is `unavailable` without a completed window. The published
@@ -365,14 +363,7 @@ response. An unavailable runtime or rejected output leaves the study's
 financial result intact. Local chat uses a separate conversational interface.
 [Study runtime](runtime.md#study-model-selection) · [Chat](local-chat.md)
 
-## 28. Controlled Harness Experiments
-
-The [harness comparison](harness-comparison.md) holds the model and question fixed
-while varying the available tools, state, evidence and review. The weaker controls
-are isolated experiment configurations. The [model evaluation](model-training-and-evaluation.md)
-compares base and tuned weights.
-
-### Closed study episode possession replay
+## Closed study episode possession replay
 
 `list-study-episodes` discovers retained closed episodes of every study policy with
 a registered evidence policy, using the same aware cutoff as individual replay:
