@@ -33,7 +33,7 @@ class StartupTests(unittest.TestCase):
             workspace = Path(temporary) / "research"
             with (
                 patch.object(app, "asset_path", return_value=Path(temporary) / "missing.html"),
-                contextlib.redirect_stderr(io.StringIO()),
+                contextlib.redirect_stdout(io.StringIO()),
             ):
                 self.assertEqual(app.main(["--check", "--workspace", str(workspace)]), 1)
             self.assertFalse(workspace.exists())
@@ -60,6 +60,7 @@ class StartupTests(unittest.TestCase):
             webview.start = lambda **kwargs: starts.append(kwargs)
             with (
                 patch.object(app, "asset_path", return_value=assets),
+                patch.object(app, "native_webview", return_value=("edgechromium", "edgechromium")),
                 patch.object(app, "expose_bridge"),
                 patch.object(
                     app,
@@ -71,9 +72,40 @@ class StartupTests(unittest.TestCase):
                 ),
             ):
                 self.assertEqual(app.main(["--workspace", str(workspace)]), 0)
-            self.assertEqual(starts, [{"http_server": False, "private_mode": True}])
+            self.assertEqual(
+                starts, [{"gui": "edgechromium", "http_server": False, "private_mode": True}]
+            )
             self.assertEqual(windows[0]["url"], "http://127.0.0.1:12345/index.html")
             self.assertEqual(closed, [True])
+
+    def test_renderer_fallback_stops_before_initializing_workspace(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = Path(temporary) / "workspace"
+            assets = Path(temporary) / "index.html"
+            assets.touch()
+            with (
+                patch.object(app, "asset_path", return_value=assets),
+                patch.object(app, "native_webview", return_value=("edgechromium", "mshtml")),
+                patch.object(app, "_startup_error", return_value=1) as failure,
+                patch.dict(sys.modules, {"webview": ModuleType("webview")}),
+            ):
+                self.assertEqual(app.main(["--workspace", str(workspace)]), 1)
+            self.assertEqual(failure.call_args.args[1], "webview_unavailable")
+            self.assertFalse(workspace.exists())
+
+    def test_check_reports_unusable_workspace_without_a_traceback(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            assets = Path(temporary) / "index.html"
+            assets.touch()
+            output = io.StringIO()
+            with (
+                patch.object(app, "asset_path", return_value=assets),
+                contextlib.redirect_stdout(output),
+            ):
+                self.assertEqual(app.main(["--check", "--workspace", str(assets)]), 1)
+            self.assertEqual(
+                json.loads(output.getvalue())["error"]["code"], "workspace_unavailable"
+            )
 
     def test_bridge_methods_require_the_bundled_entry_page(self):
         from unittest.mock import Mock

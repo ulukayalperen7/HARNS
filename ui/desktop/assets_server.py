@@ -18,6 +18,12 @@ class _Server(ThreadingHTTPServer):
 
 
 class _Assets(SimpleHTTPRequestHandler):
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        ".js": "text/javascript",
+        ".css": "text/css",
+    }
+
     def log_message(self, *_):
         pass
 
@@ -51,12 +57,11 @@ class _Assets(SimpleHTTPRequestHandler):
 @contextmanager
 def serve_assets(index: Path):
     root = index.resolve().parent
-    server = _Server(("127.0.0.1", 0), partial(_Assets, directory=str(root)))
-    worker = Thread(target=server.serve_forever, daemon=True, name="harns-assets")
-    worker.start()
-    try:
-        yield f"http://127.0.0.1:{server.server_port}/{quote(index.name)}"
-    finally:
-        server.shutdown()
-        server.server_close()
-        worker.join()
+    with _Server(("127.0.0.1", 0), partial(_Assets, directory=str(root))) as server:
+        worker = Thread(target=server.serve_forever, daemon=True, name="harns-assets")
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}/{quote(index.name)}"
+        finally:
+            server.shutdown()
+            worker.join()

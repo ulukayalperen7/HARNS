@@ -61,9 +61,9 @@ and runs without model weights or live data. Initial setup may download Python
 and dependencies.
 
 For the desktop workspace, follow the [Apple Silicon build and launch guide](wiki/domains/desktop/native-launcher.md)
-or the [Windows x64 source setup](wiki/domains/desktop/windows-acceptance.md).
-Developer ID signing and notarization are open macOS release checks. Clean-machine Windows packaging and offline model acceptance
-remain open. Optional model weights and study runtimes are provisioned separately.
+or the [Windows x64 build and acceptance guide](wiki/domains/desktop/windows-acceptance.md).
+The desktop package includes the Python core and React interface. Deterministic
+research and stored evidence replay run offline with an existing workspace.
 
 Open **Markets** to capture prices, then **New study** to choose a supported
 study, retained inputs, and a cutoff. Open **History** to inspect its results

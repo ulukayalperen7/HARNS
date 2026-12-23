@@ -296,26 +296,9 @@ Historical pattern counts do not authorize trades.
    overwrite a retained risk limit are rejected. Repeating a completed stage reopens
    the history. Human disposition stays outside the model's MCP permissions.
 
-Run the production transport exercise with the desktop Python environment:
-
-```sh
-ui/desktop/.venv/bin/python experiments/acceptance/course_workflow.py WORKSPACE NEW_RECEIPTS_DIRECTORY
-```
-
-The runner requires the calibration snapshots, the retained context imports and
-the [staged frozen strategy inputs](../../../experiments/strategy-evaluation/compare_arms.py).
-It uses three distinct stdio sessions and records each request and response in a
-private directory. A fully automated test stops at `HUMAN_REVIEW`.
-The authenticated closure path has a separate regression test with an injected
-test reviewer.
-
-### Executed comparison
-
-The fixed-workflow runner checks stage order, risk-limit binding, pre-window reads and replay
-after reconnect. The retained TUPRS episode has a delegated technical review. The
-presenter did not record a device-authenticated disposition for that episode.
-[Workflow runner](../../../experiments/acceptance/course_workflow.py) ·
-[Results and review](../research/evaluation/bist-study-results.md#integrated-strategy-workflow)
+The automated workflow regression checks stage order, risk-limit binding,
+pre-window reads and replay. The closure test uses an injected reviewer.
+[Workflow tests](../../../tests/test_course_workflow.py)
 
 For the CLI command, source runs, expected partial fill and closing risk assessment,
 see the [retained shared-cash portfolio check](../research/backtesting/portfolio-risk.md#retained-portfolio-execution-check).

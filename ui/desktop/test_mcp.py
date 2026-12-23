@@ -120,7 +120,7 @@ def weekday_request(
 
 class MCPTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory()
+        self.temporary = tempfile.TemporaryDirectory(prefix="HARNS MCP Türk # % ")
         self.addCleanup(self.temporary.cleanup)
 
     async def test_market_window_uses_real_stdio_and_retains_replayable_result(self):
@@ -148,14 +148,13 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
 
     @asynccontextmanager
     async def connection(self, capabilities=frozenset({"write", "acquire", "network", "review"})):
-        launcher = (
-            "from pathlib import Path; from harns.interfaces.desktop_api import DesktopAPI; "
-            "from mcp_server import run_server; import sys; "
-            "run_server(DesktopAPI(Path(sys.argv[1])), frozenset(sys.argv[2:]))"
-        )
+        launcher = Path(__file__).with_name("app.py").resolve()
+        args = [str(launcher), "--mcp", "--workspace", self.temporary.name]
+        for capability in sorted(capabilities):
+            args.extend(("--mcp-capability", capability))
         parameters = StdioServerParameters(
             command=sys.executable,
-            args=["-c", launcher, self.temporary.name, *sorted(capabilities)],
+            args=args,
             cwd=Path(__file__).resolve().parent,
             env=dict(os.environ),
         )

@@ -22,13 +22,13 @@ npm --prefix ui run build
 $sourceCheck = Join-Path $env:TEMP ("harns-source-check-" + [guid]::NewGuid())
 & $desktop ui/desktop/app.py --check --workspace $sourceCheck
 if ($LASTEXITCODE -ne 0) { throw "Source startup failed" }
-& $desktop -m unittest discover -s ui/desktop -p "test_m*.py"
-if ($LASTEXITCODE -ne 0) { throw "MCP checks failed" }
+uv export --locked --only-dev --no-hashes | uv pip install --python $desktop -c - pytest
+& $desktop -m pytest -q -o 'pythonpath=. ui/desktop' ui/desktop
+if ($LASTEXITCODE -ne 0) { throw "Desktop checks failed" }
 & $desktop ui/desktop/build.py
 $exe = ".\ui\desktop\dist\HARNS\HARNS.exe"
-$clean = Join-Path $env:TEMP ("harns-check-" + [guid]::NewGuid())
-$check = & $exe --check --workspace $clean
-if ($LASTEXITCODE -ne 0 -or -not ($check | ConvertFrom-Json).ok) { throw "Packaged startup failed" }
+& $desktop ui/desktop/check_package.py $exe
+if ($LASTEXITCODE -ne 0) { throw "Package checks failed" }
 Get-FileHash $exe -Algorithm SHA256
 ```
 

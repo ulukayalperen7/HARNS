@@ -1,0 +1,76 @@
+name: Desktop foundation
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Desktop package (${{ matrix.os }})
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            lock: windows
+            python: ui/desktop/.venv/Scripts/python.exe
+          - os: macos-15
+            lock: macos
+            python: ui/desktop/.venv/bin/python
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+        with:
+          version: '0.13.8'
+      - name: Check the frontend
+        run: |
+          npm --prefix ui ci
+          npm --prefix ui run lint
+          npm --prefix ui test
+          npm --prefix ui run build
+      - name: Install desktop dependencies
+        env:
+          DESKTOP_PYTHON: ${{ matrix.python }}
+          DESKTOP_LOCK: ${{ matrix.lock }}
+        run: |
+          uv venv --python 3.13.18 ui/desktop/.venv
+          uv export --locked --only-dev --no-hashes --output-file "$RUNNER_TEMP/desktop-dev.txt"
+          uv pip install --python "$DESKTOP_PYTHON" -r "ui/desktop/requirements-$DESKTOP_LOCK.lock" -e . -c "$RUNNER_TEMP/desktop-dev.txt" pytest
+      - name: Check the desktop host and build a package
+        env:
+          DESKTOP_PYTHON: ${{ matrix.python }}
+        run: |
+          "$DESKTOP_PYTHON" -m pytest -q -o 'pythonpath=. ui/desktop' ui/desktop
+          "$DESKTOP_PYTHON" ui/desktop/build.py
+      - name: Verify extracted Windows package
+        if: runner.os == 'Windows'
+        env:
+          DESKTOP_PYTHON: ${{ matrix.python }}
+        run: |
+          tar -a -cf "$RUNNER_TEMP/HARNS.zip" -C ui/desktop/dist HARNS
+          mkdir "$RUNNER_TEMP/unpacked"
+          tar -xf "$RUNNER_TEMP/HARNS.zip" -C "$RUNNER_TEMP/unpacked"
+          "$DESKTOP_PYTHON" ui/desktop/check_package.py "$RUNNER_TEMP/unpacked/HARNS/HARNS.exe"
+          wc -c "$RUNNER_TEMP/HARNS.zip"
+      - name: Verify mounted macOS package
+        if: runner.os == 'macOS'
+        env:
+          DESKTOP_PYTHON: ${{ matrix.python }}
+        run: |
+          image="ui/desktop/dist/HARNS-macos-$(uname -m).dmg"
+          mount=$(mktemp -d)
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$image"
+          trap 'hdiutil detach "$mount"' EXIT
+          "$DESKTOP_PYTHON" ui/desktop/check_package.py "$mount/HARNS.app/Contents/MacOS/HARNS"
+          wc -c "$image"

@@ -11,6 +11,10 @@ if sys.platform == "darwin":
 
 @skipUnless(sys.platform == "darwin", "macOS device authentication")
 class ReviewAuthenticationTests(TestCase):
+    def test_missing_native_authentication_fails_closed(self):
+        with patch.dict(sys.modules, {"LocalAuthentication": None}):
+            assert review_auth.authenticate_review("Reject this study.") is None
+
     def test_policy_result_is_bound_to_the_active_console_account(self):
         class Context:
             def __init__(self, allowed):
@@ -35,6 +39,7 @@ class ReviewAuthenticationTests(TestCase):
             (False, 501, 501, None),
             (True, 502, 502, None),
             (True, 501, 502, None),
+            (True, 501, None, None),
         ):
             with self.subTest(allowed=allowed, before=before, after=after):
                 context = Context(allowed)
@@ -44,9 +49,16 @@ class ReviewAuthenticationTests(TestCase):
                     LAPolicyDeviceOwnerAuthentication=1,
                 )
                 users = iter((before, after))
+
+                def console_owner(_path, users=users):
+                    user = next(users)
+                    if user is None:
+                        raise FileNotFoundError("/dev/console")
+                    return SimpleNamespace(st_uid=user)
+
                 os = SimpleNamespace(
                     geteuid=lambda: 501,
-                    stat=lambda _path, users=users: SimpleNamespace(st_uid=next(users)),
+                    stat=console_owner,
                 )
                 pwd = SimpleNamespace(getpwuid=lambda _uid: SimpleNamespace(pw_name="reviewer"))
                 with (

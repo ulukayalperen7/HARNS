@@ -27,7 +27,9 @@ uses a nonpersistent session to load the bundled UI without a retained browser c
 `--workspace /absolute/local/path` selects a trusted test workspace.
 
 Bundled assets are served on an ephemeral `127.0.0.1` port that is listening before
-the native window loads. Startup performs no reverse DNS lookup. The static
+the native window loads. Startup performs no reverse DNS lookup. Windows requires
+WebView2 and macOS requires WKWebView. A missing renderer prevents the app from
+opening the window and displays a startup error. The static
 server disables caching and directory listings, stays within the bundled asset
 directory, and stops when the window loop exits.
 
@@ -64,8 +66,9 @@ ui/desktop/dist/HARNS.app/Contents/MacOS/HARNS --check --workspace /tmp/harns-bu
 ## Model availability and the native UI boundary
 
 The launcher starts the bundled UI with no installed model. Use the research
-forms, CLI or MCP for deterministic work. Chat can connect to an independently
-running Ollama server. Historical interpretations remain readable in History.
+forms, CLI or MCP for deterministic work. Chat probes an independently running
+Ollama server when you select **Connect**. Historical interpretations remain
+readable in History without a server.
 
 The desktop bridge exposes the bundled frontend's declared methods and checks the
 current entry URL before dispatch. The loopback assets server validates the Host
@@ -78,9 +81,28 @@ The macOS arm64 package is `ui/desktop/dist/HARNS-macos-arm64.dmg`. Open the ima
 and drag `HARNS.app` onto its `Applications` shortcut. The image contains the app
 bundle and that shortcut, with no user workspace or test research included.
 
-The build runs `hdiutil verify` to check the image. Run the mounted app with
-`--check` against a distinct empty workspace with `PYTHONPATH` and `VIRTUAL_ENV`
-unset to verify local bundle startup.
+The build runs `hdiutil verify` to check the image. On a Mac, run the following
+from the checkout after the build. The package check starts the executable
+with a minimal environment and an isolated workspace. It verifies MCP stdio,
+default read-only authority, a deterministic result and replay after restart.
+
+```sh
+mount="$(mktemp -d)"
+workspace="$(mktemp -d)"
+image="ui/desktop/dist/HARNS-macos-$(uname -m).dmg"
+hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$image"
+exe="$mount/HARNS.app/Contents/MacOS/HARNS"
+ui/desktop/.venv/bin/python ui/desktop/check_package.py "$exe"
+wc -c "$image"
+# Disable external network connectivity before the interactive run.
+"$exe" --workspace "$workspace"
+hdiutil detach "$mount"
+```
+
+Confirm that WKWebView loads the workspace, that a restored test workspace
+retains its evidence after close and reopen, and that the device-owner prompt
+accepts a valid local user and denies cancellation. Keep the original
+workspace and artifacts intact.
 
 The build bundles the UI, HARNS package data/metadata and webview resources. It
 does not package a model, provider credentials or an existing user workspace.
