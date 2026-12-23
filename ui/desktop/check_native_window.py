@@ -15,9 +15,17 @@ def main() -> None:
     create_window = webview.create_window
     start = webview.start
     observed = {}
+    ready = Event()
+
+    def report_smoke_result(has_root, workspace):
+        observed["has_root"] = has_root
+        observed["workspace"] = workspace
+        ready.set()
 
     def hidden_window(*args, **kwargs):
-        return create_window(*args, **kwargs, hidden=True)
+        window = create_window(*args, **kwargs, hidden=True)
+        window.expose(report_smoke_result)
+        return window
 
     def start_and_check(**kwargs):
         (window,) = webview.windows
@@ -26,21 +34,15 @@ def main() -> None:
             try:
                 if not window.events.loaded.wait(20):
                     raise RuntimeError("Bundled page failed to load")
-                ready = Event()
-
-                def receive(value):
-                    observed["workspace"] = value
-                    ready.set()
-
-                window.evaluate_js(
+                # WKWebView enforces the bundled page's CSP against eval().
+                window.run_js(
                     """
-                    new Promise((resolve) => {
-                        const read = () => window.pywebview.api.get_workspace().then(resolve)
-                        if (window.pywebview?.api?.get_workspace) read()
-                        else window.addEventListener('pywebviewready', read, { once: true })
-                    })
-                    """,
-                    callback=receive,
+                    window.pywebview.api.get_workspace().then((reply) =>
+                        window.pywebview.api.report_smoke_result(
+                            Boolean(document.querySelector('#root')), reply
+                        )
+                    )
+                    """
                 )
                 if not ready.wait(15):
                     raise RuntimeError("Workspace bridge did not reply")
@@ -62,6 +64,7 @@ def main() -> None:
     if (
         exit_code
         or observed.get("renderer") != expected
+        or observed.get("has_root") is not True
         or reply.get("ok") is not True
         or reply["data"]["runtime"]["model_connected"] is not False
     ):
