@@ -47,6 +47,11 @@ async def verify_mcp(executable: Path, workspace: Path, env: dict[str, str]) -> 
         data = measurement.structured_content["data"]
         if data["measurements"]["price_return"] != "0":
             raise RuntimeError("Packaged deterministic measurement differs")
+    review = read_only.model_copy(update={"args": [*read_only.args, "--mcp-capability", "review"]})
+    async with Client(review) as client:
+        advertised = {tool.name for tool in (await client.list_tools()).tools}
+        if advertised & {"record_study_review", "close_study_run"}:
+            raise RuntimeError("Packaged MCP advertised native device-owner review mutations")
     async with Client(read_only) as client:
         replay = await client.call_tool("replay_market_window", {"receipt_id": data["receipt_id"]})
         if replay.structured_content["data"] != data:

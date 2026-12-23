@@ -79,3 +79,9 @@ jobs:
           trap 'hdiutil detach "$mount"' EXIT
           "$DESKTOP_PYTHON" ui/desktop/check_package.py "$mount/HARNS.app/Contents/MacOS/HARNS"
           wc -c "$image"
+      - name: Exercise the macOS native renderer
+        if: runner.os == 'macOS'
+        env:
+          DESKTOP_PYTHON: ${{ matrix.python }}
+        run: |
+          "$DESKTOP_PYTHON" ui/desktop/check_native_window.py

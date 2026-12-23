@@ -92,17 +92,26 @@ workspace="$(mktemp -d)"
 image="ui/desktop/dist/HARNS-macos-$(uname -m).dmg"
 hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$image"
 exe="$mount/HARNS.app/Contents/MacOS/HARNS"
+ui/desktop/.venv/bin/python ui/desktop/check_native_window.py
 ui/desktop/.venv/bin/python ui/desktop/check_package.py "$exe"
 wc -c "$image"
 # Disable external network connectivity before the interactive run.
 "$exe" --workspace "$workspace"
-hdiutil detach "$mount"
 ```
 
-Confirm that WKWebView loads the workspace, that a restored test workspace
-retains its evidence after close and reopen, and that the device-owner prompt
-accepts a valid local user and denies cancellation. Keep the original
-workspace and artifacts intact.
+In the fresh workspace, verify that the window opens and closes with Wi-Fi and
+other external interfaces disconnected. To verify retained evidence and device
+authentication, restore a test copy of a workspace with a pending descriptive
+study and a verified interpretation. Launch the same executable with
+`"$exe" --workspace "$restored"`, substituting the restored copy for
+`$restored`. In **History**, open the study and submit a review. Cancel the
+first device-owner prompt and check that the review list and lifecycle are
+unchanged. Submit again and authenticate as the active local account. Confirm
+that the expected macOS account and UID appear on the retained review.
+Close the study through a fresh prompt from that account, then reopen the app
+and verify the review, lifecycle, and source-linked report. Keep the original
+workspace and artifacts intact. Close HARNS and run `hdiutil detach "$mount"`
+after the checks.
 
 The build bundles the UI, HARNS package data/metadata and webview resources. It
 does not package a model, provider credentials or an existing user workspace.
