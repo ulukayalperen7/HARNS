@@ -195,11 +195,17 @@ def main(argv: list[str] | None = None) -> int:
             )
             return _startup_error(args, "webview_unavailable", message)
 
+    window = None
     authenticate = None
-    if sys.platform == "darwin" and not args.check and not args.mcp:
-        from review_auth import authenticate_review
+    if not args.check and not args.mcp:
+        if sys.platform == "darwin":
+            from review_auth import authenticate_review
 
-        authenticate = authenticate_review
+            authenticate = authenticate_review
+        elif sys.platform == "win32":
+            from windows_review_auth import windows_authenticator
+
+            authenticate = windows_authenticator(lambda: window)
     mcp_command = (
         (sys.executable,)
         if getattr(sys, "frozen", False)

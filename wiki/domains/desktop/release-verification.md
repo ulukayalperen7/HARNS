@@ -31,7 +31,7 @@ describes the evidence and authority checks that remain in force.
 
 The desktop CI jobs build and exercise the native Windows and macOS packages
 through their headless launcher and MCP entry points. Interactive WebView2,
-WKWebView and device-owner review require separate acceptance on a target
-machine. Windows denies device-owner review until a native authenticator is
-available. macOS signing, notarization and independent clean-host verification
-remain release tasks.
+WKWebView and device-owner review require interactive acceptance on a target
+machine. Windows uses the native Windows Hello prompt on Windows 11. macOS
+uses LocalAuthentication. macOS signing, notarization and independent clean-host
+verification remain release tasks.

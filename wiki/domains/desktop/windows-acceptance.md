@@ -33,7 +33,9 @@ Get-FileHash $exe -Algorithm SHA256
 ```
 
 Transfer the entire `ui/desktop/dist/HARNS` directory to the clean Windows
-machine. The packaged executable keeps standard streams for startup checks and
+machine. Python, Node, compilers, model weights, and historical research
+directories are unnecessary on that machine. The packaged executable keeps
+standard streams for startup checks and
 MCP. The bootloader hides the console when the GUI owns it. Record the file hash
 and the Windows build that produced it. [PyInstaller Windows console options](https://pyinstaller.org/en/stable/usage.html#windows-and-macos-specific-options)
 
@@ -52,3 +54,20 @@ and the receipts used for replay.
 
 Use the [release checklist](release-verification.md#release-gates) to distinguish
 the headless packaged smoke test, interactive WebView2 and a clean-machine run.
+
+## Windows Hello review
+
+Use Windows 11 with Windows Hello configured. Start HARNS as the signed-in
+physical console user from a normal desktop session. In a restored acceptance
+workspace, open a pending descriptive study with a verified interpretation in
+**History**. Submit a review and cancel the Windows dialog. Verify History
+contains no new review. Submit it again and complete Windows Hello in the
+native dialog. Verify the review records the account SID. Close the study and
+confirm that HARNS requests a fresh verification from the same account.
+Reopen the workspace and verify the retained assessment and review.
+
+HARNS checks that its window belongs to its own process and that the process
+and shell belong to the same active console account and logon. It repeats
+those checks after verification. Older Windows versions, remote sessions and
+unavailable Windows Hello prevent review mutations. The Windows credential
+broker owns the prompt. [Microsoft desktop consent verifier](https://learn.microsoft.com/en-us/windows/win32/api/userconsentverifierinterop/nf-userconsentverifierinterop-iuserconsentverifierinterop-requestverificationforwindowasync)
