@@ -55,14 +55,19 @@ jobs:
           "$DESKTOP_PYTHON" ui/desktop/build.py
       - name: Verify extracted Windows package
         if: runner.os == 'Windows'
+        shell: pwsh
         env:
           DESKTOP_PYTHON: ${{ matrix.python }}
         run: |
-          tar -a -cf "$RUNNER_TEMP/HARNS.zip" -C ui/desktop/dist HARNS
-          mkdir "$RUNNER_TEMP/unpacked"
-          tar -xf "$RUNNER_TEMP/HARNS.zip" -C "$RUNNER_TEMP/unpacked"
-          "$DESKTOP_PYTHON" ui/desktop/check_package.py "$RUNNER_TEMP/unpacked/HARNS/HARNS.exe"
-          wc -c "$RUNNER_TEMP/HARNS.zip"
+          $PSNativeCommandUseErrorActionPreference = $true
+          $archive = Join-Path $env:RUNNER_TEMP HARNS.zip
+          $unpacked = Join-Path $env:RUNNER_TEMP unpacked
+          $tar = Join-Path $env:SystemRoot System32/tar.exe
+          & $tar -a -cf $archive -C ui/desktop/dist HARNS
+          New-Item -ItemType Directory -Path $unpacked | Out-Null
+          & $tar -xf $archive -C $unpacked
+          & $env:DESKTOP_PYTHON ui/desktop/check_package.py (Join-Path $unpacked HARNS/HARNS.exe)
+          Write-Output "Windows ZIP bytes: $((Get-Item -LiteralPath $archive).Length)"
       - name: Verify mounted macOS package
         if: runner.os == 'macOS'
         env:
