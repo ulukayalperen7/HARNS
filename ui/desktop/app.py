@@ -31,6 +31,21 @@ def bundled_page(current_url: str | None, entry_url: str) -> bool:
     return current_url is not None and urldefrag(current_url).url == entry_url
 
 
+def configure_webkit_bridge(window, entry_url: str) -> None:
+    evaluate = window.evaluate_js
+
+    def evaluate_js(script, callback=None):
+        # pywebview 6.2 wraps bridge replies in eval(), which WKWebView
+        # rejects under the bundled page's content security policy.
+        if callback is None and script.startswith("window.pywebview._returnValuesCallbacks["):
+            if bundled_page(window.get_current_url(), entry_url):
+                return window.run_js(script)
+            return None
+        return evaluate(script, callback)
+
+    window.evaluate_js = evaluate_js
+
+
 def _startup_error(args: argparse.Namespace, code: str, message: str) -> int:
     if args.check:
         print(json.dumps({"ok": False, "error": {"code": code, "message": message}}))
@@ -246,6 +261,8 @@ def main(argv: list[str] | None = None) -> int:
                 min_size=(840, 560),
                 frameless=False,
             )
+            if gui == "cocoa":
+                configure_webkit_bridge(window, url)
             studies = ControlledStudyChat(
                 api,
                 (*mcp_command, "--mcp", "--mcp-capability", "write", "--workspace", str(workspace)),

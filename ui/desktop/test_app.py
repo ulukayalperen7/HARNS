@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 SPEC = importlib.util.spec_from_file_location("desktop_app", Path(__file__).with_name("app.py"))
 app = importlib.util.module_from_spec(SPEC)
@@ -108,8 +108,6 @@ class StartupTests(unittest.TestCase):
             )
 
     def test_bridge_methods_require_the_bundled_entry_page(self):
-        from unittest.mock import Mock
-
         url = "http://127.0.0.1:12345/index.html"
         window = SimpleNamespace(expose=Mock(), get_current_url=Mock(return_value=url))
         called = Mock(return_value={"ok": True})
@@ -132,6 +130,23 @@ class StartupTests(unittest.TestCase):
                 window.get_current_url.return_value = foreign
                 self.assertEqual(handler()["error"]["code"], "bridge_origin")
         called.assert_called_once()
+
+    def test_webkit_bridge_reply_avoids_eval_and_remains_bound_to_the_bundled_page(self):
+        url = "http://127.0.0.1:12345/index.html"
+        evaluate = Mock()
+        window = SimpleNamespace(
+            evaluate_js=evaluate, run_js=Mock(), get_current_url=Mock(return_value=url)
+        )
+        app.configure_webkit_bridge(window, url)
+        reply = """window.pywebview._returnValuesCallbacks["get_workspace"]["request"]({})"""
+        window.evaluate_js(reply)
+        window.run_js.assert_called_once_with(reply)
+        evaluate.assert_not_called()
+        window.get_current_url.return_value = "https://example.test/index.html"
+        window.evaluate_js(reply)
+        window.run_js.assert_called_once()
+        window.evaluate_js("document.title")
+        evaluate.assert_called_once_with("document.title", None)
 
     def test_check_returns_actual_api_status_without_gui_import(self):
         with tempfile.TemporaryDirectory() as temporary:

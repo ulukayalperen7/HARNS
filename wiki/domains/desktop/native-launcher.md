@@ -73,6 +73,8 @@ readable in History without a server.
 The desktop bridge exposes the bundled frontend's declared methods and checks the
 current entry URL before dispatch. The loopback assets server validates the Host
 header, blocks files outside the bundle, and sends a content security policy.
+On WKWebView, HARNS delivers pywebview bridge replies to the bundled page through
+the native JavaScript API without `eval`.
 Model links open through the external browser and retained reports remain sandboxed.
 
 ## macOS distribution
