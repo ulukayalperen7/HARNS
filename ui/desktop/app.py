@@ -31,18 +31,40 @@ def bundled_page(current_url: str | None, entry_url: str) -> bool:
     return current_url is not None and urldefrag(current_url).url == entry_url
 
 
+_PYWEBVIEW_DYNAMIC_METHOD = """nestedObject[functionName] = new Function(
+        sanitize_params(params),
+        funcBody
+      );"""
+_PYWEBVIEW_STATIC_METHOD = """const name = funcName;
+      nestedObject[functionName] = function (...args) {
+        const id = String(Math.random()).substring(2);
+        return new Promise((resolve, reject) => {
+          window.pywebview._checkValue(name, resolve, reject, id);
+          window.pywebview._jsApiCallback(name, args, id);
+        });
+      };"""
+
+
 def configure_webkit_bridge(window, entry_url: str) -> None:
+    run = window.run_js
     evaluate = window.evaluate_js
+
+    def run_js(script):
+        # Use the same native message path without compiling code from a string.
+        if "window.pywebview = {" in script:
+            script = script.replace(_PYWEBVIEW_DYNAMIC_METHOD, _PYWEBVIEW_STATIC_METHOD)
+        return run(script)
 
     def evaluate_js(script, callback=None):
         # pywebview 6.2 wraps bridge replies in eval(), which WKWebView
         # rejects under the bundled page's content security policy.
         if callback is None and script.startswith("window.pywebview._returnValuesCallbacks["):
             if bundled_page(window.get_current_url(), entry_url):
-                return window.run_js(script)
+                return run(script)
             return None
         return evaluate(script, callback)
 
+    window.run_js = run_js
     window.evaluate_js = evaluate_js
 
 

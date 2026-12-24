@@ -45,7 +45,13 @@ def main() -> None:
                     """
                 )
                 if not ready.wait(15):
-                    raise RuntimeError("Workspace bridge did not reply")
+                    state = window.run_js(
+                        """JSON.stringify({
+                            hasRoot: Boolean(document.querySelector('#root')),
+                            api: typeof window.pywebview?.api?.get_workspace
+                        })"""
+                    )
+                    raise RuntimeError(f"Workspace bridge did not reply ({state})")
                 observed["renderer"] = webview.guilib.renderer
             except Exception as error:
                 observed["error"] = str(error)

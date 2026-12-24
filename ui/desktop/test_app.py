@@ -134,17 +134,22 @@ class StartupTests(unittest.TestCase):
     def test_webkit_bridge_reply_avoids_eval_and_remains_bound_to_the_bundled_page(self):
         url = "http://127.0.0.1:12345/index.html"
         evaluate = Mock()
+        run = Mock()
         window = SimpleNamespace(
-            evaluate_js=evaluate, run_js=Mock(), get_current_url=Mock(return_value=url)
+            evaluate_js=evaluate, run_js=run, get_current_url=Mock(return_value=url)
         )
         app.configure_webkit_bridge(window, url)
+        bootstrap = "window.pywebview = {" + app._PYWEBVIEW_DYNAMIC_METHOD
+        window.run_js(bootstrap)
+        run.assert_called_once_with("window.pywebview = {" + app._PYWEBVIEW_STATIC_METHOD)
+        run.reset_mock()
         reply = """window.pywebview._returnValuesCallbacks["get_workspace"]["request"]({})"""
         window.evaluate_js(reply)
-        window.run_js.assert_called_once_with(reply)
+        run.assert_called_once_with(reply)
         evaluate.assert_not_called()
         window.get_current_url.return_value = "https://example.test/index.html"
         window.evaluate_js(reply)
-        window.run_js.assert_called_once()
+        run.assert_called_once()
         window.evaluate_js("document.title")
         evaluate.assert_called_once_with("document.title", None)
 
