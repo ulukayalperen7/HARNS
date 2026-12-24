@@ -6,15 +6,19 @@ from threading import Event
 
 
 def authenticate_review(reason: str) -> str | None:
-    import LocalAuthentication as authentication
+    try:
+        import LocalAuthentication as authentication
 
-    uid = os.geteuid()
-    if not uid or os.stat("/dev/console").st_uid != uid:
+        uid = os.geteuid()
+        if not uid or os.stat("/dev/console").st_uid != uid:
+            return None
+    except (ImportError, OSError):
         return None
+
     context = authentication.LAContext.alloc().init()
     policy = authentication.LAPolicyDeviceOwnerAuthentication
-    context.setTouchIDAuthenticationAllowableReuseDuration_(0)
     try:
+        context.setTouchIDAuthenticationAllowableReuseDuration_(0)
         available, _ = context.canEvaluatePolicy_error_(policy, None)
         if not available:
             return None
@@ -30,5 +34,7 @@ def authenticate_review(reason: str) -> str | None:
         if not finished.wait(90) or not authenticated or os.stat("/dev/console").st_uid != uid:
             return None
         return f"{pwd.getpwuid(uid).pw_name} (macOS UID {uid})"
+    except (OSError, KeyError):
+        return None
     finally:
         context.invalidate()

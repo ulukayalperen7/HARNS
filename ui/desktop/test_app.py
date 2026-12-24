@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 SPEC = importlib.util.spec_from_file_location("desktop_app", Path(__file__).with_name("app.py"))
 app = importlib.util.module_from_spec(SPEC)
@@ -33,7 +33,7 @@ class StartupTests(unittest.TestCase):
             workspace = Path(temporary) / "research"
             with (
                 patch.object(app, "asset_path", return_value=Path(temporary) / "missing.html"),
-                contextlib.redirect_stderr(io.StringIO()),
+                contextlib.redirect_stdout(io.StringIO()),
             ):
                 self.assertEqual(app.main(["--check", "--workspace", str(workspace)]), 1)
             self.assertFalse(workspace.exists())
@@ -60,6 +60,7 @@ class StartupTests(unittest.TestCase):
             webview.start = lambda **kwargs: starts.append(kwargs)
             with (
                 patch.object(app, "asset_path", return_value=assets),
+                patch.object(app, "native_webview", return_value=("edgechromium", "edgechromium")),
                 patch.object(app, "expose_bridge"),
                 patch.object(
                     app,
@@ -71,13 +72,42 @@ class StartupTests(unittest.TestCase):
                 ),
             ):
                 self.assertEqual(app.main(["--workspace", str(workspace)]), 0)
-            self.assertEqual(starts, [{"http_server": False, "private_mode": True}])
+            self.assertEqual(
+                starts, [{"gui": "edgechromium", "http_server": False, "private_mode": True}]
+            )
             self.assertEqual(windows[0]["url"], "http://127.0.0.1:12345/index.html")
             self.assertEqual(closed, [True])
 
-    def test_bridge_methods_require_the_bundled_entry_page(self):
-        from unittest.mock import Mock
+    def test_renderer_fallback_stops_before_initializing_workspace(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = Path(temporary) / "workspace"
+            assets = Path(temporary) / "index.html"
+            assets.touch()
+            with (
+                patch.object(app, "asset_path", return_value=assets),
+                patch.object(app, "native_webview", return_value=("edgechromium", "mshtml")),
+                patch.object(app, "_startup_error", return_value=1) as failure,
+                patch.dict(sys.modules, {"webview": ModuleType("webview")}),
+            ):
+                self.assertEqual(app.main(["--workspace", str(workspace)]), 1)
+            self.assertEqual(failure.call_args.args[1], "webview_unavailable")
+            self.assertFalse(workspace.exists())
 
+    def test_check_reports_unusable_workspace_without_a_traceback(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            assets = Path(temporary) / "index.html"
+            assets.touch()
+            output = io.StringIO()
+            with (
+                patch.object(app, "asset_path", return_value=assets),
+                contextlib.redirect_stdout(output),
+            ):
+                self.assertEqual(app.main(["--check", "--workspace", str(assets)]), 1)
+            self.assertEqual(
+                json.loads(output.getvalue())["error"]["code"], "workspace_unavailable"
+            )
+
+    def test_bridge_methods_require_the_bundled_entry_page(self):
         url = "http://127.0.0.1:12345/index.html"
         window = SimpleNamespace(expose=Mock(), get_current_url=Mock(return_value=url))
         called = Mock(return_value={"ok": True})
@@ -100,6 +130,48 @@ class StartupTests(unittest.TestCase):
                 window.get_current_url.return_value = foreign
                 self.assertEqual(handler()["error"]["code"], "bridge_origin")
         called.assert_called_once()
+
+    def test_webkit_api_initialization_and_replies_avoid_dynamic_code(self):
+        evaluate = Mock()
+        run = Mock()
+        reply = Mock()
+        window = SimpleNamespace(evaluate_js=evaluate, run_js=run)
+        app.configure_webkit_bridge(window, reply)
+        bootstrap = "window.pywebview = {" + app._PYWEBVIEW_DYNAMIC_METHOD
+        window.run_js(bootstrap)
+        run.assert_called_once_with("window.pywebview = {" + app._PYWEBVIEW_STATIC_METHOD)
+        run.reset_mock()
+        script = """window.pywebview._returnValuesCallbacks["get_workspace"]["request"]({})"""
+        window.evaluate_js(script)
+        reply.assert_called_once_with(script)
+        evaluate.assert_not_called()
+        window.evaluate_js("document.title")
+        evaluate.assert_called_once_with("document.title", None)
+
+    def test_webkit_reply_checks_the_current_page_on_the_native_thread(self):
+        url = "http://127.0.0.1:12345/index.html"
+        native_url = Mock(return_value=SimpleNamespace(absoluteString=lambda: url))
+        webview = SimpleNamespace(URL=native_url, evaluateJavaScript_completionHandler_=Mock())
+        instances = {"main": SimpleNamespace(webview=webview)}
+        cocoa = SimpleNamespace(BrowserView=SimpleNamespace(instances=instances))
+        dispatcher = Mock()
+        with patch.dict(
+            sys.modules,
+            {
+                "PyObjCTools": SimpleNamespace(AppHelper=SimpleNamespace(callAfter=dispatcher)),
+                "webview.platforms.cocoa": cocoa,
+            },
+        ):
+            app.post_webkit_reply(SimpleNamespace(uid="main"), url, "reply")
+        deliver = dispatcher.call_args.args[0]
+        webview.evaluateJavaScript_completionHandler_.assert_not_called()
+        deliver()
+        webview.evaluateJavaScript_completionHandler_.assert_called_once_with("reply", None)
+        native_url.return_value = SimpleNamespace(absoluteString=lambda: "https://example.test/")
+        deliver()
+        instances.clear()
+        deliver()
+        webview.evaluateJavaScript_completionHandler_.assert_called_once()
 
     def test_check_returns_actual_api_status_without_gui_import(self):
         with tempfile.TemporaryDirectory() as temporary:

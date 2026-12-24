@@ -1,7 +1,7 @@
 # Desktop release verification
 
 Build and check the same revision on the target platform.
-[macOS build and mounted startup](native-launcher.md#macos-distribution) ?
+[macOS build and mounted startup](native-launcher.md#macos-distribution) ·
 [Windows build and offline acceptance](windows-acceptance.md)
 
 ## Backup and restore
@@ -29,7 +29,9 @@ describes the evidence and authority checks that remain in force.
 | Distribution | Archive integrity and extracted Windows startup, or macOS DMG verification and mounted startup |
 | Release identity | Commit, dependency locks, platform version and distribution checksum |
 
-CI exercises native Windows host code and real MCP stdio. The native package
-smoke check and interactive WebView2 results describe the machine where
-they were run. macOS signing, notarization and independent clean-host
+The desktop CI jobs build and exercise the native Windows and macOS packages
+through their headless launcher and MCP entry points. Interactive WebView2,
+WKWebView and device-owner review require interactive acceptance on a target
+machine. Windows uses the native Windows Hello prompt on Windows 11. macOS
+uses LocalAuthentication. macOS signing, notarization and independent clean-host
 verification remain release tasks.

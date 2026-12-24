@@ -1414,7 +1414,9 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.scope["grants"][1].pop("depends_on", None)
         self.scope["answer_language"] = "en"
         entry = {"label": "Multi-study scope", "scope": copy.deepcopy(self.scope), "grants": [0, 1]}
-        (self.api._workspace / "study-scopes.json").write_bytes(canonical_json([entry]))
+        manifest = self.api._workspace / "study-scopes.json"
+        manifest.write_bytes(canonical_json([entry]))
+        manifest.chmod(0o600)
         bridge = ControlledStudyChat(self.api, (self.server.command, *self.server.args))
         conversation = uuid4()
         self.api._chat_conversations.create(conversation)

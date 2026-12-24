@@ -1,5 +1,6 @@
 """The initial UI request succeeds without hostname resolution."""
 
+import mimetypes
 import socket
 import tempfile
 import threading
@@ -13,6 +14,18 @@ from assets_server import serve_assets
 
 
 class AssetsTests(unittest.TestCase):
+    def test_script_mime_type_is_independent_of_host_file_association(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            index = Path(temporary) / "index.html"
+            index.touch()
+            (index.parent / "asset.js").write_text("export {}")
+            with (
+                patch.object(mimetypes, "guess_file_type", return_value=("text/plain", None)),
+                serve_assets(index) as url,
+                urlopen(url.replace("index.html", "asset.js"), timeout=2) as response,
+            ):
+                self.assertEqual(response.headers["Content-Type"], "text/javascript")
+
     def test_ready_without_dns_and_stops_on_exit(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

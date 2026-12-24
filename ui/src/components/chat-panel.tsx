@@ -97,14 +97,6 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
   useEffect(() => {
     if (!conversationReady) return
     let active = true
-    void Promise.resolve().then(() => { if (active) void connect() })
-    const unsubscribe = onDesktopReady(() => { if (active) void connect() })
-    return () => { active = false; unsubscribe() }
-  }, [conversationReady, connect])
-
-  useEffect(() => {
-    if (!conversationReady) return
-    let active = true
     async function load() {
       const bridge = getDesktopBridge()
       if (!bridge?.get_remote_study_options) return

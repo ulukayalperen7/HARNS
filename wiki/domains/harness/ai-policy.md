@@ -295,20 +295,20 @@ Neither recomputation nor reinterpretation rewrites a completed run. Re-fetching
 
 A reviewer records disposition and reason/notes separately from the measured assessment. Human rejection cannot rewrite the assessment.
 
-In macOS History, the reviewer selects a disposition and adds a note beneath a
+In desktop History, the reviewer selects a disposition and adds a note beneath a
 verified descriptive FX-stock interpretation. History and the desktop bridge apply the same
 review and closure contract to verified weekday, technical, disclosure reaction and
 catch-up interpretations. The native host requests device-owner authentication and
-records the active macOS account. Each review pins
+records the active macOS account or Windows account SID. Each review pins
 the exact interpretation outcome and, when present, the review it supersedes.
 Authentication cancellation leaves the review history intact. Up to 20 of the newest reviews
 are inspectable in History without authentication or inference.
 
 The review surface appends a disposition independently of the measured assessment.
 For a pending descriptive FX-stock, weekday, technical, disclosure reaction or catch-up
-run, the reviewer can explicitly close the run using its latest verified review. The macOS
-account recorded on that review
-authenticates the closure. SQLite checks the latest review and lifecycle revision
+run, the reviewer can explicitly close the run using its latest verified review.
+The account recorded on that review authenticates the closure. SQLite checks
+the latest review and lifecycle revision
 in the transaction that writes the closing event and updates the run header.
 The event pins a copy of the closing review. Later review notes and dispositions
 append to the history.

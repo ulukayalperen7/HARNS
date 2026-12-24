@@ -137,7 +137,7 @@ class StudyReview:
     def record(self, request: ReviewRequest) -> dict[str, Any]:
         if self.authenticate is None:
             raise ReviewAuthenticationError(
-                "Review requires the macOS desktop authentication window."
+                "Review requires native authentication in a supported HARNS desktop window."
             )
         retained = self.repository.get(request.review_id)
         if retained is not None:
@@ -155,7 +155,8 @@ class StudyReview:
         )
         if not reviewer:
             raise ReviewAuthenticationError(
-                "Device authentication did not complete. No review was saved."
+                "Device authentication did not complete. Check your OS authentication setup "
+                "and try again."
             )
         record = {
             **request.fields(),
@@ -169,7 +170,9 @@ class StudyReview:
         identifier(run_id)
         identifier(review_id)
         if self.authenticate is None:
-            raise ReviewAuthenticationError("Closing a run requires macOS desktop authentication.")
+            raise ReviewAuthenticationError(
+                "Closing a run requires native authentication in a supported HARNS desktop window."
+            )
         run, events = LifecycleService(self.artifacts, self.lifecycle).inspect(run_id)
         if run.state == "CLOSED":
             if events[-1].command.attempt_id != review_id:

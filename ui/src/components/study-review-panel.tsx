@@ -168,6 +168,6 @@ export function StudyReviewPanel({ runId, attemptId, closingReviewId, onClosed }
           {busy ? "Checking review…" : "Authenticate and save review"}
         </button>
       </form>
-      : <p>Recording a review requires the macOS desktop app.</p>)}
+      : <p>Recording a review requires device authentication in a supported HARNS desktop session.</p>)}
   </section>
 }
