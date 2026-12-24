@@ -1,5 +1,6 @@
 """Exercise the real desktop renderer and trusted bridge on a build host."""
 
+import faulthandler
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -22,8 +23,8 @@ def main() -> None:
         observed["workspace"] = workspace
         ready.set()
 
-    def hidden_window(*args, **kwargs):
-        window = create_window(*args, **kwargs, hidden=True)
+    def observed_window(*args, **kwargs):
+        window = create_window(*args, **kwargs, hidden=sys.platform == "win32")
         window.expose(report_smoke_result)
         return window
 
@@ -62,7 +63,7 @@ def main() -> None:
 
     with (
         TemporaryDirectory(prefix="HARNS native ") as temporary,
-        patch.object(webview, "create_window", hidden_window),
+        patch.object(webview, "create_window", observed_window),
         patch.object(webview, "start", start_and_check),
     ):
         exit_code = app.main(["--workspace", str(Path(temporary) / "Research Türk # %")])
@@ -79,4 +80,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    faulthandler.dump_traceback_later(50, exit=True)
     main()

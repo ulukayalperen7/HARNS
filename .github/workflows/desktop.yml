@@ -81,6 +81,7 @@ jobs:
           wc -c "$image"
       - name: Exercise the macOS native renderer
         if: runner.os == 'macOS'
+        timeout-minutes: 2
         env:
           DESKTOP_PYTHON: ${{ matrix.python }}
         run: |

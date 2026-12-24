@@ -131,27 +131,47 @@ class StartupTests(unittest.TestCase):
                 self.assertEqual(handler()["error"]["code"], "bridge_origin")
         called.assert_called_once()
 
-    def test_webkit_bridge_reply_avoids_eval_and_remains_bound_to_the_bundled_page(self):
-        url = "http://127.0.0.1:12345/index.html"
+    def test_webkit_api_initialization_and_replies_avoid_dynamic_code(self):
         evaluate = Mock()
         run = Mock()
-        window = SimpleNamespace(
-            evaluate_js=evaluate, run_js=run, get_current_url=Mock(return_value=url)
-        )
-        app.configure_webkit_bridge(window, url)
+        reply = Mock()
+        window = SimpleNamespace(evaluate_js=evaluate, run_js=run)
+        app.configure_webkit_bridge(window, reply)
         bootstrap = "window.pywebview = {" + app._PYWEBVIEW_DYNAMIC_METHOD
         window.run_js(bootstrap)
         run.assert_called_once_with("window.pywebview = {" + app._PYWEBVIEW_STATIC_METHOD)
         run.reset_mock()
-        reply = """window.pywebview._returnValuesCallbacks["get_workspace"]["request"]({})"""
-        window.evaluate_js(reply)
-        run.assert_called_once_with(reply)
+        script = """window.pywebview._returnValuesCallbacks["get_workspace"]["request"]({})"""
+        window.evaluate_js(script)
+        reply.assert_called_once_with(script)
         evaluate.assert_not_called()
-        window.get_current_url.return_value = "https://example.test/index.html"
-        window.evaluate_js(reply)
-        run.assert_called_once()
         window.evaluate_js("document.title")
         evaluate.assert_called_once_with("document.title", None)
+
+    def test_webkit_reply_checks_the_current_page_on_the_native_thread(self):
+        url = "http://127.0.0.1:12345/index.html"
+        native_url = Mock(return_value=SimpleNamespace(absoluteString=lambda: url))
+        webview = SimpleNamespace(URL=native_url, evaluateJavaScript_completionHandler_=Mock())
+        instances = {"main": SimpleNamespace(webview=webview)}
+        cocoa = SimpleNamespace(BrowserView=SimpleNamespace(instances=instances))
+        dispatcher = Mock()
+        with patch.dict(
+            sys.modules,
+            {
+                "PyObjCTools": SimpleNamespace(AppHelper=SimpleNamespace(callAfter=dispatcher)),
+                "webview.platforms.cocoa": cocoa,
+            },
+        ):
+            app.post_webkit_reply(SimpleNamespace(uid="main"), url, "reply")
+        deliver = dispatcher.call_args.args[0]
+        webview.evaluateJavaScript_completionHandler_.assert_not_called()
+        deliver()
+        webview.evaluateJavaScript_completionHandler_.assert_called_once_with("reply", None)
+        native_url.return_value = SimpleNamespace(absoluteString=lambda: "https://example.test/")
+        deliver()
+        instances.clear()
+        deliver()
+        webview.evaluateJavaScript_completionHandler_.assert_called_once()
 
     def test_check_returns_actual_api_status_without_gui_import(self):
         with tempfile.TemporaryDirectory() as temporary:

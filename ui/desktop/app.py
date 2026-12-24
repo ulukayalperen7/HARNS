@@ -45,7 +45,23 @@ _PYWEBVIEW_STATIC_METHOD = """const name = funcName;
       };"""
 
 
-def configure_webkit_bridge(window, entry_url: str) -> None:
+def post_webkit_reply(window, entry_url: str, script: str) -> None:
+    from PyObjCTools import AppHelper
+    from webview.platforms.cocoa import BrowserView
+
+    def deliver():
+        browser = BrowserView.instances.get(window.uid)
+        if browser:
+            page = browser.webview.URL()
+            if page is not None and bundled_page(str(page.absoluteString()), entry_url):
+                browser.webview.evaluateJavaScript_completionHandler_(script, None)
+
+    # Validate the destination and send on the native UI thread. Waiting for a
+    # callback here can keep a bridge worker alive when its window closes.
+    AppHelper.callAfter(deliver)
+
+
+def configure_webkit_bridge(window, reply) -> None:
     run = window.run_js
     evaluate = window.evaluate_js
 
@@ -59,9 +75,7 @@ def configure_webkit_bridge(window, entry_url: str) -> None:
         # pywebview 6.2 wraps bridge replies in eval(), which WKWebView
         # rejects under the bundled page's content security policy.
         if callback is None and script.startswith("window.pywebview._returnValuesCallbacks["):
-            if bundled_page(window.get_current_url(), entry_url):
-                return run(script)
-            return None
+            return reply(script)
         return evaluate(script, callback)
 
     window.run_js = run_js
@@ -284,7 +298,9 @@ def main(argv: list[str] | None = None) -> int:
                 frameless=False,
             )
             if gui == "cocoa":
-                configure_webkit_bridge(window, url)
+                configure_webkit_bridge(
+                    window, lambda script: post_webkit_reply(window, url, script)
+                )
             studies = ControlledStudyChat(
                 api,
                 (*mcp_command, "--mcp", "--mcp-capability", "write", "--workspace", str(workspace)),
