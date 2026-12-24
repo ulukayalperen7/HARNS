@@ -1,10 +1,11 @@
 """Exercise the real desktop renderer and trusted bridge on a build host."""
 
 import faulthandler
+import json
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Event
+from time import monotonic, sleep
 from unittest.mock import patch
 
 import app
@@ -16,17 +17,9 @@ def main() -> None:
     create_window = webview.create_window
     start = webview.start
     observed = {}
-    ready = Event()
-
-    def report_smoke_result(has_root, workspace):
-        observed["has_root"] = has_root
-        observed["workspace"] = workspace
-        ready.set()
 
     def observed_window(*args, **kwargs):
-        window = create_window(*args, **kwargs, hidden=sys.platform == "win32")
-        window.expose(report_smoke_result)
-        return window
+        return create_window(*args, **kwargs, hidden=sys.platform == "win32")
 
     def start_and_check(**kwargs):
         (window,) = webview.windows
@@ -38,14 +31,26 @@ def main() -> None:
                 # WKWebView enforces the bundled page's CSP against eval().
                 window.run_js(
                     """
-                    window.pywebview.api.get_workspace().then((reply) =>
-                        window.pywebview.api.report_smoke_result(
-                            Boolean(document.querySelector('#root')), reply
-                        )
-                    )
+                    void window.pywebview.api.get_workspace().then((workspace) => {
+                        window.__harnsSmokeReply = JSON.stringify({
+                            has_root: Boolean(document.querySelector('#root')),
+                            workspace
+                        })
+                    }).catch((error) => {
+                        window.__harnsSmokeReply = JSON.stringify({error: String(error)})
+                    })
                     """
                 )
-                if not ready.wait(15):
+                # Read the resolved result without creating another bridge call
+                # whose reply could arrive while the window is closing.
+                deadline = monotonic() + 15
+                while monotonic() < deadline:
+                    reply = window.run_js("window.__harnsSmokeReply ?? null")
+                    if isinstance(reply, str):
+                        observed.update(json.loads(reply))
+                        break
+                    sleep(0.1)
+                else:
                     state = window.run_js(
                         """JSON.stringify({
                             hasRoot: Boolean(document.querySelector('#root')),

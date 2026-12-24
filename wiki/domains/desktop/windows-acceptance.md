@@ -52,6 +52,12 @@ to check the unavailable state. Keep the original SQLite and artifact
 directory intact. Record the package revision, WebView2 version, startup result
 and the receipts used for replay.
 
+Offline operation and network silence are separate checks. In connected startup
+traces, WebView2 requested `config.edge.skype.com` with both the HARNS UI and a
+blank loopback page. Microsoft lists this endpoint for Edge experimentation
+and configuration. Record HARNS requests and WebView2 runtime requests
+separately when checking egress. [Microsoft Edge endpoints](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-security-endpoints)
+
 Use the [release checklist](release-verification.md#release-gates) to distinguish
 the headless packaged smoke test, interactive WebView2 and a clean-machine run.
 
