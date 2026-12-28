@@ -408,7 +408,7 @@ def test_invalid_migration_history_preserves_registered_operation(
         if change == "gap":
             connection.execute("DELETE FROM schema_migrations WHERE version = 1")
         elif change == "future":
-            connection.execute("INSERT INTO schema_migrations VALUES (14, 'future')")
+            connection.execute("INSERT INTO schema_migrations VALUES (15, 'future')")
         else:
             connection.execute("UPDATE schema_migrations SET digest = 'invalid' WHERE version = 2")
     with pytest.raises(ValueError, match="version|checksum"):
