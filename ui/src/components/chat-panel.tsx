@@ -1,7 +1,7 @@
 import { useApplication } from "@/lib/application-client"
 import { createPortal } from "react-dom"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { applyChatStreamEvents, createChatStreamState, desktopError, unwrapDesktop, type ChatConversation, type ChatConversationSummary, type ChatModelPreference, type ChatStreamState, type DesktopBridge, type RemoteStudyOptions, type StudyOperationView } from "@/lib/desktop"
+import { applyChatStreamEvents, createChatStreamState, desktopError, providerLabels, unwrapDesktop, type ChatConversation, type ChatConversationSummary, type ChatModelPreference, type ChatStreamState, type DesktopBridge, type RemoteStudyOptions, type StudyOperationView, type ExternalProvider, type ProviderSettings } from "@/lib/desktop"
 import { conversationOperationIds, createStudyHandoff, freezeContext, restoreConversationEvidence, visibleStudyResults, type SnapshotEvidence, type ToolReceipt } from "@/lib/chat-evidence"
 import type { ResearchChatProps, SelectedEvidence, StudyKind, SubmittedChatContext } from "@/lib/research-workspace"
 import { ChatContextChips } from "@/components/chat-context-chips"
@@ -27,6 +27,9 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
   const { getClient, onReady } = useApplication()
   const [controlled, setControlled] = useState<RemoteStudyOptions | null>(null)
   const [controlledScope, setControlledScope] = useState<string | null>(null)
+  const [provider, setProvider] = useState<ExternalProvider | null>(null)
+  const [providers, setProviders] = useState<ProviderSettings[]>([])
+  const providerProfile = providers.find(profile => profile.provider === provider && profile.credential_configured)
   const [models, setModels] = useState<string[]>([])
   const [model, setModel] = useState("")
   const [connected, setConnected] = useState(false)
@@ -113,6 +116,24 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
     const unsubscribe = onReady(() => void load())
     return () => { active = false; unsubscribe() }
   }, [conversationReady, getClient, onReady])
+
+  useEffect(() => {
+    if (!active) return
+    let current = true
+    async function load() {
+      const bridge = getClient()
+      if (!bridge?.get_provider_settings) return
+      try {
+        const settings = await unwrapDesktop(bridge.get_provider_settings())
+        if (current) setProviders(settings)
+      } catch (failure) {
+        if (current) setError(desktopError(failure))
+      }
+    }
+    void load()
+    const unsubscribe = onReady(() => void load())
+    return () => { current = false; unsubscribe() }
+  }, [active, getClient, onReady])
 
   const runConversationAction = useCallback(async (task: (bridge: DesktopBridge) => Promise<void>) => {
     if (conversationWorking.current) return false
@@ -363,10 +384,14 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
       await sendControlled(bridge, content, conversationId, controlledScope)
       return
     }
-    if (!model || !connected) return
+    if (provider ? !providerProfile : !model || !connected) return
     const context = freezeContext(selectedEvidence)
+    if (provider && (!context.run_ids.length || new TextEncoder().encode(content).length > 4096)) {
+      setError("Attach a verified weekday or technical-event report and enter a question up to 4 KiB.")
+      return
+    }
     let study: ReturnType<typeof captureStudyConfiguration>
-    try { study = captureStudyConfiguration(analysis, selectedEvidence) }
+    try { study = provider ? undefined : captureStudyConfiguration(analysis, selectedEvidence) }
     catch (failure) { setError(desktopError(failure)); return }
     if (study) setAnalysis(value => ({ ...value, enabled: false }))
     const current: StreamSession = { id: null, cancelRequested: false, cancelSent: false, bridge }
@@ -381,7 +406,26 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
     setError("")
     updateTurn()
     try {
-      const started = await unwrapDesktop(bridge.start_chat_stream({ conversation_id: conversationId, request: { runtime, model, prompt: content, context, ...(study ? { study } : {}) } }))
+      let started
+      if (providerProfile) {
+        if (!bridge.start_provider_stream) throw new Error("External providers require the native app.")
+        started = await unwrapDesktop(bridge.start_provider_stream({
+          conversation_id: conversationId, provider: providerProfile.provider,
+          model: providerProfile.model, prompt: content, context,
+        }))
+        if (started === null) {
+          if (isCurrent()) {
+            setDraft(content)
+            setTurn(null)
+            session.current = null
+            setPending(false)
+            setStopping(false)
+          }
+          return
+        }
+      } else {
+        started = await unwrapDesktop(bridge.start_chat_stream({ conversation_id: conversationId, request: { runtime, model, prompt: content, context, ...(study ? { study } : {}) } }))
+      }
       current.id = started.stream_id
       turnId = started.turn_id
       stream = createChatStreamState(started.stream_id)
@@ -469,6 +513,8 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
   const savedTurns = conversation?.turns ?? []
   const standaloneTurn = turn && !savedTurns.some(item => item.turn_id === turn.turnId) ? turn : null
   const disableNavigation = pending || conversationBusy || operationBusy !== null
+  const canSend = provider ? Boolean(providerProfile && selectedEvidence.some(item => item.kind === "run"))
+    : controlledScope === null ? connected && Boolean(model) : scopeAvailable
 
   return <section className="chat-panel" aria-label="Research conversation">
     {sessionsHost && createPortal(<ChatConversations current={conversation} conversations={conversations} disabled={disableNavigation} hasMore={nextOffset !== null} onOpen={id => { onEnterChat(); chooseConversation(id) }} onCreate={() => { onEnterChat(); if (conversation) newConversation() }} onMore={listMoreConversations} />, sessionsHost)}
@@ -478,16 +524,25 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
           <ChatConversationTitle key={conversationId} conversation={conversation} disabled={disableNavigation} onRename={renameConversation} />
         </div>
         <div className="chat-toolbar">
-          {(controlled || controlledScope !== null) && <select aria-label="Research mode"
-            value={controlledScope ?? "local-chat"} disabled={disableNavigation || !conversationReady}
-            onChange={event => setControlledScope(event.target.value === "local-chat" ? null : event.target.value)}>
+          {(controlled || controlledScope !== null || provider || providers.some(profile => profile.credential_configured)) && <select aria-label="Research mode"
+            value={provider ? `external:${provider}` : controlledScope ?? "local-chat"} disabled={disableNavigation || !conversationReady}
+            onChange={event => {
+              const value = event.target.value
+              const selected = providers.find(profile => `external:${profile.provider}` === value)
+              setProvider(selected?.provider ?? null)
+              setControlledScope(selected || value === "local-chat" ? null : value)
+              setError("")
+            }}>
             <option value="local-chat">Local chat</option>
+            {providers.filter(profile => profile.credential_configured).map(profile =>
+              <option key={profile.provider} value={`external:${profile.provider}`}>{providerLabels[profile.provider]}</option>)}
+            {provider && !providerProfile && <option value={`external:${provider}`} disabled>{providerLabels[provider]} unavailable</option>}
             {controlled && <option value="">Controlled conversation</option>}
             {controlledScope !== null && !scopeAvailable &&
               <option value={controlledScope} disabled>Selected scope unavailable</option>}
             {controlled?.scopes.map(scope => <option key={scope.id} value={scope.id}>{scope.label} ({scope.as_of})</option>)}
           </select>}
-          {controlledScope === null && <>
+          {controlledScope === null && !provider && <>
             <select aria-label="Local model" value={model} disabled={pending || connecting || !models.length || conversationBusy} onChange={event => saveModelPreference({ runtime, model: event.target.value })}>
               {!models.length && <option value="">No model available</option>}
               {models.map(name => <option key={name} value={name}>{name.split("/").filter(Boolean).at(-1)?.replace(/-[a-f0-9]{40}$/, "") ?? name}</option>)}
@@ -496,6 +551,7 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
             <span className="chat-status" role="status">{connected ? "Ollama connected" : "Ollama offline"}</span>
           </>}
           {controlledScope !== null && <span className="chat-status" role="status">{controlled?.model ?? "Unavailable"}</span>}
+          {provider && <span className="chat-status">{providerProfile ? "Uses selected weekday and technical-event reports · confirms each send" : "Check this provider in Settings"}</span>}
         </div>
         <div className="chat-messages" aria-live="polite" aria-busy={pending}>
           {!conversation && <div className="chat-empty"><h2>{conversationBusy ? "Opening conversations…" : "Local conversations"}</h2>
@@ -507,21 +563,21 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
               <button key={question} type="button" disabled={Boolean(draft)} onClick={() => { setDraft(question); composer.current?.focus() }}>{question}</button>)}</div>
           </div>}
           {conversation?.before_turn != null && <button type="button" className="text-button chat-older-turns" disabled={disableNavigation} onClick={loadEarlierTurns}>Load earlier messages</button>}
-          {savedTurns.map(item => <ChatTurnMessages key={item.turn_id} research={Boolean(item.routing_receipt_id || item.study_result)} remoteChat={item.runtime === "remote_study"} studyResult={item.study_result} prompt={item.prompt} answer={item.answer ?? (turn?.turnId === item.turn_id ? turn.stream.text : "")} status={item.status} context={item.context} runIds={item.cited_run_ids} receipts={receipts[item.turn_id]} onOpenRun={onOpenRun} />)}
+          {savedTurns.map(item => <ChatTurnMessages key={item.turn_id} research={Boolean(item.routing_receipt_id || item.study_result)} provider={item.runtime === "openai" || item.runtime === "anthropic" ? item.runtime : undefined} remoteChat={item.runtime === "remote_study"} studyResult={item.study_result} prompt={item.prompt} answer={item.answer ?? (turn?.turnId === item.turn_id ? turn.stream.text : "")} status={item.status} context={item.context} runIds={item.cited_run_ids} receipts={receipts[item.turn_id]} onOpenRun={onOpenRun} />)}
           {standaloneTurn && <ChatTurnMessages prompt={standaloneTurn.prompt} answer={standaloneTurn.stream.text} status={standaloneTurn.stream.status === "failed" ? "failed" : standaloneTurn.stream.status === "cancelled" ? "stopped" : "active"} context={standaloneTurn.context} tools={standaloneTurn.stream.tools} onOpenRun={onOpenRun} />}
           <ChatStudyOperations operations={currentOperations} busyId={disableNavigation ? operationBusy ?? "chat-busy" : null} onCheck={view => void reconcileOperation(view, false)} onResume={view => void reconcileOperation(view, true)} onOpenRun={onOpenRun} onDiscussRun={discussRun} />
           <ChatStudyResults results={currentResults} onOpenRun={onOpenRun} onDiscussResult={onDiscussResult} />
           {pending && <div className="chat-status" role="status">{stopping ? "Stopping…" : "Responding…"}</div>}
           <div ref={scrollEnd} />
         </div>
-        {[conversationError, modelError, operationError, error].filter(Boolean).map((message, index) => <p key={index} className="chat-error" role="alert">{message}</p>)}
+        {[conversationError, !provider && modelError, operationError, error].filter(Boolean).map((message, index) => <p key={index} className="chat-error" role="alert">{message}</p>)}
           {controlledScope === null && <ChatContextChips evidence={selectedEvidence} disabled={conversationBusy || startingTurn} onRemove={(kind, id) => void saveEvidence(selectedEvidence.filter(item => item.kind !== kind || item.id !== id))} onStartStudy={startStudy} />}
-          {controlledScope === null && <ChatAnalysisSettings value={analysis} onChange={setAnalysis} evidence={selectedEvidence} disabled={disableNavigation || !conversation} />}
+          {controlledScope === null && !provider && <ChatAnalysisSettings value={analysis} onChange={setAnalysis} evidence={selectedEvidence} disabled={disableNavigation || !conversation} />}
           <form className="chat-composer" onSubmit={event => { event.preventDefault(); void send() }}>
             <textarea ref={composer} aria-label="Message HARNS" placeholder="Ask HARNS a question…" value={draft} disabled={pending || !conversation} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send() }
             }} />
-            <div className="chat-composer-actions"><small>Enter to send · Shift+Enter for a new line</small><span>{pending ? controlledScope === null && <button type="button" disabled={stopping} onClick={() => { const current = session.current; if (current) void requestStop(current) }}>{stopping ? "Stopping…" : "Stop"}</button> : <button type="submit" disabled={!conversation || (controlledScope === null ? !connected || !model : !scopeAvailable) || !draft.trim() || disableNavigation}>Send</button>}</span></div>
+            <div className="chat-composer-actions"><small>Enter to send · Shift+Enter for a new line</small><span>{pending ? controlledScope === null && <button type="button" disabled={stopping} onClick={() => { const current = session.current; if (current) void requestStop(current) }}>{stopping ? "Stopping…" : "Stop"}</button> : <button type="submit" disabled={!conversation || !canSend || !draft.trim() || disableNavigation}>Send</button>}</span></div>
           </form>
       </div>
     </div>

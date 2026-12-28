@@ -43,21 +43,50 @@ conversation is a separate selection and does not run financial calculations.
 The registered scope and current question are used for controlled study requests.
 The local streaming path remains available from the same composer.
 
+## Optional OpenAI and Anthropic evidence assistance
+
+In **Settings → AI providers**, enter the API model ID and key for a model that
+supports structured output. The model ID and reported token counts are local
+workspace settings. The API key is held in Windows Credential Manager or macOS
+Keychain under the current user's workspace path. Moving or copying a workspace
+requires configuring its key again. Removing a key leaves the usage totals.
+
+Open a saved weekday or technical-event report, choose **Discuss**, then select
+the provider in the Assistant. The native confirmation covers this send only.
+The provider receives the question, metadata from the selected verified reports,
+and the first page of up to 12 measurement rows from at most one selected report.
+HARNS maps the requested report number to a pinned local identity and verifies
+the requested measurement page and digest using the same read handlers as MCP.
+The provider can select up to three rows. HARNS renders their exact recorded
+values and links the report. No provider can start or approve a study, dispatch a
+write, or submit its own numerical claims. Previous turns, raw datasets, and
+unselected sources are excluded from cloud requests.
+
+A send makes at most two requests with a shared network deadline and 512 output
+tokens per request. Stop interrupts the active request. Cancelling the dialog
+sends nothing. Stopping an admitted request does not reverse provider-side
+processing or billing. HARNS does not automatically retry or switch providers.
+Usage records reflect token counts reported with responses and can differ from
+provider billing. Calculations and report replay remain available offline.
+
+Provider contracts: [OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/methods/create)
+and [Anthropic Messages with structured output](https://platform.claude.com/docs/en/build-with-claude/structured-outputs).
+
 ## Saved conversations
 
 The desktop saves conversations in the local workspace SQLite database. Chat restores
 the selected conversation and its draft source selection. You can start a separate
 conversation, reopen a saved one and rename it. Chat remembers the chosen Ollama model
 for the workspace and selects it when the server advertises it. Saved turns contain the submitted
-prompt, selected evidence IDs, local model identity, status and verified run references.
-Only successful generations save answer text and enter subsequent model history. The
+prompt, selected evidence IDs, runtime and model identity, status and verified run references.
+Only successful generations save answer text and enter subsequent Ollama history. The
 store supplies up to 11 completed pairs from that conversation within a 44 KiB
 prompt/history budget. The current prompt and each answer are limited to 16 KiB.
 
 Stopped, failed and interrupted prompts retain their status and linked study operations.
 Partial answers and temporary runtime/tool messages stay in memory. The transcript
-contains user-entered text in plaintext on the local device. The bridge accepts no
-authentication fields and the store does not copy provider credentials or runtime logs.
+contains user-entered text in plaintext on the local device. Conversation methods accept no
+credentials, and the store does not copy provider credentials or runtime logs.
 Conversation pages show at most 20 turns, with older pages accessible in Chat. They
 reference canonical study operations and immutable reports in their own stores.
 

@@ -250,6 +250,16 @@ export type MeasurementPage = MeasurementSource & {
 }
 export type CapturePayload = { attempt_id: string; symbol: string; start: string; end: string }
 export type ChatRuntime = "ollama"
+export const providerLabels = { openai: "OpenAI", anthropic: "Anthropic" } as const
+export type ExternalProvider = keyof typeof providerLabels
+export type ProviderSettings = {
+  provider: ExternalProvider
+  model: string
+  credential_configured: boolean
+  credential_store_available: boolean
+  input_tokens: number
+  output_tokens: number
+}
 export type RemoteStudyOptions = {
   configured: boolean
   model: string | null
@@ -257,7 +267,7 @@ export type RemoteStudyOptions = {
 }
 export type ChatModelPreference = { runtime: ChatRuntime; model: string | null }
 export type ChatStatus = { runtime: ChatRuntime; connected: boolean; models: string[]; error?: string }
-export type ChatReply = { context?: ChatContext; message: string; model: string; tool_calls: { name: string; arguments: JsonObject; result: JsonValue }[]; cited_run_ids: string[]; unverified: true }
+export type ChatReply = { context?: ChatContext; message: string; model: string; tool_calls: { name: string; arguments: JsonObject; result: JsonValue }[]; cited_run_ids: string[]; unverified: boolean }
 export type ChatMessage = { role: "user" | "assistant"; content: string; tools?: string[]; runs?: string[] }
 export type ChatContext = { snapshot_ids: string[]; run_ids: string[] }
 export type ChatConversationSummary = {
@@ -284,7 +294,7 @@ export type ChatTurn = {
   prompt: string
   answer: string | null
   model: string
-  runtime: ChatRuntime | "mlx" | "remote_study"
+  runtime: ChatRuntime | "mlx" | "remote_study" | ExternalProvider
   context: ChatContext
   cited_run_ids: string[]
   operation_ids: string[]
@@ -371,6 +381,10 @@ export interface DesktopBridge {
   import_disclosure_input?(payload: { disclosure_id: number; content_base64: string }): Promise<DesktopEnvelope<RetainedDisclosure>>
   retain_issuer_manifest?(payload: { manifest: JsonObject }): Promise<DesktopEnvelope<{ ref: ArtifactReference }>>
   get_client_config(): Promise<DesktopEnvelope<ClientConfig>>
+  get_provider_settings?(): Promise<DesktopEnvelope<ProviderSettings[]>>
+  save_provider_settings?(payload: { provider: ExternalProvider; model: string; api_key: string | null }): Promise<DesktopEnvelope<ProviderSettings[]>>
+  remove_provider_credential?(payload: { provider: ExternalProvider }): Promise<DesktopEnvelope<ProviderSettings[]>>
+  start_provider_stream?(payload: { conversation_id: string; prompt: string; provider: ExternalProvider; model: string; context: ChatContext }): Promise<DesktopEnvelope<{ stream_id: string; turn_id: string } | null>>
   get_remote_study_options?(payload: Record<string, never>): Promise<DesktopEnvelope<RemoteStudyOptions>>
   run_remote_chat?(payload: { conversation_id: string; turn_id: string; question: string }): Promise<DesktopEnvelope<{ turn_id: string }>>
   run_remote_study?(payload: { conversation_id: string; turn_id: string; question: string; scope_id: string }): Promise<DesktopEnvelope<{ turn_id: string; receipt_id: string; verified: boolean; reason: string }>>
