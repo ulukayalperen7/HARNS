@@ -182,7 +182,7 @@ function MeasurementChart({ page, technical }: { page: MeasurementPage; technica
   if (!rows.length) return null
   const labels = technical ? ["Within window", "At endpoint"] : ["Pattern matches"]
   return <figure className="measurement-chart">
-    <figcaption>{technical ? "Favorable outcomes" : "Weekday pattern outcomes"} · up to six rows from this page</figcaption>
+    <figcaption>{technical ? "Favorable outcomes" : "Weekday pattern outcomes"}{page.rows.length > 6 ? " · first six rows on this page" : ""}</figcaption>
     {rows.map(row => <div key={row.index}>
       <strong>{row.title}</strong>
       {row.positives.map((value, index) => <div className="measurement-bar" key={labels[index]}>

@@ -151,6 +151,7 @@
 .question-option strong, .question-option small { display: block; }
 .question-option strong { font-size: 13px; }
 .question-option small { margin-top: 2px; color: var(--muted-foreground); font-size: 11px; }
+.analysis-dates { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
 .report-library .field { width: min(250px, 48%); }
 .report-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
 .product-report { margin-top: 0; }
@@ -158,6 +159,9 @@
 .report-summary h1 { font-size: clamp(24px, 3vw, 34px); }
 .report-summary p { margin: 4px 0 0; color: var(--muted-foreground); }
 .report-summary p:empty { display: none; }
+.report-conclusion { flex-basis: 100%; border-top: 1px solid var(--border); padding-top: 13px; }
+.report-conclusion h2 { margin-bottom: 5px; font-size: 15px; }
+.report-conclusion .field-hint { margin-top: 8px; }
 .report-assessment { margin-left: auto; padding: 8px 12px; border-radius: 8px; background: var(--muted); }
 .report-assessment span, .report-assessment strong { display: block; }
 .report-assessment span { color: var(--muted-foreground); font-size: 11px; }
@@ -192,6 +196,7 @@
   .overview-columns, .report-context-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
 @media (max-width: 560px) {
+  .analysis-dates { grid-template-columns: minmax(0, 1fr); }
   .overview-intro { display: block; }
   .overview-status { margin-top: 12px; }
   .overview-metrics { grid-template-columns: minmax(0, 1fr); gap: 7px; }

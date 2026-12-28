@@ -56,13 +56,13 @@ export function ResearchReportView({ report, snapshots, reference, onBack, onDis
         <p>{[text(result?.symbol) ?? (data.records.length === 1 ? data.records[0].symbol : null), start && end ? `${start} — ${end}` : end].filter(Boolean).join(" · ")}</p>
       </div>
       <div className="report-assessment"><span>Financial assessment</span><strong>{reportAssessment(assessment)}</strong></div>
+      <section className="report-conclusion" aria-labelledby="conclusion-title">
+        <h2 id="conclusion-title">Conclusion</h2>
+        <p>{reportConclusion(view)}</p>
+        {view.run.state === "HUMAN_REVIEW_PENDING" && <p className="field-hint">Formal review is pending. The saved analysis is available to read.</p>}
+        {view.run.state === "CLOSED" && closingReview && <p className="field-hint">The run was closed through its recorded review.</p>}
+      </section>
     </header>
-    <section className="surface report-section">
-      <h2>Conclusion</h2>
-      <p>{reportConclusion(view)}</p>
-      {view.run.state === "HUMAN_REVIEW_PENDING" && <p className="field-hint">Formal review is pending. The saved analysis is available to read.</p>}
-      {view.run.state === "CLOSED" && closingReview && <p className="field-hint">The run was closed through its recorded review.</p>}
-    </section>
     {supportsMeasurements && <RetainedMeasurements key={`${runId}:${view.run.state}:${reportDigest}`} runId={runId} reportDigest={reportDigest} />}
     {kind === "fx-stock" && measures && <section className="surface report-section">
       <h2>Stock and FX measurements</h2>
