@@ -4,16 +4,15 @@ The interface follows retained sources, deterministic studies, registered HARNS 
 
 ## Visual language
 
-Compact desktop controls, small functional titles and dense lists support daily work. Explanatory material belongs in docs or expandable details; avoid marketing headings, repeated status badges, slogans and policy paragraphs. Warm neutral surfaces and restrained navigation support sustained reading. Restrained teal identifies selection and primary actions; amber marks uncertainty and red marks failures or rejection. A successful calculation never implies approved financial evidence. Keep the Gated H mark, readable local typography and tabular identifiers.
+Clear page titles, consistent controls and expandable details support daily work. The workspace pairs a dark teal navigation rail with restrained content surfaces. Teal identifies selection and primary actions. Amber marks uncertainty and red marks failures or rejection. A successful calculation never implies approved financial evidence. Keep the Gated H mark and readable local typography.
 
 ## Structure
 
+- Overview: loaded workspace counts, recent reports, saved prices, and direct actions to start research or acquire data.
 - Markets: configured instrument directory, retained charts and comparisons, watchlist, saved filters and dated price screener.
 - Portfolio: dated manual holdings and descriptive valuation against an explicit retained close.
-- Chat: local conversation, selected research context and explicitly configured study actions.
-- Sources: actual captures, rejection diagnostics and explicit missing-OHLC derivatives.
-- New study: controlled weekday, technical, catch-up, disclosure and FX-stock origination and registered retained-study reviews.
-- Research history: saved runs, verified reports and actual lifecycle events.
+- Research: question selection, saved inputs, dates and study options, alongside sources and the optional local assistant.
+- Reports: conclusions, verified measurements, source coverage and material limitations. Advanced details retain receipt identifiers and recovery actions.
 - Settings: bridge, storage and model capability information.
 
 Use one mounted controller across navigation. No illustrative market panels, invented evidence counts, simulated OS controls or disconnected actions. Native window management belongs to the OS.
