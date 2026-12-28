@@ -158,9 +158,9 @@ def test_malformed_or_refused_answer_fails_closed(provider: str, kind: str) -> N
         )
 
 
-@pytest.mark.parametrize("stop", [True, False], ids=["cancel", "deadline"])
-def test_socket_wait_is_interrupted_without_calling_a_provider(
-    stop: bool, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("mode", ["cancel", "deadline", "reply"])
+def test_socket_wait_is_bounded_without_calling_a_provider(
+    mode: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The only wire traffic here is an HTTP request to a temporary loopback listener.
     # Swap TLS creation to exercise shutdown without relying on external DNS or a service.
@@ -188,7 +188,12 @@ def test_socket_wait_is_interrupted_without_calling_a_provider(
                 peer.settimeout(5)
                 if peer.recv(8192):
                     arrived.set()
-                release.wait(5)
+                if mode == "reply":
+                    peer.sendall(
+                        b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
+                    )
+                else:
+                    release.wait(5)
 
         server = Thread(target=wait, daemon=True)
         server.start()
@@ -201,14 +206,17 @@ def test_socket_wait_is_interrupted_without_calling_a_provider(
                     {},
                     b"{}",
                     cancellation,
-                    monotonic() + (5 if stop else 1),
+                    monotonic() + (1 if mode == "deadline" else 5),
                 )
                 assert arrived.wait(4)
-                if stop:
-                    cancellation.cancel()
-                with pytest.raises(ProviderError) as error:
-                    result.result(timeout=4)
-                assert error.value.code == ("offline" if stop else "timeout")
+                if mode == "reply":
+                    assert result.result(timeout=4) == (200, None, b"{}")
+                else:
+                    if mode == "cancel":
+                        cancellation.cancel()
+                    with pytest.raises(ProviderError) as error:
+                        result.result(timeout=4)
+                    assert error.value.code == ("offline" if mode == "cancel" else "timeout")
         finally:
             release.set()
             server.join(timeout=5)
