@@ -1,7 +1,8 @@
+import { useApplication } from "@/lib/application-client"
 import { encodeLocalFile } from "@/lib/retained-source"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { ArrowRight, FileText } from "lucide-react"
-import { desktopError, getDesktopBridge, unwrapDesktop, type DisclosureCatalog, type RetainedDisclosure, type Snapshot } from "@/lib/desktop"
+import { desktopError, unwrapDesktop, type DisclosureCatalog, type RetainedDisclosure, type Snapshot } from "@/lib/desktop"
 import { disclosureArtifactReference, disclosureBundleDraft, disclosureId, disclosureInstant, disclosureLimit, disclosurePeerLimit, disclosurePriceMatches, maxDisclosureUploadBytes, parseDisclosureJson, type DisclosureDraft, type DisclosurePriceRole } from "@/lib/disclosure-study"
 
 function priceLabel(snapshot: Snapshot): string {
@@ -19,6 +20,7 @@ export function DisclosureStudy({ snapshots, draft, connected, disabled, pending
   onSubmit: (event: FormEvent) => void
   onOpenSources: () => void
 }) {
+  const { getClient } = useApplication()
   const [catalog, setCatalog] = useState<DisclosureCatalog | null>(null)
   const [catalogVersion, refreshCatalog] = useState(0)
   const [catalogError, setCatalogError] = useState("")
@@ -48,7 +50,7 @@ export function DisclosureStudy({ snapshots, draft, connected, disabled, pending
 
   useEffect(() => {
     if (!connected) return
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api?.get_disclosure_catalog) return
     let current = true
     void unwrapDesktop(api.get_disclosure_catalog()).then(value => {
@@ -57,7 +59,7 @@ export function DisclosureStudy({ snapshots, draft, connected, disabled, pending
       if (current) setCatalogError(desktopError(failure))
     })
     return () => { current = false }
-  }, [connected, catalogVersion])
+  }, [connected, catalogVersion, getClient])
 
   function addFiling(record: RetainedDisclosure) {
     if (filings.length >= disclosureLimit) throw new Error("A disclosure study can contain up to 64 filings.")
@@ -75,7 +77,7 @@ export function DisclosureStudy({ snapshots, draft, connected, disabled, pending
 
   async function addReference() {
     await saveInput(async () => {
-      const api = getDesktopBridge()
+      const api = getClient()
       if (!api?.verify_disclosure_input) throw new Error("The desktop disclosure verifier is unavailable.")
       const document = parseDisclosureJson(savedReference)
       const ref = disclosureArtifactReference(Object.hasOwn(document, "evidence") ? document.evidence : document)
@@ -89,7 +91,7 @@ export function DisclosureStudy({ snapshots, draft, connected, disabled, pending
 
   async function importHtml() {
     await saveInput(async () => {
-      const api = getDesktopBridge()
+      const api = getClient()
       if (!api?.import_disclosure_input || !htmlFile) throw new Error("Choose a rendered KAP HTML file in the native app.")
       const disclosure_id = disclosureId(kapId.trim())
       if (filings.some(item => item.disclosure_id === disclosure_id)) throw new Error("This KAP disclosure is already selected.")
@@ -115,7 +117,7 @@ export function DisclosureStudy({ snapshots, draft, connected, disabled, pending
       let manifest
       if (Object.hasOwn(document, "key")) manifest = disclosureArtifactReference(document)
       else {
-        const api = getDesktopBridge()
+        const api = getClient()
         if (!api?.retain_issuer_manifest) throw new Error("Paste the exact retained issuer-manifest reference with its key, digest and size.")
         manifest = (await unwrapDesktop(api.retain_issuer_manifest({ manifest: document }))).ref
       }

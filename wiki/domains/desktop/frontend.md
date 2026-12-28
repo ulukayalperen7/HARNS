@@ -23,7 +23,13 @@ npm --prefix ui run build
 Use the [native launcher](native-launcher.md) for acquisition, research and
 local-model flows. Use the same revision of the frontend and Python core.
 
+The application receives a typed client and readiness subscription through
+React context. The native desktop entry point binds that client to pywebview.
+Presentation components use the injected interface and the existing result
+envelopes. A future transport can implement the same interface.
+
 ## Source anchors
 
 [React entry](../../../ui/src/App.tsx) · [typed bridge](../../../ui/src/lib/desktop.ts)
+· [native transport](../../../ui/src/lib/native-desktop.ts)
 · [frontend tests](../../../ui/tests/) · [design system](../../cross-cutting/ui/design-system.md)

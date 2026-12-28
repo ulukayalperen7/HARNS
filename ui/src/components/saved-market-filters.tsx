@@ -1,6 +1,7 @@
+import { useApplication } from "@/lib/application-client"
 import { useState, type FormEvent } from "react"
 import { Plus, Trash2 } from "lucide-react"
-import { desktopError, getDesktopBridge, unwrapDesktop, type MarketFilter } from "@/lib/desktop"
+import { desktopError, unwrapDesktop, type MarketFilter } from "@/lib/desktop"
 
 export function SavedMarketFilters({ filters, current, onApply, onSaved, onRemoved }: {
   filters: MarketFilter[]
@@ -9,6 +10,7 @@ export function SavedMarketFilters({ filters, current, onApply, onSaved, onRemov
   onSaved: (filter: MarketFilter) => void
   onRemoved: (name: string) => void
 }) {
+  const { getClient } = useApplication()
   const [selected, setSelected] = useState("")
   const [name, setName] = useState("")
   const [naming, setNaming] = useState(false)
@@ -18,7 +20,7 @@ export function SavedMarketFilters({ filters, current, onApply, onSaved, onRemov
   const applied = selectedFilter?.query === current.query.trim()
     && selectedFilter.saved_prices === current.saved_prices
     && selectedFilter.watchlist_only === current.watchlist_only
-  const api = getDesktopBridge()
+  const api = getClient()
   if (!api?.save_market_filter || !api.remove_market_filter) return null
 
   async function save(event: FormEvent<HTMLFormElement>) {

@@ -1,5 +1,7 @@
+import { useApplication } from "@/lib/application-client"
 import { useEffect, useState } from "react"
-import { desktopError, getDesktopBridge, unwrapDesktop, type JsonValue, type MeasurementCatalog, type MeasurementFilters, type MeasurementPage, type MeasurementSource } from "@/lib/desktop"
+import { desktopError, unwrapDesktop, type JsonValue, type MeasurementCatalog, type MeasurementFilters, type MeasurementPage, type MeasurementSource } from "@/lib/desktop"
+import { formatMeasurement, measuredCounts } from "@/lib/report-presentation"
 
 const pageSize = 20
 const emptyFilters: MeasurementFilters = { family: null, cohort: null, period: null, horizon: null }
@@ -30,6 +32,7 @@ function selectorLabel(value: JsonValue | undefined): string {
 }
 
 export function RetainedMeasurements({ runId, reportDigest }: { runId: string; reportDigest: string | null }) {
+  const { getClient } = useApplication()
   const [catalog, setCatalog] = useState<Load<MeasurementCatalog>>(null)
   const [catalogRetry, setCatalogRetry] = useState(0)
   const [query, setQuery] = useState<Query>({ filters: emptyFilters, offset: 0, history: [] })
@@ -41,7 +44,7 @@ export function RetainedMeasurements({ runId, reportDigest }: { runId: string; r
     let active = true
     async function load() {
       try {
-        const api = getDesktopBridge()
+        const api = getClient()
         if (!api || typeof api.get_measurement_catalog !== "function") throw new Error("The desktop measurement reader is unavailable.")
         const data = await unwrapDesktop(api.get_measurement_catalog({ run_id: runId }))
         if (data.run_id !== runId || (data.report_digest !== null && data.report_digest !== reportDigest)
@@ -55,7 +58,7 @@ export function RetainedMeasurements({ runId, reportDigest }: { runId: string; r
     }
     void load()
     return () => { active = false }
-  }, [runId, reportDigest, catalogRetry])
+  }, [runId, reportDigest, catalogRetry, getClient])
 
   useEffect(() => {
     if (ready?.status !== "available" || !ready.report_digest) return
@@ -63,7 +66,7 @@ export function RetainedMeasurements({ runId, reportDigest }: { runId: string; r
     const digest = ready.report_digest
     async function load() {
       try {
-        const api = getDesktopBridge()
+        const api = getClient()
         if (!api || typeof api.get_measurement_summaries !== "function") throw new Error("The desktop measurement reader is unavailable.")
         const data = await unwrapDesktop(api.get_measurement_summaries({
           run_id: runId, report_digest: digest, filters: query.filters, offset: query.offset, limit: pageSize,
@@ -78,7 +81,7 @@ export function RetainedMeasurements({ runId, reportDigest }: { runId: string; r
     }
     void load()
     return () => { active = false }
-  }, [ready, runId, query])
+  }, [ready, runId, query, getClient])
 
   function update(filters: Partial<MeasurementFilters>) {
     setQuery(current => ({ filters: { ...current.filters, ...filters }, offset: 0, history: [] }))
@@ -131,7 +134,10 @@ export function RetainedMeasurements({ runId, reportDigest }: { runId: string; r
         <p role="status">{page.matched_count === 0
           ? `No matching rows out of ${page.full_catalog_count} saved summaries.`
           : `Showing ${query.offset + 1}–${query.offset + page.returned_count} of ${page.matched_count} matching rows · ${page.full_catalog_count} saved summaries.`}</p>
-        {page.rows.length > 0 && <MeasurementTable page={page} technical={technical} />}
+        {page.rows.length > 0 && <>
+          <MeasurementChart page={page} technical={technical} />
+          <MeasurementTable page={page} technical={technical} />
+        </>}
         {(query.history.length > 0 || page.next_offset !== null) && <div className="form-actions" role="group" aria-label="Measurement pages">
           <button type="button" className="secondary-button" disabled={query.history.length === 0} onClick={() => setQuery(current => ({
             ...current, offset: current.history.at(-1) ?? 0, history: current.history.slice(0, -1),
@@ -163,6 +169,31 @@ function MeasurementStatus({ source }: { source: MeasurementSource }) {
   </>
 }
 
+function MeasurementChart({ page, technical }: { page: MeasurementPage; technical: boolean }) {
+  const rows = page.rows.slice(0, 6).flatMap(({ index, summary }) => {
+    const values = measuredCounts(summary.completed, technical
+      ? [summary.within_window_positive, summary.endpoint_positive] : [summary.full_pattern_matches])
+    if (!values) return []
+    const title = technical
+      ? [selectorLabel(summary.family), selectorLabel(summary.cohort), selectorLabel(summary.period), `${cell(summary.horizon)} sessions`].join(" · ")
+      : selectorLabel(summary.period)
+    return [{ index, title, ...values }]
+  })
+  if (!rows.length) return null
+  const labels = technical ? ["Within window", "At endpoint"] : ["Pattern matches"]
+  return <figure className="measurement-chart">
+    <figcaption>{technical ? "Favorable outcomes" : "Weekday pattern outcomes"}{page.rows.length > 6 ? " · first six rows on this page" : ""}</figcaption>
+    {rows.map(row => <div key={row.index}>
+      <strong>{row.title}</strong>
+      {row.positives.map((value, index) => <div className="measurement-bar" key={labels[index]}>
+        <span>{labels[index]}</span>
+        <meter min={0} max={row.completed} value={value} aria-label={`${row.title}, ${labels[index]}`} />
+        <small>{value.toLocaleString()} of {row.completed.toLocaleString()} completed</small>
+      </div>)}
+    </div>)}
+  </figure>
+}
+
 function MeasurementTable({ page, technical }: { page: MeasurementPage; technical: boolean }) {
   return <div className="table-wrap"><table className="data-table">
     <caption className="screen-reader-only">Saved measurement rows</caption>
@@ -183,7 +214,7 @@ function MeasurementTable({ page, technical }: { page: MeasurementPage; technica
       <td>{cell(summary.completed)}</td>
       {technical ? <><td>{cell(summary.within_window_positive)}</td><td>{cell(summary.endpoint_positive)}</td></> : <td>{cell(summary.full_pattern_matches)}</td>}
       <td>{cell(summary.incomplete)}</td>
-      <td>{cell(summary.mean_return)}</td>
+      <td title={cell(summary.mean_return)}>{formatMeasurement(summary.mean_return)}</td>
       <td><details>
         <summary>Source row {index + 1}</summary>
         <dl className="detail-grid">{Object.entries(summary).map(([name, value]) => <div key={name}>

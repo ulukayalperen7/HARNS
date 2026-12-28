@@ -1,6 +1,7 @@
+import { useApplication } from "@/lib/application-client"
 import { useState, type FormEvent } from "react"
 import {
-  desktopError, getDesktopBridge, unwrapDesktop,
+  desktopError, unwrapDesktop,
   type ScreenerMetric, type ScreenerRequest, type ScreenerResult, type ScreenerRow,
 } from "@/lib/desktop"
 
@@ -47,6 +48,7 @@ function sourceCell(row: ScreenerRow) {
 }
 
 export function MarketScreener({ visibleSymbols }: { visibleSymbols: ReadonlySet<string> }) {
+  const { getClient } = useApplication()
   const [result, setResult] = useState<ScreenerResult | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState("")
@@ -75,7 +77,7 @@ export function MarketScreener({ visibleSymbols }: { visibleSymbols: ReadonlySet
         return
       }
     }
-    const api = getDesktopBridge()
+    const api = getClient()
     if (typeof api?.get_market_screener !== "function") {
       setError("Open HARNS in the desktop app to screen saved prices.")
       return

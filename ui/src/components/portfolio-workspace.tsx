@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useApplication } from "@/lib/application-client"
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { BriefcaseBusiness, Plus, Trash2 } from "lucide-react"
 import { HoldingValuationForm } from "@/components/holding-valuation"
-import { desktopError, getDesktopBridge, onDesktopReady, unwrapDesktop, type Asset, type ResearchHolding } from "@/lib/desktop"
+import { desktopError, unwrapDesktop, type Asset, type ResearchHolding } from "@/lib/desktop"
 import "./portfolio-workspace.css"
 
 export function PortfolioWorkspace({ active }: { active: boolean }) {
+  const { getClient, onReady } = useApplication()
   const [adding, setAdding] = useState(false)
   const [holdings, setHoldings] = useState<ResearchHolding[]>([])
   const [assets, setAssets] = useState<Asset[]>([])
@@ -20,8 +22,8 @@ export function PortfolioWorkspace({ active }: { active: boolean }) {
   const request = useRef<{ key: string; payload: ResearchHolding } | null>(null)
   const valuationHolding = holdings.find(holding => holding.holding_id === valuationId)
 
-  async function refresh() {
-    const api = getDesktopBridge()
+  const refresh = useCallback(async () => {
+    const api = getClient()
     if (!api?.get_research_portfolio) throw new Error("Open the desktop app to use this local portfolio.")
     const [portfolio, catalog] = await Promise.all([
       unwrapDesktop(api.get_research_portfolio()), unwrapDesktop(api.get_asset_catalog()),
@@ -29,19 +31,19 @@ export function PortfolioWorkspace({ active }: { active: boolean }) {
     setHoldings(portfolio.holdings)
     setAssets(catalog.assets)
     setReady(true)
-  }
+  }, [getClient])
   useEffect(() => {
     if (!active) return
     let live = true
     const load = () => { setError(""); void refresh().catch(failure => { if (live) setError(desktopError(failure)) }) }
     load()
-    const stop = onDesktopReady(load)
+    const stop = onReady(load)
     return () => { live = false; stop() }
-  }, [active])
+  }, [active, onReady, refresh])
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api || busy) return
     const fields = { symbol, quantity: quantity.trim(), acquired_on: date, unit_cost_try: cost.trim() || null }
     const key = JSON.stringify(fields)
@@ -60,7 +62,7 @@ export function PortfolioWorkspace({ active }: { active: boolean }) {
     finally { setBusy(false) }
   }
   async function remove(holding: ResearchHolding) {
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api || busy) return
     setBusy(true); setError(""); setNotice("")
     try {
@@ -94,7 +96,7 @@ export function PortfolioWorkspace({ active }: { active: boolean }) {
             <td><strong>{holding.symbol}</strong></td><td>{holding.acquired_on}</td><td>{holding.quantity}</td>
             <td>{holding.unit_cost_try ?? "Not supplied"}</td>
             <td className="portfolio-actions">
-              {getDesktopBridge()?.value_research_holding && <button type="button" className="text-button" disabled={busy}
+              {getClient()?.value_research_holding && <button type="button" className="text-button" disabled={busy}
                 aria-pressed={valuationId === holding.holding_id} onClick={() => setValuationId(holding.holding_id)}>Value holding</button>}
               <button type="button" className="text-button" disabled={busy}
                 aria-label={`Remove ${holding.symbol} holding acquired ${holding.acquired_on}`}

@@ -1,5 +1,6 @@
+import { useApplication } from "@/lib/application-client"
 import { useEffect, useState, type FormEvent } from "react"
-import { desktopError, getDesktopBridge, unwrapDesktop, type HoldingValuation, type ResearchHolding, type Snapshot } from "@/lib/desktop"
+import { desktopError, unwrapDesktop, type HoldingValuation, type ResearchHolding, type Snapshot } from "@/lib/desktop"
 
 function lastIncludedDate(endExclusive: string) {
   const end = new Date(`${endExclusive}T00:00:00Z`)
@@ -11,6 +12,7 @@ export function HoldingValuationForm({ holding, onClose }: {
   holding: ResearchHolding
   onClose: () => void
 }) {
+  const { getClient } = useApplication()
   const [sources, setSources] = useState<Snapshot[] | null>(null)
   const [snapshotId, setSnapshotId] = useState("")
   const [session, setSession] = useState("")
@@ -20,7 +22,7 @@ export function HoldingValuationForm({ holding, onClose }: {
   const [valuation, setValuation] = useState<HoldingValuation | null>(null)
   useEffect(() => {
     let live = true
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api?.get_asset_sources) return
     void unwrapDesktop(api.get_asset_sources({ symbol: holding.symbol })).then(response => {
       if (live) setSources(response.snapshots.filter(source => !source.rejected
@@ -28,12 +30,12 @@ export function HoldingValuationForm({ holding, onClose }: {
         && source.end_exclusive > holding.acquired_on))
     }).catch(failure => { if (live) setError(desktopError(failure)) })
     return () => { live = false }
-  }, [holding.symbol, holding.acquired_on])
+  }, [holding.symbol, holding.acquired_on, getClient])
 
   const snapshot = sources?.find(source => source.snapshot_id === snapshotId)
   async function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api?.value_research_holding || !snapshot || !session || !sameBasis || busy) return
     setBusy(true)
     setValuation(null)

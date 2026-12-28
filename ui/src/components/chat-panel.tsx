@@ -1,6 +1,7 @@
+import { useApplication } from "@/lib/application-client"
 import { createPortal } from "react-dom"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { applyChatStreamEvents, createChatStreamState, desktopError, getDesktopBridge, onDesktopReady, unwrapDesktop, type ChatConversation, type ChatConversationSummary, type ChatModelPreference, type ChatStreamState, type DesktopBridge, type RemoteStudyOptions, type StudyOperationView } from "@/lib/desktop"
+import { applyChatStreamEvents, createChatStreamState, desktopError, unwrapDesktop, type ChatConversation, type ChatConversationSummary, type ChatModelPreference, type ChatStreamState, type DesktopBridge, type RemoteStudyOptions, type StudyOperationView } from "@/lib/desktop"
 import { conversationOperationIds, createStudyHandoff, freezeContext, restoreConversationEvidence, visibleStudyResults, type SnapshotEvidence, type ToolReceipt } from "@/lib/chat-evidence"
 import type { ResearchChatProps, SelectedEvidence, StudyKind, SubmittedChatContext } from "@/lib/research-workspace"
 import { ChatContextChips } from "@/components/chat-context-chips"
@@ -23,6 +24,7 @@ type StreamSession = { id: string | null; cancelRequested: boolean; cancelSent: 
 type ActiveTurn = { admitted: boolean; prompt: string; turnId: string | null; context: SubmittedChatContext; stream: ChatStreamState }
 
 export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, onOpenRun, onDiscussResult, onStartStudy, studyResults }: ResearchChatProps) {
+  const { getClient, onReady } = useApplication()
   const [controlled, setControlled] = useState<RemoteStudyOptions | null>(null)
   const [controlledScope, setControlledScope] = useState<string | null>(null)
   const [models, setModels] = useState<string[]>([])
@@ -69,7 +71,7 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
     setModel("")
     setModelError("")
     try {
-      const bridge = getDesktopBridge()
+      const bridge = getClient()
       if (!bridge) return
       const status = await unwrapDesktop(bridge.get_chat_status({ runtime }))
       if (!mounted.current || current !== generation.current) return
@@ -83,7 +85,7 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
     } finally {
       if (mounted.current && current === generation.current) setConnecting(false)
     }
-  }, [])
+  }, [getClient])
 
   useEffect(() => {
     mounted.current = true
@@ -98,7 +100,7 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
     if (!conversationReady) return
     let active = true
     async function load() {
-      const bridge = getDesktopBridge()
+      const bridge = getClient()
       if (!bridge?.get_remote_study_options) return
       try {
         const options = await unwrapDesktop(bridge.get_remote_study_options({}))
@@ -108,13 +110,13 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
       }
     }
     void load()
-    const unsubscribe = onDesktopReady(() => void load())
+    const unsubscribe = onReady(() => void load())
     return () => { active = false; unsubscribe() }
-  }, [conversationReady])
+  }, [conversationReady, getClient, onReady])
 
   const runConversationAction = useCallback(async (task: (bridge: DesktopBridge) => Promise<void>) => {
     if (conversationWorking.current) return false
-    const bridge = getDesktopBridge()
+    const bridge = getClient()
     if (!bridge) { setConversationError("Open the HARNS desktop app to access saved conversations."); return false }
     conversationWorking.current = true
     setConversationBusy(true)
@@ -129,7 +131,7 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
       conversationWorking.current = false
       setConversationBusy(false)
     }
-  }, [])
+  }, [getClient])
 
   const rememberConversation = useCallback((updated: ChatConversationSummary) => {
     setConversations(current => [updated, ...current.filter(item => item.conversation_id !== updated.conversation_id)]
@@ -165,11 +167,11 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
 
   useEffect(() => {
     let mountedEffect = true
-    const load = () => { if (mountedEffect && !initialized.current && getDesktopBridge()) void loadConversations(active) }
+    const load = () => { if (mountedEffect && !initialized.current && getClient()) void loadConversations(active) }
     void Promise.resolve().then(load)
-    const unsubscribe = onDesktopReady(load)
+    const unsubscribe = onReady(load)
     return () => { mountedEffect = false; unsubscribe() }
-  }, [active, loadConversations])
+  }, [active, loadConversations, getClient, onReady])
 
   const saveEvidence = useCallback((next: SelectedEvidence[]) => {
     if (!conversation) return Promise.resolve(false)
@@ -197,7 +199,7 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
   const conversationId = conversation?.conversation_id
   const operationIds = useMemo(() => conversationOperationIds({ turns: conversation?.turns ?? [], operation_ids: conversation?.operation_ids ?? [] }), [conversation?.turns, conversation?.operation_ids])
   useEffect(() => {
-    const bridge = getDesktopBridge()
+    const bridge = getClient()
     if (!bridge || !operationIds.length) return
     let active = true
     async function loadLinkedOperations(api: DesktopBridge) {
@@ -216,7 +218,7 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
     }
     void loadLinkedOperations(bridge)
     return () => { active = false }
-  }, [conversationId, operationIds])
+  }, [conversationId, operationIds, getClient])
 
   useEffect(() => { scrollEnd.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }) }, [conversationId, pending, turn, studyResults])
 
@@ -351,7 +353,7 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
     const content = draft.trim()
     if (!content || !conversationId || session.current || operationWorking.current || conversationWorking.current) return
     if (new TextEncoder().encode(content).length > 16384) { setError("Messages can contain up to 16 KiB of text."); return }
-    const bridge = getDesktopBridge()
+    const bridge = getClient()
     if (!bridge) { setError("The desktop connection is unavailable."); return }
     if (controlledScope !== null) {
       if (!scopeAvailable || new TextEncoder().encode(content).length > 2048) {
@@ -439,7 +441,7 @@ export function ChatPanel({ sessionsHost, onEnterChat, active, discussRequest, o
 
   async function reconcileOperation(view: StudyOperationView, execute: boolean) {
     if (operationWorking.current || session.current || conversationWorking.current) return
-    const bridge = getDesktopBridge()
+    const bridge = getClient()
     if (!bridge) return
     const operation = view.operation
     operationWorking.current = true

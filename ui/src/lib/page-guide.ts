@@ -23,6 +23,11 @@ const discuss: Topic = ["Discuss source", "Seçtiğin kaynak kaydını Chat’e 
 const cutoff: Topic = ["Chart cutoff · Cutoff (inclusive)", "Chart details and sources bölümünde görünen, araştırmada kullanılabilecek son gün. Örneğin cuma gününü seçersen sonraki pazartesi grafiğe girmez. Son günün fiyatı eksikse grafikteki son kapanış daha eski olabilir."]
 
 export const pageGuides: Record<Page, Guide> = {
+  overview: {
+    intro: "Çalışma alanındaki kayıtlı verileri ve son raporları burada görebilirsin.",
+    topics: [["New analysis", "Analiz türünü, veri kaynağını ve tarih aralığını seçerek yeni bir çalışma başlat."],
+      ["Reports", "Kayıtlı raporları, sonuçları ve kaynakları incele."]],
+  },
   markets: {
     intro: "Bir hisse seçip kaydedilmiş fiyatlarını incele. Grafik, seçtiğin veri kopyası ve tarihlerle çizilir.",
     topics: [
