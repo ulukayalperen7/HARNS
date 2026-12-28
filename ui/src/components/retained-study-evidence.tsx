@@ -1,6 +1,7 @@
+import { useApplication } from "@/lib/application-client"
 import { Fragment, useCallback, useEffect, useState } from "react"
 import { RetainedStudyInterpretation } from "@/components/retained-study-interpretation"
-import { desktopError, getDesktopBridge, unwrapDesktop, type ResearchReport, type StoredStudyEvidence, type StudyEvidenceRow } from "@/lib/desktop"
+import { desktopError, unwrapDesktop, type ResearchReport, type StoredStudyEvidence, type StudyEvidenceRow } from "@/lib/desktop"
 import { evidenceCaveats, evidencePeriod, evidenceRoleGroups, evidenceRowLabel, readableId, sourceReferenceEntries } from "@/lib/study-evidence"
 
 type EvidenceState =
@@ -18,11 +19,12 @@ export function RetainedStudyEvidence({ runId, policyId, financialRunId, reportD
   runId: string; policyId: string; financialRunId: string; reportDigest: string; closingReviewId?: string
   onClosed: (report: ResearchReport) => void
 }) {
+  const { getClient } = useApplication()
   const [state, setState] = useState<EvidenceState>({ status: "loading" })
   const request = useCallback(async (action: "read" | "commit"): Promise<EvidenceState> => {
     const committing = action === "commit"
     try {
-      const api = getDesktopBridge()
+      const api = getClient()
       if (!api?.get_study_evidence || !api.commit_study_evidence) {
         throw new Error("Study evidence requires a compatible desktop app.")
       }
@@ -41,7 +43,7 @@ export function RetainedStudyEvidence({ runId, policyId, financialRunId, reportD
     } catch (error) {
       return { status: "error", message: desktopError(error) }
     }
-  }, [runId, policyId, financialRunId, reportDigest])
+  }, [runId, policyId, financialRunId, reportDigest, getClient])
 
   useEffect(() => {
     let active = true
@@ -79,8 +81,9 @@ export function RetainedStudyEvidence({ runId, policyId, financialRunId, reportD
 function EvidenceBundle({ entry, closingReviewId, onClosed }: {
   entry: StoredStudyEvidence; closingReviewId?: string; onClosed: (report: ResearchReport) => void
 }) {
+  const { getClient } = useApplication()
   const { binding, bundle } = entry
-  const bridge = getDesktopBridge()
+  const bridge = getClient()
   const caveats = evidenceCaveats(bundle)
   const context = Object.entries(bundle.required_context ?? {})
     .filter(([key]) => key !== "warnings" && key !== "measurement_warnings")

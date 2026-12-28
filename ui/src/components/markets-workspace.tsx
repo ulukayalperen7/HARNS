@@ -1,10 +1,11 @@
+import { useApplication } from "@/lib/application-client"
 import { useEffect, useState, type FormEvent } from "react"
 import { ArrowRight, Database, FlaskConical, MessageSquare, Search, Star } from "lucide-react"
 import { AssetHistoryView } from "@/components/asset-history"
 import { MarketScreener } from "@/components/market-screener"
 import { SavedMarketFilters } from "@/components/saved-market-filters"
 import {
-  desktopError, getDesktopBridge, inclusiveSnapshotEnd, onDesktopReady, unwrapDesktop,
+  desktopError, inclusiveSnapshotEnd, unwrapDesktop,
   type Asset, type AssetCatalog, type AssetHistory, type AssetHistoryRequest, type AssetRange,
   type AssetSources, type AssetStudy, type MarketFilter, type Snapshot,
 } from "@/lib/desktop"
@@ -45,13 +46,14 @@ function recentRange(available: AssetRange, days: number | null): AssetRange {
 }
 
 function useSources(symbol: string, active: boolean, refresh: number): Loaded<AssetSources> | null {
+  const { getClient } = useApplication()
   const [reply, setReply] = useState<{ symbol: string; refresh: number; result: Loaded<AssetSources> } | null>(null)
   useEffect(() => {
     if (!active || !symbol) return
     let live = true
     async function load() {
       try {
-        const api = getDesktopBridge()
+        const api = getClient()
         if (typeof api?.get_asset_sources !== "function") throw new Error("Connect the HARNS desktop app to read retained sources.")
         const data = await unwrapDesktop(api.get_asset_sources({ symbol }))
         if (live) setReply({ symbol, refresh, result: { data } })
@@ -61,17 +63,18 @@ function useSources(symbol: string, active: boolean, refresh: number): Loaded<As
     }
     void load()
     return () => { live = false }
-  }, [symbol, active, refresh])
+  }, [symbol, active, refresh, getClient])
   return reply?.symbol === symbol && reply.refresh === refresh ? reply.result : null
 }
 
 function SavedQuote({ symbol, active, onSelect }: { symbol: string; active: boolean; onSelect: () => void }) {
+  const { getClient } = useApplication()
   const sources = useSources(symbol, active, 0)
   const snapshot = sources && "data" in sources ? sources.data.snapshots.find(item => !item.rejected) : null
   const [history, setHistory] = useState<AssetHistory | null>(null)
   const [error, setError] = useState(false)
   useEffect(() => {
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!active || !snapshot || !api) return
     let live = true
     const range = recentRange({ start: snapshot.start, as_of: inclusiveSnapshotEnd(snapshot) }, 30)
@@ -79,7 +82,7 @@ function SavedQuote({ symbol, active, onSelect }: { symbol: string; active: bool
       .then(value => { if (live && value.snapshot.snapshot_id === snapshot.snapshot_id) { setHistory(value); setError(false) } })
       .catch(() => { if (live) setError(true) })
     return () => { live = false }
-  }, [active, snapshot])
+  }, [active, snapshot, getClient])
   const rows = history?.snapshot.snapshot_id === snapshot?.snapshot_id ? history?.rows ?? [] : []
   const latest = rows.filter(row => row.close !== null).at(-1)
   const prices = rows.flatMap(row => row.close === null ? [] : [Number(row.close)])
@@ -93,6 +96,7 @@ function SavedQuote({ symbol, active, onSelect }: { symbol: string; active: bool
 }
 
 export function MarketsWorkspace({ active, ...actions }: { active: boolean } & MarketActions) {
+  const { getClient, onReady } = useApplication()
   const [catalog, setCatalog] = useState<Loaded<AssetCatalog> | null>(null)
   const [screening, setScreening] = useState(false)
   const [query, setQuery] = useState("")
@@ -107,8 +111,8 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
     let live = true
     async function load() {
       try {
-        const api = getDesktopBridge()
-        if (typeof api?.get_asset_catalog !== "function") throw new Error("Open HARNS in the desktop app to browse the BIST cohort.")
+        const api = getClient()
+        if (typeof api?.get_asset_catalog !== "function") throw new Error("Open HARNS in the desktop app to browse the BIST instruments.")
         const data = await unwrapDesktop(api.get_asset_catalog())
         if (live) {
           setCatalog({ data })
@@ -120,10 +124,10 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
         if (live) setCatalog({ error: desktopError(error) })
       }
     }
-    const unsubscribe = onDesktopReady(() => { void load() })
+    const unsubscribe = onReady(() => { void load() })
     void load()
     return () => { live = false; unsubscribe() }
-  }, [active, retry])
+  }, [active, retry, getClient, onReady])
   const data = catalog && "data" in catalog ? catalog.data : null
   const assets = data?.assets ?? []
   const savedSymbols = new Set(data?.symbols_with_prices)
@@ -139,7 +143,7 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
   const asset = assets.find(item => item.symbol === symbol)
 
   async function toggleWatch(ticker: string) {
-    const api = getDesktopBridge()
+    const api = getClient()
     if (savingWatch || !api?.set_asset_watched) return
     const selected = !watched.has(ticker)
     setSavingWatch(true)
@@ -220,7 +224,7 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
           <span title={item.sector_label}>{item.sector_label}</span>
         </button>
         <button className="market-watch" type="button" aria-label={`Watch ${item.symbol}`}
-          aria-pressed={watched.has(item.symbol)} disabled={savingWatch || !getDesktopBridge()?.set_asset_watched}
+          aria-pressed={watched.has(item.symbol)} disabled={savingWatch || !getClient()?.set_asset_watched}
           title={watched.has(item.symbol) ? "Remove from watchlist" : "Add to watchlist"}
           onClick={() => void toggleWatch(item.symbol)}>
           <Star size={16} aria-hidden="true" />
@@ -232,12 +236,12 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
       </p>}
     </aside>
     <section className="market-detail" aria-label="Selected BIST instrument">
-      {!catalog && <p role="status">Loading the BIST cohort…</p>}
+      {!catalog && <p role="status">Loading the BIST instruments…</p>}
       {catalog && "error" in catalog && <div className="market-empty">
         <p role="alert">{catalog.error}</p>
         <button type="button" className="secondary-button" onClick={() => setRetry(value => value + 1)}>Retry cohort</button>
       </div>}
-      {catalog && "data" in catalog && !asset && <p role="status">The BIST cohort has no instruments.</p>}
+      {catalog && "data" in catalog && !asset && <p role="status">The BIST instruments has no instruments.</p>}
       {!screening && asset && <MarketAsset key={asset.symbol} asset={asset} assets={assets} active={active} {...actions} />}
       {screening && assets.length > 0 && <MarketScreener visibleSymbols={new Set(filtered.map(item => item.symbol))} />}
     </section>
@@ -301,6 +305,7 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
   assets: Asset[]
   active: boolean
 } & Omit<MarketActions, "onOpenRun">) {
+  const { getClient } = useApplication()
   const initialRange = { start: snapshot.start, as_of: inclusiveSnapshotEnd(snapshot) }
   const [range, setRange] = useState<AssetRange>(initialRange)
   const [rangePreset, setRangePreset] = useState<string | null>("All")
@@ -330,7 +335,7 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
     let live = true
     async function load() {
       try {
-        const api = getDesktopBridge()
+        const api = getClient()
         if (typeof api?.get_asset_history !== "function") throw new Error("The desktop price reader is unavailable.")
         const data = await unwrapDesktop(api.get_asset_history(request))
         if (data.snapshot.snapshot_id !== request.snapshot_id || data.start !== request.start || data.as_of !== request.as_of
@@ -344,7 +349,7 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
     }
     void load()
     return () => { live = false }
-  }, [active, request])
+  }, [active, request, getClient])
   function applyRange(next: AssetRange, preset: string | null = null) {
     setFormError("")
     if (next.start > next.as_of) {

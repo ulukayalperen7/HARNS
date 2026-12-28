@@ -1,5 +1,6 @@
+import { useApplication } from "@/lib/application-client"
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
-import { desktopError, getDesktopBridge, unwrapDesktop, type ResearchReport, type ReviewDisposition, type StoredStudyReview, type StudyReviewHistory, type StudyReviewRequest } from "@/lib/desktop"
+import { desktopError, unwrapDesktop, type ResearchReport, type ReviewDisposition, type StoredStudyReview, type StudyReviewHistory, type StudyReviewRequest } from "@/lib/desktop"
 
 const labels: Record<ReviewDisposition, string> = {
   ACCEPT: "Accept",
@@ -28,6 +29,7 @@ function ReviewDetails({ review, closedWith }: { review: StoredStudyReview; clos
 export function StudyReviewPanel({ runId, attemptId, closingReviewId, onClosed }: {
   runId: string; attemptId: string | null; closingReviewId?: string; onClosed: (report: ResearchReport) => void
 }) {
+  const { getClient } = useApplication()
   const [history, setHistory] = useState<StudyReviewHistory | null>(null)
   const [disposition, setDisposition] = useState<ReviewDisposition | "">("")
   const [note, setNote] = useState("")
@@ -39,12 +41,12 @@ export function StudyReviewPanel({ runId, attemptId, closingReviewId, onClosed }
   const latest = history?.reviews[0]
 
   const read = useCallback(async () => {
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api?.get_study_reviews) throw new Error("Review history requires a compatible desktop app.")
     const result = await unwrapDesktop(api.get_study_reviews({ run_id: runId }))
     if (result.reviews.some(review => review.run_id !== runId)) throw new Error("Review history belongs to a different study.")
     return result
-  }, [runId])
+  }, [runId, getClient])
 
   useEffect(() => {
     let mounted = true
@@ -80,7 +82,7 @@ export function StudyReviewPanel({ runId, attemptId, closingReviewId, onClosed }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const api = getDesktopBridge()
+    const api = getClient()
     if (active.current || !attemptId || !disposition || !note.trim() || !history?.can_record || !api?.record_study_review) return
     active.current = true
     const request = pending.current ?? {
@@ -109,7 +111,7 @@ export function StudyReviewPanel({ runId, attemptId, closingReviewId, onClosed }
   }
 
   async function close() {
-    const api = getDesktopBridge()
+    const api = getClient()
     if (active.current || !latest || closingReviewId || !history?.can_record || !api?.close_study_run) return
     active.current = true
     setBusy(true)
@@ -136,7 +138,7 @@ export function StudyReviewPanel({ runId, attemptId, closingReviewId, onClosed }
       {(latest || error) && <button type="button" className="text-button" disabled={busy} onClick={() => void refresh()}>Refresh reviews</button>}
     </div>
     {latest && <ReviewDetails review={latest} closedWith={latest.review_id === closingReviewId} />}
-    {latest && history?.can_record && !closingReviewId && getDesktopBridge()?.close_study_run &&
+    {latest && history?.can_record && !closingReviewId && getClient()?.close_study_run &&
       <button type="button" className="secondary-button" disabled={busy} onClick={() => void close()}>
         Authenticate and close run
       </button>}

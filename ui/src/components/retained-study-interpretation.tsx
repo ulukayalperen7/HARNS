@@ -1,6 +1,7 @@
+import { useApplication } from "@/lib/application-client"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { StudyReviewPanel } from "@/components/study-review-panel"
-import { desktopError, getDesktopBridge, unwrapDesktop, type ResearchReport, type StoredStudyInterpretation } from "@/lib/desktop"
+import { desktopError, unwrapDesktop, type ResearchReport, type StoredStudyInterpretation } from "@/lib/desktop"
 import { interpretationConclusion } from "@/lib/study-evidence"
 
 type State = {
@@ -19,12 +20,13 @@ const outcomeLabels = {
 export function RetainedStudyInterpretation({ runId, bundleId, closingReviewId, onClosed }: {
   runId: string; bundleId: string; closingReviewId?: string; onClosed: (report: ResearchReport) => void
 }) {
+  const { getClient } = useApplication()
   const [state, setState] = useState<State>({ phase: "loading", entry: null })
   const [pendingAttempt, setPendingAttempt] = useState<string | null>(null)
   const active = useRef(false)
 
   const request = useCallback(async (attemptId: string | null) => {
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api?.get_study_interpretation || !api.start_study_interpretation) {
       throw new Error("Study interpretation requires a compatible desktop app.")
     }
@@ -36,7 +38,7 @@ export function RetainedStudyInterpretation({ runId, bundleId, closingReviewId, 
       throw new Error("The interpretation does not match the selected evidence.")
     }
     return entry
-  }, [runId, bundleId])
+  }, [runId, bundleId, getClient])
 
   useEffect(() => {
     let mounted = true
@@ -103,7 +105,7 @@ export function RetainedStudyInterpretation({ runId, bundleId, closingReviewId, 
         </dd></div>}
       </dl>
     </details>}
-    {entry && getDesktopBridge()?.get_study_reviews && <StudyReviewPanel
+    {entry && getClient()?.get_study_reviews && <StudyReviewPanel
       key={entry.attempt_id} runId={runId} attemptId={entry.state === "verified" ? entry.attempt_id : null}
       closingReviewId={closingReviewId} onClosed={onClosed}
     />}

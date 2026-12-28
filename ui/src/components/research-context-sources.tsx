@@ -1,7 +1,8 @@
+import { useApplication } from "@/lib/application-client"
 import { Archive, ArrowRight } from "lucide-react"
 import { useRef, useState, type FormEvent } from "react"
 import { ContextField } from "@/components/context-field"
-import { desktopError, getDesktopBridge, unwrapDesktop, type ObservedSourceImport, type ResearchContextCatalog, type ResearchContextKind, type ResearchContextRecord, type RetainedSourceManifest } from "@/lib/desktop"
+import { desktopError, unwrapDesktop, type ObservedSourceImport, type ResearchContextCatalog, type ResearchContextKind, type ResearchContextRecord, type RetainedSourceManifest } from "@/lib/desktop"
 import { contextCount } from "@/lib/fx-stock-study"
 import { artifactReference, canonicalInstant, encodeLocalFile } from "@/lib/retained-source"
 
@@ -35,6 +36,7 @@ function optionalInstant(value: string, name: string) {
 }
 
 export function ResearchContextSources({ catalog, connected, loading, error, onSaved, onRefresh }: Props) {
+  const { getClient } = useApplication()
   const [kind, setKind] = useState<ObservedSourceImport["source"]["kind"]>("news")
   const [title, setTitle] = useState("")
   const [sourceUrl, setSourceUrl] = useState("")
@@ -83,7 +85,7 @@ export function ResearchContextSources({ catalog, connected, loading, error, onS
   function importSource(event: FormEvent) {
     event.preventDefault()
     void save("import", async () => {
-      const api = getDesktopBridge()
+      const api = getClient()
       if (!api?.import_observed_context) throw new Error("Local observed source import requires the native app.")
       if (!file || !file.size || file.size > maximumSourceBytes) throw new Error("Choose a local file between one byte and 2 MiB.")
       if (!title.trim() || !sourceUrl.startsWith("https://")) throw new Error("Enter a title and the public HTTPS source URL.")
@@ -107,7 +109,7 @@ export function ResearchContextSources({ catalog, connected, loading, error, onS
   function registerSource(event: FormEvent) {
     event.preventDefault()
     void save("register", async () => {
-      const api = getDesktopBridge()
+      const api = getClient()
       if (!api?.register_research_context) throw new Error("Retained context registration requires the native app.")
       let value: unknown
       try { value = JSON.parse(referenceInput) } catch { throw new Error("Paste a valid artifact reference JSON object.") }
@@ -121,7 +123,7 @@ export function ResearchContextSources({ catalog, connected, loading, error, onS
   function publishSelection(event: FormEvent) {
     event.preventDefault()
     void save("select", async () => {
-      const api = getDesktopBridge()
+      const api = getClient()
       if (!api?.select_observed_context) throw new Error("Publishing observed context requires the native app.")
       const sources = bindings.map(binding => {
         const source = catalog.source_manifests.find(row => row.reference.key === binding.key)

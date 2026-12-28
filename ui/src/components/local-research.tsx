@@ -1,31 +1,29 @@
-import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react"
+import { useApplication } from "@/lib/application-client"
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { ArrowRight, Check, Database, FileText, RefreshCw, ShieldCheck } from "lucide-react"
 import { CatchUpStudy } from "@/components/catch-up-study"
 import { DisclosureStudy } from "@/components/disclosure-study"
-import { StudyFollowupLink } from "@/components/study-followup-link"
 import { FxStockStudy } from "@/components/fx-stock-study"
 import { ResearchContextSources } from "@/components/research-context-sources"
-import { RetainedMeasurements } from "@/components/retained-measurements"
-import { RetainedStudyEvidence } from "@/components/retained-study-evidence"
-import { studyEvidencePolicy } from "@/lib/study-evidence"
 import { catchUpRequest, initialCatchUpDraft, type CatchUpDraft } from "@/lib/catch-up-study"
 import { disclosureStudyRequest, initialDisclosureDraft, type DisclosureDraft } from "@/lib/disclosure-study"
 import { emptyResearchContextCatalog, fxStockRequest, initialFxStockDraft, retainResearchContext, type FxStockDraft } from "@/lib/fx-stock-study"
-import { desktopError, getDesktopBridge, inclusiveSnapshotEnd, onDesktopReady, shiftCalendarDate, technicalIndicatorDefaults, technicalTrendDefaults, unwrapDesktop, type AssetRange, type ClientConfig, type JsonObject, type JsonValue, type ResearchContextRecord, type ResearchReport, type ScenarioKind, type Snapshot, type StoredStudy, type StudyFollowupOrigin, type StudyOperationKind, type StudyOperationView, type StudyOperationRequest, type Workspace } from "@/lib/desktop"
+import { desktopError, inclusiveSnapshotEnd, shiftCalendarDate, technicalIndicatorDefaults, technicalTrendDefaults, unwrapDesktop, type AssetRange, type ClientConfig, type JsonObject, type ResearchContextRecord, type ResearchReport, type ScenarioKind, type Snapshot, type StoredStudy, type StudyFollowupOrigin, type StudyOperationKind, type StudyOperationView, type StudyOperationRequest, type Workspace } from "@/lib/desktop"
 
 import type { ResearchPanelProps, StudyHandoff, StudyKind } from "@/lib/research-workspace"
 import { buildStudyResult, dequeueInspection, enqueueInspection, freezeWeekdayParameters, handoffAfterResult, nextHandoffBinding, retainStudyResult, runEvidence, snapshotEvidence, shouldApplyStudyHandoff, studyFormModeForHandoff, studyRunNotice, type StudyFormMode } from "@/lib/research-handoff"
 
 import { acceptStudyOperation, canResumeOperation, createStudySubmission, mergeStudyOperation, operationLabel, operationReceiptMismatch, operationReport, operationSnapshotIds, sameMountOrigin, studyOperationTitles, type StudySubmission } from "@/lib/study-operations"
 
-import { scenarios, studyOptions } from "@/lib/page-guide"
+import { scenarios } from "@/lib/page-guide"
+import { ResearchQuestion } from "@/components/research-question"
+import { WorkspaceOverview } from "@/components/workspace-overview"
+import { ResearchReportView } from "@/components/research-report"
+import { reportAssessment, reportDate, reportTitle } from "@/lib/report-presentation"
 
 function titleFor(kind: string | null) { return scenarios.find(item => item.kind === kind)?.title ?? "Weekday study" }
 function label(value: string) { return value.replaceAll("_", " ").toLowerCase() }
 function shortId(value: string) { return value.slice(0, 8) }
-function text(value: JsonValue | undefined) { return typeof value === "string" ? value : null }
-function list(value: JsonValue | undefined): string[] { return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [] }
-function object(value: JsonValue | undefined) { return value && typeof value === "object" && !Array.isArray(value) ? value : null }
 function validDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const parsed = new Date(`${value}T00:00:00Z`)
@@ -39,7 +37,8 @@ function Empty({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, onStudyResult, requestedRunId, assetAction }: ResearchPanelProps) {
-  const [connected, setConnected] = useState(() => Boolean(getDesktopBridge()))
+  const { getClient, onReady } = useApplication()
+  const [connected, setConnected] = useState(() => Boolean(getClient()))
   const [workspace, setWorkspace] = useState<Workspace | null>(null)
   const [clientConfig, setClientConfig] = useState<ClientConfig | null>(null)
   const [copiedConfig, setCopiedConfig] = useState(false)
@@ -103,26 +102,27 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   const previousPage = useRef(page)
   const historyRefreshRequested = useRef(false)
 
+  const loadStartupOperations = useEffectEvent(() => loadOperations(0))
   useEffect(() => {
     mounted.current = true
     const load = async () => {
-      const api = getDesktopBridge()
+      const api = getClient()
       if (!api || busy.current) return
       busy.current = true; setConnected(true); setPending("workspace")
       try {
         const data = await unwrapDesktop(api.get_workspace())
         if (mounted.current) setWorkspace(data)
-        try { await loadOperations(0) } catch { if (mounted.current) setRefreshWarning("Study operations could not refresh. Known operation receipts remain available; refresh History to retry.") }
+        try { await loadStartupOperations() } catch { if (mounted.current) setRefreshWarning("Study operations could not refresh. Known operation receipts remain available; refresh Reports to retry.") }
         const config = await api.get_client_config()
         if (config.ok && mounted.current) setClientConfig(config.data)
       }
       catch (failure) { if (mounted.current) setError(desktopError(failure)) }
       finally { busy.current = false; if (mounted.current) setPending(null) }
     }
-    const unsubscribe = onDesktopReady(() => { void load() })
+    const unsubscribe = onReady(() => { void load() })
     void load()
     return () => { mounted.current = false; unsubscribe() }
-  }, [])
+  }, [getClient, onReady])
   useEffect(() => {
     if (page !== "history" || !report) return
     inspector.current?.focus({ preventScroll: true })
@@ -142,7 +142,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
 
   async function refreshContext(offset?: number) {
     if (contextRead.current) return
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api?.get_research_context_catalog) {
       setContextError("Retained research context requires the native app.")
       return
@@ -199,13 +199,13 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     finally { busy.current = false; setPending(null) }
   }
   async function reloadAfterWrite() {
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api) return
     try { setWorkspace(await unwrapDesktop(api.get_workspace())) }
     catch { setRefreshWarning("The operation was saved, but the record list could not refresh. Refresh records to update the list.") }
   }
   async function refresh() {
-    const api = getDesktopBridge()
+    const api = getClient()
     if (api) await perform("workspace", async () => {
       const outcomes = await Promise.allSettled([unwrapDesktop(api.get_workspace()), loadOperations(0)])
       if (outcomes[0].status === "fulfilled") setWorkspace(outcomes[0].value)
@@ -221,7 +221,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     })
   }
   async function loadOperations(offset: number) {
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api) return
     const page = await unwrapDesktop(api.list_study_operations({ offset, limit: 20 }))
     if (!mounted.current) return
@@ -248,7 +248,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     }
   }
   async function reconcileOperation(view: StudyOperationView, execute: boolean) {
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api) return
     await perform(execute ? "study-operation" : "operation-status", async () => {
       try {
@@ -273,7 +273,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     }
   }
   async function originateStudy(kind: StudyOperationKind, request: StudyOperationRequest, attempt: { current: string | null }) {
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api) return
     await perform("study-operation", async () => {
       setReport(null)
@@ -307,7 +307,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
         await reloadAfterWrite()
         try { await loadOperations(0) } catch { setRefreshWarning("Study outcome retained, but operation discovery could not refresh. Known receipts remain available.") }
       } catch (failure) {
-        setError(`Study outcome is unknown. Retry the unchanged submission or check History; do not create a replacement operation to recover it. ${desktopError(failure)}`)
+        setError(`Study outcome is unknown. Retry the unchanged submission or check Reports; do not create a replacement operation to recover it. ${desktopError(failure)}`)
         onNavigate("history")
       }
     })
@@ -366,7 +366,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
   async function capturePrices(event: FormEvent) {
     event.preventDefault()
     if (!validDate(capture.start) || !validDate(capture.end) || capture.start >= capture.end) { setFormError("Choose a valid start date before the exclusive end date."); return }
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api) return
     setFormError("")
     await perform("capture", async () => {
@@ -381,7 +381,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     event.preventDefault()
     const source = workspace?.snapshots.find(item => item.snapshot_id === quarantineId)
     if (!source?.quarantine_available || !quarantineConsent) return
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api) return
     await perform("quarantine", async () => {
       quarantineAttempt.current ??= crypto.randomUUID()
@@ -401,7 +401,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     if (![start, split, as_of].every(validDate) || !(start < split && split <= as_of)) { setFormError("Dates must follow: study start < sample split ≤ analysis cutoff."); return }
     if (start < source.start || as_of >= source.end_exclusive) { setFormError("Keep study dates within the selected snapshot’s retained interval."); return }
     if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(cost) || BigInt(cost.split(".")[0] || "0") >= 10000n) { setFormError("Enter a decimal cost of at least 0 and less than 10,000 basis points, such as 12.5."); return }
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api) return
     setFormError("")
     await originateStudy("weekday", { snapshot_id: snapshotId, parameters: { ...parameters }, descriptive }, runAttempt)
@@ -420,7 +420,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     const minSample = Number(technical.min_sample), persistence = Number(technical.persistence)
     if (!/^\d+$/.test(technical.min_sample) || !Number.isSafeInteger(minSample) || minSample < 1) { setFormError("Minimum sample must be a positive whole number."); return }
     if (!/^\d+$/.test(technical.persistence) || !Number.isInteger(persistence) || persistence < 2 || persistence > 252) { setFormError("Persistence must be a whole session count from 2 to 252."); return }
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api) return
     setFormError("")
     await originateStudy("technical", { snapshot_id: snapshotId, parameters: { start, split, as_of, indicators: technicalIndicatorDefaults, trend: technicalTrendDefaults, horizons, high_volume_ratio: technical.high_volume_ratio, min_sample: minSample, persistence }, descriptive }, technicalAttempt)
@@ -453,7 +453,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     event.preventDefault()
     const study = workspace?.studies.find(item => item.run_id === studyId && item.kind === reviewKind)
     if (!study || (study.mode !== "strict" && !reviewConsent)) { setFormError("Select a retained study and explicitly accept its descriptive mode if required."); return }
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api) return
     setFormError("")
     await perform("review", async () => {
@@ -465,7 +465,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     })
   }
   async function inspect(runId: string) {
-    const api = getDesktopBridge()
+    const api = getClient()
     if (!api) return
     await perform("inspect", async () => { setReport(null); setReport(await unwrapDesktop(api.inspect_run(runId))); onNavigate("history"); setNotice("Run opened.") })
   }
@@ -519,31 +519,37 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     : loadedSnapshots
   const lastSourceDate = selected ? inclusiveSnapshotEnd(selected) : undefined
   const studyDates = <>
-    <Field label="Study start"><input required type="date" min={selected?.start} max={validDate(parameters.split) ? shiftCalendarDate(parameters.split, -1) : parameters.as_of || lastSourceDate} value={parameters.start} onChange={event => updateParameter("start", event.target.value)} /></Field>
-    <Field label="Out-of-sample start" hint="Choose the first day of the test period, after the study starts."><input required type="date" min={validDate(parameters.start) ? shiftCalendarDate(parameters.start, 1) : selected?.start} max={parameters.as_of || lastSourceDate} value={parameters.split} onChange={event => updateParameter("split", event.target.value)} /></Field>
-    <Field label="Analysis cutoff" hint="Last day included in the study."><input required type="date" min={parameters.split || parameters.start || selected?.start} max={lastSourceDate} value={parameters.as_of} onChange={event => updateParameter("as_of", event.target.value)} /></Field>
+    <Field label="Start date"><input required type="date" min={selected?.start} max={validDate(parameters.split) ? shiftCalendarDate(parameters.split, -1) : parameters.as_of || lastSourceDate} value={parameters.start} onChange={event => updateParameter("start", event.target.value)} /></Field>
+    <Field label="Test period starts" hint="Choose the first day of the test period, after the study starts."><input required type="date" min={validDate(parameters.start) ? shiftCalendarDate(parameters.start, 1) : selected?.start} max={parameters.as_of || lastSourceDate} value={parameters.split} onChange={event => updateParameter("split", event.target.value)} /></Field>
+    <Field label="End date" hint="Last day included in the analysis."><input required type="date" min={parameters.split || parameters.start || selected?.start} max={lastSourceDate} value={parameters.as_of} onChange={event => updateParameter("as_of", event.target.value)} /></Field>
   </>
   const selectedStudy = workspace?.studies.find(item => item.run_id === studyId && item.kind === reviewKind)
   const quarantineSource = workspace?.snapshots.find(item => item.snapshot_id === quarantineId)
   const studies = workspace?.studies.filter(item => item.kind === reviewKind) ?? []
   const query = filter.trim().toLowerCase()
   const runs = workspace?.runs.filter(run => [
-    run.run_id, run.kind ?? "weekday", titleFor(run.kind), run.state,
+    run.run_id, run.kind ?? "", reportTitle(run.kind), run.state,
     label(run.state), run.assessment ?? "", run.assessment ? label(run.assessment) : "Not assessed",
   ].some(value => value.toLowerCase().includes(query))) ?? []
+  const reportOpen = page === "history" && report !== null
   const nextContextOffset = contextCatalog.next_offset
   const contextMore = nextContextOffset == null ? null : <div className="form-actions"><button type="button" className="secondary-button" disabled={disabled || contextLoading} onClick={() => void refreshContext(nextContextOffset)}>Show more saved sources</button></div>
 
   return <div className={page === "workspace" ? "workspace-page research-panel workspace-settings" : "workspace-page research-panel"}>
-    {page !== "workspace" && <div className="panel-toolbar">{page === "sources" && <nav className="source-links" aria-label="Source sections"><a href="#source-library">Saved prices</a><a href="#source-capture">Capture prices</a><a href="#research-context">Research context</a></nav>}<button className="secondary-button" onClick={() => void refresh()} disabled={disabled}><RefreshCw size={14} aria-hidden="true" />{pending === "workspace" ? "Refreshing…" : "Refresh"}</button></div>}
-    {error && <div className="notice is-error" role="alert">{error}<p>Interrupted? Retry without changing the form.</p></div>}
+    {page !== "workspace" && page !== "overview" && page !== "study" && !reportOpen && <div className="panel-toolbar">{page === "sources" && <nav className="source-links" aria-label="Source sections"><a href="#source-library">Saved prices</a><a href="#source-capture">Capture prices</a><a href="#research-context">Research context</a></nav>}<button className="secondary-button" onClick={() => void refresh()} disabled={disabled}><RefreshCw size={14} aria-hidden="true" />{pending === "workspace" ? "Refreshing…" : "Refresh"}</button></div>}
+    {error && <div className="notice is-error" role="alert">{error}</div>}
     {notice && <div className="notice is-success" role="status"><Check size={16} aria-hidden="true" />{notice}</div>}
     {refreshWarning && <div className="notice is-warning" role="status">{refreshWarning}</div>}
     {pending && <p role="status" className="operation-status">{pending === "capture" ? "Acquiring and validating provider data…" : pending === "quarantine" ? "Creating the explicitly requested derivative…" : pending === "inspect" ? "Verifying the saved report and lifecycle…" : pending === "workspace" ? "Reading local records…" : "Executing the registered financial workflow…"}</p>}
 
-    {page === "sources" && <>
+    {page === "overview" && <WorkspaceOverview workspace={workspace} connected={connected} pending={pending === "workspace"}
+      onNavigate={onNavigate} onOpenRun={runId => void inspect(runId)} onRefresh={() => void refresh()} />}
 
-      <section id="source-library" className="surface"><div className="section-heading"><div><h2>Retained price snapshots</h2></div><span className="status-badge">{workspace?.snapshots.length ?? 0} loaded</span></div>
+    {!connected && page !== "overview" && page !== "workspace" && <p className="notice" role="status">Open the desktop app to use the local workspace.</p>}
+
+    {page === "sources" && <>
+      <header className="product-page-heading"><h1>Sources</h1><p>Capture and inspect the data used in your analyses.</p></header>
+      <section id="source-library" className="surface"><div className="section-heading"><div><h2>Saved price history</h2></div><span className="status-badge">{workspace?.snapshots.length ?? 0} loaded</span></div>
         {!workspace?.snapshots.length ? <Empty title="No price snapshots yet">Choose a symbol and date range in Capture prices.</Empty> : <div className="table-wrap"><table className="data-table"><thead><tr><th>Instrument / source</th><th>Retained interval</th><th>Rows</th><th>Capture status</th><th><span className="screen-reader-only">Actions</span></th></tr></thead><tbody>{workspace.snapshots.map(snapshot => <tr key={snapshot.snapshot_id}><td><strong>{snapshot.symbol}</strong><small className="source-id" title={snapshot.snapshot_id}>{shortId(snapshot.snapshot_id)} · {snapshot.provider ?? "source unspecified"}</small><details><summary>Source details</summary><dl><dt>Snapshot</dt><dd className="source-id">{snapshot.snapshot_id}</dd><dt>Captured</dt><dd>{snapshot.fetched_at ?? "Not recorded"}</dd><dt>Source</dt><dd>{snapshot.source ?? "Not recorded"}</dd>{snapshot.parent_snapshot_id && <><dt>Parent</dt><dd className="source-id">{snapshot.parent_snapshot_id}</dd></>}</dl><ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{item.code} · {item.severity}{item.session_date ? ` · ${item.session_date}` : ""}</li>)}</ul></details></td><td>{snapshot.start}<small>to {snapshot.end_exclusive} · exclusive</small></td><td>{snapshot.row_count}</td><td><span className={`status-badge ${snapshot.rejected ? "is-error" : "is-connected"}`}>{snapshot.rejected ? "Rejected" : snapshot.parent_snapshot_id ? "Derivative retained" : "Retained"}</span></td><td><button className="text-button" onClick={() => onDiscuss(snapshotEvidence(snapshot))}>Discuss</button>{snapshot.quarantine_available ? <button className="text-button" disabled={disabled} onClick={() => { setQuarantineId(snapshot.snapshot_id); setQuarantineConsent(false); if (quarantineParent.current !== snapshot.snapshot_id) { quarantineAttempt.current = null; quarantineParent.current = snapshot.snapshot_id } }}>Exclude missing OHLC rows</button> : <button className="text-button" disabled={disabled || snapshot.rejected} onClick={() => prepareStudy(snapshot)}>Use in study <ArrowRight size={14} aria-hidden="true" /></button>}</td></tr>)}</tbody></table></div>}
       </section>
       <section id="source-capture" className="surface"><div className="section-heading"><div><h2>Capture price history</h2></div><Database size={22} aria-hidden="true" /></div>
@@ -556,26 +562,27 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
 
     {page === "study" && <>
 
-      <div className="mode-choice study-picker" role="group" aria-label="Study operation">{studyOptions.map(({mode, action}) =>
-        <button key={mode} type="button" className={studyMode === mode ? "is-active" : ""} aria-pressed={studyMode === mode} onClick={() => chooseStudyMode(mode)}>{action}</button>)}</div>
+      <header className="product-page-heading"><h1>Run an analysis</h1><p>Choose a question and a saved data range. A model connection is optional.</p></header>
+      <ResearchQuestion value={studyMode} onChange={chooseStudyMode} />
+
       {studyMode === "new" ? <section className="surface"><div className="section-heading"><div><h2>Weekday pattern study</h2><p>Monday–Wednesday declines → Thursday–Friday outcomes</p></div><FileText size={22} aria-hidden="true" /></div>
-        <form onSubmit={startWeekday}><fieldset disabled={disabled}><Field label="Price snapshot"><select required value={snapshotId} onChange={event => { handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-source" }); selectSnapshot(event.target.value) }}><option value="">Select a retained source</option>{formSnapshots.map(snapshot => <option key={snapshot.snapshot_id} value={snapshot.snapshot_id} disabled={snapshot.rejected}>{snapshot.symbol} · {snapshot.start} — {inclusiveSnapshotEnd(snapshot)} · {shortId(snapshot.snapshot_id)}{snapshot.rejected ? " · rejected" : ""}</option>)}</select></Field>
+        <form onSubmit={startWeekday}><fieldset disabled={disabled}><Field label="Instrument and saved prices"><select required value={snapshotId} onChange={event => { handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-source" }); selectSnapshot(event.target.value) }}><option value="">Choose an instrument and date range</option>{formSnapshots.map(snapshot => <option key={snapshot.snapshot_id} value={snapshot.snapshot_id} disabled={snapshot.rejected}>{snapshot.symbol} · {snapshot.start} — {inclusiveSnapshotEnd(snapshot)}{snapshot.fetched_at ? " · saved " + snapshot.fetched_at.replace("T", " ").slice(0, 16) : ""}{snapshot.rejected ? " · rejected" : ""}</option>)}</select></Field>
           {!formSnapshots.some(item => !item.rejected) && <p className="notice">No accepted snapshot. <button className="text-button" type="button" onClick={() => onNavigate("sources")}>Capture a source first</button></p>}
-          <div className="form-grid">{studyDates}<Field label="Cost per side · bps" hint="Hypothetical close-cost sensitivity"><input required type="text" inputMode="decimal" maxLength={64} value={parameters.per_side_cost_bps} onChange={event => updateParameter("per_side_cost_bps", event.target.value)} /></Field></div>
+          <div className="form-grid">{studyDates}</div><details><summary>Analysis options</summary><Field label="Cost per side · bps" hint="Hypothetical close-cost sensitivity"><input required type="text" inputMode="decimal" maxLength={64} value={parameters.per_side_cost_bps} onChange={event => updateParameter("per_side_cost_bps", event.target.value)} /></Field></details>
           <label className="consent-field"><input type="checkbox" checked={descriptive} onChange={event => { runAttempt.current = null; technicalAttempt.current = null; setDescriptive(event.target.checked) }} /><span>Allow descriptive analysis<small>Use the retained data vintage without certifying it was available at the historical cutoff. Strict quality checks still apply.</small></span></label>
-          {formError && <p className="inline-error" role="alert">{formError}</p>}<div className="form-actions"><button className="action-button" type="submit" disabled={!selected || selected.rejected}>{pending === "study-operation" ? "Running…" : "Run weekday study"}<ArrowRight size={16} aria-hidden="true" /></button></div>
+          {formError && <p className="inline-error" role="alert">{formError}</p>}<div className="form-actions"><button className="action-button" type="submit" disabled={!selected || selected.rejected}>{pending === "study-operation" ? "Running…" : "Run analysis"}<ArrowRight size={16} aria-hidden="true" /></button></div>
         </fieldset></form>
       </section> : studyMode === "technical" ? <section className="surface"><div className="section-heading"><div><h2>Technical event study</h2><p>22 event families · Bollinger, RSI, KAMA, Supertrend, cloud, support/resistance</p></div><FileText size={22} aria-hidden="true" /></div>
-        <form onSubmit={startTechnical}><fieldset disabled={disabled}><Field label="Price snapshot"><select required value={snapshotId} onChange={event => { handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-source" }); selectSnapshot(event.target.value) }}><option value="">Select a retained source</option>{formSnapshots.map(snapshot => <option key={snapshot.snapshot_id} value={snapshot.snapshot_id} disabled={snapshot.rejected}>{snapshot.symbol} · {snapshot.start} — {inclusiveSnapshotEnd(snapshot)} · {shortId(snapshot.snapshot_id)}{snapshot.rejected ? " · rejected" : ""}</option>)}</select></Field>
+        <form onSubmit={startTechnical}><fieldset disabled={disabled}><Field label="Instrument and saved prices"><select required value={snapshotId} onChange={event => { handoffBinding.current = nextHandoffBinding(handoffBinding.current, { type: "manual-source" }); selectSnapshot(event.target.value) }}><option value="">Choose an instrument and date range</option>{formSnapshots.map(snapshot => <option key={snapshot.snapshot_id} value={snapshot.snapshot_id} disabled={snapshot.rejected}>{snapshot.symbol} · {snapshot.start} — {inclusiveSnapshotEnd(snapshot)}{snapshot.fetched_at ? " · saved " + snapshot.fetched_at.replace("T", " ").slice(0, 16) : ""}{snapshot.rejected ? " · rejected" : ""}</option>)}</select></Field>
           {!formSnapshots.some(item => !item.rejected) && <p className="notice">No accepted snapshot. <button className="text-button" type="button" onClick={() => onNavigate("sources")}>Capture a source first</button></p>}
-          {selected && <p className="field-hint">Prices cover {selected.start} through {inclusiveSnapshotEnd(selected)}. Earlier retained rows provide indicator warm-up; missing sessions and unavailable features remain visible in the result.</p>}
+          {selected && <p className="field-hint">Saved prices cover {selected.start} through {inclusiveSnapshotEnd(selected)}. Earlier retained rows provide indicator warm-up; missing sessions and unavailable features remain visible in the result.</p>}
           <div className="form-grid">{studyDates}</div>
-          <div className="form-grid"><Field label="Forward horizons · sessions" hint="1–16 increasing unique values, each 1–252"><input required type="text" maxLength={100} value={technical.horizons} onChange={event => updateTechnical("horizons", event.target.value)} /></Field><Field label="High-volume ratio" hint="Relative to prior volume-period average"><input required type="text" inputMode="decimal" maxLength={64} value={technical.high_volume_ratio} onChange={event => updateTechnical("high_volume_ratio", event.target.value)} /></Field><Field label="Minimum sample" hint="Flag smaller completed-outcome samples"><input required type="text" inputMode="numeric" maxLength={15} value={technical.min_sample} onChange={event => updateTechnical("min_sample", event.target.value)} /></Field><Field label="KAMA persistence · sessions" hint="Consecutive slopes, from 2 to 252"><input required type="text" inputMode="numeric" maxLength={3} value={technical.persistence} onChange={event => updateTechnical("persistence", event.target.value)} /></Field></div>
+          <details><summary>Analysis options</summary><div className="form-grid"><Field label="Forward horizons · sessions" hint="1–16 increasing unique values, each 1–252"><input required type="text" maxLength={100} value={technical.horizons} onChange={event => updateTechnical("horizons", event.target.value)} /></Field><Field label="High-volume ratio" hint="Relative to prior volume-period average"><input required type="text" inputMode="decimal" maxLength={64} value={technical.high_volume_ratio} onChange={event => updateTechnical("high_volume_ratio", event.target.value)} /></Field><Field label="Minimum sample" hint="Flag smaller completed-outcome samples"><input required type="text" inputMode="numeric" maxLength={15} value={technical.min_sample} onChange={event => updateTechnical("min_sample", event.target.value)} /></Field><Field label="KAMA persistence · sessions" hint="Consecutive slopes, from 2 to 252"><input required type="text" inputMode="numeric" maxLength={3} value={technical.persistence} onChange={event => updateTechnical("persistence", event.target.value)} /></Field></div></details>
           <details><summary>Fixed indicator and trend parameters</summary><p>These explicit core configuration values are submitted with the study. Periods count scheduled sessions.</p><dl className="detail-grid"><div><dt>Bollinger / RSI</dt><dd>Bollinger period 20, multiplier 2; RSI period 14.</dd></div><div><dt>Supertrend / volume</dt><dd>ATR period 10, Supertrend multiplier 3; volume period 20.</dd></div><div><dt>Cloud</dt><dd>Conversion 9, base 26, span 52, shift 26.</dd></div><div><dt>Trend averages</dt><dd>SMA 20 / 50 / 200; EMA 12 / 26.</dd></div><div><dt>KAMA / MACD</dt><dd>KAMA period 10, fast 2, slow 30; MACD fast 12, slow 26, signal 9.</dd></div><div><dt>Confirmed pivots</dt><dd>Left 3, right 3. Events use the confirmation date.</dd></div></dl></details>
           <label className="consent-field"><input type="checkbox" checked={descriptive} onChange={event => { runAttempt.current = null; technicalAttempt.current = null; setDescriptive(event.target.checked) }} /><span>Allow descriptive analysis<small>Use the retained data vintage without certifying it was available at the historical cutoff. Strict quality checks still apply.</small></span></label>
-          {formError && <p className="inline-error" role="alert">{formError}</p>}<div className="form-actions"><button className="action-button" type="submit" disabled={!selected || selected.rejected}>{pending === "study-operation" ? "Running…" : "Run technical study"}<ArrowRight size={16} aria-hidden="true" /></button></div>
+          {formError && <p className="inline-error" role="alert">{formError}</p>}<div className="form-actions"><button className="action-button" type="submit" disabled={!selected || selected.rejected}>{pending === "study-operation" ? "Running…" : "Run analysis"}<ArrowRight size={16} aria-hidden="true" /></button></div>
         </fieldset></form>
-      </section> : studyMode === "catch-up" ? <CatchUpStudy snapshots={formSnapshots} draft={catchUp} disabled={disabled} pending={pending === "study-operation"} error={formError} onChange={updateCatchUp} onSubmit={startCatchUp} onOpenSources={() => onNavigate("sources")} /> : studyMode === "disclosure-reaction" ? <DisclosureStudy snapshots={formSnapshots} draft={disclosure} connected={connected} disabled={disabled} pending={pending === "study-operation"} error={formError} onChange={updateDisclosure} onSubmit={startDisclosure} onOpenSources={() => onNavigate("sources")} /> : studyMode === "fx-stock" ? <>{followup && <div className="notice" role="status">Linked follow-up for run {shortId(followup.follow_up.parent_run_id)} · closing review {shortId(followup.follow_up.parent_review_id)}. Select sources and explicitly enter changed inputs. The parent stays closed.<button type="button" className="text-button" disabled={disabled} onClick={() => { setFollowup(null); fxStockAttempt.current = null }}>Cancel follow-up link</button></div>}<FxStockStudy snapshots={formSnapshots} catalog={contextCatalog} draft={fxStock} disabled={disabled} pending={pending === "study-operation"} loading={contextLoading} catalogError={contextError} error={formError} onChange={updateFxStock} onRefresh={() => void refreshContext()} onSubmit={startFxStock} onOpenSources={openContextSources} />{contextMore}</> : <section className="surface"><div className="section-heading"><div><h2>Registered scenario review</h2></div><ShieldCheck size={22} aria-hidden="true" /></div>
+      </section> : studyMode === "catch-up" ? <CatchUpStudy snapshots={formSnapshots} draft={catchUp} disabled={disabled} pending={pending === "study-operation"} error={formError} onChange={updateCatchUp} onSubmit={startCatchUp} onOpenSources={() => onNavigate("sources")} /> : studyMode === "disclosure-reaction" ? <DisclosureStudy snapshots={formSnapshots} draft={disclosure} connected={connected} disabled={disabled} pending={pending === "study-operation"} error={formError} onChange={updateDisclosure} onSubmit={startDisclosure} onOpenSources={() => onNavigate("sources")} /> : studyMode === "fx-stock" ? <>{followup && <div className="notice" role="status">Linked follow-up for run {shortId(followup.follow_up.parent_run_id)} · closing review {shortId(followup.follow_up.parent_review_id)}. Select sources and explicitly enter changed inputs. The parent stays closed.<button type="button" className="text-button" disabled={disabled} onClick={() => { setFollowup(null); fxStockAttempt.current = null }}>Cancel follow-up link</button></div>}<FxStockStudy snapshots={formSnapshots} catalog={contextCatalog} draft={fxStock} disabled={disabled} pending={pending === "study-operation"} loading={contextLoading} catalogError={contextError} error={formError} onChange={updateFxStock} onRefresh={() => void refreshContext()} onSubmit={startFxStock} onOpenSources={openContextSources} />{contextMore}</> : <section className="surface"><div className="section-heading"><div><h2>Verify a saved calculation</h2></div><ShieldCheck size={22} aria-hidden="true" /></div>
         <form onSubmit={reviewScenario}><fieldset disabled={disabled}><Field label="Research scenario"><select value={reviewKind} onChange={event => { setReviewKind(event.target.value as ScenarioKind); chooseStudy(undefined) }}>{scenarios.map(item => <option key={item.kind} value={item.kind}>{item.title}</option>)}</select></Field><p className="field-hint">{scenarios.find(item => item.kind === reviewKind)?.detail}</p>
           <Field label="Saved calculation"><select required value={studyId} onChange={event => chooseStudy(workspace?.studies.find(item => item.run_id === event.target.value))}><option value="">Select a retained calculation</option>{studies.map(study => <option key={study.run_id} value={study.run_id}>{study.symbol} · {study.as_of} · {shortId(study.run_id)}</option>)}</select></Field>
           {!studies.length && <div className="notice">No retained {titleFor(reviewKind).toLowerCase()} calculation.</div>}
@@ -587,10 +594,24 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     </>}
 
     {page === "history" && <>
-      <section className="surface"><div className="section-heading"><div><h2>Research runs</h2></div><Field label="Filter loaded runs"><input type="search" placeholder="Scenario, state or run ID" value={filter} onChange={event => setFilter(event.target.value)} /></Field></div>
-        {!workspace?.runs.length ? <Empty title="No research runs yet">Saved studies and reviews appear here.</Empty> : !runs.length ? <div className="empty-state"><h3>No matching loaded runs</h3><p>Change the filter to search the currently loaded records.</p></div> : <div className="table-wrap"><table className="data-table"><thead><tr><th>Research</th><th>Created</th><th>Harness state</th><th>Assessment</th><th><span className="screen-reader-only">Actions</span></th></tr></thead><tbody>{runs.map(run => <tr key={run.run_id} aria-selected={report?.view.run.run_id === run.run_id}><td><strong>{titleFor(run.kind)}</strong><small className="source-id" title={run.run_id}>{shortId(run.run_id)} · {run.policy}</small></td><td><time dateTime={run.created_at}>{run.created_at.replace("T", " ").slice(0, 19)} UTC</time></td><td><span className="status-badge">{label(run.state)}</span></td><td>{run.assessment ? label(run.assessment) : "Not assessed"}</td><td><button className="text-button" onClick={() => onDiscuss(runEvidence(run.run_id, titleFor(run.kind)))}>Discuss</button><button className="text-button" disabled={disabled} onClick={() => void inspect(run.run_id)} aria-label={`Open report for run ${run.run_id}`}>Open report <ArrowRight size={14} aria-hidden="true" /></button></td></tr>)}</tbody></table></div>}
-      </section>
-      {report && <RunInspector report={report} reference={inspector} followupDisabled={disabled} onFollowup={origin => {
+      {!reportOpen && <>
+        <header className="product-page-heading"><h1>Reports</h1><p>Open saved results, measurements, and source evidence.</p></header>
+        <section className="surface report-library">
+          <div className="section-heading"><h2>Saved reports</h2><Field label="Search reports"><input type="search" placeholder="Study or assessment" value={filter} onChange={event => setFilter(event.target.value)} /></Field></div>
+          {pending === "workspace" && !workspace ? <p role="status">Loading saved reports?</p> :
+            !workspace?.runs.length ? <Empty title="No saved reports yet">Results will appear after an analysis finishes.</Empty> :
+            !runs.length ? <p className="notice">No reports match this search.</p> : <div className="table-wrap" tabIndex={0} role="region" aria-label="Saved report list"><table className="data-table">
+              <thead><tr><th scope="col">Analysis</th><th scope="col">Created</th><th scope="col">Assessment</th><th scope="col"><span className="screen-reader-only">Actions</span></th></tr></thead>
+              <tbody>{runs.map(run => <tr key={run.run_id}>
+                <td><strong>{reportTitle(run.kind)}</strong>{run.state === "HUMAN_REVIEW_PENDING" && <small>Review pending</small>}</td>
+                <td><time dateTime={run.created_at}>{reportDate(run.created_at)}</time></td>
+                <td>{reportAssessment(run.assessment)}</td>
+                <td><button className="text-button" disabled={disabled} onClick={() => void inspect(run.run_id)}>Open report <ArrowRight size={14} aria-hidden="true" /></button></td>
+              </tr>)}</tbody>
+            </table></div>}
+        </section>
+      </>}
+      {report && <ResearchReportView key={report.view.run.run_id} report={report} snapshots={loadedSnapshots} reference={inspector} onBack={() => setReport(null)} followupDisabled={disabled} onFollowup={origin => {
         if (busy.current) return
         handoffBinding.current = null
         fxStockAttempt.current = null
@@ -607,7 +628,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
         })
       }} />}
 
-      <section className="surface"><div className="section-heading"><h2>Study operations</h2><span className="chat-status">Dispatch records may need reconciliation after restart.</span></div>
+      <details className="surface report-disclosure" open={pendingRegistrations.length > 0 || error.startsWith("Study outcome is unknown") || undefined}><summary>Advanced details and recovery</summary><p>Check interrupted analyses and inspect their saved inputs.</p>
         {pendingRegistrations.map(submission => <div className="notice is-warning" key={submission.submission_id}><span>Registration acknowledgement unavailable · submission {submission.submission_id}</span><button className="text-button" disabled={disabled} onClick={() => void originateStudy(submission.kind, submission.request, { current: submission.submission_id })}>Recover submission</button></div>)}
         {!operations.length ? <p>No operations loaded.</p> : <div className="table-wrap"><table className="data-table"><thead><tr><th>Operation / source</th><th>Saved inputs</th><th>Outcome</th><th>Recovery</th></tr></thead><tbody>{operations.map(view => {
           const operation = view.operation
@@ -622,12 +643,12 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
           })}</td><td>{"start" in inputs ? <>{inputs.start} — {inputs.as_of}{"split" in inputs && <small>Split: {inputs.split ?? "None"}</small>}</> : <>Cutoff {inputs.as_of}</>}<small>{operation.request.descriptive ? "Descriptive" : "Strict"}</small>{"reference" in inputs && <small>{inputs.reference === "selected_group" ? "Selected group median" : "Other peers median"} · Lag ≥ {inputs.lag_threshold}</small>}{"macro_context" in operation.request && <><small>FX context: {shortId(operation.request.macro_context.digest)}</small>{operation.request.macro_bundle && <small>Macro bundle: {shortId(operation.request.macro_bundle.digest)}</small>}{operation.request.context_selection && <small>Observed claims: {shortId(operation.request.context_selection.digest)}</small>}</>}{"disclosure_refs" in operation.request && <small>{operation.request.disclosure_refs.length} disclosure(s) · {operation.request.issuer_evidence.length} issuer attachment(s)</small>}<details><summary>Exact submitted request</summary><pre>{JSON.stringify(operation.request, null, 2)}</pre><small>Submission: {operation.submission_id}</small><small>Workflow attempt: {operation.attempt_id}</small>{operation.origin && "follow_up" in operation.origin && <p>Parent run: {operation.origin.follow_up.parent_run_id}<br />Closing review: {operation.origin.follow_up.parent_review_id}<br /><button type="button" className="text-button" disabled={disabled} onClick={() => { if (operation.origin && "follow_up" in operation.origin) void inspect(operation.origin.follow_up.parent_run_id) }}>Open parent report</button></p>}</details></td><td>{operationLabel(view)}{view.financial_receipt && <small className="source-id" title={view.financial_receipt.run_id}>Financial receipt: {shortId(view.financial_receipt.run_id)}</small>}{view.error && <small>{view.error.message}</small>}</td><td><button className="text-button" disabled={disabled} onClick={() => void reconcileOperation(view, false)}>Check status</button>{canResumeOperation(view) && <button className="text-button" disabled={disabled} onClick={() => void reconcileOperation(view, true)}>Resume study</button>}{runId && <button className="text-button" disabled={disabled} onClick={() => void inspect(runId)}>Open report</button>}</td></tr>
         })}</tbody></table></div>}
         <div className="form-actions"><button className="secondary-button" disabled={disabled || operationOffset === 0} onClick={() => void perform("workspace", async () => { await loadOperations(Math.max(0, operationOffset - 20)) })}>Previous</button><button className="secondary-button" disabled={disabled || nextOperationOffset === null} onClick={() => void perform("workspace", async () => { if (nextOperationOffset !== null) await loadOperations(nextOperationOffset) })}>Next</button></div>
-      </section>
+      </details>
 
     </>}
 
     {page === "workspace" && <>
-
+      <header className="product-page-heading"><h1>Settings</h1></header>
       <section className="surface"><div className="section-heading"><h2>Local workspace</h2><button className="secondary-button" onClick={() => void refresh()} disabled={disabled}><RefreshCw size={14} aria-hidden="true" />Refresh</button></div><dl className="detail-grid"><div><dt>Connection</dt><dd className={`research-runtime ${connected ? "is-connected" : ""}`}><span />{connected ? "Connected" : "Native app required"}</dd></div><div><dt>Storage</dt><dd>{workspace?.runtime.local ? "SQLite · local artifacts" : "Unavailable"}</dd></div></dl></section>
       <section className="surface"><div className="section-heading"><h2>External clients</h2><button className="secondary-button" disabled={!clientConfig} onClick={() => {
         if (!clientConfig) return
@@ -638,55 +659,4 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
       </section>
     </>}
   </div>
-}
-
-function RunInspector({ report, reference, onDiscuss, onClosed, onFollowup, followupDisabled }: {
-  report: ResearchReport
-  reference: RefObject<HTMLElement | null>
-  onDiscuss: () => void
-  onClosed: (report: ResearchReport) => void
-  followupDisabled: boolean
-  onFollowup: (origin: StudyFollowupOrigin) => void
-}) {
-  const { view } = report
-  const result = view.result
-  const assessment = text(view.run.assessment) ?? text(result?.assessment)
-  const analyticalState = view.analytical_state ?? text(result?.analytical_state)
-  const blocks = list(result?.blocked_reasons)
-  const warnings = list(result?.warnings)
-  const evidence = Array.isArray(view.committed_evidence) ? view.committed_evidence.length : 0
-  const source = object(view.source_run)
-  const financialRunId = text(source?.run_id)
-  const reportDigest = text(object(source?.report)?.digest)
-  const policy = text(object(view.run.policy)?.name)
-  const scenario = text(object(view.request)?.kind)
-  const supportsMeasurements = policy === "weekday_analysis" || policy === "technical_analysis"
-    || scenario === "weekday" || scenario === "technical-events"
-  const evidencePolicy = studyEvidencePolicy(view)
-  const transcript = object(view.transcript)
-  const receipts = Array.isArray(transcript?.receipts) ? transcript.receipts.map(object).filter(item => item !== null) : []
-  return <section className="inspector" ref={reference} tabIndex={-1} aria-labelledby="inspector-title">
-    <div className="section-heading"><div><h2 id="inspector-title">Run details</h2><button className="text-button" onClick={onDiscuss}>Discuss result</button><p className="source-id">{view.run.run_id}</p></div><span className="status-badge">{label(view.run.state)}</span></div>
-    <div className="stat-strip"><div><span>Financial assessment</span><strong>{assessment ? label(assessment) : "Not assessed"}</strong></div><div><span>Analytical state</span><strong>{analyticalState ?? "Not available"}</strong></div>{!evidencePolicy && <div><span>Committed evidence</span><strong>{evidence}</strong></div>}</div>
-    <div className="notice">{view.run.state === "HUMAN_REVIEW_PENDING" && "Human review pending. "}Historical source eligibility: {view.point_in_time_eligible === true ? "confirmed" : "not established"}.</div>
-    <section className="surface"><div className="section-heading"><div><h3>Report</h3></div></div><iframe title="Verified retained research report" sandbox="" srcDoc={report.report_html} /></section>
-    {evidencePolicy && financialRunId && reportDigest && <RetainedStudyEvidence
-      key={`${view.run.run_id}:${financialRunId}:${reportDigest}`}
-      runId={view.run.run_id}
-      policyId={evidencePolicy.evidencePolicyId}
-      financialRunId={financialRunId}
-      reportDigest={reportDigest}
-      closingReviewId={report.events.find(event => event.command.target === "CLOSED")?.command.attempt_id}
-      onClosed={onClosed}
-    />}
-    {evidencePolicy?.followup && view.run.state === "CLOSED" && <StudyFollowupLink key={view.run.run_id} report={report} disabled={followupDisabled} onFollowup={onFollowup} />}
-    {supportsMeasurements && <RetainedMeasurements
-      key={`${view.run.run_id}:${view.run.state}:${reportDigest}`}
-      runId={view.run.run_id}
-      reportDigest={reportDigest}
-    />}
-    <div className="run-layout"><section className="surface"><h3>Lifecycle</h3><ol className="lifecycle-list">{report.events.map((event, index) => <li key={`${event.command.target}-${index}`} className={event.command.skip_reason ? "is-skipped" : ""}><span className="event-number">{index + 1}</span><div><strong>{label(event.command.target)}</strong><small>{event.command.skip_reason ? `Skipped · ${event.command.skip_reason}` : `${label(event.before.state)} → ${label(event.after.state)}`}</small><time dateTime={event.command.at}>{event.command.at}</time></div></li>)}</ol>{!report.events.length && <p>No lifecycle transitions are retained.</p>}{receipts.length > 0 && <><h4>Tool receipts</h4><ol className="lifecycle-list">{receipts.map((receipt, index) => <li key={index}><span className="event-number">{index + 1}</span><div><strong>{text(receipt.tool) ?? "Unnamed tool"}</strong><small>{text(receipt.gate) ?? "No gate returned"} · {text(receipt.reason) ?? "No reason returned"}</small></div></li>)}</ol></>}{transcript && <details><summary>Retained tool transcript</summary><pre>{JSON.stringify(transcript, null, 2)}</pre></details>}</section>
-      <section className="surface"><h3>Source and quality</h3><dl className="detail-grid"><div><dt>Source run</dt><dd className="source-id">{text(source?.run_id) ?? "Not published"}</dd></div><div><dt>Data mode</dt><dd>{text(result?.mode) ?? "Not available"}</dd></div><div><dt>Verification scope</dt><dd>{text(view.verification_scope) ?? "Not available"}</dd></div></dl><h4>Blocking reasons</h4>{blocks.length ? <ul>{blocks.map((item, index) => <li key={index}>{item}</li>)}</ul> : <p>{result ? "None returned." : "No financial result has been published."}</p>}<h4>Retained warnings</h4>{warnings.length ? <ul>{warnings.map((item, index) => <li key={index}>{item}</li>)}</ul> : <p>None returned.</p>}{result?.quality_diagnostics && <details><summary>Quality diagnostics</summary><pre>{JSON.stringify(result.quality_diagnostics, null, 2)}</pre></details>}</section>
-    </div>
-  </section>
 }

@@ -5,7 +5,7 @@ export type HoldingValuation = { holding_id: string; snapshot_id: string; sessio
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
 export type JsonObject = { [key: string]: JsonValue }
 export type DesktopEnvelope<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string } }
-export type WorkspacePage = "sources" | "study" | "history" | "workspace"
+export type WorkspacePage = "overview" | "sources" | "study" | "history" | "workspace"
 export type ScenarioKind = "catch-up" | "weekday" | "technical-events" | "disclosure-reaction" | "fx-stock"
 export type Snapshot = { snapshot_id: string; symbol: string; start: string; end_exclusive: string; row_count: number; rejected: boolean; diagnostics: { code: string; severity: string; session_date: string | null }[]; quarantine_available: boolean; parent_snapshot_id: string | null; provider: string | null; source: string | null; fetched_at: string | null; price_unit?: string | null; currency?: string | null }
 export function shiftCalendarDate(value: string, days: number): string {
@@ -411,16 +411,6 @@ export interface DesktopBridge {
   quarantine_prices(payload: { attempt_id: string; snapshot_id: string }): Promise<DesktopEnvelope<{ snapshot: Snapshot }>>
 }
 
-declare global { interface Window { pywebview?: { api?: DesktopBridge } } }
-
-export function getDesktopBridge(): DesktopBridge | null {
-  const api = window.pywebview?.api
-  return api && typeof api.prepare_study_operation === "function" && typeof api.execute_study_operation === "function" && typeof api.get_study_operation === "function" && typeof api.list_study_operations === "function" && typeof api.cancel_study_operation === "function" && typeof api.get_client_config === "function" && typeof api.get_chat_status === "function" && typeof api.get_chat_model_preference === "function" && typeof api.set_chat_model_preference === "function" && typeof api.list_chat_conversations === "function" && typeof api.create_chat_conversation === "function" && typeof api.get_chat_conversation === "function" && typeof api.rename_chat_conversation === "function" && typeof api.set_chat_conversation_context === "function" && typeof api.chat === "function" && typeof api.start_chat_stream === "function" && typeof api.read_chat_stream === "function" && typeof api.cancel_chat_stream === "function" && typeof api.get_workspace === "function" && typeof api.start_weekday === "function" && typeof api.start_technical === "function" && typeof api.inspect_run === "function" && typeof api.review_scenario === "function" && typeof api.capture_prices === "function" && typeof api.quarantine_prices === "function" ? api : null
-}
-export function onDesktopReady(listener: () => void): () => void {
-  window.addEventListener("pywebviewready", listener)
-  return () => window.removeEventListener("pywebviewready", listener)
-}
 export async function unwrapDesktop<T>(operation: Promise<DesktopEnvelope<T>>): Promise<T> {
   const response = await operation
   if (!response.ok) throw new Error(response.error.message)
