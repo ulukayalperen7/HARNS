@@ -91,16 +91,28 @@ def _decode(raw: bytes | str) -> Any:
 
 
 class _ProviderConnection(http.client.HTTPSConnection):
-    def __init__(self, host: str, cancellation: ChatCancellation, timeout: float) -> None:
+    def __init__(self, host: str, cancellation: ChatCancellation, deadline: float) -> None:
         super().__init__(
-            host, timeout=timeout, context=ssl.create_default_context(cafile=certifi.where())
+            host, timeout=None, context=ssl.create_default_context(cafile=certifi.where())
         )
         self._cancellation = cancellation
+        self._deadline = deadline
+
+    def _connect_timeout(self) -> float:
+        remaining = self._deadline - monotonic()
+        if remaining <= 0:
+            raise ProviderError("timeout")
+        return min(10.0, remaining)
 
     def connect(self) -> None:
         self._cancellation._check()
+        self.timeout = self._connect_timeout()
         super().connect()
         self._cancellation._attach(self)
+        # DNS and TLS setup can finish after the response budget has elapsed.
+        timeout = self._connect_timeout()
+        if self.sock is not None:
+            self.sock.settimeout(timeout)
 
 
 class _ResponseReader(io.RawIOBase):
@@ -148,7 +160,7 @@ def https_post(
     remaining = deadline - monotonic()
     if remaining <= 0:
         raise ProviderError("timeout")
-    connection = _ProviderConnection(host, cancellation, min(10.0, remaining))
+    connection = _ProviderConnection(host, cancellation, deadline)
 
     class Response(http.client.HTTPResponse):
         def __init__(self, sock: socket.socket, **kwargs: Any) -> None:
@@ -289,7 +301,7 @@ class StructuredProvider:
         if monotonic() >= deadline:
             raise ProviderError("timeout")
         status, retry, raw = self._transport(host, path, headers, body, cancellation, deadline)
-        if status == 408:
+        if monotonic() >= deadline or status == 408:
             raise ProviderError("timeout")
         if status in {401, 403}:
             raise ProviderError("credentials")

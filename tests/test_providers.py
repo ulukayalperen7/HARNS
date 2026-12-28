@@ -158,6 +158,18 @@ def test_malformed_or_refused_answer_fails_closed(provider: str, kind: str) -> N
         )
 
 
+def test_expired_deadline_during_tls_prevents_sending(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = [1.0]
+
+    def slow_connect(connection: http.client.HTTPSConnection) -> None:
+        now[0] = 3.0
+
+    monkeypatch.setattr(providers, "monotonic", lambda: now[0])
+    monkeypatch.setattr(http.client.HTTPSConnection, "connect", slow_connect)
+    with pytest.raises(ProviderError, match="timed out"):
+        providers.https_post("unused.test", "/", {}, b"{}", ChatCancellation(), 2.0)
+
+
 @pytest.mark.parametrize("mode", ["cancel", "deadline", "reply"])
 def test_socket_wait_is_bounded_without_calling_a_provider(
     mode: str, monkeypatch: pytest.MonkeyPatch
@@ -173,8 +185,8 @@ def test_socket_wait_is_bounded_without_calling_a_provider(
         cancellation = ChatCancellation()
 
         class Loopback(http.client.HTTPConnection):
-            def __init__(self, host: str, token: ChatCancellation, timeout: float) -> None:
-                super().__init__("127.0.0.1", listener.getsockname()[1], timeout=timeout)
+            def __init__(self, host: str, token: ChatCancellation, deadline: float) -> None:
+                super().__init__("127.0.0.1", listener.getsockname()[1], timeout=5.0)
 
             def connect(self) -> None:
                 super().connect()
@@ -186,12 +198,17 @@ def test_socket_wait_is_bounded_without_calling_a_provider(
             peer, _ = listener.accept()
             with peer:
                 peer.settimeout(5)
-                if peer.recv(8192):
-                    arrived.set()
+                with peer.makefile("rb") as request:
+                    while request.readline() not in (b"\r\n", b""):
+                        pass
+                    if request.read(2) != b"{}":
+                        return
+                arrived.set()
                 if mode == "reply":
                     peer.sendall(
                         b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
                     )
+                    peer.shutdown(socket.SHUT_WR)
                 else:
                     release.wait(5)
 
