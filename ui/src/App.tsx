@@ -73,9 +73,6 @@ function App() {
     setStudyHandoff(structuredClone(handoff))
     navigate("study")
   }
-  function captureAsset(symbol: string) {
-    navigate("sources", { id: crypto.randomUUID(), kind: "capture", symbol })
-  }
   function studyAsset(snapshot: Snapshot, range: AssetRange) {
     setStudyHandoff(null)
     navigate("study", { id: crypto.randomUUID(), kind: "study", snapshot, range })
@@ -105,7 +102,7 @@ function App() {
       </nav>}
       <main id="research-content" ref={content} tabIndex={-1} className="research-content">
         <div hidden={page !== "markets"}>
-          <MarketsWorkspace active={page === "markets"} onCapture={captureAsset} onStudy={studyAsset} onDiscuss={(snapshot, question) => discuss(snapshotEvidence(snapshot), question)} onOpenRun={openRun} />
+          <MarketsWorkspace active={page === "markets"} onStudy={studyAsset} onDiscuss={(snapshot, question) => discuss(snapshotEvidence(snapshot), question)} onOpenRun={openRun} />
         </div>
         <div className="chat-view assistant-layout" hidden={page !== "chat"}>
           <aside className="assistant-sessions" aria-label="Saved conversations">

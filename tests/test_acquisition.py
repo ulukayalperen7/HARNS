@@ -221,7 +221,7 @@ def test_calendar_venue_or_coverage_mismatch_stops_before_network() -> None:
     with pytest.raises(CalendarCoverageError):
         acquire(
             registry,
-            replace(request, start=date(2023, 12, 1)),
+            replace(request, start=date(2022, 12, 1)),
             (provider,),
             calendar=bist_calendar(),
         )

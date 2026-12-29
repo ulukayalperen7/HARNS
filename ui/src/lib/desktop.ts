@@ -7,7 +7,7 @@ export type JsonObject = { [key: string]: JsonValue }
 export type DesktopEnvelope<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string } }
 export type WorkspacePage = "overview" | "sources" | "study" | "history" | "workspace"
 export type ScenarioKind = "catch-up" | "weekday" | "technical-events" | "disclosure-reaction" | "fx-stock"
-export type Snapshot = { snapshot_id: string; symbol: string; start: string; end_exclusive: string; row_count: number; rejected: boolean; diagnostics: { code: string; severity: string; session_date: string | null }[]; quarantine_available: boolean; parent_snapshot_id: string | null; provider: string | null; source: string | null; fetched_at: string | null; price_unit?: string | null; currency?: string | null }
+export type Snapshot = { snapshot_id: string; symbol: string; start: string; end_exclusive: string; row_count: number; rejected: boolean; diagnostics: { code: string; severity: string; session_date: string | null }[]; quarantine_available: boolean; parent_snapshot_id: string | null; provider: string | null; source: string | null; fetched_at: string | null; price_unit?: string | null; currency?: string | null; basis?: string | null }
 export function shiftCalendarDate(value: string, days: number): string {
   const date = new Date(`${value}T00:00:00Z`)
   date.setUTCDate(date.getUTCDate() + days)
@@ -17,8 +17,8 @@ export function shiftCalendarDate(value: string, days: number): string {
 export function inclusiveSnapshotEnd(snapshot: Snapshot): string {
   return shiftCalendarDate(snapshot.end_exclusive, -1)
 }
-export type Asset = { symbol: string; sector_label: string }
-export type AssetCatalog = { assets: Asset[]; selection_semantics: string; symbols_with_prices: string[]; watched_symbols: string[]; saved_filters: MarketFilter[] }
+export type Asset = { symbol: string; name: string; sector_label: string; aliases: string[]; currency: string; listing_status: "listed" | "delisted" }
+export type AssetCatalog = { assets: Asset[]; selection_semantics: string; reviewed_on: string; directory_sources: string[]; calendar_start: string; calendar_end_exclusive: string; last_importable_date: string; symbols_with_prices: string[]; watched_symbols: string[]; saved_filters: MarketFilter[] }
 export type AssetWatch = { symbol: string; watched: boolean }
 export type MarketFilter = { name: string; query: string; saved_prices: boolean; watchlist_only: boolean }
 export type ScreenerMetric = "close" | "change_pct" | "volume"
@@ -249,6 +249,7 @@ export type MeasurementPage = MeasurementSource & {
   rows: { index: number; summary: JsonObject }[]
 }
 export type CapturePayload = { attempt_id: string; symbol: string; start: string; end: string }
+export type MarketImport = CapturePayload & { basis: string; source: string; csv: string; authorized: boolean }
 export type ChatRuntime = "ollama"
 export const providerLabels = { openai: "OpenAI", anthropic: "Anthropic" } as const
 export type ExternalProvider = keyof typeof providerLabels
@@ -402,6 +403,8 @@ export interface DesktopBridge {
   cancel_chat_stream(payload: { stream_id: string }): Promise<DesktopEnvelope<{ stream_id: string }>>
   get_workspace(): Promise<DesktopEnvelope<Workspace>>
   get_asset_catalog(): Promise<DesktopEnvelope<AssetCatalog>>
+  retrieve_market_prices?(payload: CapturePayload & { authorized: boolean }): Promise<DesktopEnvelope<{ snapshot: Snapshot; reused: boolean }>>
+  import_market_prices?(payload: MarketImport): Promise<DesktopEnvelope<{ snapshot: Snapshot }>>
   get_market_screener(payload: ScreenerRequest): Promise<DesktopEnvelope<ScreenerResult>>
   set_asset_watched(payload: AssetWatch): Promise<DesktopEnvelope<AssetWatch>>
   save_market_filter(payload: MarketFilter): Promise<DesktopEnvelope<MarketFilter>>

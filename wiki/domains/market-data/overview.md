@@ -38,6 +38,35 @@ publication times, and unannounced deviations remain unverified. Completed
 research and pending operations retain their original calendar edition.
 [Equity Market Procedure, Annex 11](https://www.borsaistanbul.com/files/equity-market-procedure.pdf)
 
+## Instruments and price acquisition
+
+Markets uses a dated directory of 55 selected BIST equities verified against
+KAP and the exchange's published market assignments. It includes the distinct
+historical Kipa listing for lookup. Earlier tickers for Türk Altın, TR Anadolu
+Metal, and TR Doğal Enerji resolve to the same listing identity with separate
+dated ticker assignments. A request that spans a rename requires separate date
+ranges. Saved snapshots keep their original symbols and identifiers. The current
+directory is a reference for browsing, never a historical index membership or a
+claim of price coverage. [KAP company directory](https://www.kap.org.tr/en/bist-sirketler) · [Exchange market assignments](https://borsaistanbul.com/files/Duyuru_%C4%B0ngilizce_21092026.pdf) · [Ticker changes](https://www.borsaistanbul.com/files/duyuru-41008-EN.pdf) · [Kipa merger](https://www.kap.org.tr/en/Bildirim/705839)
+
+Open a ticker in Markets and choose **Get prices**. Import an authorized UTF-8
+daily CSV with the header `Date,Open,High,Low,Close,Volume`. Enter the source
+and whether it reports unadjusted or split-adjusted, dividend-exclusive prices.
+HARNS keeps the original bytes, dates, units, source declaration, quality
+diagnostics and calendar with the snapshot. A file import establishes neither
+the source's authenticity nor the historical publication time. Unadjusted
+prices can be charted and screened by level and volume. Split-adjusted prices
+are required for return-based screens and the existing research workflows.
+
+Yahoo Finance retrieval is an explicit option for users who already have
+permission for automated retrieval, private retention and analysis. It reuses a
+complete capture from the previous 24 hours for the same ticker and range when
+available. A rate-limit response pauses new requests for one minute in the
+running app. Fresh acquisition, screening and replay never substitute one
+provider's prices for another. Market data should stay within permitted
+workspace use. Public availability and the yfinance software license do not
+confer data rights. [Yahoo terms](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html?ncid=mbr_idnedulnk00000001) · [Borsa İstanbul data dissemination](https://www.borsaistanbul.com/en/data/data-dissemination)
+
 ## Source anchors
 
 [Source adapters](../../../src/harns/data/) · [storage](../../../src/harns/storage/)
