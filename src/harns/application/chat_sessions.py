@@ -1,6 +1,7 @@
-"""One bounded local conversation generation for the native client."""
+"""One bounded conversation generation for the native client."""
 
 import json
+from collections.abc import Callable
 from contextlib import suppress
 from copy import deepcopy
 from threading import Lock, Thread
@@ -9,9 +10,15 @@ from uuid import UUID
 
 from harns.application.chat_conversations import ChatGeneration
 from harns.application.local_chat import ChatCancellation, LocalChat
+from harns.application.providers import ProviderError
+
+ChatTask = Callable[[ChatCancellation], dict[str, Any]]
 
 _LIMIT = 4 * 1024 * 1024
 _FAILURE = "The local model stream did not complete. Check the local runtime and try again."
+_PROVIDER_FAILURE = (
+    "The provider could not complete this request. Check the selected report and Settings."
+)
 
 
 class ChatSessions:
@@ -29,11 +36,16 @@ class ChatSessions:
         self._generation: ChatGeneration | None = None
 
     def start(
-        self, identity: UUID, payload: object, *, generation: ChatGeneration | None = None
+        self,
+        identity: UUID,
+        payload: object,
+        *,
+        generation: ChatGeneration | None = None,
+        task: ChatTask | None = None,
     ) -> dict[str, object]:
         with self._lock:
             if self._active:
-                raise ValueError("A local model stream is already active.")
+                raise ValueError("A model response is already active.")
             submitted = deepcopy(payload)
             self._identity = identity
             self._events = []
@@ -46,7 +58,7 @@ class ChatSessions:
             self._cancellation = cancellation
             self._worker = Thread(
                 target=self._generate,
-                args=(submitted, cancellation, generation),
+                args=(submitted, cancellation, generation, task),
                 daemon=True,
                 name="harns-chat",
             )
@@ -70,7 +82,11 @@ class ChatSessions:
         self._size += size
 
     def _generate(
-        self, payload: object, cancellation: ChatCancellation, generation: ChatGeneration | None
+        self,
+        payload: object,
+        cancellation: ChatCancellation,
+        generation: ChatGeneration | None,
+        task: ChatTask | None,
     ) -> None:
         def emit(event: dict[str, object]) -> None:
             with self._lock:
@@ -91,11 +107,18 @@ class ChatSessions:
                 if not self._stop_requested:
                     self._append(deepcopy(event))
 
+        failure = _FAILURE if task is None else _PROVIDER_FAILURE
         try:
-            result = self._chat.chat(payload, emit=emit, cancellation=cancellation)
+            result = (
+                self._chat.chat(payload, emit=emit, cancellation=cancellation)
+                if task is None
+                else task(cancellation)
+            )
             terminal: dict[str, Any] = {"type": "done", "result": result}
+        except ProviderError as error:
+            terminal = {"type": "error", "message": str(error)}
         except Exception:
-            terminal = {"type": "error", "message": _FAILURE}
+            terminal = {"type": "error", "message": failure}
         with self._lock:
             if self._stop_requested:
                 terminal = {"type": "cancelled"}
@@ -103,7 +126,7 @@ class ChatSessions:
                 self._append(terminal)
             except ValueError:
                 if terminal["type"] != "cancelled":
-                    terminal = {"type": "error", "message": _FAILURE}
+                    terminal = {"type": "error", "message": failure}
                 self._events = [terminal]
                 self._size = 0
             try:
@@ -113,7 +136,7 @@ class ChatSessions:
                     else:
                         generation.finish("stopped" if self._stop_requested else "failed")
             except Exception:
-                self._events = [{"type": "error", "message": _FAILURE}]
+                self._events = [{"type": "error", "message": failure}]
                 self._size = 0
                 if generation is not None:
                     with suppress(Exception):

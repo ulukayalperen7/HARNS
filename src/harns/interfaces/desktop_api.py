@@ -29,7 +29,7 @@ from harns.application.chat_conversations import (
     chat_model_preference,
     chat_title,
 )
-from harns.application.chat_sessions import ChatSessions
+from harns.application.chat_sessions import ChatSessions, ChatTask
 from harns.application.chat_studies import ChatStudies
 from harns.application.context_selection import ContextSelectionConfig
 from harns.application.cross_instrument_study import (
@@ -1812,45 +1812,56 @@ class DesktopAPI:
             document = require_fields(payload, {"conversation_id", "request"})
             identity = _uuid(document["conversation_id"])
             submission = ChatSubmission.parse(document["request"])
-            turn_id, stream_id = uuid4(), uuid4()
-            with ExitStack() as lock:
-                if not lock.enter_context(self._chat_conversations.generation()):
-                    raise ValueError("A local model stream is already active.")
-                self._chat_conversations.interrupt_active()
-                context, history = self._chat_conversations.begin(
-                    identity,
-                    turn_id,
-                    submission.prompt,
-                    submission.runtime,
-                    submission.model,
-                    submission.context,
-                )
-                worker_lock = lock.pop_all()
-                generation = ChatGeneration(
-                    lambda status, answer, run_ids, receipt: self._chat_conversations.finish(
-                        turn_id,
-                        status,
-                        answer=answer,
-                        cited_run_ids=run_ids,
-                        routing_receipt_id=receipt,
-                    ),
-                    worker_lock.close,
-                )
-                try:
-                    result = self._chat_sessions.start(
-                        stream_id,
-                        submission.model_request(identity, turn_id, context, history),
-                        generation=generation,
-                    )
-                except Exception:
-                    try:
-                        generation.finish("failed")
-                    finally:
-                        generation.release()
-                    raise
-            return {"ok": True, "data": {**result, "turn_id": str(turn_id)}}
+            return {"ok": True, "data": self._start_conversation_stream(identity, submission)}
         except Exception as error:
             return _error(error)
+
+    def _start_conversation_stream(
+        self, identity: UUID, submission: ChatSubmission, *, task: ChatTask | None = None
+    ) -> dict[str, object]:
+        turn_id, stream_id = uuid4(), uuid4()
+        with ExitStack() as lock:
+            if not lock.enter_context(self._chat_conversations.generation()):
+                raise ValueError("A model response is already active.")
+            self._chat_conversations.interrupt_active()
+            context, history = self._chat_conversations.begin(
+                identity,
+                turn_id,
+                submission.prompt,
+                submission.runtime,
+                submission.model,
+                submission.context,
+            )
+            worker_lock = lock.pop_all()
+            generation = ChatGeneration(
+                lambda status, answer, run_ids, receipt: self._chat_conversations.finish(
+                    turn_id,
+                    status,
+                    answer=answer,
+                    cited_run_ids=run_ids,
+                    routing_receipt_id=receipt,
+                ),
+                worker_lock.close,
+            )
+            try:
+                request = (
+                    submission.model_request(identity, turn_id, context, history)
+                    if task is None
+                    else None
+                )
+                result = self._chat_sessions.start(
+                    stream_id,
+                    request,
+                    generation=generation,
+                    task=task,
+                )
+            except Exception:
+                try:
+                    generation.finish("failed")
+                finally:
+                    generation.release()
+                raise
+        return {**result, "turn_id": str(turn_id)}
 
     def read_chat_stream(self, payload: object) -> dict[str, Any]:
         try:

@@ -46,6 +46,7 @@ class StartupTests(unittest.TestCase):
             module = ModuleType("harns.interfaces.desktop_api")
             closed = []
             module.DesktopAPI = lambda *args, **kwargs: SimpleNamespace(
+                _workspace=workspace,
                 _close=lambda: closed.append(True),
             )
             webview = ModuleType("webview")
@@ -117,9 +118,11 @@ class StartupTests(unittest.TestCase):
 
         api = SimpleNamespace(**dict.fromkeys(app._BRIDGE_METHODS, action))
         studies = SimpleNamespace(**dict.fromkeys(app._REMOTE_METHODS, action))
-        app.expose_bridge(window, url, api, studies)
-        handler = window.expose.call_args.args[0]
-        self.assertTrue(handler()["ok"])
+        providers = SimpleNamespace(**dict.fromkeys(app._PROVIDER_METHODS, action))
+        app.expose_bridge(window, url, api, studies, providers)
+        handlers = (window.expose.call_args.args[0], *window.expose.call_args.args[-4:])
+        for handler in handlers:
+            self.assertTrue(handler()["ok"])
         for foreign in (
             None,
             "https://example.test/index.html",
@@ -128,8 +131,9 @@ class StartupTests(unittest.TestCase):
         ):
             with self.subTest(foreign=foreign):
                 window.get_current_url.return_value = foreign
-                self.assertEqual(handler()["error"]["code"], "bridge_origin")
-        called.assert_called_once()
+                for handler in handlers:
+                    self.assertEqual(handler()["error"]["code"], "bridge_origin")
+        self.assertEqual(called.call_count, len(handlers))
 
     def test_webkit_api_initialization_and_replies_avoid_dynamic_code(self):
         evaluate = Mock()

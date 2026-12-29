@@ -2,7 +2,7 @@ import Markdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { markdownComponents } from "@/lib/markdown"
 import { boundedReceipts, citedRunIds, contextSummary, hasTurnContext, shortId, type ToolReceipt } from "@/lib/chat-evidence"
-import type { ChatContext, ChatTurn, RemoteStudyResult } from "@/lib/desktop"
+import { providerLabels, type ChatContext, type ChatTurn, type ExternalProvider, type RemoteStudyResult } from "@/lib/desktop"
 
 const attemptStatus: Record<ChatTurn["status"], string> = {
   active: "Responding",
@@ -32,7 +32,7 @@ function StudyResult({ result }: { result: RemoteStudyResult }) {
   </section>
 }
 
-export function ChatTurnMessages({ prompt, answer, status, context, runIds, tools, receipts, research = false, remoteChat = false, studyResult, onOpenRun }: {
+export function ChatTurnMessages({ prompt, answer, status, context, runIds, tools, receipts, research = false, remoteChat = false, provider, studyResult, onOpenRun }: {
   prompt: string
   answer?: string | null
   status: ChatTurn["status"]
@@ -42,12 +42,13 @@ export function ChatTurnMessages({ prompt, answer, status, context, runIds, tool
   receipts?: ToolReceipt[]
   research?: boolean
   remoteChat?: boolean
+  provider?: ExternalProvider
   studyResult?: RemoteStudyResult
   onOpenRun: (runId: string) => void
 }) {
   const interrupted = status === "failed" || status === "stopped" || status === "interrupted"
   const citations = citedRunIds(runIds)
-  const label = status === "completed" && research ? "Research result" : remoteChat && status === "completed" ? "Chat" : attemptStatus[status]
+  const label = status === "completed" && provider ? `${providerLabels[provider]}-assisted evidence` : status === "completed" && research ? "Research result" : remoteChat && status === "completed" ? "Chat" : attemptStatus[status]
   return <>
     <article className="chat-message is-user"><strong>You</strong><div className="chat-message-content">{prompt}</div></article>
     <article className={`chat-message is-assistant${interrupted ? " is-interrupted" : ""}`}>

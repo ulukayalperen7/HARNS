@@ -31,10 +31,14 @@ def main() -> None:
                 # WKWebView enforces the bundled page's CSP against eval().
                 window.run_js(
                     """
-                    void window.pywebview.api.get_workspace().then((workspace) => {
+                    void Promise.all([
+                        window.pywebview.api.get_workspace(),
+                        window.pywebview.api.get_provider_settings(),
+                    ]).then(([workspace, providers]) => {
                         window.__harnsSmokeReply = JSON.stringify({
                             has_root: Boolean(document.querySelector('#root')),
-                            workspace
+                            workspace,
+                            providers
                         })
                     }).catch((error) => {
                         window.__harnsSmokeReply = JSON.stringify({error: String(error)})
@@ -73,8 +77,13 @@ def main() -> None:
     ):
         exit_code = app.main(["--workspace", str(Path(temporary) / "Research Türk # %")])
     reply = observed.get("workspace") or {}
+    providers = observed.get("providers") or {}
+    profiles = providers.get("data") or []
     if (
-        exit_code
+        providers.get("ok") is not True
+        or {profile["provider"] for profile in profiles} != {"openai", "anthropic"}
+        or any(profile["model"] or profile["credential_configured"] for profile in profiles)
+        or exit_code
         or observed.get("renderer") != expected
         or observed.get("has_root") is not True
         or reply.get("ok") is not True

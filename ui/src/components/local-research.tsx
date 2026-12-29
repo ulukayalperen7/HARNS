@@ -16,6 +16,7 @@ import { buildStudyResult, dequeueInspection, enqueueInspection, freezeWeekdayPa
 import { acceptStudyOperation, canResumeOperation, createStudySubmission, mergeStudyOperation, operationLabel, operationReceiptMismatch, operationReport, operationSnapshotIds, sameMountOrigin, studyOperationTitles, type StudySubmission } from "@/lib/study-operations"
 
 import { scenarios } from "@/lib/page-guide"
+import { ProviderSettingsPanel } from "@/components/provider-settings"
 import { ResearchQuestion } from "@/components/research-question"
 import { WorkspaceOverview } from "@/components/workspace-overview"
 import { ResearchReportView } from "@/components/research-report"
@@ -650,6 +651,7 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
     {page === "workspace" && <>
       <header className="product-page-heading"><h1>Settings</h1></header>
       <section className="surface"><div className="section-heading"><h2>Local workspace</h2><button className="secondary-button" onClick={() => void refresh()} disabled={disabled}><RefreshCw size={14} aria-hidden="true" />Refresh</button></div><dl className="detail-grid"><div><dt>Connection</dt><dd className={`research-runtime ${connected ? "is-connected" : ""}`}><span />{connected ? "Connected" : "Native app required"}</dd></div><div><dt>Storage</dt><dd>{workspace?.runtime.local ? "SQLite · local artifacts" : "Unavailable"}</dd></div></dl></section>
+      <ProviderSettingsPanel />
       <section className="surface"><div className="section-heading"><h2>External clients</h2><button className="secondary-button" disabled={!clientConfig} onClick={() => {
         if (!clientConfig) return
         void navigator.clipboard.writeText(JSON.stringify({mcpServers: {harns: {command: clientConfig.command, args: clientConfig.args}}}, null, 2)).then(() => setCopiedConfig(true)).catch(() => setError("Copy failed. Expand the server configuration to select it manually."))

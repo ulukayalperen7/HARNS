@@ -178,7 +178,15 @@ _BRIDGE_METHODS = (
 _REMOTE_METHODS = ("get_remote_study_options", "run_remote_study", "run_remote_chat")
 
 
-def expose_bridge(window, entry_url, api, studies):
+_PROVIDER_METHODS = (
+    "get_provider_settings",
+    "save_provider_settings",
+    "remove_provider_credential",
+    "start_provider_stream",
+)
+
+
+def expose_bridge(window, entry_url, api, studies, providers):
     def guarded(method):
         def call(*args):
             if not bundled_page(window.get_current_url(), entry_url):
@@ -194,6 +202,7 @@ def expose_bridge(window, entry_url, api, studies):
     window.expose(
         *(guarded(getattr(api, name)) for name in _BRIDGE_METHODS),
         *(guarded(getattr(studies, name)) for name in _REMOTE_METHODS),
+        *(guarded(getattr(providers, name)) for name in _PROVIDER_METHODS),
     )
 
 
@@ -286,6 +295,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if status.get("ok") is True else 1
 
         from controlled_chat import ControlledStudyChat
+        from provider_chat import ProviderChat
 
         with serve_assets(assets) as url:
             window = webview.create_window(
@@ -305,8 +315,23 @@ def main(argv: list[str] | None = None) -> int:
                 api,
                 (*mcp_command, "--mcp", "--mcp-capability", "write", "--workspace", str(workspace)),
             )
-            expose_bridge(window, url, api, studies)
-            webview.start(gui=gui, http_server=False, private_mode=True)
+
+            def confirm_provider(title, message):
+                try:
+                    return (
+                        bundled_page(window.get_current_url(), url)
+                        and window.create_confirmation_dialog(title, message)
+                        and bundled_page(window.get_current_url(), url)
+                    )
+                except Exception:
+                    return False
+
+            providers = ProviderChat(api, confirm_provider)
+            try:
+                expose_bridge(window, url, api, studies, providers)
+                webview.start(gui=gui, http_server=False, private_mode=True)
+            finally:
+                providers.close()
     except Exception:
         if args.check or args.mcp:
             raise
