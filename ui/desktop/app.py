@@ -124,6 +124,8 @@ _BRIDGE_METHODS = (
     "cancel_chat_stream",
     "cancel_study_operation",
     "capture_prices",
+    "import_market_prices",
+    "retrieve_market_prices",
     "chat",
     "close_study_run",
     "commit_study_evidence",

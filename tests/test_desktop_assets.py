@@ -271,10 +271,13 @@ def test_market_filter_save_open_retry_and_remove_preserve_workspace_state(tmp_p
 def test_catalog_and_asset_sources_are_exact_bounded_and_link_saved_studies(tmp_path: Path) -> None:
     api = DesktopAPI(tmp_path)
     catalog = api.get_asset_catalog()["data"]
-    assert catalog["selection_semantics"] == "study_cohort_not_historical_BIST100_or_BIST30"
-    assert len(catalog["assets"]) == 30
+    assert catalog["selection_semantics"] == "reviewed_market_directory"
+    assert len(catalog["assets"]) > 30
+    assert any(item["symbol"] == "GARAN" for item in catalog["assets"])
     assert catalog["symbols_with_prices"] == []
-    assert {"symbol": "THYAO", "sector_label": "Transportation / Airlines"} in catalog["assets"]
+    assert any(
+        asset["symbol"] == "THYAO" and asset["currency"] == "TRY" for asset in catalog["assets"]
+    )
     assert api.get_asset_sources({"symbol": "ASELS"})["data"]["snapshots"] == []
     assert not api.get_asset_sources({"symbol": "THYAO.IS"})["ok"]
     assert not api.get_asset_sources({"symbol": "THYAO", "role": "admin"})["ok"]
@@ -465,7 +468,7 @@ def test_screener_uses_newest_accepted_covering_snapshot_and_retained_schedule(
     assert response["ok"], response
     assert response["data"]["session"] == "2026-01-08"
     rows = {row["symbol"]: row for row in response["data"]["rows"]}
-    assert len(rows) == 30
+    assert len(rows) == 55
     assert "XU100" not in rows
     row = rows["THYAO"]
     assert row["previous_session"] == "2026-01-06"

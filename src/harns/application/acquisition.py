@@ -91,7 +91,7 @@ def acquire(
                 capture = provider.fetch(aliases[0].symbol, request, timeout)
             except ProviderError as error:
                 attempts.append(Attempt(provider.name, str(error)))
-                if error.retryable and retry < retries:
+                if error.retryable and str(error) != "rate_limit" and retry < retries:
                     sleep(backoff * 2**retry)
                     continue
                 break

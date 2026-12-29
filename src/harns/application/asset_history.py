@@ -9,10 +9,10 @@ from harns.analytics.indicators import calculate_indicators
 from harns.application.price_research import parse_retained_calendar, read_snapshot_bars
 from harns.application.snapshots import ArtifactStore, SnapshotManifest
 from harns.application.verification import artifact_ref, read_json, require_fields, require_string
+from harns.data.listings import bist_directory
 from harns.data.validation import validate
 from harns.domain.calendar import MarketCalendar
-from harns.domain.course_cohort import declared_course_members
-from harns.domain.prices import BASIS, PriceBar, PriceRequest
+from harns.domain.prices import BASIS, UNADJUSTED_BASIS, PriceBar, PriceRequest
 
 _MAX_PRICE_ARTIFACT = 16 * 1024 * 1024
 _MAX_CAPTURE_DAYS = 5 * 366
@@ -20,12 +20,6 @@ _MAX_CAPTURE_DAYS = 5 * 366
 
 class AssetHistoryError(ValueError):
     """A safe diagnostic for a chart request that cannot be served."""
-
-
-def course_provider_alias(symbol: str) -> str:
-    if symbol not in {member.symbol for member in declared_course_members()}:
-        raise AssetHistoryError("Select a ticker from the configured instrument list.")
-    return f"{symbol}.IS"
 
 
 @dataclass(frozen=True)
@@ -59,7 +53,8 @@ def read_retained_series(
     artifacts: ArtifactStore,
     default_calendar: MarketCalendar,
 ) -> RetainedSeries:
-    if snapshot.symbol != course_provider_alias(snapshot.symbol.removesuffix(".IS")):
+    listing = bist_directory().resolve(snapshot.symbol)
+    if snapshot.symbol not in listing.stored_symbols:
         raise AssetHistoryError("Select a retained BIST equity capture for this chart.")
     if snapshot.prices is None:
         raise AssetHistoryError("This capture has no accepted price rows.")
@@ -85,7 +80,7 @@ def read_retained_series(
         or details.get("timezone") != default_calendar.timezone
         or not currency
         or details.get("quote_asset") != currency
-        or basis != BASIS
+        or basis not in {BASIS, UNADJUSTED_BASIS}
         or price_unit != "quote-per-share"
         or volume_unit != "shares"
     ):
@@ -194,12 +189,27 @@ def inspect_asset_history(
         "calendar_digest": primary.calendar.digest,
         "calendar_origin": primary.calendar_origin,
         "comparison_calendar_origin": secondary.calendar_origin if secondary is not None else None,
-        "study_calendar_matches": primary.calendar.digest == calendar.digest,
+        "study_calendar_matches": study_calendar_matches(primary, calendar, start, as_of),
         "point_in_time_eligible": False,
         "rows": rows,
         "missing_sessions": missing,
         "comparison_missing_sessions": comparison_missing if secondary is not None else None,
     }
+
+
+def study_calendar_matches(
+    series: RetainedSeries, installed: MarketCalendar, start: date, as_of: date
+) -> bool:
+    if series.basis != BASIS:
+        return False
+    pinned = series.calendar
+    try:
+        installed.recorded_version({"calendar_id": pinned.calendar_id, "digest": pinned.digest})
+        return installed.sessions(start, as_of + timedelta(days=1)) == pinned.sessions(
+            start, as_of + timedelta(days=1)
+        )
+    except ValueError:
+        return False
 
 
 def value_retained_holding(
@@ -211,10 +221,10 @@ def value_retained_holding(
     *,
     calendar: MarketCalendar,
 ) -> tuple[PriceBar, Decimal]:
-    if snapshot.symbol != course_provider_alias(symbol):
+    if snapshot.symbol not in bist_directory().resolve(symbol).stored_symbols:
         raise AssetHistoryError("Select a retained price source for this holding's instrument.")
     series = read_retained_series(snapshot, session, session, artifacts, calendar)
-    if series.currency != "TRY":
+    if series.currency != "TRY" or series.basis != BASIS:
         raise AssetHistoryError("This holding requires a price quoted in TRY per share.")
     bar = series.bars.get(session)
     if bar is None:

@@ -10,6 +10,7 @@ from harns.application.asset_history import read_retained_series
 from harns.application.snapshots import ArtifactStore, SnapshotManifest
 from harns.application.verification import require_decimal, require_fields, require_string
 from harns.domain.calendar import MarketCalendar
+from harns.domain.prices import BASIS
 
 _METRICS = ("close", "change_pct", "volume")
 type Bounds = dict[str, tuple[Decimal | None, Decimal | None]]
@@ -88,7 +89,7 @@ def _measure(
         )
     previous = series.bars.get(previous_session) if previous_session is not None else None
     change_pct = None
-    if previous is not None:
+    if previous is not None and series.basis == BASIS:
         try:
             with financial_arithmetic():
                 change_pct = (bar.close - previous.close) * 100 / previous.close

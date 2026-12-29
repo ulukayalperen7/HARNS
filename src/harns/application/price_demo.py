@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime
 from uuid import UUID
 
 from harns.application.acquisition import Acquisition, acquire
+from harns.data.listings import ListingError, bist_directory
 from harns.data.yahoo import YahooPrices
 from harns.domain.calendar import MarketCalendar
 from harns.domain.instruments import AssetClass, InstrumentRegistry, InstrumentSpec, SymbolAlias
@@ -21,12 +22,28 @@ def acquire_selected_price(
 ) -> tuple[UUID, Acquisition]:
     now = datetime.now(UTC)
     registry = InstrumentRegistry()
-    instrument = registry.register(
-        InstrumentSpec("XIST", AssetClass.INDEX if index else AssetClass.EQUITY, "TRY"),
-        key="cli-selection",
-        provenance=Provenance("cli:user-selection", now, now),
-        aliases=(SymbolAlias(symbol, DateRange(start, end), "yahoo"),),
-    )
+    directory = bist_directory()
+    try:
+        listing = None if index else directory.resolve(symbol)
+    except ListingError:
+        listing = None
+    if listing is not None:
+        if listing.provider_symbol("yahoo", start, end) != symbol:
+            raise ListingError("Use the source ticker effective for these dates.")
+        instrument = registry.register(
+            listing.spec,
+            key="market-directory",
+            provenance=Provenance(directory.version, now, now),
+            aliases=listing.aliases,
+            new_instrument_id=listing.identity,
+        )
+    else:
+        instrument = registry.register(
+            InstrumentSpec("XIST", AssetClass.INDEX if index else AssetClass.EQUITY, "TRY"),
+            key="cli-selection",
+            provenance=Provenance("cli:user-selection", now, now),
+            aliases=(SymbolAlias(symbol, DateRange(start, end), "yahoo"),),
+        )
     result = acquire(
         registry,
         PriceRequest(instrument.instrument_id, start, end),

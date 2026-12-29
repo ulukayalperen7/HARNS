@@ -7,7 +7,6 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import UUID
 
-from harns.domain.course_cohort import declared_course_members
 from harns.storage.sqlite_connection import connect
 
 HOLDING_LIMIT = 500
@@ -32,8 +31,8 @@ class ResearchHolding:
     def __post_init__(self) -> None:
         if str(UUID(self.holding_id)) != self.holding_id:
             raise ValueError("A canonical holding UUID is required.")
-        if self.symbol not in {member.symbol for member in declared_course_members()}:
-            raise ValueError("Select a ticker from the declared BIST study catalog.")
+        if not re.fullmatch(r"[A-Z0-9]{2,12}", self.symbol):
+            raise ValueError("A canonical equity ticker is required.")
         exact_amount(self.quantity, positive=True)
         if date.fromisoformat(self.acquired_on).isoformat() != self.acquired_on:
             raise ValueError("Use an ISO calendar date.")
