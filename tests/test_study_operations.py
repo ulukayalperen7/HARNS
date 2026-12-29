@@ -248,6 +248,21 @@ def test_calendar_mismatch_blocks_dispatch_and_corrupt_configuration_stays_expli
     )
 
 
+def test_old_calendar_operation_resumes_with_its_registered_edition(tmp_path: Path) -> None:
+    service, operations, artifacts, research, lifecycle, request = setup(tmp_path)
+    previous = bist_calendar().predecessor
+    assert previous is not None
+    archived = StudyOperations(
+        operations, artifacts, research, lifecycle, Receipts(research), calendar=previous
+    )
+    admission = archived.register(uuid4(), "weekday", request, None)
+    run = service.execute(admission.operation_id)
+    assert run.state == "HUMAN_REVIEW_PENDING"
+    configuration = json.loads(artifacts.read(run.configuration))
+    assert configuration["calendar"]["digest"] == previous.digest
+    assert service.inspect(admission.operation_id)["status"] == "RETAINED"
+
+
 def test_paged_discovery_does_not_execute_and_rejects_invalid_limits(tmp_path: Path) -> None:
     service, _, _, research, lifecycle, request = setup(tmp_path)
     for _ in range(3):

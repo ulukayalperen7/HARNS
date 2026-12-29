@@ -1,0 +1,44 @@
+{
+  "calendar_id": "xist-equity-annual-notices-2023-2027",
+  "years": [
+    {
+      "year": 2023,
+      "source_url": "https://borsaistanbul.com/files/pay-piyasasi-2023-yili-tatil-tablosu.pdf",
+      "source_sha256": "696bc0f5668f7108a999f097ef5468b3d009842b72d96e4b7cf7b8aa06cf9df8",
+      "closed_days": [
+        "2023-01-01", "2023-04-21", "2023-04-22", "2023-04-23", "2023-05-01",
+        "2023-05-19", "2023-06-28", "2023-06-29", "2023-06-30", "2023-07-01",
+        "2023-07-15", "2023-08-30", "2023-10-28", "2023-10-29"
+      ],
+      "half_days": ["2023-04-20", "2023-06-27"]
+    },
+    {
+      "year": 2027,
+      "source_url": "https://www.borsaistanbul.com/files/equity-market-2027-holiday-schedule.pdf",
+      "source_sha256": "c080d690e5ff9db0f445fc2989537de3fb39b08eeea79ac16201815470c85b08",
+      "closed_days": [
+        "2027-01-01", "2027-03-09", "2027-03-10", "2027-03-11", "2027-04-23",
+        "2027-05-01", "2027-05-15", "2027-05-16", "2027-05-17", "2027-05-18",
+        "2027-05-19", "2027-07-15", "2027-08-30", "2027-10-29"
+      ],
+      "half_days": ["2027-03-08", "2027-10-28"]
+    }
+  ],
+  "exceptional_closures": ["2023-02-08", "2023-02-09", "2023-02-10", "2023-02-13", "2023-02-14"],
+  "exceptional_source": {
+    "year": 2023,
+    "url": "https://www.kap.org.tr/en/Bildirim/1111497",
+    "digest": "ab2e0a2047f5e319c990894ba946259e90b121adbb59ebf5d111e997eca4251e"
+  },
+  "scheduled_session_hours": {
+    "effective_from": "2027-01-01",
+    "opens": "09:40:00",
+    "closes": "18:10:00",
+    "half_day_close": "12:40:00",
+    "source": {
+      "year": 2026,
+      "url": "https://www.borsaistanbul.com/files/equity-market-procedure.pdf",
+      "digest": "a8c55ad5edaaaceb67b37d3e4f4f0ec161fb33e7320b3c18b47d2090a7d69a0a"
+    }
+  }
+}

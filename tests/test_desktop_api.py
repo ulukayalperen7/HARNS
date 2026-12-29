@@ -755,7 +755,7 @@ def test_capture_publication_retry_conflict(
         ("symbol", "LONGERTHANTWELVE.IS"),
         ("start", "2026-1101"),
         ("start", "2026-11-04"),
-        ("start", "2023-01-01"),
+        ("start", "2022-12-31"),
         ("end", "2026-11-01"),
         ("end", "2099-01-01"),
         ("attempt_id", "00000000-0000-0000-0000-000000000000"),

@@ -685,6 +685,22 @@ def main(argv: Sequence[str] | None = None) -> int:
             sessions = selected.sessions(arguments.start, arguments.end)
         except ValueError as error:
             parser.error(str(error))
+        hours = []
+        for day in sessions:
+            session = selected.session(day)
+            if (
+                session is not None
+                and session.opens_at is not None
+                and session.closes_at is not None
+            ):
+                hours.append(
+                    {
+                        "date": day.isoformat(),
+                        "opens_at": session.opens_at.isoformat(),
+                        "closes_at": session.closes_at.isoformat(),
+                    }
+                )
+        reference = selected.to_dict()
         print(
             json.dumps(
                 {
@@ -694,7 +710,19 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "timezone": selected.timezone,
                     "sessions": [day.isoformat() for day in sessions],
                     "half_days": [day.isoformat() for day in sessions if selected.is_half_day(day)],
-                    "sources": selected.to_dict()["sources"],
+                    "sources": reference["sources"],
+                    "coverage": {
+                        "start": reference["start"],
+                        "end_exclusive": reference["end_exclusive"],
+                    },
+                    "session_hours": hours,
+                    "hours_reference": reference.get("scheduled_session_hours"),
+                    "exceptional_closures": [
+                        day.isoformat()
+                        for day in sorted(selected.exceptional_closures)
+                        if arguments.start <= day < arguments.end
+                    ],
+                    "exceptional_sources": reference.get("exceptional_sources", []),
                 }
             )
         )

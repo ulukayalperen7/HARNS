@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from uuid import UUID
 
 from harns.application.snapshots import (
@@ -14,7 +14,12 @@ from harns.application.snapshots import (
 )
 from harns.application.verification import artifact_ref, read_json, require_fields, require_string
 from harns.data.validation import Diagnostic, validate
-from harns.domain.calendar import CalendarCoverageError, CalendarSource, MarketCalendar
+from harns.domain.calendar import (
+    CalendarCoverageError,
+    CalendarSource,
+    MarketCalendar,
+    SessionHours,
+)
 from harns.domain.prices import BASIS, PriceBar, PriceRequest
 from harns.domain.reference import DateRange
 from harns.storage.prices import decode_prices
@@ -54,17 +59,34 @@ def parse_retained_calendar(value: object, digest: str) -> MarketCalendar:
             raise ValueError("retained calendar dates require a list")
         return frozenset(date.fromisoformat(require_string(day)) for day in days)
 
-    raw_sources = value.get("sources")
-    if not isinstance(raw_sources, list):
-        raise ValueError("retained calendar sources require a list")
-    sources = []
-    for item in raw_sources:
+    def calendar_source(item: object) -> CalendarSource:
         source = require_fields(item, {"year", "url", "digest"})
         year = source["year"]
         if type(year) is not int:
             raise ValueError("retained calendar source year requires an integer")
-        sources.append(
-            CalendarSource(year, require_string(source["url"]), require_string(source["digest"]))
+        return CalendarSource(year, require_string(source["url"]), require_string(source["digest"]))
+
+    raw_sources = value.get("sources")
+    exceptional_sources = value.get("exceptional_sources", [])
+    weekdays = value.get("weekdays", list(range(5)))
+    if not (
+        isinstance(raw_sources, list)
+        and isinstance(exceptional_sources, list)
+        and isinstance(weekdays, list)
+    ):
+        raise ValueError("retained calendar rules require lists")
+    hours = None
+    if "scheduled_session_hours" in value:
+        clock = require_fields(
+            value["scheduled_session_hours"],
+            {"effective_from", "opens", "closes", "half_day_close", "source"},
+        )
+        hours = SessionHours(
+            date.fromisoformat(require_string(clock["effective_from"])),
+            time.fromisoformat(require_string(clock["opens"])),
+            time.fromisoformat(require_string(clock["closes"])),
+            time.fromisoformat(require_string(clock["half_day_close"])),
+            calendar_source(clock["source"]),
         )
     calendar = MarketCalendar(
         require_string(value.get("calendar_id")),
@@ -76,7 +98,11 @@ def parse_retained_calendar(value: object, digest: str) -> MarketCalendar:
         ),
         dates("closed_days"),
         dates("half_days"),
-        tuple(sources),
+        tuple(map(calendar_source, raw_sources)),
+        frozenset(weekdays),
+        dates("exceptional_closures") if "exceptional_closures" in value else frozenset(),
+        tuple(map(calendar_source, exceptional_sources)),
+        hours,
     )
     if calendar.digest != digest or canonical_json(calendar.to_dict()) != canonical_json(value):
         raise ValueError("retained calendar differs from its pinned digest")

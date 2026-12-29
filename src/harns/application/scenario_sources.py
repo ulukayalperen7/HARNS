@@ -359,13 +359,7 @@ def read_scenario_source(
         assert isinstance(as_of, datetime)
         if cutoff.astimezone(UTC) != as_of.astimezone(UTC):
             raise ValueError("scenario source cutoff mismatch")
-    stored_calendar = report.get("calendar")
-    if (
-        not isinstance(stored_calendar, dict)
-        or stored_calendar.get("calendar_id") != calendar.calendar_id
-        or stored_calendar.get("digest") != calendar.digest
-    ):
-        raise ValueError("scenario source calendar mismatch")
+    _scenario_calendar(calendar, report)
     return source, report
 
 
@@ -402,6 +396,18 @@ def _issuer_bindings(
     return tuple(result)
 
 
+def _scenario_calendar(calendar: MarketCalendar, report: dict[str, Any]) -> MarketCalendar:
+    stored = report.get("calendar")
+    if not isinstance(stored, dict):
+        raise ValueError("scenario source calendar mismatch")
+    try:
+        return calendar.recorded_version(
+            {key: stored.get(key) for key in ("calendar_id", "digest")}
+        )
+    except ValueError:
+        raise ValueError("scenario source calendar mismatch") from None
+
+
 def reproduce_scenario_source(
     kind: str,
     source_run_id: UUID,
@@ -415,6 +421,7 @@ def reproduce_scenario_source(
     source, report = read_scenario_source(
         kind, source_run_id, as_of, descriptive, artifacts, repository, calendar=calendar
     )
+    calendar = _scenario_calendar(calendar, report)
     config = _configuration(kind, report)
     for identity in source.snapshot_ids:
         snapshot = repository.get_snapshot(identity)
