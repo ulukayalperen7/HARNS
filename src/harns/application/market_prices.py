@@ -2,18 +2,58 @@
 
 import csv
 import json
+from collections.abc import Callable
 from datetime import datetime
 
-from harns.application.acquisition import Acquisition, Attempt
+from harns.application.acquisition import Acquisition, Attempt, acquire
 from harns.data.historical_price_csv import read_market_csv
+from harns.data.listings import MarketListing
 from harns.data.providers import Capture
+from harns.data.twelve_data import PRICE_NORMALIZATION, TwelveDataPrices, normalize_twelve_data
 from harns.data.validation import Diagnostic, validate
 from harns.domain.calendar import MarketCalendar
+from harns.domain.instruments import InstrumentRegistry, SymbolAlias
 from harns.domain.prices import PriceRequest
+from harns.domain.reference import DateRange, Provenance
 
 
 class MarketDataError(ValueError):
     """A local, user-actionable acquisition error."""
+
+
+def acquire_licensed_prices(
+    listing: MarketListing,
+    request: PriceRequest,
+    calendar: MarketCalendar,
+    *,
+    key: Callable[[], str],
+    now: datetime,
+    registry_edition: str,
+) -> Acquisition:
+    provider = TwelveDataPrices(
+        key, listing.spec, listing.timezone, request.basis, registry_edition
+    )
+    registry = InstrumentRegistry()
+    ticker = listing.provider_symbol(None, request.start, request.end)
+    registry.register(
+        listing.spec,
+        key="market-registry",
+        provenance=Provenance(registry_edition, now, now),
+        aliases=(
+            SymbolAlias(f"{ticker}.IS", DateRange(request.start, request.end), provider.name),
+        ),
+        new_instrument_id=listing.identity,
+    )
+    return acquire(
+        registry,
+        request,
+        (provider,),
+        calendar=calendar,
+        timeout=10,
+        retries=0,
+        normalizer=normalize_twelve_data,
+        normalization_version=PRICE_NORMALIZATION,
+    )
 
 
 def import_daily_prices(

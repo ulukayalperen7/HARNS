@@ -66,6 +66,9 @@ def snapshot_projection(manifest: SnapshotManifest) -> dict[str, object]:
         "basis": details.get("basis"),
         "currency": details.get("currency"),
         "fetched_at": details.get("fetched_at"),
+        "delivery": "end_of_day"
+        if details.get("provider") == "twelve-data"
+        else "historical_daily",
     }
 
 
@@ -177,7 +180,15 @@ class SQLiteWorkspaceCatalog:
         ]
 
     def reusable_price_range(
-        self, symbol: str, start: date, end: date, fetched_since: str, basis: str
+        self,
+        symbol: str,
+        start: date,
+        end: date,
+        fetched_since: str,
+        basis: str,
+        *,
+        provider: str = "yahoo",
+        instrument_id: UUID | None = None,
     ) -> SnapshotManifest | None:
         with connect(self._path) as connection:
             row = connection.execute(
@@ -190,15 +201,25 @@ class SQLiteWorkspaceCatalog:
                 )
                 SELECT manifest FROM daily
                 WHERE json_extract(details, '$.dataset_type') = 'daily_prices'
-                  AND json_extract(details, '$.provider') = 'yahoo'
+                  AND json_extract(details, '$.provider') = ?
                   AND json_extract(details, '$.basis') = ?
                   AND json_extract(details, '$.start') <= ?
                   AND json_extract(details, '$.end_exclusive') >= ?
                   AND julianday(json_extract(details, '$.fetched_at')) >= julianday(?)
+                  AND (? IS NULL OR json_extract(manifest, '$.instrument_id') = ?)
                 ORDER BY julianday(json_extract(details, '$.fetched_at')) DESC, rowid DESC
                 LIMIT 1
                 """,
-                (symbol, basis, start.isoformat(), end.isoformat(), fetched_since),
+                (
+                    symbol,
+                    provider,
+                    basis,
+                    start.isoformat(),
+                    end.isoformat(),
+                    fetched_since,
+                    str(instrument_id) if instrument_id else None,
+                    str(instrument_id) if instrument_id else None,
+                ),
             ).fetchone()
         return None if row is None else SnapshotManifest.from_dict(json.loads(row["manifest"]))
 

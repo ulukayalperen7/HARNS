@@ -29,13 +29,14 @@ class MarketListing:
     aliases: tuple[SymbolAlias, ...]
     listing_status: str = "listed"
     figi: str | None = None
+    observed_tickers: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         ZoneInfo(self.timezone)
         if self.listing_status not in {"listed", "delisted", "unverified"}:
             raise ValueError("Unsupported listing status.")
 
-    def provider_symbol(self, provider: str, start: date, end: date) -> str:
+    def provider_symbol(self, provider: str | None, start: date, end: date) -> str:
         if self.listing_status == "delisted":
             raise ListingError("This listing is delisted. Its saved prices remain available.")
         if self.listing_status == "unverified":
@@ -59,6 +60,10 @@ class MarketListing:
         # Snapshot symbols are retained verbatim, including earlier listings.
         return tuple(dict.fromkeys(alias.symbol for alias in reversed(self.aliases)))
 
+    @property
+    def lookup_symbols(self) -> tuple[str, ...]:
+        return (self.symbol, *self.stored_symbols, *self.observed_tickers)
+
     def public(self) -> dict[str, object]:
         return {
             "symbol": self.symbol,
@@ -70,11 +75,26 @@ class MarketListing:
             "currency": self.spec.quote_asset,
             "timezone": self.timezone,
             "listing_status": self.listing_status,
-            "aliases": [
-                alias.symbol
-                for alias in self.aliases
-                if alias.provider is None and alias.symbol != self.symbol
-            ],
+            "ticker_effective_on": next(
+                (
+                    a.effective.start.isoformat()
+                    for a in self.aliases
+                    if a.provider is None and a.symbol == self.symbol and a.effective.end is None
+                ),
+                None,
+            ),
+            "aliases": list(
+                dict.fromkeys(
+                    (
+                        *(
+                            a.symbol
+                            for a in self.aliases
+                            if a.provider is None and a.symbol != self.symbol
+                        ),
+                        *self.observed_tickers,
+                    )
+                )
+            ),
         }
 
 
@@ -90,9 +110,7 @@ class MarketDirectory:
         matches = [
             item
             for item in self.listings
-            if query == str(item.identity).upper()
-            or query == item.symbol
-            or any(alias.symbol == query for alias in item.aliases)
+            if query == str(item.identity).upper() or query in item.lookup_symbols
         ]
         if len(matches) != 1:
             if matches:

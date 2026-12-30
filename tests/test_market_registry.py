@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from harns.data.listings import ListingError, bist_directory
+from harns.interfaces.cli import main
 from harns.interfaces.desktop_api import DesktopAPI
 from harns.storage.sqlite_connection import connect
 
@@ -87,12 +88,37 @@ def test_discovery_preserves_last_verified_data_on_failure(
     assert api.discover_market_instruments(query)["data"]["changed"] == 1
     discovered = api._instruments.directory().resolve("GARFA")
     assert discovered.listing_status == "unverified"
+    assert api.set_asset_watched({"symbol": "GARFA", "watched": True})["ok"]
     assert api.discover_market_instruments(query)["data"]["changed"] == 0
     monkeypatch.setattr(market_reference, "read_provider_response", lambda *a, **k: (429, b""))
     assert not api.discover_market_instruments(query)["ok"]
     assert DesktopAPI(tmp_path)._instruments.directory().resolve("GARFA") == discovered
     assert api.sync_market_registry(
-        _update(",BBG000BZLRX0,GARFA,Verified name,listed,2026-01-01,\n")
+        _update(",BBG000BZLRX0,XGARF,Verified name,listed,2026-01-01,GARFA\n")
     )["ok"]
     assert api._instruments.directory().resolve("GARFA").identity == discovered.identity
     assert api._instruments.directory().resolve("GARFA").listing_status == "listed"
+    assert api.get_asset_catalog()["data"]["watched_symbols"] == ["XGARF"]
+
+
+def test_operator_can_apply_an_authorized_export_via_cli(tmp_path: Path) -> None:
+    DesktopAPI(tmp_path)
+    export = tmp_path / "bist-security-list.csv"
+    export.write_text(
+        _HEADER + "US0378331005,,ABIST,Test PLC,listed,2026-03-02,\n", encoding="utf-8"
+    )
+    command = [
+        "--database",
+        str(tmp_path / "harns.sqlite"),
+        "import-listing-updates",
+        "--input",
+        str(export),
+        "--source",
+        "Synthetic reference export",
+        "--source-date",
+        "2026-06-30",
+    ]
+    with pytest.raises(SystemExit, match="2"):
+        main(command)
+    assert main([*command, "--authorized"]) == 0
+    assert DesktopAPI(tmp_path)._instruments.directory().resolve("ABIST").name == "Test PLC"

@@ -3,6 +3,7 @@
 import argparse
 import json
 import sqlite3
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
 
@@ -17,8 +18,10 @@ from harns.application.snapshots import publish_acquisition
 from harns.application.weekday_research import run_weekday
 from harns.config import default_workspace
 from harns.data.bist_calendar import bist_calendar
+from harns.data.market_reference import MAX_REGISTRY_BYTES
 from harns.storage.artifacts import LocalArtifacts
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
+from harns.storage.sqlite_market_registry import SQLiteMarketRegistry
 from harns.storage.sqlite_research import SQLiteResearchStore
 
 
@@ -68,6 +71,23 @@ def run_command(arguments: argparse.Namespace) -> int:
         ):
             raise ValueError("existing artifact directory required")
         artifacts = LocalArtifacts(artifact_path)
+        if arguments.command == "import-listing-updates":
+            if not arguments.authorized or not repository.path.is_file():
+                raise ValueError(
+                    "A local initialized workspace and authorized export are required."
+                )
+            repository.migrate()
+            with arguments.input.open("rb") as stream:
+                raw = stream.read(MAX_REGISTRY_BYTES + 1)
+            changed = SQLiteMarketRegistry(database).sync_export(
+                raw,
+                source=arguments.source,
+                source_date=arguments.source_date,
+                now=datetime.now(UTC),
+                artifacts=artifacts,
+            )
+            print(json.dumps({"changed": changed}))
+            return 0
         if arguments.command in {"analyze-weekday", "inspect-weekday"}:
             from harns.interfaces.weekday_analysis import run_analysis
 

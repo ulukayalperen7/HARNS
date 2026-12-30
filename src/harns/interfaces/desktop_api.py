@@ -11,7 +11,7 @@ from decimal import Decimal
 from pathlib import Path
 from threading import Lock, RLock
 from time import monotonic
-from typing import Any
+from typing import Any, Protocol
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
@@ -54,7 +54,11 @@ from harns.application.fx_stock_requests import FxStockRequest
 from harns.application.issuer_transcription import load_issuer_transcription
 from harns.application.lifecycle import LifecycleEvent, LifecycleService
 from harns.application.local_chat import LocalChat
-from harns.application.market_prices import MarketDataError, import_daily_prices
+from harns.application.market_prices import (
+    MarketDataError,
+    acquire_licensed_prices,
+    import_daily_prices,
+)
 from harns.application.market_screener import inspect_market_screener, read_screener_bounds
 from harns.application.market_window import (
     measure_market_window,
@@ -85,7 +89,12 @@ from harns.application.scenario_recipes import (
     review_scenario as run_scenario_review,
 )
 from harns.application.scenario_sources import read_scenario_source
-from harns.application.snapshots import ArtifactRef, canonical_json, publish_acquisition
+from harns.application.snapshots import (
+    ArtifactRef,
+    SnapshotManifest,
+    canonical_json,
+    publish_acquisition,
+)
 from harns.application.study_errors import StudyModeMismatchError
 from harns.application.study_evidence import ClaimVerificationError, StudyEvidence
 from harns.application.study_operations import StudyOperations
@@ -116,10 +125,10 @@ from harns.data.market_reference import (
     MAX_REGISTRY_BYTES,
     OPENFIGI_SOURCE,
     openfigi_discovery,
-    read_listing_updates,
 )
 from harns.data.providers import ProviderError
 from harns.data.transcripts import MAX_CONTEXT_BYTES
+from harns.data.twelve_data import TWELVE_DATA
 from harns.domain.calendar import CalendarCoverageError
 from harns.domain.context import ContextSource
 from harns.domain.prices import BASIS, UNADJUSTED_BASIS, PriceRequest
@@ -253,6 +262,13 @@ def _operation_error(error: Exception) -> dict[str, Any]:
     return result
 
 
+class MarketKeyStore(Protocol):
+    def has(self, provider: str) -> bool: ...
+    def read(self, provider: str) -> str: ...
+    def write(self, provider: str, key: str) -> None: ...
+    def remove(self, provider: str) -> None: ...
+
+
 class DesktopAPI:
     def __init__(
         self,
@@ -263,6 +279,7 @@ class DesktopAPI:
         study_model_profile: dict[str, str] | None = None,
         generate_study: Callable[[bytes], bytes] | None = None,
         authenticate_review: Callable[[str], str | None] | None = None,
+        market_keys: MarketKeyStore | None = None,
     ) -> None:
         self._workspace = workspace.resolve()
         self._workspace.mkdir(parents=True, exist_ok=True)
@@ -273,6 +290,7 @@ class DesktopAPI:
         self._lifecycle = SQLiteLifecycleStore(database)
         self._catalog = SQLiteWorkspaceCatalog(database)
         self._instruments = SQLiteMarketRegistry(database)
+        self._market_keys = market_keys
         self._portfolio = SQLiteResearchPortfolio(database)
         self._disclosure_catalog = SQLiteDisclosureCatalog(database)
         self._context_catalog = ResearchContextCatalog(
@@ -310,6 +328,7 @@ class DesktopAPI:
         self._review_lock = Lock()
         self._capture_lock = RLock()
         self._price_cooldown = 0.0
+        self._licensed_price_cooldown = 0.0
         self._mcp_tools = mcp_tools
         self._mcp_command = mcp_command
         self._model_connected = False
@@ -427,6 +446,14 @@ class DesktopAPI:
                 tuple(alias for listing in listings for alias in listing.stored_symbols)
             )
             watched = self._catalog.watched_symbols()
+            today = datetime.now(ZoneInfo(self._calendar.timezone)).date()
+            coverage = self._calendar.coverage
+            last_session = None
+            if coverage.start < today and (coverage.end is None or today <= coverage.end):
+                recent = self._calendar.sessions(
+                    max(coverage.start, today - timedelta(days=45)), today
+                )
+                last_session = recent[-1].isoformat() if recent else None
             return {
                 "ok": True,
                 "data": {
@@ -437,9 +464,8 @@ class DesktopAPI:
                     "directory_sources": list(directory.sources),
                     "listing_sync_at": self._instruments.latest_sync(discovery=False),
                     "discovery_sync_at": self._instruments.latest_sync(discovery=True),
-                    "last_importable_date": (
-                        datetime.now(ZoneInfo(self._calendar.timezone)).date() - timedelta(days=1)
-                    ).isoformat(),
+                    "last_importable_date": (today - timedelta(days=1)).isoformat(),
+                    "latest_scheduled_session": last_session,
                     "calendar_start": self._calendar.coverage.start.isoformat(),
                     "calendar_end_exclusive": self._calendar.coverage.end.isoformat()
                     if self._calendar.coverage.end
@@ -452,7 +478,7 @@ class DesktopAPI:
                     "watched_symbols": [
                         listing.symbol
                         for listing in listings
-                        if watched.intersection((listing.symbol, *listing.stored_symbols))
+                        if watched.intersection(listing.lookup_symbols)
                     ],
                     "saved_filters": [asdict(item) for item in self._catalog.market_filters()],
                 },
@@ -487,15 +513,6 @@ class DesktopAPI:
             args = require_fields(payload, {"source", "source_date", "csv", "authorized"})
             if args["authorized"] is not True:
                 raise ListingError("Confirm your permission to retain the listing update.")
-            source = require_string(args["source"]).strip()
-            if not 1 <= len(source) <= 240 or not source.isprintable():
-                raise ListingError(
-                    "Enter the exchange or licensed source and its publication reference."
-                )
-            source_date = _date(args["source_date"])
-            today = datetime.now(ZoneInfo(self._calendar.timezone)).date()
-            if source_date > today:
-                raise ListingError("Choose a source publication date no later than today.")
             encoded = require_string(args["csv"])
             if len(encoded) > 4 * ((MAX_REGISTRY_BYTES + 2) // 3):
                 raise ListingError("Choose a listing CSV up to 512 KiB.")
@@ -503,15 +520,12 @@ class DesktopAPI:
                 raw = b64decode(encoded, validate=True)
             except ValueError:
                 raise ListingError("The listing CSV could not be read.") from None
-            updates = read_listing_updates(raw, source_date)
-            reference = self._artifacts.put(raw)
-            self._artifacts.read(reference)
-            changed = self._instruments.sync(
-                updates,
-                source=source,
-                source_date=source_date,
+            changed = self._instruments.sync_export(
+                raw,
+                source=require_string(args["source"]),
+                source_date=_date(args["source_date"]),
                 now=datetime.now(UTC),
-                payload_digest=reference.digest,
+                artifacts=self._artifacts,
             )
             return {"ok": True, "data": {"changed": changed}}
         except Exception as error:
@@ -553,7 +567,7 @@ class DesktopAPI:
             watched = document["watched"]
             if not isinstance(watched, bool):
                 raise ValueError("Watchlist selection must be a boolean.")
-            self._catalog.set_watched(symbol, watched, previous=listing.stored_symbols)
+            self._catalog.set_watched(symbol, watched, previous=listing.lookup_symbols)
             return {"ok": True, "data": {"symbol": symbol, "watched": watched}}
         except Exception as error:
             return _error(error)
@@ -1498,6 +1512,184 @@ class DesktopAPI:
             raise MarketDataError("The date range contains no scheduled trading sessions.")
         return first, last
 
+    def get_market_data_access(self) -> dict[str, Any]:
+        try:
+            return {
+                "ok": True,
+                "data": {
+                    "twelve_data_configured": bool(
+                        self._market_keys and self._market_keys.has(TWELVE_DATA)
+                    ),
+                    "credential_store_available": self._market_keys is not None,
+                },
+            }
+        except Exception:
+            return _error(MarketDataError("Unlock the OS credential store and try again."))
+
+    def set_market_data_key(self, payload: object) -> dict[str, Any]:
+        try:
+            key = require_fields(payload, {"api_key"})["api_key"]
+            if self._market_keys is None:
+                raise MarketDataError("Market data credentials require the native HARNS app.")
+            if key is not None and (
+                not isinstance(key, str) or re.fullmatch(r"[A-Za-z0-9_-]{8,128}", key) is None
+            ):
+                raise MarketDataError("Enter a valid Twelve Data API key.")
+            try:
+                if key is None:
+                    self._market_keys.remove(TWELVE_DATA)
+                else:
+                    self._market_keys.write(TWELVE_DATA, key)
+            except Exception:
+                raise MarketDataError("Unlock the OS credential store and try again.") from None
+            return self.get_market_data_access()
+        except Exception as error:
+            return _error(error)
+
+    def retrieve_licensed_market_prices(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            args = require_fields(
+                payload, {"attempt_id", "symbol", "start", "end", "basis", "authorized"}
+            )
+            if args["authorized"] is not True:
+                raise MarketDataError(
+                    "Confirm your entitlement to retrieve and retain these prices."
+                )
+            keys = self._market_keys
+            if keys is None or not keys.has(TWELVE_DATA):
+                raise MarketDataError(
+                    "Connect a Twelve Data account with BIST access or import a licensed file."
+                )
+            attempt = _uuid(args["attempt_id"])
+            first, last = self._market_interval(args["start"], args["end"])
+            basis = require_string(args["basis"])
+            if basis not in {BASIS, UNADJUSTED_BASIS}:
+                raise MarketDataError("Choose a supported price adjustment.")
+            directory = self._instruments.directory()
+            listing = directory.resolve(require_string(args["symbol"]))
+            symbol = f"{listing.provider_symbol(None, first, last)}.IS"
+            with self._capture_lock:
+                saved = self._catalog.capture_attempt(attempt)
+                if saved is not None:
+                    projection = snapshot_projection(saved)
+                    if (
+                        saved.instrument_id,
+                        saved.symbol,
+                        projection["start"],
+                        projection["end_exclusive"],
+                        projection["basis"],
+                        projection["provider"],
+                    ) != (
+                        listing.identity,
+                        symbol,
+                        first.isoformat(),
+                        last.isoformat(),
+                        basis,
+                        TWELVE_DATA,
+                    ):
+                        raise PublicationConflict("licensed capture attempt conflict")
+                    return {"ok": True, "data": {"snapshot": projection, "reused": True}}
+                candidate = self._complete_recent_prices(
+                    symbol,
+                    first,
+                    last,
+                    basis,
+                    provider=TWELVE_DATA,
+                    instrument_id=listing.identity,
+                )
+                if candidate is not None:
+                    return {
+                        "ok": True,
+                        "data": {"snapshot": snapshot_projection(candidate), "reused": True},
+                    }
+                if monotonic() < self._licensed_price_cooldown:
+                    raise ProviderError("rate_limit")
+
+                def read_key() -> str:
+                    try:
+                        return keys.read(TWELVE_DATA)
+                    except Exception:
+                        raise MarketDataError(
+                            "Unlock the OS credential store and try again."
+                        ) from None
+
+                result = acquire_licensed_prices(
+                    listing,
+                    PriceRequest(listing.identity, first, last, basis=basis),
+                    self._calendar,
+                    key=read_key,
+                    now=datetime.now(UTC),
+                    registry_edition=directory.version,
+                )
+                if result.capture is None and not any(item.capture for item in result.attempts):
+                    failures = {item.outcome for item in result.attempts}
+                    if "rate_limit" in failures:
+                        self._licensed_price_cooldown = monotonic() + 60
+                        raise ProviderError("rate_limit")
+                    for code, message in (
+                        (
+                            "market_entitlement",
+                            "Twelve Data refused access. Check the key and BIST entitlement.",
+                        ),
+                        (
+                            "market_symbol_unavailable",
+                            "Twelve Data has no prices for this listing and date range.",
+                        ),
+                        (
+                            "market_timeout",
+                            "Twelve Data timed out. Retry later or open saved prices.",
+                        ),
+                        (
+                            "market_invalid_response",
+                            "Twelve Data returned incompatible price metadata.",
+                        ),
+                    ):
+                        if code in failures:
+                            raise MarketDataError(message)
+                    raise MarketDataError(
+                        "Twelve Data could not be reached. Saved prices are still available."
+                    )
+                saved = publish_acquisition(attempt, result, self._artifacts, self._research)
+                return {
+                    "ok": True,
+                    "data": {"snapshot": snapshot_projection(saved), "reused": False},
+                }
+        except Exception as error:
+            return _error(error)
+
+    def _complete_recent_prices(
+        self,
+        symbol: str,
+        start: date,
+        end: date,
+        basis: str,
+        *,
+        provider: str = "yahoo",
+        instrument_id: UUID | None = None,
+    ) -> SnapshotManifest | None:
+        fetched_since = (datetime.now(UTC) - timedelta(days=1)).isoformat()
+        candidate = self._catalog.reusable_price_range(
+            symbol,
+            start,
+            end,
+            fetched_since,
+            basis,
+            provider=provider,
+            instrument_id=instrument_id,
+        )
+        if candidate is not None:
+            with suppress(AssetHistoryError, ValueError, OSError):
+                series = read_retained_series(
+                    candidate, start, end - timedelta(days=1), self._artifacts, self._calendar
+                )
+                sessions = self._calendar.sessions(start, end)
+                if tuple(day for day in series.sessions if day >= start) == sessions and all(
+                    day in series.bars for day in sessions
+                ):
+                    return candidate
+        return None
+
     def retrieve_market_prices(self, payload: object) -> dict[str, Any]:
         try:
             _bounded_json(payload)
@@ -1518,34 +1710,12 @@ class DesktopAPI:
             }
             with self._capture_lock:
                 if self._catalog.capture_attempt(attempt) is None:
-                    fetched_since = (datetime.now(UTC) - timedelta(days=1)).isoformat()
-                    candidate = self._catalog.reusable_price_range(
-                        alias,
-                        first,
-                        last,
-                        fetched_since,
-                        BASIS,
-                    )
+                    candidate = self._complete_recent_prices(alias, first, last, BASIS)
                     if candidate is not None:
-                        with suppress(AssetHistoryError, ValueError, OSError):
-                            series = read_retained_series(
-                                candidate,
-                                first,
-                                last - timedelta(days=1),
-                                self._artifacts,
-                                self._calendar,
-                            )
-                            sessions = self._calendar.sessions(first, last)
-                            if tuple(
-                                day for day in series.sessions if day >= first
-                            ) == sessions and all(day in series.bars for day in sessions):
-                                return {
-                                    "ok": True,
-                                    "data": {
-                                        "snapshot": snapshot_projection(candidate),
-                                        "reused": True,
-                                    },
-                                }
+                        return {
+                            "ok": True,
+                            "data": {"snapshot": snapshot_projection(candidate), "reused": True},
+                        }
                 result = self.capture_prices(request)
                 if result["ok"]:
                     result["data"]["reused"] = False
@@ -1637,17 +1807,23 @@ class DesktopAPI:
                 saved = self._catalog.capture_attempt(attempt)
                 if saved is not None:
                     projection = snapshot_projection(saved)
-                    if (saved.symbol, projection["start"], projection["end_exclusive"]) != (
-                        symbol,
-                        start.isoformat(),
-                        end.isoformat(),
-                    ) or (symbol == "XU100.IS" and projection["price_unit"] != "index-points"):
+                    if (
+                        (saved.symbol, projection["start"], projection["end_exclusive"])
+                        != (symbol, start.isoformat(), end.isoformat())
+                        or (symbol == "XU100.IS" and projection["price_unit"] != "index-points")
+                        or projection["provider"] in {TWELVE_DATA, "local-csv"}
+                    ):
                         raise PublicationConflict("capture attempt conflict")
                 else:
                     if monotonic() < self._price_cooldown:
                         raise ProviderError("rate_limit", retryable=True)
                     _, result = acquire_selected_price(
-                        symbol, start, end, index=symbol == "XU100.IS", calendar=self._calendar
+                        symbol,
+                        start,
+                        end,
+                        index=symbol == "XU100.IS",
+                        calendar=self._calendar,
+                        directory=self._instruments.directory(),
                     )
                     if result.capture is None and not any(a.capture for a in result.attempts):
                         if any(item.outcome == "rate_limit" for item in result.attempts):

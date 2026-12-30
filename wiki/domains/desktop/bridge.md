@@ -78,7 +78,11 @@ own tool catalog.
 
 | Action | Contract |
 |---|---|
-| `get_asset_catalog()` | Declared cohort ticker and sector labels. |
+| `get_asset_catalog()` | Local BIST registry, dated aliases, listing status, saved-price availability, latest scheduled completed session and workspace watchlist. |
+| `discover_market_instruments(payload)` | Explicitly authorized public ticker or name search through OpenFIGI. Adds discovered identifiers without asserting exchange listing status. |
+| `sync_market_registry(payload)` | Validated and rights-attested listing updates from an exchange or licensed reference export. Applies complete batches atomically. |
+| `get_market_data_access()`, `set_market_data_key(payload)` | Native market-data credential presence and write/remove operations. Responses contain presence only. |
+| `retrieve_licensed_market_prices(payload)` | Rights-attested, dated BIST price request with explicit adjustment choice. Reuses complete recent captures before contacting the configured Twelve Data account. |
 | `get_market_screener(payload)` | Exact ISO `session` and `bounds` for `close`, `change_pct` and `volume`, each with inclusive `min` and `max` as decimal strings or null. Returns matching cohort rows with nullable metrics and retained source provenance. |
 | `get_asset_sources(payload)` | Exact cohort symbol, bounded retained snapshot list and saved run links. |
 | `get_asset_history(payload)` | Snapshot UUID, inclusive start/cutoff, and optional comparison snapshot UUID or null. Returns scheduled rows, source details and null gaps. |

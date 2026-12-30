@@ -541,6 +541,11 @@ def test_empty_workspace_and_private_services(tmp_path: Path) -> None:
         "replay_market_window",
         "get_workspace",
         "get_asset_catalog",
+        "discover_market_instruments",
+        "sync_market_registry",
+        "get_market_data_access",
+        "set_market_data_key",
+        "retrieve_licensed_market_prices",
         "get_market_screener",
         "import_market_prices",
         "retrieve_market_prices",
@@ -714,7 +719,9 @@ def patch_capture(monkeypatch: pytest.MonkeyPatch, *, rejected: bool = False) ->
             capture = super().fetch(*args, **kwargs)
             return replace(capture, payload=capture.payload.replace(b'"Open": 10', b'"Open": null'))
 
-    def acquisition(symbol: str, start: Any, end: Any, *, index: bool, calendar: Any) -> Any:
+    def acquisition(
+        symbol: str, start: Any, end: Any, *, index: bool, calendar: Any, directory: Any
+    ) -> Any:
         assert (symbol, start, end) == ("SYN.IS", request.start, request.end)
         assert index is False
         calls.append(1)

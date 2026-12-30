@@ -8,9 +8,11 @@ from datetime import date, datetime
 from hashlib import sha256
 from pathlib import Path
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
+from harns.application.snapshots import ArtifactStore
 from harns.data.listings import ListingError, MarketDirectory, MarketListing, bist_directory
-from harns.data.market_reference import ListingUpdate
+from harns.data.market_reference import ListingUpdate, read_listing_updates
 from harns.domain.instruments import AssetClass, InstrumentSpec, SymbolAlias
 from harns.domain.reference import DateRange
 from harns.storage.sqlite_connection import connect, database_path
@@ -39,6 +41,7 @@ def _records(connection: sqlite3.Connection) -> Iterable[tuple[MarketListing, da
                 ),
                 document["status"],
                 row["figi"],
+                tuple(document.get("observed_tickers", ())),
             ),
             date.fromisoformat(row["effective_on"]) if row["effective_on"] else None,
         )
@@ -63,12 +66,35 @@ class SQLiteMarketRegistry:
             "xist:"
             + sha256(
                 (bootstrap.version + ":" + ":".join(row["digest"] for row in edits)).encode()
-            ).hexdigest(),
+            ).hexdigest()
+            if edits
+            else bootstrap.version,
             max(
                 (bootstrap.reviewed_on, *(date.fromisoformat(row["source_date"]) for row in edits))
             ),
             tuple(dict.fromkeys((*bootstrap.sources, *(row["source"] for row in edits)))),
             tuple(sorted(combined.values(), key=lambda item: item.symbol)),
+        )
+
+    def sync_export(
+        self, raw: bytes, *, source: str, source_date: date, now: datetime, artifacts: ArtifactStore
+    ) -> int:
+        source = source.strip()
+        if not 1 <= len(source) <= 240 or not source.isprintable():
+            raise ListingError(
+                "Enter the exchange or licensed source and its publication reference."
+            )
+        if source_date > now.astimezone(ZoneInfo("Europe/Istanbul")).date():
+            raise ListingError("Choose a source publication date no later than today.")
+        updates = read_listing_updates(raw, source_date)
+        reference = artifacts.put(raw)
+        artifacts.read(reference)
+        return self.sync(
+            updates,
+            source=source,
+            source_date=source_date,
+            now=now,
+            payload_digest=reference.digest,
         )
 
     def sync(
@@ -144,7 +170,7 @@ class SQLiteMarketRegistry:
                     by_isin[listing.spec.isin] = listing.identity
                 if listing.figi:
                     by_figi[listing.figi] = listing.identity
-                for symbol in (listing.symbol, *(alias.symbol for alias in listing.aliases)):
+                for symbol in listing.lookup_symbols:
                     by_symbol[symbol] = listing.identity
                 changed += 1
             return changed
@@ -163,7 +189,7 @@ def _symbols(records: dict[UUID, tuple[MarketListing, date | None]]) -> dict[str
     return {
         symbol: identity
         for identity, (item, _) in records.items()
-        for symbol in (item.symbol, *(alias.symbol for alias in item.aliases))
+        for symbol in item.lookup_symbols
     }
 
 
@@ -192,6 +218,7 @@ def _save(
         "name": listing.name,
         "sector": listing.sector_label,
         "status": listing.listing_status,
+        "observed_tickers": listing.observed_tickers,
         "aliases": [
             (
                 alias.symbol,

@@ -72,6 +72,20 @@ transaction. A missing, altered or unknown migration fails verification.
   [Evidence, review and replay](../harness/ai-policy.md)
 - Watchlist entries, saved market filters and research holdings are mutable workspace
   records. They are included in the same database backup.
+- Migration 15 adds `market_listings` and `market_registry_sync`. Unique venue/ticker,
+  venue/ISIN and FIGI constraints protect the current projection. An exchange update
+  applies in one write transaction. The update source, effective dates, last successful
+  synchronization and source digest remain queryable. Verified input exports use the
+  existing artifact directory. Earlier tickers stay attached to their listing to preserve
+  saved captures, watchlists and portfolio lots.
+- Daily prices use indexed snapshot identities, symbols and capture times in SQLite.
+  The immutable raw capture and compressed Parquet observations stay in the artifact
+  store. Exact bytes are content-addressed, so repeat deliveries reuse files where
+  digests match. This keeps a second OHLCV copy out of SQLite. Existing and new
+  manifests carry their pinned calendar edition, basis, units and source details.
+  Published evidence survives cache expiry and data refresh. Workspace backup and
+  restore includes all registry references and price vintages. Only future cache
+  projections may be rebuilt or evicted independently of retained research evidence.
 
 ## Backup and restore
 

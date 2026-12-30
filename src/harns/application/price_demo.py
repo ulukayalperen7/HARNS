@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime
 from uuid import UUID
 
 from harns.application.acquisition import Acquisition, acquire
-from harns.data.listings import ListingError, bist_directory
+from harns.data.listings import ListingError, MarketDirectory, bist_directory
 from harns.data.yahoo import YahooPrices
 from harns.domain.calendar import MarketCalendar
 from harns.domain.instruments import AssetClass, InstrumentRegistry, InstrumentSpec, SymbolAlias
@@ -19,10 +19,11 @@ def acquire_selected_price(
     index: bool = False,
     *,
     calendar: MarketCalendar | None = None,
+    directory: MarketDirectory | None = None,
 ) -> tuple[UUID, Acquisition]:
     now = datetime.now(UTC)
     registry = InstrumentRegistry()
-    directory = bist_directory()
+    directory = directory or bist_directory()
     try:
         listing = None if index else directory.resolve(symbol)
     except ListingError:

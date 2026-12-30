@@ -7,7 +7,7 @@ export type JsonObject = { [key: string]: JsonValue }
 export type DesktopEnvelope<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string } }
 export type WorkspacePage = "overview" | "sources" | "study" | "history" | "workspace"
 export type ScenarioKind = "catch-up" | "weekday" | "technical-events" | "disclosure-reaction" | "fx-stock"
-export type Snapshot = { snapshot_id: string; symbol: string; start: string; end_exclusive: string; row_count: number; rejected: boolean; diagnostics: { code: string; severity: string; session_date: string | null }[]; quarantine_available: boolean; parent_snapshot_id: string | null; provider: string | null; source: string | null; fetched_at: string | null; price_unit?: string | null; currency?: string | null; basis?: string | null }
+export type Snapshot = { snapshot_id: string; symbol: string; start: string; end_exclusive: string; row_count: number; rejected: boolean; diagnostics: { code: string; severity: string; session_date: string | null }[]; quarantine_available: boolean; parent_snapshot_id: string | null; provider: string | null; source: string | null; fetched_at: string | null; price_unit?: string | null; currency?: string | null; basis?: string | null; delivery?: "end_of_day" | "historical_daily" }
 export function shiftCalendarDate(value: string, days: number): string {
   const date = new Date(`${value}T00:00:00Z`)
   date.setUTCDate(date.getUTCDate() + days)
@@ -17,8 +17,9 @@ export function shiftCalendarDate(value: string, days: number): string {
 export function inclusiveSnapshotEnd(snapshot: Snapshot): string {
   return shiftCalendarDate(snapshot.end_exclusive, -1)
 }
-export type Asset = { symbol: string; name: string; sector_label: string; aliases: string[]; currency: string; listing_status: "listed" | "delisted" | "unverified" }
-export type AssetCatalog = { assets: Asset[]; selection_semantics: string; reviewed_on: string; directory_sources: string[]; listing_sync_at?: string | null; discovery_sync_at?: string | null; calendar_start: string; calendar_end_exclusive: string; last_importable_date: string; symbols_with_prices: string[]; watched_symbols: string[]; saved_filters: MarketFilter[] }
+export type Asset = { symbol: string; name: string; sector_label: string; aliases: string[]; currency: string; listing_status: "listed" | "delisted" | "unverified"; ticker_effective_on?: string | null }
+export type AssetCatalog = { assets: Asset[]; selection_semantics: string; reviewed_on: string; directory_sources: string[]; listing_sync_at?: string | null; discovery_sync_at?: string | null; latest_scheduled_session?: string | null; calendar_start: string; calendar_end_exclusive: string; last_importable_date: string; symbols_with_prices: string[]; watched_symbols: string[]; saved_filters: MarketFilter[] }
+export type MarketDataAccess = { twelve_data_configured: boolean; credential_store_available: boolean }
 export type AssetWatch = { symbol: string; watched: boolean }
 export type MarketFilter = { name: string; query: string; saved_prices: boolean; watchlist_only: boolean }
 export type ScreenerMetric = "close" | "change_pct" | "volume"
@@ -406,6 +407,9 @@ export interface DesktopBridge {
   discover_market_instruments?(payload: { query: string; authorized: boolean }): Promise<DesktopEnvelope<{ changed: number; has_more: boolean }>>
   sync_market_registry?(payload: { source: string; source_date: string; csv: string; authorized: boolean }): Promise<DesktopEnvelope<{ changed: number }>>
   retrieve_market_prices?(payload: CapturePayload & { authorized: boolean }): Promise<DesktopEnvelope<{ snapshot: Snapshot; reused: boolean }>>
+  retrieve_licensed_market_prices?(payload: CapturePayload & { basis: string; authorized: boolean }): Promise<DesktopEnvelope<{ snapshot: Snapshot; reused: boolean }>>
+  get_market_data_access?(): Promise<DesktopEnvelope<MarketDataAccess>>
+  set_market_data_key?(payload: { api_key: string | null }): Promise<DesktopEnvelope<MarketDataAccess>>
   import_market_prices?(payload: MarketImport): Promise<DesktopEnvelope<{ snapshot: Snapshot }>>
   get_market_screener(payload: ScreenerRequest): Promise<DesktopEnvelope<ScreenerResult>>
   set_asset_watched(payload: AssetWatch): Promise<DesktopEnvelope<AssetWatch>>

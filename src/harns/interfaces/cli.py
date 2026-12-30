@@ -182,6 +182,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     calendar.add_argument("--start", type=date.fromisoformat, required=True)
     calendar.add_argument("--end", type=date.fromisoformat, required=True)
     commands.add_parser("storage-init", help="Initialize the selected research metadata database")
+    listing_update = commands.add_parser(
+        "import-listing-updates", help="Synchronize an authorized BIST listing export"
+    )
+    listing_update.add_argument("--input", type=Path, required=True)
+    listing_update.add_argument("--source", required=True, help="Exchange or licensed publication")
+    listing_update.add_argument("--source-date", type=date.fromisoformat, required=True)
+    listing_update.add_argument("--authorized", action="store_true", required=True)
+    _workspace_artifacts(listing_update)
     capture = commands.add_parser("capture", help="Persist a selected daily price acquisition")
     capture.add_argument("symbol")
     capture.add_argument("--start", type=date.fromisoformat, required=True)
@@ -733,6 +741,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_episode(arguments)
     if arguments.command in {
         "storage-init",
+        "import-listing-updates",
         "harness-history",
         "review-scenario",
         "inspect-scenario",

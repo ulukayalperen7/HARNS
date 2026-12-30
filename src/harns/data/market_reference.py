@@ -59,6 +59,9 @@ class ListingUpdate:
             isin=self.isin or (existing.spec.isin if existing else None),
         )
         aliases = list(existing.aliases) if existing else []
+        observed = existing.observed_tickers if existing else ()
+        if existing and existing.listing_status == "unverified" and existing.symbol != self.symbol:
+            observed = (*observed, existing.symbol)
         if self.effective is not None and (
             existing is None
             or existing.symbol != self.symbol
@@ -90,6 +93,7 @@ class ListingUpdate:
             tuple(aliases),
             self.status,
             self.figi or (existing.figi if existing else None),
+            observed,
         )
 
 

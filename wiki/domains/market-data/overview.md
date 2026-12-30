@@ -63,6 +63,15 @@ their original identifiers or symbols and resolve through retained aliases.
 KAP's automated reference-data API requires a subscription and authorization.
 [MKK KAP data service](https://www.kap.org.tr/tr/api/about/content-file/8a019492945fbe080194b26d8bed4873) · [Exchange ticker notices](https://www.borsaistanbul.com/files/duyuru-41008-EN.pdf)
 
+For a scheduled publisher export, run the same transactional import against
+an initialized workspace after confirming the source and retention rights.
+
+```sh
+harns --database /private/workspace/harns.sqlite import-listing-updates \
+  --input listings.csv --source "Exchange reference export" \
+  --source-date YYYY-MM-DD --authorized
+```
+
 Open a ticker in Markets and choose **Get prices**. Import an authorized UTF-8
 daily CSV with the header `Date,Open,High,Low,Close,Volume`. Enter the source
 and whether it reports unadjusted or split-adjusted, dividend-exclusive prices.
@@ -72,14 +81,42 @@ the source's authenticity nor the historical publication time. Unadjusted
 prices can be charted and screened by level and volume. Split-adjusted prices
 are required for return-based screens and the existing research workflows.
 
-Yahoo Finance retrieval is an explicit option for users who already have
-permission for automated retrieval, private retention and analysis. It reuses a
-complete capture from the previous 24 hours for the same ticker and range when
-available. A rate-limit response pauses new requests for one minute in the
-running app. Fresh acquisition, screening and replay never substitute one
-provider's prices for another. Market data should stay within permitted
-workspace use. Public availability and the yfinance software license do not
-confer data rights. [Yahoo terms](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html?ncid=mbr_idnedulnk00000001) · [Borsa İstanbul data dissemination](https://www.borsaistanbul.com/en/data/data-dissemination)
+**Connect Twelve Data** in the price form to use your own entitled account. HARNS
+stores its key in Windows Credential Manager or macOS Keychain, and sends the
+ticker, exchange, dates and price adjustment to the vendor after confirmation.
+The adapter uses the daily `/time_series` API and validates the returned symbol,
+MIC, quote currency, interval, timezone and asset type. The chart reports the
+last returned trading date, historical ranges and missing recent observations.
+BIST is an end-of-day feed. The current Markets view offers daily history and
+does not offer live or delayed intraday quotes. [BIST coverage and trial symbol](https://twelvedata.com/exchanges/xist) · [API authentication](https://twelvedata.com/docs/introduction/libraries) · [Historical OHLCV](https://support.twelvedata.com/en/articles/12682324-end-of-day-eod-pricing-market-data)
+
+A fully verified capture from the past 24 hours can satisfy a second request
+for the same provider, instrument, price basis and covered sessions. A rate
+limit pauses requests to that provider in the running app. Ask for only newer
+dates to extend coverage in a separate capture. Historical split-adjusted
+captures may be different vintages, so HARNS keeps each snapshot separate.
+The existing explicit Yahoo capture contract remains available where the
+operator has the required rights. [Yahoo terms](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html?ncid=mbr_idnedulnk00000001)
+
+### Available sources and licensing
+
+Pricing and access reviewed on 2026-12-30. Confirm the applicable dataset terms
+with the provider before relying on retention, display or redistribution rights.
+
+| Source | Published access and cadence | HARNS path |
+| --- | --- | --- |
+| [OpenFIGI](https://www.openfigi.com/api/documentation) | Free public identifier search with request limits. Listing status and timing require independent exchange evidence. | Online BIST equity discovery on request. |
+| [Borsa İstanbul DataStore](https://datastore.borsaistanbul.com/) and [licensed distributors](https://www.borsaistanbul.com/en/data/data-dissemination/data-vendors-directory) | Historical packages; distributors can offer real-time, delayed or end-of-day products under the exchange agreement. Prices and rights depend on the product. [Exchange fees](https://www.borsaistanbul.com/files/borsa-istanbul-fee-schedule.pdf) | Authorized reference and OHLCV file imports. |
+| [MKK KAP](https://www.kap.org.tr/tr/api/about/content-file/8a019492945fbe080194b26d8bed4873) | Listed companies, ISIN reference data and disclosures over authenticated REST for subscribers. | Exchange or licensed listing export; no unauthenticated scraping. |
+| [Twelve Data](https://twelvedata.com/exchanges?country=Turkey&level=) | XIST end-of-day requires Grow for individuals or Venture for businesses. The listed entry prices were [USD 29/month](https://twelvedata.com/pricing) and [USD 149/month](https://twelvedata.com/pricing-business) on monthly billing. [Usage terms](https://support.twelvedata.com/en/articles/18932660-how-you-can-use-the-data) | Daily equities over HTTPS with the user's subscription. Other markets, intervals and asset classes are outside the verified application path. |
+| [Matriks](https://www.matriksdata.com/website/egitim/sikca-sorulan-sorular/veri-ve-icerik-saglayici-servisler-sss) | Licensed BIST feeds via REST, XML and streaming with exchange-dependent fees. | Candidate for direct integration after access and retention rights are verified. |
+
+Live discovery added two FIGI-identified BIST equities to a clean Windows
+workspace and retained them on restart. The vendor's documented THYAO trial
+request returned HTTP 401 with the public demo key. A genuine BIST quote
+workflow awaits an entitled credential or a licensed export. Transport tests
+use synthetic responses and exercise the actual validation, capture and chart
+path locally.
 
 ## Source anchors
 

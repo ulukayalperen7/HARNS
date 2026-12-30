@@ -34,11 +34,15 @@ def main() -> None:
                     void Promise.all([
                         window.pywebview.api.get_workspace(),
                         window.pywebview.api.get_provider_settings(),
-                    ]).then(([workspace, providers]) => {
+                        window.pywebview.api.get_asset_catalog(),
+                        window.pywebview.api.get_market_data_access(),
+                    ]).then(([workspace, providers, markets, marketAccess]) => {
                         window.__harnsSmokeReply = JSON.stringify({
                             has_root: Boolean(document.querySelector('#root')),
                             workspace,
-                            providers
+                            providers,
+                            markets,
+                            marketAccess
                         })
                     }).catch((error) => {
                         window.__harnsSmokeReply = JSON.stringify({error: String(error)})
@@ -78,11 +82,17 @@ def main() -> None:
         exit_code = app.main(["--workspace", str(Path(temporary) / "Research Türk # %")])
     reply = observed.get("workspace") or {}
     providers = observed.get("providers") or {}
+    markets = observed.get("markets") or {}
+    market_access = observed.get("marketAccess") or {}
     profiles = providers.get("data") or []
     if (
         providers.get("ok") is not True
         or {profile["provider"] for profile in profiles} != {"openai", "anthropic"}
         or any(profile["model"] or profile["credential_configured"] for profile in profiles)
+        or markets.get("ok") is not True
+        or markets["data"]["selection_semantics"] != "workspace_market_registry"
+        or market_access.get("ok") is not True
+        or market_access["data"]["twelve_data_configured"] is not False
         or exit_code
         or observed.get("renderer") != expected
         or observed.get("has_root") is not True

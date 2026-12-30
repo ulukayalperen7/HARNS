@@ -303,7 +303,7 @@ function MarketAsset({ asset, assets, active, limits, onSelect, onPricesChanged,
         asset.listing_status === "delisted" ? "Delisted" : asset.listing_status === "unverified" ? "Listing status unverified" : ""].filter(Boolean).join(" · ")}</p></div>
       {asset.listing_status === "listed" && <button type="button" className="secondary-button" aria-expanded={adding} onClick={() => setAdding(value => !value)}><Database size={14} aria-hidden="true" />{adding ? "Hide price form" : selected ? "Refresh prices" : "Get prices"}</button>}
     </header>
-    {adding && <MarketPricesForm asset={asset} limits={limits} onSaved={(snapshot, message) => {
+    {adding && <MarketPricesForm asset={asset} limits={limits} previous={selected} onSaved={(snapshot, message) => {
       setSelectedId(snapshot.snapshot_id)
       setAdding(false)
       setNotice(message)
@@ -331,6 +331,7 @@ function MarketAsset({ asset, assets, active, limits, onSelect, onPricesChanged,
         </details>}
         <div className="market-capture-date">
           <span>{selected.provider === "yahoo" ? "Yahoo Finance" : selected.source ?? "Source unspecified"}</span>
+          {selected.delivery === "end_of_day" && <span>End-of-day feed</span>}
           {selected.basis && <span>{selected.basis === "unadjusted-traded-ohlc" ? "Unadjusted prices" : "Split-adjusted · dividends excluded"}</span>}
           {Number.isFinite(capturedAt) && <span>Captured <time dateTime={selected.fetched_at ?? undefined}>{captureTime.format(capturedAt)} UTC</time></span>}
         </div>
@@ -340,16 +341,18 @@ function MarketAsset({ asset, assets, active, limits, onSelect, onPricesChanged,
         {selected.diagnostics.length > 0 && <details><summary>Validation details</summary><ul>{selected.diagnostics.map((item, index) => <li key={index}>
           {item.code.replaceAll("_", " ")}{item.session_date && ` · ${item.session_date}`}
         </li>)}</ul></details>}
-      </div> : <AssetSeries key={selected.snapshot_id} snapshot={selected} assets={assets} active={active} onSelect={onSelect} {...actions} />}
+      </div> : <AssetSeries key={selected.snapshot_id} snapshot={selected} assets={assets} active={active}
+        latestSession={limits.latest_scheduled_session} onSelect={onSelect} {...actions} />}
       <SavedAssetStudies studies={sources?.studies.filter(study => study.snapshot_id === selected.snapshot_id) ?? []} scanLimit={sources?.study_scan_limit} onOpenRun={onOpenRun} />
     </>}
   </>
 }
 
-function AssetSeries({ snapshot, assets, active, onSelect, onDiscuss, onStudy }: {
+function AssetSeries({ snapshot, assets, active, latestSession, onSelect, onDiscuss, onStudy }: {
   snapshot: Snapshot
   assets: Asset[]
   active: boolean
+  latestSession?: string | null
   onSelect: (symbol: string) => void
 } & Omit<MarketActions, "onOpenRun">) {
   const { getClient } = useApplication()
@@ -369,6 +372,8 @@ function AssetSeries({ snapshot, assets, active, onSelect, onDiscuss, onStudy }:
   const compareId = comparison?.snapshot_id ?? null
   const result = reply?.request === request ? reply.result : null
   const history = result && "data" in result ? result.data : null
+  const lastPriceDate = history?.rows.findLast(row => row.close !== null)?.date
+  const lastRequestedSession = history?.rows.at(-1)?.date
   const comparisonEnd = comparison ? inclusiveSnapshotEnd(comparison) : initialRange.as_of
   const availableRange = {
     start: comparison && comparison.start > initialRange.start ? comparison.start : initialRange.start,
@@ -454,6 +459,9 @@ function AssetSeries({ snapshot, assets, active, onSelect, onDiscuss, onStudy }:
         <h2>Daily prices</h2>
         <label className="market-overlay"><input type="checkbox" checked={bands} onChange={event => setBands(event.target.checked)} />Bollinger bands</label>
       </div>
+      <p className="market-muted">{lastPriceDate ? <>Last available close <time dateTime={lastPriceDate}>{lastPriceDate}</time>
+        {lastRequestedSession && lastPriceDate < lastRequestedSession ? " · Stale for the selected range"
+          : latestSession && lastPriceDate < latestSession ? " · Historical range" : ""}</> : "No closing price is available in this range."}</p>
       <div className="market-research-actions">
         <button type="button" className="secondary-button" onClick={() => onDiscuss(history.snapshot)} disabled={dirty}><MessageSquare size={14} aria-hidden="true" />Discuss source</button>
         <button type="button" className="action-button" onClick={() => onStudy(history.snapshot, { start: history.start, as_of: history.as_of })} disabled={!canStudy}><FlaskConical size={14} aria-hidden="true" />Open in Research</button>
