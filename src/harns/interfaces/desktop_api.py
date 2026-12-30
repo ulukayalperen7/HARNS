@@ -111,7 +111,13 @@ from harns.application.weekday_analysis import inspect_weekday_analysis, start_w
 from harns.application.weekday_requests import WeekdayRequest
 from harns.data.bist_calendar import bist_archived_calendar, bist_calendar
 from harns.data.kap import MAX_BYTES as KAP_MAX_BYTES
-from harns.data.listings import ListingError, bist_directory
+from harns.data.listings import ListingError
+from harns.data.market_reference import (
+    MAX_REGISTRY_BYTES,
+    OPENFIGI_SOURCE,
+    openfigi_discovery,
+    read_listing_updates,
+)
 from harns.data.providers import ProviderError
 from harns.data.transcripts import MAX_CONTEXT_BYTES
 from harns.domain.calendar import CalendarCoverageError
@@ -128,6 +134,7 @@ from harns.storage.sqlite_context_catalog import SQLiteContextCatalog
 from harns.storage.sqlite_conversations import SQLiteConversationStore
 from harns.storage.sqlite_disclosures import SQLiteDisclosureCatalog
 from harns.storage.sqlite_lifecycle import SQLiteLifecycleStore
+from harns.storage.sqlite_market_registry import SQLiteMarketRegistry
 from harns.storage.sqlite_operations import SQLiteOperationStore
 from harns.storage.sqlite_portfolio import ResearchHolding, SQLiteResearchPortfolio
 from harns.storage.sqlite_research import SQLiteResearchStore
@@ -265,6 +272,7 @@ class DesktopAPI:
         self._research.migrate()
         self._lifecycle = SQLiteLifecycleStore(database)
         self._catalog = SQLiteWorkspaceCatalog(database)
+        self._instruments = SQLiteMarketRegistry(database)
         self._portfolio = SQLiteResearchPortfolio(database)
         self._disclosure_catalog = SQLiteDisclosureCatalog(database)
         self._context_catalog = ResearchContextCatalog(
@@ -336,7 +344,7 @@ class DesktopAPI:
             )
             cost = data["unit_cost_try"]
             symbol = require_string(data["symbol"])
-            listing = bist_directory().resolve(symbol)
+            listing = self._instruments.directory().resolve(symbol)
             if listing.symbol != symbol or listing.listing_status != "listed":
                 raise ListingError("Select a currently listed equity for a new holding.")
             holding = ResearchHolding(
@@ -389,7 +397,7 @@ class DesktopAPI:
                 raise ValueError("portfolio snapshot identity mismatch")
             bar, value = value_retained_holding(
                 snapshot,
-                holding.symbol,
+                self._instruments.directory().resolve(holding.symbol).stored_symbols,
                 Decimal(holding.quantity),
                 session,
                 self._artifacts,
@@ -413,7 +421,7 @@ class DesktopAPI:
 
     def get_asset_catalog(self) -> dict[str, Any]:
         try:
-            directory = bist_directory()
+            directory = self._instruments.directory()
             listings = directory.listings
             prices = self._catalog.price_symbols(
                 tuple(alias for listing in listings for alias in listing.stored_symbols)
@@ -423,10 +431,12 @@ class DesktopAPI:
                 "ok": True,
                 "data": {
                     "assets": [listing.public() for listing in listings],
-                    "selection_semantics": "reviewed_market_directory",
+                    "selection_semantics": "workspace_market_registry",
                     "directory_version": directory.version,
                     "reviewed_on": directory.reviewed_on.isoformat(),
                     "directory_sources": list(directory.sources),
+                    "listing_sync_at": self._instruments.latest_sync(discovery=False),
+                    "discovery_sync_at": self._instruments.latest_sync(discovery=True),
                     "last_importable_date": (
                         datetime.now(ZoneInfo(self._calendar.timezone)).date() - timedelta(days=1)
                     ).isoformat(),
@@ -440,11 +450,70 @@ class DesktopAPI:
                         if prices.intersection(listing.stored_symbols)
                     ],
                     "watched_symbols": [
-                        listing.symbol for listing in listings if listing.symbol in watched
+                        listing.symbol
+                        for listing in listings
+                        if watched.intersection((listing.symbol, *listing.stored_symbols))
                     ],
                     "saved_filters": [asdict(item) for item in self._catalog.market_filters()],
                 },
             }
+        except Exception as error:
+            return _error(error)
+
+    def discover_market_instruments(self, payload: object) -> dict[str, Any]:
+        try:
+            args = require_fields(payload, {"query", "authorized"})
+            query = require_string(args["query"]).strip()
+            if (
+                args["authorized"] is not True
+                or not 2 <= len(query) <= 80
+                or not query.isprintable()
+            ):
+                raise ListingError("Choose a public ticker or company name of 2 to 80 characters.")
+            digest, updates, has_more = openfigi_discovery(query)
+            changed = self._instruments.sync(
+                updates,
+                source=OPENFIGI_SOURCE,
+                source_date=None,
+                now=datetime.now(UTC),
+                payload_digest=digest,
+            )
+            return {"ok": True, "data": {"changed": changed, "has_more": has_more}}
+        except Exception as error:
+            return _error(error)
+
+    def sync_market_registry(self, payload: object) -> dict[str, Any]:
+        try:
+            args = require_fields(payload, {"source", "source_date", "csv", "authorized"})
+            if args["authorized"] is not True:
+                raise ListingError("Confirm your permission to retain the listing update.")
+            source = require_string(args["source"]).strip()
+            if not 1 <= len(source) <= 240 or not source.isprintable():
+                raise ListingError(
+                    "Enter the exchange or licensed source and its publication reference."
+                )
+            source_date = _date(args["source_date"])
+            today = datetime.now(ZoneInfo(self._calendar.timezone)).date()
+            if source_date > today:
+                raise ListingError("Choose a source publication date no later than today.")
+            encoded = require_string(args["csv"])
+            if len(encoded) > 4 * ((MAX_REGISTRY_BYTES + 2) // 3):
+                raise ListingError("Choose a listing CSV up to 512 KiB.")
+            try:
+                raw = b64decode(encoded, validate=True)
+            except ValueError:
+                raise ListingError("The listing CSV could not be read.") from None
+            updates = read_listing_updates(raw, source_date)
+            reference = self._artifacts.put(raw)
+            self._artifacts.read(reference)
+            changed = self._instruments.sync(
+                updates,
+                source=source,
+                source_date=source_date,
+                now=datetime.now(UTC),
+                payload_digest=reference.digest,
+            )
+            return {"ok": True, "data": {"changed": changed}}
         except Exception as error:
             return _error(error)
 
@@ -455,13 +524,13 @@ class DesktopAPI:
             session = _date(args["session"])
             self._calendar.sessions(session, session + timedelta(days=1))
             bounds = read_screener_bounds(args["bounds"])
-            aliases = {
-                listing.symbol: listing.provider_symbol(
-                    "yahoo", session, session + timedelta(days=1)
-                )
-                for listing in bist_directory().listings
-                if listing.listing_status == "listed"
-            }
+            aliases = {}
+            for listing in self._instruments.directory().listings:
+                if listing.listing_status == "listed":
+                    with suppress(ListingError):
+                        aliases[listing.symbol] = listing.provider_symbol(
+                            "yahoo", session, session + timedelta(days=1)
+                        )
             snapshots = self._catalog.screener_snapshots(tuple(aliases.values()), session)
             rows = inspect_market_screener(
                 session,
@@ -478,12 +547,13 @@ class DesktopAPI:
         try:
             document = require_fields(payload, {"symbol", "watched"})
             symbol = require_string(document["symbol"])
-            if bist_directory().resolve(symbol).symbol != symbol:
+            listing = self._instruments.directory().resolve(symbol)
+            if listing.symbol != symbol:
                 raise ListingError("Select the current directory ticker.")
             watched = document["watched"]
             if not isinstance(watched, bool):
                 raise ValueError("Watchlist selection must be a boolean.")
-            self._catalog.set_watched(symbol, watched)
+            self._catalog.set_watched(symbol, watched, previous=listing.stored_symbols)
             return {"ok": True, "data": {"symbol": symbol, "watched": watched}}
         except Exception as error:
             return _error(error)
@@ -597,7 +667,7 @@ class DesktopAPI:
             symbol = require_string(require_fields(payload, {"symbol"})["symbol"])
             if re.fullmatch(r"[A-Z0-9]{2,12}", symbol) is None:
                 raise ListingError("Use an exchange ticker to open saved prices.")
-            listing = bist_directory().resolve(symbol)
+            listing = self._instruments.directory().resolve(symbol)
             snapshots = self._catalog.snapshots(provider_symbols=listing.stored_symbols)
             studies = self._asset_study_links({_uuid(item["snapshot_id"]) for item in snapshots})
             return {
@@ -627,6 +697,17 @@ class DesktopAPI:
                 comparison = self._research.get_snapshot(comparison_id)
                 if comparison.snapshot_id != comparison_id:
                     raise ValueError("chart comparison snapshot identity mismatch")
+            directory = self._instruments.directory()
+            for retained in (snapshot, comparison):
+                if retained is not None:
+                    try:
+                        listing = directory.resolve(retained.symbol)
+                    except ListingError:
+                        raise AssetHistoryError(
+                            "Select prices for a retained BIST listing."
+                        ) from None
+                    if retained.symbol not in listing.stored_symbols:
+                        raise AssetHistoryError("Select prices for a retained BIST listing.")
             history = inspect_asset_history(
                 snapshot,
                 _date(args["start"]),
@@ -1427,7 +1508,7 @@ class DesktopAPI:
                     "Confirm your authorization to retrieve and store provider data."
                 )
             first, last = self._market_interval(args["start"], args["end"])
-            listing = bist_directory().resolve(require_string(args["symbol"]))
+            listing = self._instruments.directory().resolve(require_string(args["symbol"]))
             alias = listing.provider_symbol("yahoo", first, last)
             request = {
                 "attempt_id": str(attempt),
@@ -1484,7 +1565,7 @@ class DesktopAPI:
                 )
             attempt = _uuid(args["attempt_id"])
             first, last = self._market_interval(args["start"], args["end"])
-            directory = bist_directory()
+            directory = self._instruments.directory()
             listing = directory.resolve(require_string(args["symbol"]))
             # Both imports and network captures use the exact dated storage ticker.
             alias = listing.provider_symbol("yahoo", first, last)

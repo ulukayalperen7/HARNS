@@ -92,6 +92,10 @@ def test_additive_upgrade_preserves_prior_migrations_and_workspace_records(tmp_p
     with connect(path, write=True) as connection:
         connection.execute("DROP TABLE research_holdings")
         connection.execute("DROP TABLE provider_settings")
+        connection.execute("DROP TABLE market_listings")
+        connection.execute("DROP TABLE market_registry_sync")
+        connection.execute("DROP INDEX market_prices_symbol_time")
+        connection.execute("DROP INDEX market_prices_instrument")
         connection.execute("DELETE FROM schema_migrations WHERE version >= 12")
         connection.execute("INSERT INTO watchlist VALUES ('ASELS')")
         before = [
@@ -105,7 +109,7 @@ def test_additive_upgrade_preserves_prior_migrations_and_workspace_records(tmp_p
             for row in connection.execute("SELECT * FROM schema_migrations ORDER BY version")
         ]
         assert after[:11] == before
-        assert len(after) == 14
+        assert len(after) == 15
         assert connection.execute("SELECT symbol FROM watchlist").fetchone()[0] == "ASELS"
         assert connection.execute("SELECT count(*) FROM research_holdings").fetchone()[0] == 0
 

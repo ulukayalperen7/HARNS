@@ -9,7 +9,6 @@ from harns.analytics.indicators import calculate_indicators
 from harns.application.price_research import parse_retained_calendar, read_snapshot_bars
 from harns.application.snapshots import ArtifactStore, SnapshotManifest
 from harns.application.verification import artifact_ref, read_json, require_fields, require_string
-from harns.data.listings import bist_directory
 from harns.data.validation import validate
 from harns.domain.calendar import MarketCalendar
 from harns.domain.prices import BASIS, UNADJUSTED_BASIS, PriceBar, PriceRequest
@@ -53,9 +52,6 @@ def read_retained_series(
     artifacts: ArtifactStore,
     default_calendar: MarketCalendar,
 ) -> RetainedSeries:
-    listing = bist_directory().resolve(snapshot.symbol)
-    if snapshot.symbol not in listing.stored_symbols:
-        raise AssetHistoryError("Select a retained BIST equity capture for this chart.")
     if snapshot.prices is None:
         raise AssetHistoryError("This capture has no accepted price rows.")
     if len(snapshot.details_json.encode()) > 65536:
@@ -78,7 +74,7 @@ def read_retained_series(
         or details.get("interval") != "1d"
         or details.get("venue") != "XIST"
         or details.get("timezone") != default_calendar.timezone
-        or not currency
+        or currency != "TRY"
         or details.get("quote_asset") != currency
         or basis not in {BASIS, UNADJUSTED_BASIS}
         or price_unit != "quote-per-share"
@@ -214,14 +210,14 @@ def study_calendar_matches(
 
 def value_retained_holding(
     snapshot: SnapshotManifest,
-    symbol: str,
+    symbols: tuple[str, ...],
     quantity: Decimal,
     session: date,
     artifacts: ArtifactStore,
     *,
     calendar: MarketCalendar,
 ) -> tuple[PriceBar, Decimal]:
-    if snapshot.symbol not in bist_directory().resolve(symbol).stored_symbols:
+    if snapshot.symbol not in symbols:
         raise AssetHistoryError("Select a retained price source for this holding's instrument.")
     series = read_retained_series(snapshot, session, session, artifacts, calendar)
     if series.currency != "TRY" or series.basis != BASIS:

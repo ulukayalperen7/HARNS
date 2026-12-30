@@ -54,7 +54,7 @@ def test_directory_identifies_renames_without_splicing_series() -> None:
     assert retired != directory.resolve("MGROS")
     with pytest.raises(ListingError, match="delisted"):
         retired.provider_symbol("yahoo", _START, _END)
-    with pytest.raises(ListingError, match="outside"):
+    with pytest.raises(ListingError, match="No instrument matches"):
         directory.resolve("AAPL")
 
 

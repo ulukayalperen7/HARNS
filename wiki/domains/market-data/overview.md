@@ -40,14 +40,28 @@ research and pending operations retain their original calendar edition.
 
 ## Instruments and price acquisition
 
-Markets uses a dated directory of 55 selected BIST equities verified against
-KAP and the exchange's published market assignments. It includes the distinct
-historical Kipa listing for lookup. Earlier tickers for Türk Altın, TR Anadolu
-Metal, and TR Doğal Enerji resolve to the same listing identity with separate
-dated ticker assignments. A request that spans a rename requires separate date
-ranges. Saved snapshots keep their original symbols and identifiers. The current
-directory is a reference for browsing, never a historical index membership or a
-claim of price coverage. [KAP company directory](https://www.kap.org.tr/en/bist-sirketler) · [Exchange market assignments](https://borsaistanbul.com/files/Duyuru_%C4%B0ngilizce_21092026.pdf) · [Ticker changes](https://www.borsaistanbul.com/files/duyuru-41008-EN.pdf) · [Kipa merger](https://www.kap.org.tr/en/Bildirim/705839)
+The installed directory is an offline bootstrap from the KAP directory and
+exchange notices. In Markets, **Search OpenFIGI** discovers BIST equity
+identifiers beyond the bootstrap and saves new matches in the workspace. Only
+the public search text is sent. OpenFIGI search has no exchange-verified listing
+status or effective dates. Those matches remain marked unverified until an
+authorized update arrives. A failed search, no matches, or omission from an
+update leaves previously saved instruments available. [OpenFIGI API](https://www.openfigi.com/api/documentation) · [KAP company directory](https://www.kap.org.tr/en/bist-sirketler)
+
+Use **Update verified listings** with a UTF-8 export prepared from exchange
+notices or licensed reference data. Supply the publication reference and date,
+and the header `ISIN,FIGI,Ticker,Name,Status,EffectiveDate,PreviousTicker`.
+Supply at least one stable identifier. `Status` is `listed` or `delisted`.
+Use the actual effective date in ISO format. `PreviousTicker` explicitly links
+an existing listing when adding its stable identifier or recording a rename.
+Use the existing ticker in that column when adding identifiers to a bootstrap
+record whose ticker stayed the same. Include an explicit delisting event.
+Conflicting identifiers, ticker reuse between distinct identities and stale events
+require review and reject the batch. Dates spanning a rename require separate
+price requests. Saved prices, watchlist entries, portfolio lots and research keep
+their original identifiers or symbols and resolve through retained aliases.
+KAP's automated reference-data API requires a subscription and authorization.
+[MKK KAP data service](https://www.kap.org.tr/tr/api/about/content-file/8a019492945fbe080194b26d8bed4873) · [Exchange ticker notices](https://www.borsaistanbul.com/files/duyuru-41008-EN.pdf)
 
 Open a ticker in Markets and choose **Get prices**. Import an authorized UTF-8
 daily CSV with the header `Date,Open,High,Low,Close,Volume`. Enter the source

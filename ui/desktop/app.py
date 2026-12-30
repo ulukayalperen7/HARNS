@@ -132,6 +132,8 @@ _BRIDGE_METHODS = (
     "create_chat_conversation",
     "execute_study_operation",
     "get_asset_catalog",
+    "discover_market_instruments",
+    "sync_market_registry",
     "get_asset_history",
     "get_asset_sources",
     "get_chat_conversation",

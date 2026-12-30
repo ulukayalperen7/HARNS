@@ -4,6 +4,7 @@ import { ArrowRight, Database, FlaskConical, MessageSquare, Search, Star } from 
 import { AssetHistoryView } from "@/components/asset-history"
 import { matchesMarketQuery } from "@/lib/market-search"
 import { MarketPricesForm } from "@/components/market-prices-form"
+import { MarketRegistryUpdate } from "@/components/market-registry-update"
 import { MarketScreener } from "@/components/market-screener"
 import { SavedMarketFilters } from "@/components/saved-market-filters"
 import {
@@ -103,6 +104,8 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
   const [watchError, setWatchError] = useState("")
   const [symbol, setSymbol] = useState("")
   const [retry, setRetry] = useState(0)
+  const [discovering, setDiscovering] = useState(false)
+  const [discovery, setDiscovery] = useState<{ query: string; text: string; error: boolean } | null>(null)
   useEffect(() => {
     if (!active) return
     let live = true
@@ -115,7 +118,8 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
           setCatalog({ data })
           setSymbol(current => data.assets.some(asset => asset.symbol === current)
             ? current
-            : data.symbols_with_prices[0] ?? data.assets[0]?.symbol ?? "")
+            : data.assets.find(asset => asset.aliases.includes(current))?.symbol
+              ?? data.symbols_with_prices[0] ?? data.assets[0]?.symbol ?? "")
         }
       } catch (error) {
         if (live) setCatalog({ error: desktopError(error) })
@@ -139,6 +143,24 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
   const criteria = { query, saved_prices: savedOnly, watchlist_only: watchlistOnly }
   const filtered = matchingAssets(criteria)
   const asset = assets.find(item => item.symbol === symbol)
+
+  async function discover() {
+    const api = getClient()
+    const search = query.trim()
+    if (discovering || search.length < 2 || !api?.discover_market_instruments) return
+    setDiscovering(true)
+    setDiscovery(null)
+    try {
+      const result = await unwrapDesktop(api.discover_market_instruments({ query: search, authorized: true }))
+      const message = result.changed ? `${result.changed} instruments added to search.` : "No new instruments found for this search."
+      setDiscovery({ query: search, text: result.has_more ? `${message} Narrow your search for more results.` : message, error: false })
+      setRetry(value => value + 1)
+    } catch (failure) {
+      setDiscovery({ query: search, text: desktopError(failure), error: true })
+    } finally {
+      setDiscovering(false)
+    }
+  }
 
   async function toggleWatch(ticker: string) {
     const api = getClient()
@@ -194,6 +216,15 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
         <h2>BIST instruments</h2>
         {assets.length > 0 && <span>{assets.filter(asset => asset.listing_status === "listed").length} listed</span>}
       </div>
+      {query.trim().length >= 2 && getClient()?.discover_market_instruments && <div>
+        <button type="button" className="secondary-button" disabled={discovering} onClick={() => void discover()}>
+          {discovering ? "Searching…" : "Search OpenFIGI"}
+        </button>
+        <p className="market-muted">Sends this search to OpenFIGI. Use a public ticker or company name.</p>
+        {discovery?.query === query.trim() && <p role={discovery.error ? "alert" : "status"}>{discovery.text}</p>}
+      </div>}
+      {data && getClient()?.sync_market_registry && <MarketRegistryUpdate lastSync={data.listing_sync_at}
+        onUpdated={() => setRetry(value => value + 1)} />}
       {assets.length > 0 && <label className="market-saved-filter">
         <input type="checkbox" checked={savedOnly} onChange={event => setSavedOnly(event.target.checked)} />
         With saved prices <span>{savedSymbols.size}</span>
@@ -268,8 +299,9 @@ function MarketAsset({ asset, assets, active, limits, onSelect, onPricesChanged,
   const capturedAt = selected?.fetched_at ? Date.parse(selected.fetched_at) : NaN
   return <>
     <header className="market-instrument-header">
-      <div><h2>{asset.symbol} · {asset.name}</h2><p>{asset.sector_label} · {asset.currency}{asset.listing_status === "delisted" && " · Delisted"}</p></div>
-      {asset.listing_status === "listed" && <button type="button" className="secondary-button" aria-expanded={adding} onClick={() => setAdding(value => !value)}><Database size={14} aria-hidden="true" />{adding ? "Hide price form" : "Get prices"}</button>}
+      <div><h2>{asset.symbol} · {asset.name}</h2><p>{[asset.sector_label, asset.currency,
+        asset.listing_status === "delisted" ? "Delisted" : asset.listing_status === "unverified" ? "Listing status unverified" : ""].filter(Boolean).join(" · ")}</p></div>
+      {asset.listing_status === "listed" && <button type="button" className="secondary-button" aria-expanded={adding} onClick={() => setAdding(value => !value)}><Database size={14} aria-hidden="true" />{adding ? "Hide price form" : selected ? "Refresh prices" : "Get prices"}</button>}
     </header>
     {adding && <MarketPricesForm asset={asset} limits={limits} onSaved={(snapshot, message) => {
       setSelectedId(snapshot.snapshot_id)
@@ -287,7 +319,8 @@ function MarketAsset({ asset, assets, active, limits, onSelect, onPricesChanged,
     {sources && !selected && <div className="market-empty">
       <Database size={24} aria-hidden="true" />
       <h2>No retained prices for {asset.symbol}</h2>
-      <p>{asset.listing_status === "delisted" ? "This listing no longer trades." : "Get daily prices to open the chart and start research."}</p>
+      <p>{asset.listing_status === "delisted" ? "This listing no longer trades." : asset.listing_status === "unverified"
+        ? "Import an exchange listing update before retrieving prices." : "Get daily prices to open the chart and start research."}</p>
     </div>}
     {selected && <>
       <div className="market-source-bar">

@@ -271,7 +271,7 @@ def test_market_filter_save_open_retry_and_remove_preserve_workspace_state(tmp_p
 def test_catalog_and_asset_sources_are_exact_bounded_and_link_saved_studies(tmp_path: Path) -> None:
     api = DesktopAPI(tmp_path)
     catalog = api.get_asset_catalog()["data"]
-    assert catalog["selection_semantics"] == "reviewed_market_directory"
+    assert catalog["selection_semantics"] == "workspace_market_registry"
     assert len(catalog["assets"]) > 30
     assert any(item["symbol"] == "GARAN" for item in catalog["assets"])
     assert catalog["symbols_with_prices"] == []

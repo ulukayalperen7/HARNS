@@ -78,7 +78,7 @@ class SQLiteWorkspaceCatalog:
             rows = connection.execute("SELECT symbol FROM watchlist").fetchall()
         return {str(row["symbol"]) for row in rows}
 
-    def set_watched(self, symbol: str, watched: bool) -> None:
+    def set_watched(self, symbol: str, watched: bool, *, previous: tuple[str, ...] = ()) -> None:
         with connect(self._path, write=True) as connection:
             if watched:
                 connection.execute(
@@ -86,7 +86,10 @@ class SQLiteWorkspaceCatalog:
                     (symbol,),
                 )
             else:
-                connection.execute("DELETE FROM watchlist WHERE symbol = ?", (symbol,))
+                connection.execute(
+                    "DELETE FROM watchlist WHERE symbol IN (SELECT value FROM json_each(?))",
+                    (json.dumps((symbol, *previous)),),
+                )
 
     def market_filters(self) -> list[MarketFilter]:
         with connect(self._path) as connection:

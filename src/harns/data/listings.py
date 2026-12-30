@@ -1,4 +1,4 @@
-"""Bounded product instrument directory, separate from frozen research selections."""
+"""Market listing identities and the offline BIST bootstrap directory."""
 
 import json
 from dataclasses import dataclass
@@ -28,15 +28,18 @@ class MarketListing:
     timezone: str
     aliases: tuple[SymbolAlias, ...]
     listing_status: str = "listed"
+    figi: str | None = None
 
     def __post_init__(self) -> None:
         ZoneInfo(self.timezone)
-        if self.listing_status not in {"listed", "delisted"}:
+        if self.listing_status not in {"listed", "delisted", "unverified"}:
             raise ValueError("Unsupported listing status.")
 
     def provider_symbol(self, provider: str, start: date, end: date) -> str:
         if self.listing_status == "delisted":
             raise ListingError("This listing is delisted. Its saved prices remain available.")
+        if self.listing_status == "unverified":
+            raise ListingError("Import an authorized listing record before acquiring prices.")
         matches = [
             alias.symbol
             for alias in self.aliases
@@ -54,7 +57,7 @@ class MarketListing:
     @property
     def stored_symbols(self) -> tuple[str, ...]:
         # Snapshot symbols are retained verbatim, including earlier listings.
-        return tuple(alias.symbol for alias in reversed(self.aliases) if alias.provider == "yahoo")
+        return tuple(dict.fromkeys(alias.symbol for alias in reversed(self.aliases)))
 
     def public(self) -> dict[str, object]:
         return {
@@ -87,12 +90,14 @@ class MarketDirectory:
         matches = [
             item
             for item in self.listings
-            if query == item.symbol or any(alias.symbol == query for alias in item.aliases)
+            if query == str(item.identity).upper()
+            or query == item.symbol
+            or any(alias.symbol == query for alias in item.aliases)
         ]
         if len(matches) != 1:
             if matches:
                 raise ListingError("This ticker is ambiguous. Select a specific instrument.")
-            raise ListingError("This instrument is outside the verified BIST directory.")
+            raise ListingError("No instrument matches. Search online or import a listing update.")
         return matches[0]
 
 

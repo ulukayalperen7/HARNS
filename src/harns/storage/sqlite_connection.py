@@ -109,6 +109,7 @@ def migrate(path: Path) -> None:
         "sqlite_research_portfolio.sql",
         "sqlite_remote_study_chat.sql",
         "sqlite_providers.sql",
+        "sqlite_market_registry.sql",
     )
     for version, filename in enumerate(schemas, start=1):
         script = files("harns.storage").joinpath(filename).read_text()

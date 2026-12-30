@@ -17,8 +17,8 @@ export function shiftCalendarDate(value: string, days: number): string {
 export function inclusiveSnapshotEnd(snapshot: Snapshot): string {
   return shiftCalendarDate(snapshot.end_exclusive, -1)
 }
-export type Asset = { symbol: string; name: string; sector_label: string; aliases: string[]; currency: string; listing_status: "listed" | "delisted" }
-export type AssetCatalog = { assets: Asset[]; selection_semantics: string; reviewed_on: string; directory_sources: string[]; calendar_start: string; calendar_end_exclusive: string; last_importable_date: string; symbols_with_prices: string[]; watched_symbols: string[]; saved_filters: MarketFilter[] }
+export type Asset = { symbol: string; name: string; sector_label: string; aliases: string[]; currency: string; listing_status: "listed" | "delisted" | "unverified" }
+export type AssetCatalog = { assets: Asset[]; selection_semantics: string; reviewed_on: string; directory_sources: string[]; listing_sync_at?: string | null; discovery_sync_at?: string | null; calendar_start: string; calendar_end_exclusive: string; last_importable_date: string; symbols_with_prices: string[]; watched_symbols: string[]; saved_filters: MarketFilter[] }
 export type AssetWatch = { symbol: string; watched: boolean }
 export type MarketFilter = { name: string; query: string; saved_prices: boolean; watchlist_only: boolean }
 export type ScreenerMetric = "close" | "change_pct" | "volume"
@@ -403,6 +403,8 @@ export interface DesktopBridge {
   cancel_chat_stream(payload: { stream_id: string }): Promise<DesktopEnvelope<{ stream_id: string }>>
   get_workspace(): Promise<DesktopEnvelope<Workspace>>
   get_asset_catalog(): Promise<DesktopEnvelope<AssetCatalog>>
+  discover_market_instruments?(payload: { query: string; authorized: boolean }): Promise<DesktopEnvelope<{ changed: number; has_more: boolean }>>
+  sync_market_registry?(payload: { source: string; source_date: string; csv: string; authorized: boolean }): Promise<DesktopEnvelope<{ changed: number }>>
   retrieve_market_prices?(payload: CapturePayload & { authorized: boolean }): Promise<DesktopEnvelope<{ snapshot: Snapshot; reused: boolean }>>
   import_market_prices?(payload: MarketImport): Promise<DesktopEnvelope<{ snapshot: Snapshot }>>
   get_market_screener(payload: ScreenerRequest): Promise<DesktopEnvelope<ScreenerResult>>
