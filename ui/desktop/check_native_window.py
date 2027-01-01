@@ -36,13 +36,15 @@ def main() -> None:
                         window.pywebview.api.get_provider_settings(),
                         window.pywebview.api.get_asset_catalog(),
                         window.pywebview.api.get_market_data_access(),
-                    ]).then(([workspace, providers, markets, marketAccess]) => {
+                        window.pywebview.api.get_fx_catalog({refresh: false}),
+                    ]).then(([workspace, providers, markets, marketAccess, fx]) => {
                         window.__harnsSmokeReply = JSON.stringify({
                             has_root: Boolean(document.querySelector('#root')),
                             workspace,
                             providers,
                             markets,
-                            marketAccess
+                            marketAccess,
+                            fx
                         })
                     }).catch((error) => {
                         window.__harnsSmokeReply = JSON.stringify({error: String(error)})
@@ -84,6 +86,7 @@ def main() -> None:
     providers = observed.get("providers") or {}
     markets = observed.get("markets") or {}
     market_access = observed.get("marketAccess") or {}
+    fx = observed.get("fx") or {}
     profiles = providers.get("data") or []
     if (
         providers.get("ok") is not True
@@ -93,6 +96,8 @@ def main() -> None:
         or markets["data"]["selection_semantics"] != "workspace_market_registry"
         or market_access.get("ok") is not True
         or market_access["data"]["twelve_data_configured"] is not False
+        or fx.get("ok") is not True
+        or fx["data"]["listings"] != []
         or exit_code
         or observed.get("renderer") != expected
         or observed.get("has_root") is not True

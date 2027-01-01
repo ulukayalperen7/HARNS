@@ -65,9 +65,10 @@ def read_provider_response(
     limit: int,
     body: bytes | None = None,
     authorization: str | None = None,
+    accept: str = "application/json",
 ) -> tuple[int, bytes]:
     """Read from a caller-pinned HTTPS host without following redirects or using proxies."""
-    headers = {"Accept": "application/json", "Connection": "close"}
+    headers = {"Accept": accept, "Connection": "close"}
     if body is not None:
         headers["Content-Type"] = "application/json"
     if authorization is not None:

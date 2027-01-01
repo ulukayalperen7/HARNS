@@ -20,6 +20,18 @@ export function inclusiveSnapshotEnd(snapshot: Snapshot): string {
 export type Asset = { symbol: string; name: string; sector_label: string; aliases: string[]; currency: string; listing_status: "listed" | "delisted" | "unverified"; ticker_effective_on?: string | null }
 export type AssetCatalog = { assets: Asset[]; selection_semantics: string; reviewed_on: string; directory_sources: string[]; listing_sync_at?: string | null; discovery_sync_at?: string | null; latest_scheduled_session?: string | null; calendar_start: string; calendar_end_exclusive: string; last_importable_date: string; symbols_with_prices: string[]; watched_symbols: string[]; saved_filters: MarketFilter[] }
 export type MarketDataAccess = { twelve_data_configured: boolean; credential_store_available: boolean }
+export type FxListing = { symbol: string; currency: string; name: string; latest: string | null }
+export type FxCatalog = { listings: FxListing[]; fetched_at: string | null; today: string; warning: string | null }
+export type FxHistory = {
+  snapshot_id: string; symbol: string; currency: string; start: string; end: string
+  source: string; fetched_at: string; rows: { day: string; rate: string }[]
+}
+export type FxReportSummary = { run_id: string; symbol: string; first_day: string; last_day: string }
+export type FxReport = FxReportSummary & {
+  currency: string; first_rate: string; last_rate: string; minimum: string; maximum: string
+  change_percent: string; observations: number; source: string; source_url: string; limitation: string
+  capture: { digest: string }
+}
 export type AssetWatch = { symbol: string; watched: boolean }
 export type MarketFilter = { name: string; query: string; saved_prices: boolean; watchlist_only: boolean }
 export type ScreenerMetric = "close" | "change_pct" | "volume"
@@ -404,6 +416,11 @@ export interface DesktopBridge {
   cancel_chat_stream(payload: { stream_id: string }): Promise<DesktopEnvelope<{ stream_id: string }>>
   get_workspace(): Promise<DesktopEnvelope<Workspace>>
   get_asset_catalog(): Promise<DesktopEnvelope<AssetCatalog>>
+  get_fx_catalog?(payload: { refresh: boolean }): Promise<DesktopEnvelope<FxCatalog>>
+  get_fx_rates?(payload: { currency: string; start: string; end: string; attempt_id: string; refresh: boolean }): Promise<DesktopEnvelope<{ history: FxHistory | null; warning: string | null; reused: boolean }>>
+  analyze_fx_reference?(payload: { snapshot_id: string; attempt_id: string; start: string; end: string }): Promise<DesktopEnvelope<FxReport>>
+  replay_fx_reference?(payload: { run_id: string }): Promise<DesktopEnvelope<FxReport>>
+  get_fx_reports?(): Promise<DesktopEnvelope<FxReportSummary[]>>
   discover_market_instruments?(payload: { query: string; authorized: boolean }): Promise<DesktopEnvelope<{ changed: number; has_more: boolean }>>
   sync_market_registry?(payload: { source: string; source_date: string; csv: string; authorized: boolean }): Promise<DesktopEnvelope<{ changed: number }>>
   retrieve_market_prices?(payload: CapturePayload & { authorized: boolean }): Promise<DesktopEnvelope<{ snapshot: Snapshot; reused: boolean }>>

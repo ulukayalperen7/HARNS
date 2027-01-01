@@ -5,9 +5,10 @@ import { BrandMark } from "@/components/brand-mark"
 import { LocalResearchPanel } from "@/components/local-research"
 import { ChatPanel } from "@/components/chat-panel"
 import { MarketsWorkspace } from "@/components/markets-workspace"
+import { FxMarketsView, FxResearch } from "@/components/fx-reference"
 import { retainStudyResult } from "@/lib/workspace-state"
 import { snapshotEvidence } from "@/lib/research-handoff"
-import type { AssetRange, Snapshot, WorkspacePage } from "@/lib/desktop"
+import type { AssetRange, FxHistory, Snapshot, WorkspacePage } from "@/lib/desktop"
 import type { AssetAction, SelectedEvidence, StudyHandoff, StudyResult } from "@/lib/research-workspace"
 
 import { PageGuide } from "@/components/page-guide"
@@ -37,6 +38,8 @@ function App() {
   const [studyResults, setStudyResults] = useState<StudyResult[]>([])
   const [requestedRunId, setRequestedRunId] = useState<string | null>(null)
   const [assetAction, setAssetAction] = useState<AssetAction | null>(null)
+  const [market, setMarket] = useState<"equities" | "fx">("equities")
+  const [fxStudy, setFxStudy] = useState<FxHistory | null>(null)
   const content = useRef<HTMLElement>(null)
   const menuToggle = useRef<HTMLButtonElement>(null)
   const researchActive = researchNavigation.some(item => item.id === page)
@@ -55,6 +58,7 @@ function App() {
   }, [menuOpen])
   function navigate(destination: Page, action: AssetAction | null = null) {
     setAssetAction(action)
+    setFxStudy(null)
     setPage(destination)
     if (destination !== "history") setRequestedRunId(null)
     if (destination !== "chat" && destination !== "markets" && destination !== "portfolio") setResearchPage(destination)
@@ -102,7 +106,16 @@ function App() {
       </nav>}
       <main id="research-content" ref={content} tabIndex={-1} className="research-content">
         <div hidden={page !== "markets"}>
-          <MarketsWorkspace active={page === "markets"} onStudy={studyAsset} onDiscuss={(snapshot, question) => discuss(snapshotEvidence(snapshot), question)} onOpenRun={openRun} />
+          <nav className="product-subnav" aria-label="Market coverage">
+            <button type="button" aria-current={market === "equities" ? "page" : undefined} onClick={() => setMarket("equities")}>BIST equities</button>
+            <button type="button" aria-current={market === "fx" ? "page" : undefined} onClick={() => setMarket("fx")}>Foreign exchange</button>
+          </nav>
+          <div hidden={market !== "equities"}>
+            <MarketsWorkspace active={page === "markets" && market === "equities"} onStudy={studyAsset} onDiscuss={(snapshot, question) => discuss(snapshotEvidence(snapshot), question)} onOpenRun={openRun} />
+          </div>
+          <div hidden={market !== "fx"}>
+            <FxMarketsView active={page === "markets" && market === "fx"} onResearch={history => { navigate("study"); setFxStudy(history) }} />
+          </div>
         </div>
         <div className="chat-view assistant-layout" hidden={page !== "chat"}>
           <aside className="assistant-sessions" aria-label="Saved conversations">
@@ -112,7 +125,8 @@ function App() {
           <ChatPanel sessionsHost={sessionsHost} onEnterChat={() => navigate("chat")} active={page === "chat"} discussRequest={discussRequest} onOpenRun={openRun} onDiscussResult={result => discuss({ kind: "run", id: result.report.view.run.run_id, label: `${result.kind === "technical" ? "Technical" : "Weekday"} · ${result.report.view.run.run_id.slice(0, 8)}` })} onStartStudy={startStudy} studyResults={studyResults} />
         </div>
         <div hidden={page !== "portfolio"}><PortfolioWorkspace active={page === "portfolio"} /></div>
-        <div hidden={page === "chat" || page === "markets" || page === "portfolio"}><LocalResearchPanel page={researchPage} onNavigate={navigate} onDiscuss={discuss} studyHandoff={studyHandoff} onStudyResult={recordStudy} requestedRunId={requestedRunId} assetAction={assetAction} /></div>
+        {page === "study" && fxStudy && <FxResearch key={fxStudy.snapshot_id} history={fxStudy} onReports={() => navigate("history")} />}
+        <div hidden={page === "chat" || page === "markets" || page === "portfolio" || (page === "study" && fxStudy !== null)}><LocalResearchPanel page={researchPage} onNavigate={navigate} onDiscuss={discuss} studyHandoff={studyHandoff} onStudyResult={recordStudy} requestedRunId={requestedRunId} assetAction={assetAction} /></div>
       </main>
     </div>
   </div>

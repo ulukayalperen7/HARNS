@@ -303,4 +303,8 @@ def replay_run(
 ) -> dict[str, object]:
     record = repository.get_run(run_id)
     report: dict[str, object] = json.loads(artifacts.read(record.report))
+    if report.get("schema") == "harns.ecb-reference-analysis/1":
+        from harns.application.fx_reference import replay_fx_report
+
+        return replay_fx_report(run_id, artifacts, repository)
     return report

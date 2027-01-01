@@ -285,7 +285,14 @@ class SQLiteWorkspaceCatalog:
     def studies(self) -> list[CompletedRun]:
         with connect(self._path) as connection:
             rows = connection.execute(
-                "SELECT record FROM completed_runs ORDER BY rowid DESC LIMIT 100"
+                """
+                SELECT record FROM completed_runs WHERE NOT EXISTS (
+                    SELECT 1 FROM run_inputs JOIN snapshots USING (snapshot_id)
+                    WHERE run_inputs.run_id = completed_runs.run_id
+                      AND json_extract(json_extract(manifest, '$.details_json'), '$.dataset_type')
+                          = 'ecb_reference_rates'
+                ) ORDER BY rowid DESC LIMIT 100
+                """
             ).fetchall()
         return [CompletedRun.from_dict(json.loads(row["record"])) for row in rows]
 
@@ -296,3 +303,40 @@ class SQLiteWorkspaceCatalog:
                 "SELECT manifest FROM snapshots WHERE attempt_id = ?", (str(attempt_id),)
             ).fetchone()
         return SnapshotManifest.from_dict(json.loads(row["manifest"])) if row else None
+
+    def fx_snapshot(self, instrument_id: UUID, start: date, end: date) -> SnapshotManifest | None:
+        with connect(self._path) as connection:
+            row = connection.execute(
+                """
+                SELECT manifest FROM snapshots
+                WHERE json_extract(json_extract(manifest, '$.details_json'), '$.dataset_type')
+                      = 'ecb_reference_rates'
+                  AND json_extract(manifest, '$.instrument_id') = ?
+                  AND json_extract(json_extract(manifest, '$.details_json'), '$.start') <= ?
+                  AND json_extract(json_extract(manifest, '$.details_json'), '$.end') >= ?
+                ORDER BY (json_extract(json_extract(manifest, '$.details_json'), '$.start') <= ?
+                      AND json_extract(json_extract(manifest, '$.details_json'), '$.end') >= ?)
+                     DESC, rowid DESC LIMIT 1
+                """,
+                (
+                    str(instrument_id),
+                    end.isoformat(),
+                    start.isoformat(),
+                    start.isoformat(),
+                    end.isoformat(),
+                ),
+            ).fetchone()
+        return SnapshotManifest.from_dict(json.loads(row["manifest"])) if row else None
+
+    def fx_runs(self) -> list[CompletedRun]:
+        with connect(self._path) as connection:
+            rows = connection.execute(
+                """
+                SELECT DISTINCT completed_runs.record FROM completed_runs
+                JOIN run_inputs USING (run_id) JOIN snapshots USING (snapshot_id)
+                WHERE json_extract(json_extract(manifest, '$.details_json'), '$.dataset_type')
+                      = 'ecb_reference_rates'
+                ORDER BY completed_runs.rowid DESC LIMIT 30
+                """
+            ).fetchall()
+        return [CompletedRun.from_dict(json.loads(row["record"])) for row in rows]

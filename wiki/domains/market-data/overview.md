@@ -118,6 +118,47 @@ workflow awaits an entitled credential or a licensed export. Transport tests
 use synthetic responses and exercise the actual validation, capture and chart
 path locally.
 
+## Live euro reference rates
+
+Open **Markets → Foreign exchange** to discover ECB currency pairs and load a
+daily range. The catalogue accepts series with the ECB public-observation flag
+and retains the most recent published date for each pair, including historical
+series. Selecting a pair retrieves rates and periodically checks for new data
+while the FX view is open. The desktop can reopen saved rates without a network
+connection. The feed provides quote currency per euro on ECB publication days.
+Ordinary publication is around 16:00 CET, excluding TARGET closing days. The
+observations are information-only reference rates. [ECB daily rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) · [ECB SDMX API](https://data.ecb.europa.eu/help/api/data) · [Reuse policy](https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html)
+
+HARNS bounds ranges to five years per request, caches the catalogue for 12 hours
+and full price ranges for four hours, and pauses briefly after throttling. For
+the current date it rechecks after the daily publication window. The latest
+range rolls forward while Markets is open. Explicit dates remain fixed. For
+rolling ranges it requests the newest dates with seven calendar days of overlap
+to pick up updates and recent corrections. It periodically recaptures the full
+range to bound verification work. No missing day is filled. Each capture retains
+the exact ECB CSV response and its request window. SQLite indexes instrument IDs,
+capture references and saved runs through the existing workspace schema. The
+artifact store deduplicates identical values and preserves previous vintages.
+
+**Open in Research** compares the first and last published rates, calculates the
+percentage change, and reports the observed minimum and maximum. These are
+HARNS calculations from attributed ECB inputs. The report and exact inputs are
+saved. Opening the report after restart verifies its capture chain and recomputes
+the results. ECB series such as EUR/USD go back to January 1999. Actual depth and
+last publication vary by currency. The ECB API requires no key or fee. Its public
+documentation provides request filters without a numeric quota guarantee.
+[ECB EXR catalogue](https://data.ecb.europa.eu/data/datasets/EXR) · [ECB copyright terms](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html)
+
+### Other feed options reviewed on 2027-01-01
+
+| Market | Access, history and cadence | Requirement |
+| --- | --- | --- |
+| BIST equities | Twelve Data daily EOD history with Grow or Venture. Exchange licenses also cover paid real-time and delayed feeds. Depth varies by symbol and plan. | Existing licensed adapter needs an entitled key. [BIST data dissemination](https://www.borsaistanbul.com/en/data/data-dissemination) · [Twelve Data coverage](https://twelvedata.com/exchanges?country=Turkey&level=) |
+| International equities | Alpha Vantage offers daily and intraday datasets and a free key with a published 25 calls per day. Full or adjusted history and exchange feeds vary by entitlement. | Commercial use requires agreement. [API documentation](https://www.alphavantage.co/documentation/) · [Allowances and plans](https://www.alphavantage.co/premium/) · [Terms](https://www.alphavantage.co/terms_of_service/) |
+| Cryptocurrency | Kraken offers public unauthenticated spot candles, with about 720 completed candles per interval and rate limiting by IP. Coin Metrics Community has a noncommercial tier with 10 requests per six seconds and limited series history. | Verify retention and product-use rights before extending HARNS. [Kraken API](https://docs.kraken.com/exchange/guides/general/historical-data) · [Kraken terms](https://www.kraken.com/legal/global-terms) · [Coin Metrics API](https://github.com/coinmetrics/product-docs/blob/master/docs/access-our-data/api/README.md) |
+| Gold | LBMA publishes the benchmark after a delay. Historical tables use its members' portal. | Verify access and IBA licensing for commercial use. [LBMA history and licensing](https://www.lbma.org.uk/articles/lbma-benchmark-prices-data-tables-are-moving) |
+| Energy commodities | EIA offers official daily WTI history from 1986. API v2 requires a free key, bounds responses to 5,000 rows and applies dynamic throttling. Publication lags vary. | An EIA key and application compliance are required for an API integration. [WTI daily series](https://www.eia.gov/dnav/pet/hist/RWTCd.htm) · [EIA API terms](https://www.eia.gov/opendata/register.php) · [API limits](https://www.eia.gov/opendata/faqs.php) |
+
 ## Source anchors
 
 [Source adapters](../../../src/harns/data/) · [storage](../../../src/harns/storage/)
