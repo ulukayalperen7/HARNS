@@ -44,6 +44,7 @@ export function FxMarketsView({ active, onResearch }: { active: boolean; onResea
   const [asset, setAsset] = useState<FxListing | null>(null)
   const [draft, setDraft] = useState<Range | null>(null)
   const [requested, setRequested] = useState<Range | null>(null)
+  const [followLatest, setFollowLatest] = useState(false)
   const [refresh, setRefresh] = useState(0)
   const [history, setHistory] = useState<FxHistory | null>(null)
   const [rateMessage, setRateMessage] = useState("")
@@ -73,6 +74,13 @@ export function FxMarketsView({ active, onResearch }: { active: boolean; onResea
     const interval = window.setInterval(() => { void load() }, 15 * 60 * 1000)
     return () => { current = false; unsubscribe(); window.clearInterval(interval) }
   }, [active, catalogRetry, getClient, onReady])
+
+  useEffect(() => {
+    if (!active || !followLatest || !catalog || !requested || requested.end >= catalog.today) return
+    const range = recent(catalog.today)
+    setDraft(range)
+    setRequested(range)
+  }, [active, catalog, followLatest, requested])
 
   useEffect(() => {
     if (!active || !asset || !requested) return
@@ -111,8 +119,9 @@ export function FxMarketsView({ active, onResearch }: { active: boolean; onResea
     if (!catalog) return
     setAsset(item)
     setHistory(null)
-    const range = item.latest && item.latest < shiftCalendarDate(catalog.today, -30)
-      ? recent(item.latest) : recent(catalog.today)
+    const historic = item.latest !== null && item.latest < shiftCalendarDate(catalog.today, -30)
+    const range = recent(historic && item.latest ? item.latest : catalog.today)
+    setFollowLatest(!historic)
     setDraft(range)
     setRequested(range)
   }
@@ -153,8 +162,8 @@ export function FxMarketsView({ active, onResearch }: { active: boolean; onResea
         {!asset && catalog && <p>Choose an ECB pair to view its published rate history.</p>}
         {asset && draft && <><h2>{asset.symbol}</h2>
           <form className="market-range" onSubmit={submit}>
-            <label className="field"><span>From</span><input type="date" required value={draft.start} max={draft.end} onChange={event => setDraft({ ...draft, start: event.target.value })} /></label>
-            <label className="field"><span>Through</span><input type="date" required value={draft.end} min={draft.start} max={catalog?.today} onChange={event => setDraft({ ...draft, end: event.target.value })} /></label>
+            <label className="field"><span>From</span><input type="date" required value={draft.start} max={draft.end} onChange={event => { setFollowLatest(false); setDraft({ ...draft, start: event.target.value }) }} /></label>
+            <label className="field"><span>Through</span><input type="date" required value={draft.end} min={draft.start} max={catalog?.today} onChange={event => { setFollowLatest(false); setDraft({ ...draft, end: event.target.value }) }} /></label>
             <button type="submit" className="secondary-button" disabled={loading}>Refresh rates</button>
           </form>
           {loading && <p role="status">Loading rates…</p>}

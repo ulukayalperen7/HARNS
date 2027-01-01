@@ -131,6 +131,8 @@ observations are information-only reference rates. [ECB daily rates](https://www
 
 HARNS bounds ranges to five years per request, caches the catalogue for 12 hours
 and full price ranges for four hours, and pauses briefly after throttling. For
+the current date it rechecks after the daily publication window. The latest
+range rolls forward while Markets is open. Explicit dates remain fixed. For
 rolling ranges it requests the newest dates with seven calendar days of overlap
 to pick up updates and recent corrections. It periodically recaptures the full
 range to bound verification work. No missing day is filled. Each capture retains

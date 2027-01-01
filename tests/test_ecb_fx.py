@@ -2,7 +2,7 @@
 
 import csv
 import io
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -12,6 +12,7 @@ import pytest
 from harns.data import ecb
 from harns.data.ecb import EcbDataError, read_ecb_rates
 from harns.interfaces.desktop_api import DesktopAPI
+from harns.interfaces.fx_markets import _fresh
 
 _COLUMNS = (
     "KEY",
@@ -148,3 +149,12 @@ def test_ecb_rejects_duplicates_wrong_currency_and_unavailable_dates() -> None:
     with pytest.raises(EcbDataError, match="out-of-range"):
         read_ecb_rates(_csv(("TRY", "2026-01-08", "42")), "TRY", start, end)
     assert read_ecb_rates(b"", "TRY", start, end) == ()
+
+
+def test_current_rate_cache_checks_after_the_publication_window() -> None:
+    captured = datetime(2026, 12, 30, 14, 0, tzinfo=UTC)
+    after_release = datetime(2026, 12, 30, 15, 31, tzinfo=UTC)
+    ttl = timedelta(hours=4)
+    assert _fresh(captured + timedelta(minutes=30), captured, ttl, current=True)
+    assert not _fresh(after_release, captured, ttl, current=True)
+    assert _fresh(after_release, captured, ttl, current=False)

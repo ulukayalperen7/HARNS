@@ -1,7 +1,7 @@
 """Desktop composition for public ECB discovery and immutable reference-rate research."""
 
 import json
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from threading import RLock
 from typing import Any
 from uuid import UUID
@@ -49,6 +49,17 @@ def _refresh_flag(value: object) -> bool:
     return value
 
 
+def _fresh(now: datetime, saved: datetime, ttl: timedelta, *, current: bool) -> bool:
+    if not timedelta(0) <= now - saved < ttl:
+        return False
+    if current:
+        local = now.astimezone(ZoneInfo(ECB_TIMEZONE))
+        check_after_release = datetime.combine(local.date(), time(16, 30), local.tzinfo)
+        if local.weekday() < 5 and saved < check_after_release <= now:
+            return False
+    return True
+
+
 class FxMarkets:
     def __init__(
         self,
@@ -72,7 +83,8 @@ class FxMarkets:
         with self._lock:
             listings, observed = self._directory.fx_directory()
             if refresh and (
-                not observed or now - datetime.fromisoformat(observed) >= _DIRECTORY_TTL
+                not observed
+                or not _fresh(now, datetime.fromisoformat(observed), _DIRECTORY_TTL, current=True)
             ):
                 try:
                     raw = self._provider.discover()
@@ -140,7 +152,12 @@ class FxMarkets:
                 history
                 and history.start <= first
                 and last <= history.end
-                and now - history.retrieved_at < _PRICE_TTL
+                and _fresh(
+                    now,
+                    history.retrieved_at,
+                    _PRICE_TTL,
+                    current=last == now.astimezone(ZoneInfo(ECB_TIMEZONE)).date(),
+                )
             ):
                 return self._price_result(history, first, last, reused=True)
             parent = history if history and use_incremental_history(history, first, last) else None
