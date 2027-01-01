@@ -79,6 +79,8 @@ own tool catalog.
 | Action | Contract |
 |---|---|
 | `get_asset_catalog()` | Local BIST registry, dated aliases, listing status, saved-price availability, latest scheduled completed session and workspace watchlist. |
+| `get_fx_catalog(payload)`, `get_fx_rates(payload)` | Local or live ECB reference-rate discovery and date ranges. The refresh flag selects network access. |
+| `analyze_fx_reference(payload)`, `get_fx_reports()`, `replay_fx_reference(payload)` | Save descriptive reference-rate measurements, list retained reports and reverify the original source chain on replay. |
 | `discover_market_instruments(payload)` | Explicitly authorized public ticker or name search through OpenFIGI. Adds discovered identifiers without asserting exchange listing status. |
 | `sync_market_registry(payload)` | Validated and rights-attested listing updates from an exchange or licensed reference export. Applies complete batches atomically. |
 | `get_market_data_access()`, `set_market_data_key(payload)` | Native market-data credential presence and write/remove operations. Responses contain presence only. |

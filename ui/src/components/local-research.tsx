@@ -1,4 +1,5 @@
 import { useApplication } from "@/lib/application-client"
+import { FxReports } from "@/components/fx-reference"
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { ArrowRight, Check, Database, FileText, RefreshCw, ShieldCheck } from "lucide-react"
 import { CatchUpStudy } from "@/components/catch-up-study"
@@ -597,7 +598,8 @@ export function LocalResearchPanel({ page, onNavigate, onDiscuss, studyHandoff, 
 
     {page === "history" && <>
       {!reportOpen && <>
-        <header className="product-page-heading"><h1>Reports</h1><p>Open saved results, measurements, and source evidence.</p></header>
+          <header className="product-page-heading"><h1>Reports</h1><p>Open saved results, measurements, and source evidence.</p></header>
+          <FxReports />
         <section className="surface report-library">
           <div className="section-heading"><h2>Saved reports</h2><Field label="Search reports"><input type="search" placeholder="Study or assessment" value={filter} onChange={event => setFilter(event.target.value)} /></Field></div>
           {pending === "workspace" && !workspace ? <p role="status">Loading saved reports?</p> :
