@@ -6,6 +6,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from harns.application.providers import provider_key, provider_name
+from harns.data.twelve_data import TWELVE_DATA
 
 _SERVICE = "com.harns.provider"
 _ERROR = "The OS credential store is unavailable. Unlock it or check your account permissions."
@@ -24,7 +25,8 @@ class NativeProviderCredentials:
         ).hexdigest()
 
     def _account(self, provider):
-        return f"{provider_name(provider)}:{self._workspace}"
+        name = TWELVE_DATA if provider == TWELVE_DATA else provider_name(provider)
+        return f"{name}:{self._workspace}"
 
     def has(self, provider):
         return self._operate("has", provider)

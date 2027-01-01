@@ -1,6 +1,7 @@
 """Bounded retries and whole-response fallback; never splice providers or bases."""
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from time import sleep
 
@@ -45,6 +46,8 @@ def acquire(
     retries: int = 1,
     backoff: float = 0.25,
     calendar: MarketCalendar | None = None,
+    normalizer: Callable[[Capture], tuple[PriceBar, ...]] = normalize,
+    normalization_version: str = NORMALIZATION_VERSION,
 ) -> Acquisition:
     if (
         type(retries) is not int
@@ -91,7 +94,7 @@ def acquire(
                 capture = provider.fetch(aliases[0].symbol, request, timeout)
             except ProviderError as error:
                 attempts.append(Attempt(provider.name, str(error)))
-                if error.retryable and retry < retries:
+                if error.retryable and str(error) != "rate_limit" and retry < retries:
                     sleep(backoff * 2**retry)
                     continue
                 break
@@ -115,7 +118,7 @@ def acquire(
                 if calendar is not None and capture.timezone != calendar.timezone:
                     attempts.append(Attempt(provider.name, "calendar_timezone_mismatch", capture))
                     break
-                bars = normalize(capture)
+                bars = normalizer(capture)
                 diagnostics = validate(
                     bars,
                     request,
@@ -160,6 +163,7 @@ def acquire(
                 capture,
                 diagnostics,
                 tuple(attempts),
+                normalization_version=normalization_version,
                 venue=instrument.spec.venue,
                 calendar_json=calendar_json,
                 quote_asset=instrument.spec.quote_asset,
@@ -169,6 +173,7 @@ def acquire(
         None,
         (),
         tuple(attempts),
+        normalization_version=normalization_version,
         venue=instrument.spec.venue,
         calendar_json=calendar_json,
         quote_asset=instrument.spec.quote_asset,

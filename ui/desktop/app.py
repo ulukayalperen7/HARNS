@@ -124,12 +124,19 @@ _BRIDGE_METHODS = (
     "cancel_chat_stream",
     "cancel_study_operation",
     "capture_prices",
+    "import_market_prices",
+    "retrieve_market_prices",
+    "retrieve_licensed_market_prices",
+    "get_market_data_access",
+    "set_market_data_key",
     "chat",
     "close_study_run",
     "commit_study_evidence",
     "create_chat_conversation",
     "execute_study_operation",
     "get_asset_catalog",
+    "discover_market_instruments",
+    "sync_market_registry",
     "get_asset_history",
     "get_asset_sources",
     "get_chat_conversation",
@@ -273,11 +280,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     try:
         workspace = workspace_path(args.workspace)
+        market_keys = None
+        if not args.check and not args.mcp:
+            from provider_credentials import NativeProviderCredentials
+
+            market_keys = NativeProviderCredentials(workspace)
         api = DesktopAPI(
             workspace,
             mcp_command=(*mcp_command, "--mcp", "--workspace", str(workspace)),
             mcp_tools=tool_names(),
             authenticate_review=authenticate,
+            market_keys=market_keys,
         )
     except (OSError, sqlite3.Error, ValueError):
         return _startup_error(

@@ -236,7 +236,7 @@ def test_study_outside_calendar_coverage_cannot_be_silently_clipped(tmp_path: Pa
         run_weekday(
             uuid4(),
             snapshot.snapshot_id,
-            replace(config, start=date(2023, 1, 2)),
+            replace(config, start=date(2022, 12, 31)),
             artifacts,
             repository,
             calendar=bist_calendar(),

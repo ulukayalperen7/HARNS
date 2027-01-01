@@ -63,8 +63,12 @@ def snapshot_projection(manifest: SnapshotManifest) -> dict[str, object]:
         "provider": details.get("provider"),
         "source": details.get("source"),
         "price_unit": details.get("price_unit"),
+        "basis": details.get("basis"),
         "currency": details.get("currency"),
         "fetched_at": details.get("fetched_at"),
+        "delivery": "end_of_day"
+        if details.get("provider") == "twelve-data"
+        else "historical_daily",
     }
 
 
@@ -77,7 +81,7 @@ class SQLiteWorkspaceCatalog:
             rows = connection.execute("SELECT symbol FROM watchlist").fetchall()
         return {str(row["symbol"]) for row in rows}
 
-    def set_watched(self, symbol: str, watched: bool) -> None:
+    def set_watched(self, symbol: str, watched: bool, *, previous: tuple[str, ...] = ()) -> None:
         with connect(self._path, write=True) as connection:
             if watched:
                 connection.execute(
@@ -85,7 +89,10 @@ class SQLiteWorkspaceCatalog:
                     (symbol,),
                 )
             else:
-                connection.execute("DELETE FROM watchlist WHERE symbol = ?", (symbol,))
+                connection.execute(
+                    "DELETE FROM watchlist WHERE symbol IN (SELECT value FROM json_each(?))",
+                    (json.dumps((symbol, *previous)),),
+                )
 
     def market_filters(self) -> list[MarketFilter]:
         with connect(self._path) as connection:
@@ -149,16 +156,18 @@ class SQLiteWorkspaceCatalog:
             ).fetchall()
         return {str(row["symbol"]) for row in rows}
 
-    def snapshots(self, *, provider_symbol: str | None = None) -> list[dict[str, object]]:
+    def snapshots(
+        self, *, provider_symbols: tuple[str, ...] | None = None
+    ) -> list[dict[str, object]]:
         query = (
             "SELECT manifest FROM snapshots "
             "WHERE json_extract(json_extract(manifest, '$.details_json'), '$.dataset_type') "
             "= 'daily_prices' "
         )
         parameters: tuple[str | int, ...] = (100,)
-        if provider_symbol is not None:
-            query += "AND json_extract(manifest, '$.symbol') = ? "
-            parameters = (provider_symbol, ASSET_SNAPSHOT_LIMIT)
+        if provider_symbols is not None:
+            query += "AND json_extract(manifest, '$.symbol') IN (SELECT value FROM json_each(?)) "
+            parameters = (json.dumps(provider_symbols), ASSET_SNAPSHOT_LIMIT)
         with connect(self._path) as connection:
             rows = connection.execute(
                 query + "ORDER BY json_extract(json_extract(manifest, '$.details_json'), "
@@ -169,6 +178,50 @@ class SQLiteWorkspaceCatalog:
             snapshot_projection(SnapshotManifest.from_dict(json.loads(row["manifest"])))
             for row in rows
         ]
+
+    def reusable_price_range(
+        self,
+        symbol: str,
+        start: date,
+        end: date,
+        fetched_since: str,
+        basis: str,
+        *,
+        provider: str = "yahoo",
+        instrument_id: UUID | None = None,
+    ) -> SnapshotManifest | None:
+        with connect(self._path) as connection:
+            row = connection.execute(
+                """
+                WITH daily AS (
+                    SELECT manifest, rowid, json_extract(manifest, '$.details_json') AS details
+                    FROM snapshots
+                    WHERE json_extract(manifest, '$.symbol') = ?
+                      AND json_extract(manifest, '$.prices') IS NOT NULL
+                )
+                SELECT manifest FROM daily
+                WHERE json_extract(details, '$.dataset_type') = 'daily_prices'
+                  AND json_extract(details, '$.provider') = ?
+                  AND json_extract(details, '$.basis') = ?
+                  AND json_extract(details, '$.start') <= ?
+                  AND json_extract(details, '$.end_exclusive') >= ?
+                  AND julianday(json_extract(details, '$.fetched_at')) >= julianday(?)
+                  AND (? IS NULL OR json_extract(manifest, '$.instrument_id') = ?)
+                ORDER BY julianday(json_extract(details, '$.fetched_at')) DESC, rowid DESC
+                LIMIT 1
+                """,
+                (
+                    symbol,
+                    provider,
+                    basis,
+                    start.isoformat(),
+                    end.isoformat(),
+                    fetched_since,
+                    str(instrument_id) if instrument_id else None,
+                    str(instrument_id) if instrument_id else None,
+                ),
+            ).fetchone()
+        return None if row is None else SnapshotManifest.from_dict(json.loads(row["manifest"]))
 
     def screener_snapshots(
         self, provider_symbols: tuple[str, ...], session: date

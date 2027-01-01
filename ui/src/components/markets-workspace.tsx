@@ -2,6 +2,9 @@ import { useApplication } from "@/lib/application-client"
 import { useEffect, useState, type FormEvent } from "react"
 import { ArrowRight, Database, FlaskConical, MessageSquare, Search, Star } from "lucide-react"
 import { AssetHistoryView } from "@/components/asset-history"
+import { matchesMarketQuery } from "@/lib/market-search"
+import { MarketPricesForm } from "@/components/market-prices-form"
+import { MarketRegistryUpdate } from "@/components/market-registry-update"
 import { MarketScreener } from "@/components/market-screener"
 import { SavedMarketFilters } from "@/components/saved-market-filters"
 import {
@@ -12,7 +15,6 @@ import {
 import "./markets-workspace.css"
 
 type MarketActions = {
-  onCapture: (symbol: string) => void
   onStudy: (snapshot: Snapshot, range: AssetRange) => void
   onDiscuss: (snapshot: Snapshot, question?: string) => void
   onOpenRun: (runId: string) => void
@@ -29,12 +31,8 @@ const quickRanges = [
   { label: "All", days: null },
 ] as const
 
-function searchText(value: string): string {
-  return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replaceAll("ı", "i")
-}
-
 function snapshotLabel(snapshot: Snapshot): string {
-  return `${snapshot.start} – ${inclusiveSnapshotEnd(snapshot)} · ${snapshot.snapshot_id.slice(0, 8)}${snapshot.rejected ? " · Rejected" : ""}`
+  return `${snapshot.start} – ${inclusiveSnapshotEnd(snapshot)}${snapshot.rejected ? " · Rejected" : ""}`
 }
 
 function recentRange(available: AssetRange, days: number | null): AssetRange {
@@ -106,6 +104,8 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
   const [watchError, setWatchError] = useState("")
   const [symbol, setSymbol] = useState("")
   const [retry, setRetry] = useState(0)
+  const [discovering, setDiscovering] = useState(false)
+  const [discovery, setDiscovery] = useState<{ query: string; text: string; error: boolean } | null>(null)
   useEffect(() => {
     if (!active) return
     let live = true
@@ -118,7 +118,8 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
           setCatalog({ data })
           setSymbol(current => data.assets.some(asset => asset.symbol === current)
             ? current
-            : data.symbols_with_prices[0] ?? data.assets[0]?.symbol ?? "")
+            : data.assets.find(asset => asset.aliases.includes(current))?.symbol
+              ?? data.symbols_with_prices[0] ?? data.assets[0]?.symbol ?? "")
         }
       } catch (error) {
         if (live) setCatalog({ error: desktopError(error) })
@@ -133,14 +134,33 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
   const savedSymbols = new Set(data?.symbols_with_prices)
   const watched = new Set(data?.watched_symbols)
   function matchingAssets(criteria: Omit<MarketFilter, "name">) {
-    const search = searchText(criteria.query.trim())
-    return assets.filter(asset => (!criteria.saved_prices || savedSymbols.has(asset.symbol))
+    const search = criteria.query.trim()
+    return assets.filter(asset => (asset.listing_status === "listed" || !!search || savedSymbols.has(asset.symbol) || watched.has(asset.symbol))
+      && (!criteria.saved_prices || savedSymbols.has(asset.symbol))
       && (!criteria.watchlist_only || watched.has(asset.symbol))
-      && searchText(`${asset.symbol} ${asset.sector_label}`).includes(search))
+      && matchesMarketQuery(asset, search))
   }
   const criteria = { query, saved_prices: savedOnly, watchlist_only: watchlistOnly }
   const filtered = matchingAssets(criteria)
   const asset = assets.find(item => item.symbol === symbol)
+
+  async function discover() {
+    const api = getClient()
+    const search = query.trim()
+    if (discovering || search.length < 2 || !api?.discover_market_instruments) return
+    setDiscovering(true)
+    setDiscovery(null)
+    try {
+      const result = await unwrapDesktop(api.discover_market_instruments({ query: search, authorized: true }))
+      const message = result.changed ? `${result.changed} instruments added to search.` : "No new instruments found for this search."
+      setDiscovery({ query: search, text: result.has_more ? `${message} Narrow your search for more results.` : message, error: false })
+      setRetry(value => value + 1)
+    } catch (failure) {
+      setDiscovery({ query: search, text: desktopError(failure), error: true })
+    } finally {
+      setDiscovering(false)
+    }
+  }
 
   async function toggleWatch(ticker: string) {
     const api = getClient()
@@ -171,8 +191,8 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
     <header className="workspace-heading"><h1>Market overview</h1>
       {assets.length > 0 && <label className="market-search">
         <Search size={15} aria-hidden="true" />
-        <span className="screen-reader-only">Search ticker or sector</span>
-        <input type="search" maxLength={80} placeholder="Search ticker or sector" value={query} onChange={event => setQuery(event.target.value)} />
+        <span className="screen-reader-only">Search ticker, company or sector</span>
+        <input type="search" maxLength={80} placeholder="Search ticker, company or sector" value={query} onChange={event => setQuery(event.target.value)} />
       </label>}
     </header>
       {assets.length > 0 && <div className="market-directory-filters" role="group" aria-label="Instrument list">
@@ -194,8 +214,17 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
     <aside className="market-directory" aria-label="BIST instrument directory">
       <div className="market-directory-header">
         <h2>BIST instruments</h2>
-        {assets.length > 0 && <span>{assets.length} in the research cohort</span>}
+        {assets.length > 0 && <span>{assets.filter(asset => asset.listing_status === "listed").length} listed</span>}
       </div>
+      {query.trim().length >= 2 && getClient()?.discover_market_instruments && <div>
+        <button type="button" className="secondary-button" disabled={discovering} onClick={() => void discover()}>
+          {discovering ? "Searching…" : "Search OpenFIGI"}
+        </button>
+        <p className="market-muted">Sends this search to OpenFIGI. Use a public ticker or company name.</p>
+        {discovery?.query === query.trim() && <p role={discovery.error ? "alert" : "status"}>{discovery.text}</p>}
+      </div>}
+      {data && getClient()?.sync_market_registry && <MarketRegistryUpdate lastSync={data.listing_sync_at}
+        onUpdated={() => setRetry(value => value + 1)} />}
       {assets.length > 0 && <label className="market-saved-filter">
         <input type="checkbox" checked={savedOnly} onChange={event => setSavedOnly(event.target.checked)} />
         With saved prices <span>{savedSymbols.size}</span>
@@ -221,7 +250,7 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
       {filtered.length > 0 && <ul className="market-instruments">{filtered.map(item => <li key={item.symbol}>
         <button className="market-instrument-select" type="button" aria-pressed={symbol === item.symbol} onClick={() => setSymbol(item.symbol)}>
           <strong>{item.symbol}{savedSymbols.has(item.symbol) && <small title="Saved prices" aria-label="Saved prices">●</small>}</strong>
-          <span title={item.sector_label}>{item.sector_label}</span>
+          <span title={item.name}>{item.name}</span>
         </button>
         <button className="market-watch" type="button" aria-label={`Watch ${item.symbol}`}
           aria-pressed={watched.has(item.symbol)} disabled={savingWatch || !getClient()?.set_asset_watched}
@@ -239,21 +268,26 @@ export function MarketsWorkspace({ active, ...actions }: { active: boolean } & M
       {!catalog && <p role="status">Loading the BIST instruments…</p>}
       {catalog && "error" in catalog && <div className="market-empty">
         <p role="alert">{catalog.error}</p>
-        <button type="button" className="secondary-button" onClick={() => setRetry(value => value + 1)}>Retry cohort</button>
+        <button type="button" className="secondary-button" onClick={() => setRetry(value => value + 1)}>Retry directory</button>
       </div>}
-      {catalog && "data" in catalog && !asset && <p role="status">The BIST instruments has no instruments.</p>}
-      {!screening && asset && <MarketAsset key={asset.symbol} asset={asset} assets={assets} active={active} {...actions} />}
+      {catalog && "data" in catalog && !asset && <p role="status">The instrument directory is empty.</p>}
+      {!screening && asset && data && <MarketAsset key={asset.symbol} asset={asset} assets={assets} active={active} limits={data} onSelect={setSymbol} onPricesChanged={() => setRetry(value => value + 1)} {...actions} />}
       {screening && assets.length > 0 && <MarketScreener visibleSymbols={new Set(filtered.map(item => item.symbol))} />}
     </section>
     </div>
   </div>
 }
 
-function MarketAsset({ asset, assets, active, onCapture, onOpenRun, ...actions }: {
+function MarketAsset({ asset, assets, active, limits, onSelect, onPricesChanged, onOpenRun, ...actions }: {
   asset: Asset
   assets: Asset[]
   active: boolean
+  limits: AssetCatalog
+  onSelect: (symbol: string) => void
+  onPricesChanged: () => void
 } & MarketActions) {
+  const [adding, setAdding] = useState(false)
+  const [notice, setNotice] = useState("")
   const [refresh, setRefresh] = useState(0)
   const [selectedId, setSelectedId] = useState("")
   const response = useSources(asset.symbol, active, refresh)
@@ -265,9 +299,18 @@ function MarketAsset({ asset, assets, active, onCapture, onOpenRun, ...actions }
   const capturedAt = selected?.fetched_at ? Date.parse(selected.fetched_at) : NaN
   return <>
     <header className="market-instrument-header">
-      <div><h1>{asset.symbol}</h1><p>{asset.sector_label}</p></div>
-      {selected && <button type="button" className="secondary-button" onClick={() => onCapture(asset.symbol)}><Database size={14} aria-hidden="true" />Capture prices</button>}
+      <div><h2>{asset.symbol} · {asset.name}</h2><p>{[asset.sector_label, asset.currency,
+        asset.listing_status === "delisted" ? "Delisted" : asset.listing_status === "unverified" ? "Listing status unverified" : ""].filter(Boolean).join(" · ")}</p></div>
+      {asset.listing_status === "listed" && <button type="button" className="secondary-button" aria-expanded={adding} onClick={() => setAdding(value => !value)}><Database size={14} aria-hidden="true" />{adding ? "Hide price form" : selected ? "Refresh prices" : "Get prices"}</button>}
     </header>
+    {adding && <MarketPricesForm asset={asset} limits={limits} previous={selected} onSaved={(snapshot, message) => {
+      setSelectedId(snapshot.snapshot_id)
+      setAdding(false)
+      setNotice(message)
+      setRefresh(value => value + 1)
+      onPricesChanged()
+    }} />}
+    {notice && <p role="status" className="market-muted">{notice}</p>}
     {!response && <p role="status">Loading retained sources…</p>}
     {response && "error" in response && <div className="market-empty">
       <p role="alert">{response.error}</p>
@@ -276,34 +319,41 @@ function MarketAsset({ asset, assets, active, onCapture, onOpenRun, ...actions }
     {sources && !selected && <div className="market-empty">
       <Database size={24} aria-hidden="true" />
       <h2>No retained prices for {asset.symbol}</h2>
-      <p>Capture a date range to view prices and start research.</p>
-      <button type="button" className="action-button" onClick={() => onCapture(asset.symbol)}>Capture {asset.symbol} prices</button>
+      <p>{asset.listing_status === "delisted" ? "This listing no longer trades." : asset.listing_status === "unverified"
+        ? "Import an exchange listing update before retrieving prices." : "Get daily prices to open the chart and start research."}</p>
     </div>}
     {selected && <>
       <div className="market-source-bar">
-        <label className="field"><span>Price snapshot</span><select value={selected.snapshot_id} onChange={event => setSelectedId(event.target.value)}>
-          {snapshots.map(snapshot => <option key={snapshot.snapshot_id} value={snapshot.snapshot_id}>{snapshotLabel(snapshot)}</option>)}
-        </select></label>
+        {snapshots.length > 1 && <details><summary>Saved price sources</summary>
+          <label className="field"><span>Choose an interval</span><select value={selected.snapshot_id} onChange={event => setSelectedId(event.target.value)}>
+            {snapshots.map(snapshot => <option key={snapshot.snapshot_id} value={snapshot.snapshot_id}>{snapshotLabel(snapshot)}</option>)}
+          </select></label>
+        </details>}
         <div className="market-capture-date">
-          <span>{selected.provider === "yahoo" ? "Yahoo Finance" : selected.provider ?? "Source unspecified"}</span>
+          <span>{selected.provider === "yahoo" ? "Yahoo Finance" : selected.source ?? "Source unspecified"}</span>
+          {selected.delivery === "end_of_day" && <span>End-of-day feed</span>}
+          {selected.basis && <span>{selected.basis === "unadjusted-traded-ohlc" ? "Unadjusted prices" : "Split-adjusted · dividends excluded"}</span>}
           {Number.isFinite(capturedAt) && <span>Captured <time dateTime={selected.fetched_at ?? undefined}>{captureTime.format(capturedAt)} UTC</time></span>}
         </div>
       </div>
       {selected.rejected ? <div className="market-empty">
-        <h2>Snapshot rejected</h2>
-        {selected.diagnostics.length > 0 && <ul>{selected.diagnostics.map((item, index) => <li key={index}>
+        <h2>These prices did not pass validation</h2>
+        {selected.diagnostics.length > 0 && <details><summary>Validation details</summary><ul>{selected.diagnostics.map((item, index) => <li key={index}>
           {item.code.replaceAll("_", " ")}{item.session_date && ` · ${item.session_date}`}
-        </li>)}</ul>}
-      </div> : <AssetSeries key={selected.snapshot_id} snapshot={selected} assets={assets} active={active} onCapture={onCapture} {...actions} />}
+        </li>)}</ul></details>}
+      </div> : <AssetSeries key={selected.snapshot_id} snapshot={selected} assets={assets} active={active}
+        latestSession={limits.latest_scheduled_session} onSelect={onSelect} {...actions} />}
       <SavedAssetStudies studies={sources?.studies.filter(study => study.snapshot_id === selected.snapshot_id) ?? []} scanLimit={sources?.study_scan_limit} onOpenRun={onOpenRun} />
     </>}
   </>
 }
 
-function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }: {
+function AssetSeries({ snapshot, assets, active, latestSession, onSelect, onDiscuss, onStudy }: {
   snapshot: Snapshot
   assets: Asset[]
   active: boolean
+  latestSession?: string | null
+  onSelect: (symbol: string) => void
 } & Omit<MarketActions, "onOpenRun">) {
   const { getClient } = useApplication()
   const initialRange = { start: snapshot.start, as_of: inclusiveSnapshotEnd(snapshot) }
@@ -322,6 +372,8 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
   const compareId = comparison?.snapshot_id ?? null
   const result = reply?.request === request ? reply.result : null
   const history = result && "data" in result ? result.data : null
+  const lastPriceDate = history?.rows.findLast(row => row.close !== null)?.date
+  const lastRequestedSession = history?.rows.at(-1)?.date
   const comparisonEnd = comparison ? inclusiveSnapshotEnd(comparison) : initialRange.as_of
   const availableRange = {
     start: comparison && comparison.start > initialRange.start ? comparison.start : initialRange.start,
@@ -397,7 +449,7 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
     {comparisonSources && "error" in comparisonSources && <p role="alert" className="market-error">{comparisonSources.error}</p>}
     {comparisonTicker && comparisonSources && "data" in comparisonSources && !comparison && <div className="market-comparison-empty">
       <span>No accepted prices for {comparisonTicker}.</span>
-      <button type="button" className="text-button" onClick={() => onCapture(comparisonTicker)}>Capture prices</button>
+      <button type="button" className="text-button" onClick={() => onSelect(comparisonTicker)}>Open instrument</button>
     </div>}
     {formError && <p role="alert" className="market-error">{formError}</p>}
     {!result && <p role="status" className="market-loading">Reading retained price history…</p>}
@@ -407,11 +459,14 @@ function AssetSeries({ snapshot, assets, active, onCapture, onDiscuss, onStudy }
         <h2>Daily prices</h2>
         <label className="market-overlay"><input type="checkbox" checked={bands} onChange={event => setBands(event.target.checked)} />Bollinger bands</label>
       </div>
+      <p className="market-muted">{lastPriceDate ? <>Last available close <time dateTime={lastPriceDate}>{lastPriceDate}</time>
+        {lastRequestedSession && lastPriceDate < lastRequestedSession ? " · Stale for the selected range"
+          : latestSession && lastPriceDate < latestSession ? " · Historical range" : ""}</> : "No closing price is available in this range."}</p>
       <div className="market-research-actions">
         <button type="button" className="secondary-button" onClick={() => onDiscuss(history.snapshot)} disabled={dirty}><MessageSquare size={14} aria-hidden="true" />Discuss source</button>
-        <button type="button" className="action-button" onClick={() => onStudy(history.snapshot, { start: history.start, as_of: history.as_of })} disabled={!canStudy}><FlaskConical size={14} aria-hidden="true" />Study this chart</button>
+        <button type="button" className="action-button" onClick={() => onStudy(history.snapshot, { start: history.start, as_of: history.as_of })} disabled={!canStudy}><FlaskConical size={14} aria-hidden="true" />Open in Research</button>
       </div>
-      {!history.study_calendar_matches && <p className="market-quality">The chart and study calendars differ.</p>}
+      {!history.study_calendar_matches && <p className="market-quality">{history.basis === "unadjusted-traded-ohlc" ? "Unadjusted price movements can include corporate actions. Use split-adjusted prices for research." : "Choose prices with a calendar compatible with the study dates."}</p>}
       {history.start === history.as_of && <p className="market-muted">Choose a longer range to set an in-sample and out-of-sample split.</p>}
       {dirty && <p role="status" className="market-muted">Apply the selected range and sources to update the chart.</p>}
       <AssetHistoryView key={`${history.snapshot.snapshot_id}:${history.comparison?.snapshot_id ?? ""}:${history.start}:${history.as_of}`} history={history} bands={bands} />

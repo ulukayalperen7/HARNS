@@ -7,7 +7,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from harns.domain.calendar import MarketCalendar
-from harns.domain.prices import BASIS, PriceBar, PriceRequest
+from harns.domain.prices import BASIS, UNADJUSTED_BASIS, PriceBar, PriceRequest
 
 _HEADER = ("Date", "Open", "High", "Low", "Close", "Adj Close", "Volume")
 _MAX_BYTES = 2 * 1024 * 1024
@@ -39,20 +39,37 @@ def read_historical_yahoo_csv(
     calendar: MarketCalendar,
 ) -> tuple[PriceBar, ...]:
     """Accept local equity OHLCV with an operator-reviewed Yahoo column basis."""
-    if not payload or len(payload) > _MAX_BYTES:
-        raise ValueError("historical CSV size outside bounds")
-    if request.basis != BASIS or request.interval != "1d":
-        raise ValueError("historical CSV requires a split-adjusted daily equity request")
-    if calendar.venue != "XIST" or calendar.timezone != "Europe/Istanbul":
-        raise ValueError("historical CSV requires the XIST calendar")
+    if request.basis != BASIS or calendar.venue != "XIST" or calendar.timezone != "Europe/Istanbul":
+        raise ValueError("historical CSV requires a split-adjusted XIST daily equity request")
+    return _read_daily_csv(payload, request, calendar, _HEADER, "TRY")
+
+
+def read_market_csv(
+    payload: bytes, request: PriceRequest, calendar: MarketCalendar, currency: str
+) -> tuple[PriceBar, ...]:
+    """Read user-supplied licensed OHLCV while retaining its declared price basis."""
+    if request.basis not in {BASIS, UNADJUSTED_BASIS}:
+        raise ValueError("Unrecognized daily price basis.")
+    return _read_daily_csv(payload, request, calendar, (*_HEADER[:5], "Volume"), currency)
+
+
+def _read_daily_csv(
+    payload: bytes,
+    request: PriceRequest,
+    calendar: MarketCalendar,
+    header: tuple[str, ...],
+    currency: str,
+) -> tuple[PriceBar, ...]:
+    if not payload or len(payload) > _MAX_BYTES or request.interval != "1d":
+        raise ValueError("CSV size or interval is outside bounds")
     expected = frozenset(calendar.sessions(request.start, request.end))
     reader = csv.reader(io.StringIO(payload.decode("utf-8-sig"), newline=""), strict=True)
-    if tuple(next(reader, ())) != _HEADER:
+    if tuple(next(reader, ())) != header:
         raise ValueError("unexpected historical CSV header")
     result: list[PriceBar] = []
     previous: date | None = None
     for row in reader:
-        if len(row) != len(_HEADER) or len(result) >= _MAX_ROWS:
+        if len(row) != len(header) or len(result) >= _MAX_ROWS:
             raise ValueError("historical CSV row width or count outside bounds")
         day = date.fromisoformat(row[0])
         if row[0] != day.isoformat():
@@ -60,8 +77,9 @@ def read_historical_yahoo_csv(
         if day not in expected or (previous is not None and day <= previous):
             raise ValueError("historical CSV has invalid, duplicate or unsorted sessions")
         opening, high, low, close = (_decimal(value) for value in row[1:5])
-        _decimal(row[5])
-        volume = _decimal(row[6], zero=True)
+        if len(header) == len(_HEADER):
+            _decimal(row[5])
+        volume = _decimal(row[-1], zero=True)
         if (
             volume != volume.to_integral_value()
             or not low <= min(opening, close) <= max(opening, close) <= high
@@ -78,7 +96,7 @@ def read_historical_yahoo_csv(
                 low,
                 close,
                 volume,
-                "TRY",
+                currency,
                 "shares",
                 request.basis,
             )

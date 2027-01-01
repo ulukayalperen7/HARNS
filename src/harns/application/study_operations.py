@@ -57,6 +57,7 @@ def _recipe(kind: str) -> StudyRecipe[Any]:
 class _PinnedStudy:
     configuration: dict[str, Any]
     namespace: str
+    calendar: MarketCalendar
     disclosure: tuple[DisclosureReactionRequest, DisclosureReactionInput, MarketCalendar] | None = (
         None
     )
@@ -294,19 +295,23 @@ class StudyOperations:
             self._read(snapshot.capture, 16 * 1024 * 1024)
             if snapshot.prices is not None:
                 self._read(snapshot.prices, 16 * 1024 * 1024)
+            selected = self.calendar
             if current:
-                expected = study_configuration(recipe, request, snapshot, self.calendar)
+                selected = selected.recorded_version(config["calendar"])
+                expected = study_configuration(recipe, request, snapshot, selected)
                 if canonical_json(config) != expected or namespace != recipe.namespace:
                     raise ValueError(
                         "operation configuration requires its pinned recipe and calendar"
                     )
-            return _PinnedStudy(config, namespace)
-        if current and (
-            pinned_calendar.calendar_id != self.calendar.calendar_id
-            or pinned_calendar.digest != self.calendar.digest
-        ):
-            raise ValueError("operation configuration requires its pinned recipe and calendar")
-        return _PinnedStudy(config, namespace, prepared_disclosure, prepared_fx)
+            return _PinnedStudy(config, namespace, selected)
+        if current:
+            self.calendar.recorded_version(
+                {
+                    "calendar_id": pinned_calendar.calendar_id,
+                    "digest": pinned_calendar.digest,
+                }
+            )
+        return _PinnedStudy(config, namespace, pinned_calendar, prepared_disclosure, prepared_fx)
 
     def cancel(self, operation_id: UUID) -> OperationReceipt:
         receipt = self.operations.get(operation_id)
@@ -370,7 +375,7 @@ class StudyOperations:
                 self.artifacts,
                 self.research,
                 self.lifecycle,
-                calendar=self.calendar,
+                calendar=pinned.calendar,
             )
         recipe = _recipe(operation.kind)
         return start_study_analysis(
@@ -380,7 +385,7 @@ class StudyOperations:
             self.research,
             self.lifecycle,
             recipe=recipe,
-            calendar=self.calendar,
+            calendar=pinned.calendar,
         )
 
     def _verify_financial(

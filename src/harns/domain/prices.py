@@ -8,6 +8,7 @@ from uuid import UUID
 from harns.domain.reference import calendar_date, identifier, instant
 
 BASIS = "provider-split-adjusted-dividend-exclusive-latest-vintage"
+UNADJUSTED_BASIS = "unadjusted-traded-ohlc"
 
 
 @dataclass(frozen=True)

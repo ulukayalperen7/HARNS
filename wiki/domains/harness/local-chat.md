@@ -69,6 +69,10 @@ processing or billing. HARNS does not automatically retry or switch providers.
 Usage records reflect token counts reported with responses and can differ from
 provider billing. Calculations and report replay remain available offline.
 
+Live OpenAI and Anthropic acceptance and interactive macOS Keychain acceptance
+remain pending. The automated suite uses simulated provider responses. A live
+acceptance run requires the owner's explicit approval for billable requests.
+
 Provider contracts: [OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/methods/create)
 and [Anthropic Messages with structured output](https://platform.claude.com/docs/en/build-with-claude/structured-outputs).
 

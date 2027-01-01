@@ -43,7 +43,7 @@ def test_wal_initialization_retries_transient_lock(
     migrate(path)
     with connect(path) as connection:
         assert connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
-        assert connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 14
+        assert connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 15
 
 
 @pytest.mark.parametrize(
@@ -117,7 +117,7 @@ def test_schema_reopens_with_foreign_keys_and_wal(tmp_path: Path) -> None:
     with connect(path) as connection:
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
-        assert len(connection.execute("SELECT * FROM schema_migrations").fetchall()) == 14
+        assert len(connection.execute("SELECT * FROM schema_migrations").fetchall()) == 15
         with pytest.raises(sqlite3.OperationalError):
             connection.execute("DELETE FROM schema_migrations")
 
@@ -170,7 +170,11 @@ def test_provider_migration_keeps_historical_routing_receipts(tmp_path: Path) ->
 
     with connect(path, write=True) as connection:
         connection.execute("DROP TABLE provider_settings")
-        connection.execute("DELETE FROM schema_migrations WHERE version = 14")
+        connection.execute("DROP TABLE market_listings")
+        connection.execute("DROP TABLE market_registry_sync")
+        connection.execute("DROP INDEX market_prices_symbol_time")
+        connection.execute("DROP INDEX market_prices_instrument")
+        connection.execute("DELETE FROM schema_migrations WHERE version >= 14")
     migrate(path)
     assert store.open(conversation, None) == before
     with connect(path) as connection:
@@ -195,7 +199,7 @@ def test_concurrent_initialization_keeps_one_schema(tmp_path: Path) -> None:
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(lambda _: migrate(path), range(8)))
     with connect(path) as connection:
-        assert connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 14
+        assert connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 15
 
 
 @pytest.mark.parametrize("version", [(3, 44, 5), (3, 50, 6), (3, 51, 2)])

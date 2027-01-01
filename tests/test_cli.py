@@ -141,7 +141,7 @@ def test_calendar_command_is_offline_and_database_independent(
 
 
 def test_calendar_command_rejects_unsupported_coverage(run_cli: RunCli) -> None:
-    result = run_cli("calendar", "--start", "2027-01-01", "--end", "2027-01-10")
+    result = run_cli("calendar", "--start", "2028-01-01", "--end", "2028-01-10")
     assert result.returncode == 2
     assert "calendar coverage" in result.stderr
 

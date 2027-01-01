@@ -181,12 +181,19 @@ class InstrumentRegistry:
         provenance: Provenance,
         aliases: tuple[SymbolAlias, ...] = (),
         instrument_id: UUID | None = None,
+        new_instrument_id: UUID | None = None,
     ) -> Instrument:
         """Link by evidenced ISIN+venue or explicit ID; key identifies the source request."""
         aliases = canonical_aliases(aliases)
         if spec.isin is None and instrument_id is None and not aliases:
             raise ValidationError("Registration requires an ISIN, dated alias, or existing ID.")
-        request = ("register", spec, aliases, instrument_id, provenance.fact_key)
+        if new_instrument_id is not None:
+            identifier(new_instrument_id)
+            if instrument_id is not None:
+                raise ValidationError(
+                    "An existing and a new instrument ID cannot both be supplied."
+                )
+        request = ("register", spec, aliases, instrument_id, new_instrument_id, provenance.fact_key)
         if (retry := self._retry(key, request)) is not None:
             return retry
         if spec.issuer_id is not None:
@@ -203,13 +210,15 @@ class InstrumentRegistry:
             candidates.add(instrument_id)
         if len(candidates) > 1:
             raise Conflict("Explicit ID and ISIN identify different instruments.")
+        if new_instrument_id is not None and (candidates or new_instrument_id in self._history):
+            raise Conflict("The assigned ID or instrument identity already exists.")
         if candidates:
             previous = self.get(next(iter(candidates)))
             merged = self._merge_spec(previous.spec, spec)
             aliases = canonical_aliases(previous.aliases + aliases)
             result = self._publish(previous.instrument_id, merged, aliases, provenance)
         else:
-            result = self._publish(uuid4(), spec, aliases, provenance)
+            result = self._publish(new_instrument_id or uuid4(), spec, aliases, provenance)
         self._requests[key] = request, result
         return result
 
