@@ -119,6 +119,7 @@ from harns.application.verification import (
 from harns.application.weekday_analysis import inspect_weekday_analysis, start_weekday_analysis
 from harns.application.weekday_requests import WeekdayRequest
 from harns.data.bist_calendar import bist_archived_calendar, bist_calendar
+from harns.data.ecb import EcbDataError
 from harns.data.kap import MAX_BYTES as KAP_MAX_BYTES
 from harns.data.listings import ListingError
 from harns.data.market_reference import (
@@ -135,6 +136,7 @@ from harns.domain.prices import BASIS, UNADJUSTED_BASIS, PriceRequest
 from harns.domain.reference import identifier
 from harns.interfaces.chat_study_result import weekday_chat_result
 from harns.interfaces.desktop_reports import render_scenario_report
+from harns.interfaces.fx_markets import FxMarkets
 from harns.interfaces.study_evidence import build_study_interpretation
 from harns.interfaces.weekday_report import render_weekday_report
 from harns.storage.artifacts import LocalArtifacts
@@ -203,6 +205,8 @@ def _error(error: Exception) -> dict[str, Any]:
         code, message = "invalid_asset_history", str(error)
     elif isinstance(error, MarketDataError):
         code, message = "price_data_unavailable", str(error)
+    elif isinstance(error, EcbDataError):
+        code, message = "fx_data_unavailable", str(error)
     elif isinstance(error, CalendarCoverageError):
         code, message = "invalid_request", str(error)
     elif isinstance(error, ListingError):
@@ -290,6 +294,7 @@ class DesktopAPI:
         self._lifecycle = SQLiteLifecycleStore(database)
         self._catalog = SQLiteWorkspaceCatalog(database)
         self._instruments = SQLiteMarketRegistry(database)
+        self._fx = FxMarkets(self._instruments, self._catalog, self._research, self._artifacts)
         self._market_keys = market_keys
         self._portfolio = SQLiteResearchPortfolio(database)
         self._disclosure_catalog = SQLiteDisclosureCatalog(database)
@@ -435,6 +440,40 @@ class DesktopAPI:
                     "point_in_time_eligible": False,
                 },
             }
+        except Exception as error:
+            return _error(error)
+
+    def get_fx_catalog(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            return {"ok": True, "data": self._fx.catalog(payload)}
+        except Exception as error:
+            return _error(error)
+
+    def get_fx_rates(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            return {"ok": True, "data": self._fx.prices(payload)}
+        except Exception as error:
+            return _error(error)
+
+    def analyze_fx_reference(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            return {"ok": True, "data": self._fx.analyze(payload)}
+        except Exception as error:
+            return _error(error)
+
+    def replay_fx_reference(self, payload: object) -> dict[str, Any]:
+        try:
+            _bounded_json(payload)
+            return {"ok": True, "data": self._fx.replay(payload)}
+        except Exception as error:
+            return _error(error)
+
+    def get_fx_reports(self) -> dict[str, Any]:
+        try:
+            return {"ok": True, "data": self._fx.reports()}
         except Exception as error:
             return _error(error)
 

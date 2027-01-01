@@ -7,10 +7,11 @@ from collections.abc import Iterable
 from datetime import date, datetime
 from hashlib import sha256
 from pathlib import Path
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 from zoneinfo import ZoneInfo
 
 from harns.application.snapshots import ArtifactStore
+from harns.data.ecb import ECB_CATALOG_URL, ECB_TIMEZONE, ReferenceListing, series_url
 from harns.data.listings import ListingError, MarketDirectory, MarketListing, bist_directory
 from harns.data.market_reference import ListingUpdate, read_listing_updates
 from harns.domain.instruments import AssetClass, InstrumentSpec, SymbolAlias
@@ -18,8 +19,12 @@ from harns.domain.reference import DateRange
 from harns.storage.sqlite_connection import connect, database_path
 
 
-def _records(connection: sqlite3.Connection) -> Iterable[tuple[MarketListing, date | None]]:
-    for row in connection.execute("SELECT * FROM market_listings ORDER BY symbol"):
+def _records(
+    connection: sqlite3.Connection, venue: str = "XIST"
+) -> Iterable[tuple[MarketListing, date | None]]:
+    for row in connection.execute(
+        "SELECT * FROM market_listings WHERE venue = ? ORDER BY symbol", (venue,)
+    ):
         document = json.loads(row["record"])
         yield (
             MarketListing(
@@ -27,8 +32,14 @@ def _records(connection: sqlite3.Connection) -> Iterable[tuple[MarketListing, da
                 row["symbol"],
                 document["name"],
                 document["sector"],
-                InstrumentSpec(row["venue"], AssetClass.EQUITY, "TRY", isin=row["isin"]),
-                "Europe/Istanbul",
+                InstrumentSpec(
+                    row["venue"],
+                    AssetClass(document.get("asset_class", "equity")),
+                    document.get("quote_asset", "TRY"),
+                    isin=row["isin"],
+                    base_asset=document.get("base_asset"),
+                ),
+                document.get("timezone", "Europe/Istanbul"),
                 tuple(
                     SymbolAlias(
                         symbol,
@@ -180,9 +191,54 @@ class SQLiteMarketRegistry:
             predicate = "IS NULL" if discovery else "IS NOT NULL"
             recorded = connection.execute(
                 "SELECT max(synchronized_at) FROM market_registry_sync "
-                f"WHERE source_date {predicate}"
+                f"WHERE source_date {predicate} AND source <> ?",
+                (ECB_CATALOG_URL,),
             ).fetchone()[0]
             return None if recorded is None else str(recorded)
+
+    def fx_directory(self) -> tuple[tuple[tuple[MarketListing, date | None], ...], str | None]:
+        with connect(self._path) as connection:
+            observed = connection.execute(
+                "SELECT max(synchronized_at) FROM market_registry_sync WHERE source = ?",
+                (ECB_CATALOG_URL,),
+            ).fetchone()[0]
+            return tuple(_records(connection, "ECB")), str(observed) if observed else None
+
+    def sync_fx_directory(
+        self, listings: tuple[ReferenceListing, ...], *, now: datetime, payload_digest: str
+    ) -> None:
+        revision = sha256(f"{ECB_CATALOG_URL}:{payload_digest}".encode()).hexdigest()
+        newest = max(item.latest for item in listings)
+        with connect(self._path, write=True) as connection:
+            stamp = now.isoformat()
+            previous = connection.execute(
+                "SELECT max(synchronized_at) FROM market_registry_sync WHERE source = ?",
+                (ECB_CATALOG_URL,),
+            ).fetchone()[0]
+            if previous and previous > stamp:
+                return
+            connection.execute(
+                "INSERT INTO market_registry_sync VALUES (?, ?, ?, NULL, ?) "
+                "ON CONFLICT(digest) DO UPDATE SET synchronized_at=excluded.synchronized_at",
+                (revision, payload_digest, ECB_CATALOG_URL, stamp),
+            )
+            current = {item.symbol: effective for item, effective in _records(connection, "ECB")}
+            for entry in listings:
+                symbol = f"EUR/{entry.currency}"
+                last = current.get(symbol)
+                if last is not None and last > entry.latest:
+                    continue
+                listing = MarketListing(
+                    uuid5(NAMESPACE_URL, series_url(entry.currency)),
+                    symbol,
+                    entry.title,
+                    "",
+                    InstrumentSpec("ECB", AssetClass.FX, entry.currency, base_asset="EUR"),
+                    ECB_TIMEZONE,
+                    (),
+                    "listed" if entry.latest == newest else "unverified",
+                )
+                _save(connection, listing, entry.latest, revision)
 
 
 def _symbols(records: dict[UUID, tuple[MarketListing, date | None]]) -> dict[str, UUID]:
@@ -219,6 +275,10 @@ def _save(
         "sector": listing.sector_label,
         "status": listing.listing_status,
         "observed_tickers": listing.observed_tickers,
+        "asset_class": listing.spec.asset_class.value,
+        "quote_asset": listing.spec.quote_asset,
+        "base_asset": listing.spec.base_asset,
+        "timezone": listing.timezone,
         "aliases": [
             (
                 alias.symbol,
